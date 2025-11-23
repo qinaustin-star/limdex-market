@@ -25,6 +25,7 @@ class RolimonTradeBot:
             'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
             'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8'
         })
+        # Store trade signatures (user_id + offer_items + request_items + robux) to avoid duplicates
         self.processed_ads = set()
         
         # Special tag items that have no value/RAP
@@ -229,6 +230,26 @@ class RolimonTradeBot:
             if not item['is_tag']:
                 return True
         return False
+    
+    def get_trade_signature(self, trade):
+        """Generate a unique signature for a trade based on user and trade content"""
+        # Get sorted list of offer item IDs
+        offer_item_ids = sorted([item['id'] for item in trade['offer_items']])
+        
+        # Get sorted list of request item IDs
+        request_item_ids = sorted([item['id'] for item in trade['request_items']])
+        
+        # Include robux if present
+        robux = trade.get('offer_robux', 0) or 0
+        
+        # Create a unique signature: player_id + offer_items + request_items + robux
+        signature = (
+            str(trade['player_id']),
+            tuple(offer_item_ids),
+            tuple(request_item_ids),
+            robux
+        )
+        return signature
     
     def process_trade_ads(self, trade_ads, item_details):
         """Process raw trade ads data into usable format"""
@@ -662,7 +683,9 @@ class RolimonTradeBot:
                 
                 new_good_deals = 0
                 for trade in trades:
-                    if trade['id'] in self.processed_ads:
+                    # Generate unique signature based on user and trade content
+                    trade_signature = self.get_trade_signature(trade)
+                    if trade_signature in self.processed_ads:
                         continue
                     
                     if not self.has_real_request_items(trade):
@@ -676,7 +699,7 @@ class RolimonTradeBot:
                     if analysis and analysis['is_good_deal']:
                         self.send_discord_alert(trade, analysis)
                         new_good_deals += 1
-                        self.processed_ads.add(trade['id'])
+                        self.processed_ads.add(trade_signature)
                         # No delay between messages
                 
                 if new_good_deals:
