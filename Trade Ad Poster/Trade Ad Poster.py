@@ -1,10 +1,13 @@
 import json
 import os
+import sys
 import requests
 import time
 import csv
 from io import StringIO
-from datetime import datetime
+from datetime import datetime, timezone
+import random
+from collections import Counter
 
 
 # Global cache for item names
@@ -39,16 +42,110 @@ def parse_tags(tag_string):
     return tags
 
 def parse_item_ids(id_string):
-    """Convert comma-separated item IDs to a list of integers"""
+    """Convert comma-separated item IDs to a list of integers/strings, supporting 'x N' syntax"""
     if not id_string or not isinstance(id_string, str):
         return []
     
     ids = []
-    for item_id in id_string.split(','):
-        item_id = item_id.strip()
-        if item_id and item_id.isdigit():
-            ids.append(int(item_id))
+    for part in id_string.split(','):
+        part = part.strip().lower()
+        if not part:
+            continue
+            
+        if 'x' in part:
+            # Handle quantity syntax like "123 x 2" or "Random x 2"
+            try:
+                item_str, quantity_str = part.split('x', 1)
+                item_str = item_str.strip()
+                quantity = int(quantity_str.strip())
+                
+                # Cap quantity
+                if quantity > 10:
+                    quantity = 10
+                
+                if item_str == "random":
+                    ids.extend(["__RANDOM__"] * quantity)
+                else:
+                    item_id = int(item_str)
+                    ids.extend([item_id] * quantity)
+            except ValueError:
+                print(f"⚠️  Warning: Could not parse item entry '{part}'")
+        elif part == "random":
+             ids.append("__RANDOM__")
+        elif part.isdigit():
+            ids.append(int(part))
+            
     return ids
+
+def fetch_collectibles(user_id):
+    """Fetch user's collectibles to pick random items from"""
+    url = f"https://inventory.roblox.com/v1/users/{user_id}/assets/collectibles?limit=100&sortOrder=Asc"
+    try:
+        response = requests.get(url, timeout=10)
+        if response.status_code == 200:
+            data = response.json()
+            return data.get('data', [])
+        else:
+            print(f"⚠️  Failed to fetch inventory: {response.status_code}")
+            return []
+    except Exception as e:
+        print(f"⚠️  Error fetching inventory: {e}")
+        return []
+
+def resolve_offer_items(offer_items, player_id):
+    """Replace '__RANDOM__' placeholders with actual available item IDs"""
+    if "__RANDOM__" not in offer_items:
+        return offer_items
+
+    # Fetch inventory
+    collectibles = fetch_collectibles(player_id)
+    if not collectibles:
+        print("⚠️  No collectibles found or API failed. Removing Random slots.")
+        return [x for x in offer_items if x != "__RANDOM__"]
+
+    # Count fixed items (to ensure we don't double-dip if user doesn't have enough)
+    fixed_counts = Counter(x for x in offer_items if x != "__RANDOM__")
+    
+    # Build a pool of available asset IDs
+    available_pool = []
+    
+    # We first group inventory by assetId to count how many valid copies we have
+    inventory_counts = Counter()
+    
+    for item in collectibles:
+        # Skip items on hold
+        if item.get('isOnHold'):
+            continue
+            
+        asset_id = item.get('assetId')
+        inventory_counts[asset_id] += 1
+        
+    # Subtract fixed items from available inventory
+    for asset_id, count in fixed_counts.items():
+        inventory_counts[asset_id] -= count
+        
+    # Create the selection pool from remaining count
+    for asset_id, count in inventory_counts.items():
+        if count > 0:
+            available_pool.extend([asset_id] * count)
+            
+    # Resolve the list
+    resolved_offer = []
+    
+    # To avoid picking the same item multiple times for random slots (unless we have copies),
+    # we'll shuffle the pool and pop from it.
+    random.shuffle(available_pool)
+    
+    for item in offer_items:
+        if item == "__RANDOM__":
+            if available_pool:
+                resolved_offer.append(available_pool.pop())
+            else:
+                print("⚠️  Not enough available items to fill Random slot.")
+        else:
+            resolved_offer.append(item)
+            
+    return resolved_offer
 
 def load_item_names_cache():
     """Load cached item names to avoid repeated API calls"""
@@ -80,124 +177,98 @@ def get_item_name(asset_id):
     return ITEM_NAMES_CACHE.get(str(asset_id), str(asset_id))
 
 def auto_fetch_item_names(trades):
-    """Automatically fetch item names for asset IDs in trades with rate limit protection"""
+    """Automatically fetch item names for asset IDs in trades using the Catalog Batch API"""
     print("\nAuto-fetching item names for trades...")
     
-    # Collect all unique asset IDs from offering and required items
+    # Collect all unique asset IDs
     all_asset_ids = set()
-    
     for trade in trades:
-        # Add offering items
         for asset_id in trade.get('offering', []):
             all_asset_ids.add(asset_id)
-        
-        # Add asking ids
         for asset_id in trade.get('asking_ids', []):
             all_asset_ids.add(asset_id)
+            
+    # Filter out already cached IDs
+    ids_to_fetch = [id for id in all_asset_ids if str(id) not in ITEM_NAMES_CACHE]
     
-    if not all_asset_ids:
-        print("No asset IDs found in trades")
+    if not ids_to_fetch:
+        print("All item names are already cached.")
         return
     
-    print(f"Found {len(all_asset_ids)} unique asset IDs to fetch names for")
+    print(f"Found {len(ids_to_fetch)} unique asset IDs to fetch names for.")
     
-    # Track rate limiting and success
-    rate_limit_hits = 0
+    # Warning for suspicious IDs
+
+
+    # Batch process in chunks of 120 (API limit)
+    BATCH_SIZE = 120
+    chunks = [ids_to_fetch[i:i + BATCH_SIZE] for i in range(0, len(ids_to_fetch), BATCH_SIZE)]
+    
+    session = requests.Session()
+    # IMPORTANT: Roblox blocks default python-requests User-Agent
+    session.headers.update({
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36",
+        "Accept": "application/json",
+        "Content-Type": "application/json"
+    })
+
     successful_fetches = 0
     failed_fetches = 0
     
-    # Fetch names for each asset ID with rate limit protection
-    session = requests.Session()
+    url = "https://catalog.roblox.com/v1/catalog/items/details"
     
-    # Sort for consistent processing order
-    sorted_ids = sorted(list(all_asset_ids))
-    
-    for i, asset_id in enumerate(sorted_ids):
-        # Check cache first
-        if str(asset_id) in ITEM_NAMES_CACHE:
-            # cached_name = ITEM_NAMES_CACHE[str(asset_id)]
-            # print(f"  ✓ Using cached name for asset {asset_id}: {cached_name}")
-            successful_fetches += 1
-            continue
+    for i, chunk in enumerate(chunks):
+        if i > 0:
+            time.sleep(1) # Gentle delay between batches
+            
+        payload = {
+            "items": [{"itemType": "Asset", "id": int(id)} for id in chunk]
+        }
         
         try:
-            # Add delay every 5 requests to avoid rate limiting
-            # Only count actual requests (non-cached) for the delay
-            actual_request_count = i - successful_fetches + failed_fetches # This isn't quite right for "every 5 requests"
-            # Simpler approach: verify how many NON-CACHED requests we've made
-            # But the user logic was: if i > 0 and i % 5 == 0: sleep(2).
-            # User instructions: "Also do not count cached names for the delay to bypass rate limiting."
-            # So we should track requests_made count.
+            response = session.post(url, json=payload, timeout=10)
             
-            requests_made = (successful_fetches + failed_fetches + rate_limit_hits) - (i - len(sorted_ids) + len(sorted_ids)) # logic is getting messy
-            # Let's track strictly requests made in this session
-            current_request_index = failed_fetches + (successful_fetches - len([id for id in sorted_ids[:i] if str(id) in ITEM_NAMES_CACHE])) 
-            # Actually easier: just maintain a separate counter
-            
-            # Reset logic for request counting
-            # We already skipped cached. So this block IS a request.
-            
-            # We need a counter for actual requests made
-            pass
-        except:
-            pass
-            
-    # Refined loop
-    usage_counter = 0
-    
-    for i, asset_id in enumerate(sorted_ids):
-        if str(asset_id) in ITEM_NAMES_CACHE:
-            continue
-            
-        usage_counter += 1
-        
-        if usage_counter > 1 and usage_counter % 5 == 1: # After 5 requests (so on the 6th, etc. or just every 5)
-             # User said "every 5 requests... time.sleep(2)"
-             # Logic: if requests > 0 and requests % 5 == 0 -> sleep.
-             if (usage_counter - 1) % 5 == 0:
-                 print(f"  Adding delay to avoid rate limiting... (request {usage_counter})")
-                 time.sleep(2)
-
-        try:
-            # Try to get item info from Roblox API
-            url = f"https://economy.roblox.com/v2/assets/{asset_id}/details"
-            response = session.get(url)
+            # Handle CSRF validation if necessary (though usually public reads don't need it)
+            if response.status_code == 403 and "x-csrf-token" in response.headers:
+                print("  ℹ️  CSRF Token required, retrying...")
+                session.headers.update({"X-CSRF-TOKEN": response.headers["x-csrf-token"]})
+                response = session.post(url, json=payload, timeout=10)
             
             if response.status_code == 200:
                 data = response.json()
-                item_name = data.get('Name', str(asset_id))
-                
-                # Cache the fetched name
-                ITEM_NAMES_CACHE[str(asset_id)] = item_name
-                print(f"  ✓ Fetched name for asset {asset_id}: {item_name}")
-                successful_fetches += 1
-            
-            elif response.status_code == 429:
-                rate_limit_hits += 1
-                print(f"  ⚠ Rate limited for asset {asset_id}")
-                
-                # Wait longer if rate limited
-                if rate_limit_hits <= 3:
-                    print(f"  Waiting 5 seconds before continuing...")
-                    time.sleep(5)
+                # Process results
+                if 'data' in data:
+                    for item in data['data']:
+                        item_id = str(item.get('id'))
+                        item_name = item.get('name', item_id)
+                        ITEM_NAMES_CACHE[item_id] = item_name
+                        successful_fetches += 1
+                        # print(f"  ✓ Fetched: {item_name} ({item_id})")
                 else:
-                    print(f"  Too many rate limits, skipping remaining fetches")
-                    break
-            
+                    print(f"  ⚠️  Unexpected response format for batch {i+1}")
+            elif response.status_code == 429:
+                print(f"  ⚠️  Rate limited on batch {i+1}. Wait and retry...")
+                time.sleep(5)
+                # Simple retry once
+                response = session.post(url, json=payload, timeout=10)
+                if response.status_code == 200:
+                     data = response.json()
+                     for item in data.get('data', []):
+                        ITEM_NAMES_CACHE[str(item.get('id'))] = item.get('name')
+                        successful_fetches += 1
+                else:
+                    print(f"  ❌ Batch {i+1} failed after retry: {response.status_code}")
+                    failed_fetches += len(chunk)
             else:
-                print(f"  ✗ Could not fetch name for asset {asset_id} (status {response.status_code})")
-                failed_fetches += 1
+                print(f"  ❌ Failed batch {i+1}: Status {response.status_code}")
+                # print(response.text)
+                failed_fetches += len(chunk)
                 
         except Exception as e:
-            print(f"  ✗ Error fetching name for asset {asset_id}: {e}")
-            failed_fetches += 1
-
-    print(f"Auto-fetching item names completed!")
-    print(f"  New fetches: {successful_fetches}")
-    print(f"  Rate limit hits: {rate_limit_hits}")
-    print(f"  Failed fetches: {failed_fetches}")
-    
-    # Save the updated cache
+            print(f"  ❌ Error fetching batch {i+1}: {e}")
+            failed_fetches += len(chunk)
+            
+    print(f"Auto-fetching complete. Success: {successful_fetches}, Failed: {failed_fetches}")
     save_item_names_cache()
 
 def download_trades_from_sheet(sheet_id):
@@ -278,10 +349,11 @@ def send_to_discord(webhook_url, trade_info, success=True):
                 {"name": "Offering", "value": offering_str, "inline": True},
                 {"name": "Asking", "value": asking_str, "inline": True}
             ],
-            "timestamp": datetime.utcnow().isoformat(),
+            "timestamp": datetime.now(timezone.utc).isoformat(),
             "footer": {"text": "Rolimons Trade Ad Bot"}
         }
         
+        print(f"DEBUG: Webhook success={success}")
         requests.post(webhook_url, json={"embeds": [embed]}, timeout=5)
     except Exception as e:
         print(f"⚠️  Failed to send Discord webhook: {e}")
@@ -306,11 +378,15 @@ def post_trade_ad(trade, player_id, roli_verification, test_mode=False, webhook_
     
     url = "https://api.rolimons.com/tradeads/v1/createad"
     
+    # Convert numeric tags back to string names for the API
+    id_to_tag = {v: k for k, v in TAG_MAP.items()}
+    request_tags_strings = [id_to_tag.get(tag_id) for tag_id in trade['asking_tags'] if tag_id in id_to_tag]
+
     payload = {
         "player_id": player_id,
         "offer_item_ids": trade['offering'],
         "request_item_ids": trade['asking_ids'],
-        "request_tags": trade['asking_tags']
+        "request_tags": request_tags_strings
     }
     
     headers = {
@@ -322,7 +398,15 @@ def post_trade_ad(trade, player_id, roli_verification, test_mode=False, webhook_
     try:
         response = requests.post(url, json=payload, headers=headers, timeout=10)
         
-        if response.status_code == 200:
+        try:
+            response_json = response.json()
+        except ValueError:
+            response_json = {}
+
+        # Check for both status code and API success flag
+        api_success = response.status_code in [200, 201] and response_json.get('success', False)
+        
+        if api_success:
             print(f"✅ Successfully posted: {trade['name']}")
             if webhook_url:
                 send_to_discord(webhook_url, trade, success=True)
@@ -341,6 +425,13 @@ def post_trade_ad(trade, player_id, roli_verification, test_mode=False, webhook_
         return False
 
 def main():
+    # Fix encoding for Windows terminals to support emojis
+    if sys.platform == 'win32':
+        sys.stdout.reconfigure(encoding='utf-8')
+        
+    # Ensure legitimate file paths by changing to script directory
+    os.chdir(os.path.dirname(os.path.abspath(__file__)))
+
     print("=" * 60)
     print("🤖 ROLIMONS TRADE AD AUTOMATION BOT")
     print("=" * 60)
@@ -378,7 +469,12 @@ def main():
     
     try:
         while True:
-            trade = trades[current_index]
+            # Create a copy of the trade so we don't modify the original template
+            base_trade = trades[current_index]
+            trade = base_trade.copy()
+            
+            # Resolve random items
+            trade['offering'] = resolve_offer_items(base_trade['offering'], CONFIG['player_id'])
             
             print(f"\n⏰ {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
             print(f"📤 Posting trade {current_index + 1}/{len(trades)}: {trade['name']}")
@@ -420,10 +516,10 @@ CONFIG = {
     'sheet_id': "",
     
     # Test mode - If True, won't actually post ads (for testing config)
-    'test_mode': True,
+    'test_mode': False,
     
     # Delay between ads in minutes (Rolimons minimum is 15)
-    'delay_minutes': 0.5,
+    'delay_minutes': 24,
     
     # Discord webhook settings
     'use_webhook': 0,  # Enable/disable webhook logging
