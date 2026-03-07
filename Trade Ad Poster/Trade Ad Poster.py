@@ -42,17 +42,23 @@ def parse_tags(tag_string):
     return tags
 
 def parse_item_ids(id_string):
-    """Convert comma-separated item IDs to a list of integers/strings, supporting 'x N' syntax"""
+    """Convert comma-separated item IDs to (list of IDs, robux_amount)"""
     if not id_string or not isinstance(id_string, str):
-        return []
+        return [], 0
     
     ids = []
+    robux = 0
     for part in id_string.split(','):
         part = part.strip().lower()
         if not part:
             continue
             
-        if 'x' in part:
+        if part.startswith('robux '):
+            try:
+                robux = int(part.replace('robux ', '').strip())
+            except ValueError:
+                print(f"⚠️  Warning: Could not parse robux amount '{part}'")
+        elif 'x' in part:
             # Handle quantity syntax like "123 x 2" or "Random x 2"
             try:
                 item_str, quantity_str = part.split('x', 1)
@@ -75,7 +81,7 @@ def parse_item_ids(id_string):
         elif part.isdigit():
             ids.append(int(part))
             
-    return ids
+    return ids, robux
 
 def fetch_collectibles(user_id):
     """Fetch user's collectibles to pick random items from"""
@@ -93,23 +99,15 @@ def fetch_collectibles(user_id):
         return []
 
 def resolve_offer_items(offer_items, player_id):
-    """Replace '__RANDOM__' placeholders with actual available item IDs"""
-    if "__RANDOM__" not in offer_items:
-        return offer_items
-
-    # Fetch inventory
+    """Validate fixed items are off-hold and replace '__RANDOM__' placeholders with actual available item IDs"""
+    
+    # Fetch inventory ALWAYS to validate off-hold status of ALL items
     collectibles = fetch_collectibles(player_id)
     if not collectibles:
-        print("⚠️  No collectibles found or API failed. Removing Random slots.")
+        print("⚠️  No collectibles found or API failed.")
         return [x for x in offer_items if x != "__RANDOM__"]
 
-    # Count fixed items (to ensure we don't double-dip if user doesn't have enough)
-    fixed_counts = Counter(x for x in offer_items if x != "__RANDOM__")
-    
-    # Build a pool of available asset IDs
-    available_pool = []
-    
-    # We first group inventory by assetId to count how many valid copies we have
+    # We first group inventory by assetId to count how many valid off-hold copies we have
     inventory_counts = Counter()
     
     for item in collectibles:
@@ -119,11 +117,26 @@ def resolve_offer_items(offer_items, player_id):
             
         asset_id = item.get('assetId')
         inventory_counts[asset_id] += 1
-        
-    # Subtract fixed items from available inventory
+
+    # Count fixed items (to ensure we don't double-dip if user doesn't have enough)
+    fixed_counts = Counter(x for x in offer_items if x != "__RANDOM__")
+    
+    # Before proceeding, validate we have enough off-hold copies of the fixed items
     for asset_id, count in fixed_counts.items():
+        if inventory_counts[asset_id] < count:
+            print(f"⚠️  Not enough off-hold copies of fixed item ID {asset_id}. Skipping ad.")
+            return None # Indicate failure so the main loop can skip this ad
+            
+        # Subtract fixed items from available inventory so random slots don't reuse them
         inventory_counts[asset_id] -= count
         
+    # If there are no random items, we are done checking!
+    if "__RANDOM__" not in offer_items:
+        return [x for x in offer_items if x != "__RANDOM__"]
+
+    # Build a pool of available asset IDs for the __RANDOM__ slots
+    available_pool = []
+    
     # Create the selection pool from remaining count
     for asset_id, count in inventory_counts.items():
         if count > 0:
@@ -132,14 +145,17 @@ def resolve_offer_items(offer_items, player_id):
     # Resolve the list
     resolved_offer = []
     
-    # To avoid picking the same item multiple times for random slots (unless we have copies),
-    # we'll shuffle the pool and pop from it.
     random.shuffle(available_pool)
     
     for item in offer_items:
         if item == "__RANDOM__":
             if available_pool:
-                resolved_offer.append(available_pool.pop())
+                # Pick a random one from the valid candidates
+                # Since available_pool accurately reflects multiple copies, we allow duplicates
+                choice = random.choice(available_pool)
+                resolved_offer.append(choice)
+                # Remove one instance of this choice from the available_pool
+                available_pool.remove(choice)
             else:
                 print("⚠️  Not enough available items to fill Random slot.")
         else:
@@ -174,6 +190,8 @@ def save_item_names_cache():
 
 def get_item_name(asset_id):
     """Get item name from cache or ID if not found"""
+    if str(asset_id) == "__RANDOM__":
+        return "Random Item"
     return ITEM_NAMES_CACHE.get(str(asset_id), str(asset_id))
 
 def auto_fetch_item_names(trades):
@@ -184,7 +202,8 @@ def auto_fetch_item_names(trades):
     all_asset_ids = set()
     for trade in trades:
         for asset_id in trade.get('offering', []):
-            all_asset_ids.add(asset_id)
+            if str(asset_id) != "__RANDOM__":
+                all_asset_ids.add(asset_id)
         for asset_id in trade.get('asking_ids', []):
             all_asset_ids.add(asset_id)
             
@@ -289,28 +308,32 @@ def parse_trades(tsv_content):
     
     for row in reader:
         try:
-            offering_ids = parse_item_ids(row.get('Offering', ''))
+            offering_ids, offer_robux = parse_item_ids(row.get('Offering', ''))
             asking_input = row.get('Asking', '')
             
             # Parse asking - could be item IDs or tags
             asking_ids = []
             asking_tags = []
             
+            # Use parse_item_ids to handle numeric IDs (discarding any robux in asking for now as per req)
+            parsing_asking_ids, _ = parse_item_ids(asking_input)
+            
             for item in asking_input.split(','):
                 item = item.strip()
                 if item.lower() in TAG_MAP:
                     asking_tags.append(TAG_MAP[item.lower()])
-                elif item.isdigit():
-                    asking_ids.append(int(item))
+            
+            asking_ids = [x for x in parsing_asking_ids if isinstance(x, int)]
             
             # Limit to 4 items on each side (Rolimons restriction)
             offering_ids = offering_ids[:4]
             asking_ids = asking_ids[:4]
             
-            if offering_ids or asking_ids or asking_tags:
+            if offering_ids or asking_ids or asking_tags or offer_robux:
                 trades.append({
                     'name': row.get('Trade Ad Name', 'Unnamed Trade'),
                     'offering': offering_ids,
+                    'offer_robux': offer_robux,
                     'asking_ids': asking_ids,
                     'asking_tags': asking_tags
                 })
@@ -326,9 +349,10 @@ def send_to_discord(webhook_url, trade_info, success=True):
         return
     
     try:
-
         # Use item names instead of IDs
         offering_names = [get_item_name(x) for x in trade_info['offering']]
+        if trade_info.get('offer_robux', 0) > 0:
+            offering_names.append(f"{trade_info['offer_robux']} Robux")
         offering_str = ', '.join(offering_names) if offering_names else "None"
         
         asking_ids_names = [get_item_name(x) for x in trade_info['asking_ids']]
@@ -365,6 +389,9 @@ def post_trade_ad(trade, player_id, roli_verification, test_mode=False, webhook_
         
         # Display with names
         offering_names = [get_item_name(x) for x in trade['offering']]
+        if trade.get('offer_robux', 0) > 0:
+            offering_names.append(f"{trade['offer_robux']} Robux")
+            
         asking_names = [get_item_name(x) for x in trade['asking_ids']]
         asking_tags_display = [k.title() for k, v in TAG_MAP.items() if v in trade['asking_tags']]
         
@@ -388,6 +415,12 @@ def post_trade_ad(trade, player_id, roli_verification, test_mode=False, webhook_
         "request_item_ids": trade['asking_ids'],
         "request_tags": request_tags_strings
     }
+    
+    if trade.get('offer_robux', 0) > 0:
+        payload["offer_robux"] = trade['offer_robux']
+    
+    # Debug: Print payload
+    print(f"DEBUG: Payload: {json.dumps(payload)}")
     
     headers = {
         "Cookie": f"_RoliVerification={roli_verification}",
@@ -473,11 +506,19 @@ def main():
             base_trade = trades[current_index]
             trade = base_trade.copy()
             
-            # Resolve random items
-            trade['offering'] = resolve_offer_items(base_trade['offering'], CONFIG['player_id'])
+            # Resolve random and fixed items checking for off-hold status
+            resolved_offering = resolve_offer_items(base_trade['offering'], CONFIG['player_id'])
             
             print(f"\n⏰ {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
-            print(f"📤 Posting trade {current_index + 1}/{len(trades)}: {trade['name']}")
+            print(f"📤 Preparing trade {current_index + 1}/{len(trades)}: {trade['name']}")
+            
+            if resolved_offering is None:
+                print(f"⏭️  Skipping trade '{trade['name']}' due to missing or on-hold items (Waiting 60 seconds).")
+                current_index = (current_index + 1) % len(trades)
+                time.sleep(60)
+                continue
+                
+            trade['offering'] = resolved_offering
             
             post_trade_ad(
                 trade,
