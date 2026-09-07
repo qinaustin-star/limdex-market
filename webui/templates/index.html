@@ -97,15 +97,15 @@
     <div class="panel">
       <div class="grid2">
         <div class="field"><label>Delay between ads (minutes, min 15)</label><input type="number" id="p_delay_minutes"></div>
-        <div class="field"><label class="check"><input type="checkbox" id="p_exclude_hold"><span>Exclude on-hold items from presets + random slots</span></label></div>
       </div>
+      <div class="field"><label class="check"><input type="checkbox" id="p_exclude_hold"><span>Exclude on-hold items from presets + random slots</span></label></div>
       <h3 style="margin:12px 0 8px">Input station</h3>
       <div class="row" style="margin-bottom:8px">
         <button class="btn" onclick="addPreset('top4')">+ Top 4</button>
         <button class="btn" onclick="addPreset('random4')">+ Random 4</button>
         <label style="margin-left:8px">Robux <input type="number" id="loopRobux" value="0" style="width:90px"></label>
       </div>
-      <div class="field"><label>Custom — click cards in order (max 4), R = random slot</label>
+      <div class="field"><label>Custom — click cards in order (max 4); random slots re-roll fresh every post</label>
         <div class="row" style="margin-bottom:6px"><button class="btn" onclick="loadCustomGrid()">Refresh cards</button><span class="hint" id="customMsg"></span></div>
         <div class="invgrid" id="customGrid"><span class="hint">loading…</span></div>
         <div class="row" id="customSlots" style="margin-top:6px"></div></div>
@@ -596,9 +596,11 @@ function renderCustomGrid(){
         <div class="ph">🎲</div>
       </div>
       <div class="invname">+ Random</div>
-      <div class="invmeta">rolled fresh every post</div>
+      <div class="invmeta"><button class="btn" style="padding:2px 8px" onclick="bumpRandom(-1,event)">−</button><span class="stepn" id="randCellN">0</span><button class="btn" style="padding:2px 8px" onclick="bumpRandom(1,event)">+</button></div>
     </div>` || '<span class="hint">no collectibles found</span>';
   renderCustomSlots();
+  const rc = document.getElementById("randCellN");
+  if(rc) rc.textContent = randomCount();
 }
 
 function randomCount(){
@@ -606,16 +608,13 @@ function randomCount(){
 }
 
 function renderCustomSlots(){
-  const n = randomCount();
-  const slots = customSel.map((id, i)=>
+  $("customSlots").innerHTML = customSel.map((id, i)=>
     `<span class="hint">#${i+1} ${esc(cardName(id))}</span>`).join(" ")
     || '<span class="hint">no input slots yet</span>';
-  $("customSlots").innerHTML = slots
-    + ` <span class="hint">Random:</span>
-       <button class="btn" onclick="bumpRandom(-1)">−</button><span class="stepn">${n}</span><button class="btn" onclick="bumpRandom(1)">+</button>`;
 }
 
-function bumpRandom(d){
+function bumpRandom(d, ev){
+  if(ev) ev.stopPropagation();
   if(d > 0){
     if(customSel.length >= 4){ $("customMsg").textContent = "max 4 input slots"; return; }
     customSel.push("__RANDOM__");
@@ -625,6 +624,8 @@ function bumpRandom(d){
     customSel.splice(at, 1);
   }
   $("customMsg").textContent = "";
+  const rc = document.getElementById("randCellN");
+  if(rc) rc.textContent = randomCount();
   renderCustomSlots();
 }
 
