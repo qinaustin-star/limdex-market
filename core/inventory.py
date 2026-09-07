@@ -41,7 +41,8 @@ def fetch_collectibles(user_id, cookie="", fetcher=None):
         for row in data.get("data", []) or []:
             if row.get("assetId") is not None:
                 out.append({"asset_id": str(row["assetId"]),
-                            "name": row.get("name") or ""})
+                            "name": row.get("name") or "",
+                            "is_on_hold": bool(row.get("isOnHold"))})
         cursor = data.get("nextPageCursor")
         if not cursor:
             return out

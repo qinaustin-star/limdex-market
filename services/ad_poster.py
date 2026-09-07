@@ -77,27 +77,16 @@ def parse_trades(tsv_content):
     return trades
 
 
-def fetch_collectibles(player_id):
-    """Off-hold collectible copies (note: 100/page, no pagination - parity)."""
-    url = (f"https://inventory.roblox.com/v1/users/{player_id}/assets/"
-           f"collectibles?limit=100&sortOrder=Asc")
-    try:
-        r = requests.get(url, timeout=10)
-        if r.status_code == 200:
-            return r.json().get("data", [])
-        return []
-    except Exception:
-        return []
+def resolve_offer_items(offer_items, collectibles, allow_hold=False):
+    """Validate fixed items; fill __RANDOM__ slots.
 
-
-def resolve_offer_items(offer_items, collectibles):
-    """Validate fixed items are off-hold; fill __RANDOM__ slots.
-
-    Returns resolved id list, or None when a fixed item lacks off-hold copies.
+    Returns resolved id list, or None when a fixed item lacks copies.
+    With allow_hold=False (default) only off-hold copies count; with True
+    on-hold copies count too (custom fixed picks).
     """
     counts = Counter()
     for item in collectibles:
-        if item.get("isOnHold"):
+        if item.get("isOnHold") and not allow_hold:
             continue
         counts[item.get("assetId")] += 1
     fixed_counts = Counter(x for x in offer_items if x != "__RANDOM__")
@@ -122,6 +111,90 @@ def resolve_offer_items(offer_items, collectibles):
         else:
             resolved.append(item)
     return resolved
+
+
+def visible_copies(collectibles, exclude_hold):
+    """Raw collectible rows minus on-hold copies when excluding holds."""
+    if not exclude_hold:
+        return list(collectibles or [])
+    return [c for c in collectibles or [] if not c.get("isOnHold")]
+
+
+def build_preset_offering(kind, collectibles, catalog, exclude_hold):
+    """Top-4 / random-4 offering from live inventory (concrete ids).
+
+    Top 4 ranks copies by (value, rap) desc — RAP breaks value ties.
+    Random 4 samples copies without replacement (a double pick needs 2+).
+    """
+    pool = visible_copies(collectibles, exclude_hold)
+    if kind == "top4":
+        from core.catalog import catalog_entry
+        scored = []
+        for row in pool:
+            entry = catalog_entry(row.get("assetId"), catalog) or {}
+            scored.append((entry.get("value", 0), entry.get("rap", 0),
+                           row.get("assetId")))
+        scored.sort(key=lambda t: (t[0], t[1]), reverse=True)
+        return [int(a) for _, _, a in scored[:4]]
+    if kind == "random4":
+        bag = [row.get("assetId") for row in pool]
+        random.shuffle(bag)
+        return [int(a) for a in bag[:4]]
+    raise ValueError(f"unknown preset {kind!r}")
+
+
+def resolve_custom_offering(offering, collectibles, exclude_hold):
+    """Custom slots: fixed ids bypass the hold check; __RANDOM__ slots pull
+    from the hold-filtered pool, preserving slot order. None when a fixed
+    item lacks copies at all."""
+    counts_all = Counter(c.get("assetId") for c in collectibles or [])
+    need = Counter(x for x in offering or [] if x != "__RANDOM__")
+    for asset_id, count in need.items():
+        if counts_all.get(asset_id, 0) < count:
+            return None
+    pool, consumed = [], Counter()
+    for row in visible_copies(collectibles, exclude_hold):
+        asset_id = row.get("assetId")
+        if consumed[asset_id] < counts_all[asset_id] - need.get(asset_id, 0):
+            pool.append(asset_id)
+            consumed[asset_id] += 1
+    random.shuffle(pool)
+    out = []
+    for item in offering or []:
+        if item == "__RANDOM__":
+            if pool:
+                out.append(pool.pop())
+        else:
+            out.append(item)
+    return out
+
+
+def entry_offering(entry, collectibles, catalog, exclude_hold):
+    """Trade-loop entry -> final offering ids (presets built live)."""
+    kind = (entry or {}).get("kind", "custom")
+    if kind in ("top4", "random4"):
+        return build_preset_offering(kind, collectibles, catalog, exclude_hold)
+    return resolve_custom_offering((entry or {}).get("offering", []),
+                                   collectibles, exclude_hold)
+
+
+def loop_missing_ids(loop, inventory_ids):
+    """{entry_index: [missing fixed ids]} for fixed offering/asking ids not
+    in the inventory id set. Presets and __RANDOM__ slots never flag."""
+    inv = {str(i) for i in inventory_ids or []}
+    out = {}
+    for idx, entry in enumerate(loop or []):
+        if not isinstance(entry, dict):
+            continue
+        if (entry.get("kind", "custom")) != "custom":
+            continue
+        fixed = [str(x) for x in entry.get("offering", []) if x != "__RANDOM__"]
+        fixed += [str(x) for x in entry.get("asking_ids", [])]
+        missing = sorted({i for i in fixed if i not in inv},
+                         key=lambda x: (0, int(x)) if x.isdigit() else (1, x))
+        if missing:
+            out[idx] = missing
+    return out
 
 
 def _describe(trade):
@@ -158,41 +231,55 @@ class AdPosterService(BaseService):
         from core import config as core_config
         return core_config.ensure_ready().get("poster", {})
 
-    def _post_one(self, trade, cfg, player_id, roli):
-        trade = dict(trade)
-        self.dlog(f"post_one '{trade['name']}': offering={trade['offering']} "
-                  f"robux={trade.get('offer_robux', 0)} asking={trade['asking_ids']} "
-                  f"tags={trade['asking_tags']} test={bool(cfg.get('test_mode'))}")
-        collectibles = fetch_collectibles(player_id)
-        self.dlog(f"post_one '{trade['name']}': {len(collectibles)} collectible "
-                  f"copies fetched")
-        resolved = resolve_offer_items(trade["offering"], collectibles)
-        if resolved is None:
-            self.dlog(f"post_one '{trade['name']}': resolve FAILED "
-                      f"(fixed item on hold or missing)")
-            self.log(f"skip '{trade['name']}' - fixed item on hold or missing")
+    def _post_one(self, entry, cfg, player_id, roli, cookie, catalog):
+        from core.inventory import InventoryError
+        from core.inventory import fetch_collectibles as fetch_inv
+        entry = dict(entry)
+        kind = entry.get("kind", "custom")
+        name = entry.get("name") or kind
+        exclude_hold = cfg.get("exclude_hold", True)
+        self.dlog(f"post_one '{name}': kind={kind} "
+                  f"robux={entry.get('offer_robux', 0)} asking={entry.get('asking_ids')} "
+                  f"tags={entry.get('asking_tags')} test={bool(cfg.get('test_mode'))}")
+        try:
+            copies = fetch_inv(player_id, cookie)
+        except InventoryError as e:
+            self.log(f"skip '{name}' - {e}")
             return "skip"
-        self.dlog(f"post_one '{trade['name']}': resolved offering={resolved}")
-        trade["offering"] = resolved
+        raw = [{"assetId": int(c["asset_id"]), "isOnHold": c["is_on_hold"]}
+               for c in copies if str(c.get("asset_id") or "").isdigit()]
+        self.dlog(f"post_one '{name}': {len(raw)} collectible copies fetched")
+        resolved = entry_offering(entry, raw, catalog, exclude_hold)
+        if not resolved:
+            self.dlog(f"post_one '{name}': resolve FAILED "
+                      f"(fixed item missing or empty pool)")
+            self.log(f"skip '{name}' - fixed item missing or empty pool")
+            return "skip"
+        self.dlog(f"post_one '{name}': resolved offering={resolved}")
+        trade = {"name": name, "offering": resolved,
+                 "offer_robux": entry.get("offer_robux", 0),
+                 "asking_ids": entry.get("asking_ids", []),
+                 "asking_tags": entry.get("asking_tags", [])}
         webhook = cfg.get("webhook_url") if cfg.get("use_webhook") else None
         if cfg.get("test_mode"):
             off, ask = _describe(trade)
-            self.log(f"TEST - would post '{trade['name']}' | offering: {off} | asking: {ask}")
+            self.log(f"TEST - would post '{name}' | offering: {off} | asking: {ask}")
             send_to_discord(webhook, trade, success=True)
-            self.dlog(f"post_one '{trade['name']}': test webhook "
+            self.dlog(f"post_one '{name}': test webhook "
                       f"{'sent' if webhook else 'skipped (no webhook)'}")
             return "posted"
         ok, msg = post_trade_ad(trade, player_id, roli)
-        self.dlog(f"post_one '{trade['name']}': createad ok={ok} msg={msg}")
-        self.log(f"{'posted' if ok else 'FAILED'} '{trade['name']}'{'' if ok else ' - ' + msg}")
+        self.dlog(f"post_one '{name}': createad ok={ok} msg={msg}")
+        self.log(f"{'posted' if ok else 'FAILED'} '{name}'{'' if ok else ' - ' + msg}")
         self._stats["posted" if ok else "errors"] = \
             self._stats.get("posted" if ok else "errors", 0) + 1
         send_to_discord(webhook, trade, success=ok)
-        self.dlog(f"post_one '{trade['name']}': result webhook "
+        self.dlog(f"post_one '{name}': result webhook "
                   f"{'sent' if webhook else 'skipped (no webhook)'}")
         return "posted" if ok else "failed"
 
     def run(self):
+        from core.catalog import get_catalog
         cfg = self._cfg()
         from core import config as core_config
         full = core_config.ensure_ready()
@@ -200,13 +287,14 @@ class AdPosterService(BaseService):
         cfg = dict(cfg, webhook_url=core_config.shared_webhook(full, "poster"))
         player_id = cfg.get("player_id")
         roli = cfg.get("roli_verification") or ""
-        sheet_id = cfg.get("sheet_id") or ""
-        self.dlog(f"start: player_id={player_id} sheet_id={'set' if sheet_id else 'MISSING'} "
+        cookie = cfg.get("roblox_cookie") or ""
+        self.dlog(f"start: player_id={player_id} "
                   f"delay={cfg.get('delay_minutes')} test={bool(cfg.get('test_mode'))} "
                   f"webhook={'set' if cfg.get('webhook_url') else 'none'} "
-                  f"roli={'set' if roli else 'MISSING'}")
-        if not (player_id and sheet_id):
-            self.log("missing player_id or sheet_id - start aborted")
+                  f"roli={'set' if roli else 'MISSING'} "
+                  f"exclude_hold={cfg.get('exclude_hold', True)}")
+        if not player_id:
+            self.log("missing player_id - start aborted")
             return
         exp = roli_verification_expiry(roli)
         if exp is None:
@@ -215,26 +303,16 @@ class AdPosterService(BaseService):
             self.log(f"warning: _RoliVerification EXPIRED "
                      f"({time.strftime('%Y-%m-%d', time.gmtime(exp))})")
 
-        self.log("downloading sheet...")
-        try:
-            tsv = requests.get(
-                f"https://docs.google.com/spreadsheets/d/{sheet_id}/export?format=tsv",
-                timeout=10)
-            self.dlog(f"sheet HTTP {tsv.status_code}, {len(tsv.text)} chars")
-            tsv.raise_for_status()
-        except Exception as e:
-            self.dlog(f"sheet download exception: {type(e).__name__}: {e}")
-            self.log(f"sheet download failed: {e}")
+        loop = [t for t in cfg.get("trade_loop", []) or [] if isinstance(t, dict)]
+        if not loop:
+            self.log("trade loop is empty - build one on the poster tab")
             return
-        trades = parse_trades(tsv.text)
-        self.dlog(f"sheet parsed: {len(trades)} valid trade(s)")
-        if not trades:
-            self.log("no valid trades in sheet")
-            return
-        self.log(f"loaded {len(trades)} trade(s) from sheet")
+        self.log(f"loaded {len(loop)} trade(s) from the loop")
         load_item_names_cache()
-        ids = [i for t in trades for i in t["offering"] + t["asking_ids"]
-               if str(i) != "__RANDOM__"]
+        ids = []
+        for t in loop:
+            ids += [i for i in t.get("offering", []) + t.get("asking_ids", [])
+                    if str(i) != "__RANDOM__"]
         self.dlog(f"resolving {len(ids)} item name(s)")
         ok, failed = fetch_item_names(ids, self.log)
         self.dlog(f"item names: +{ok} cached, {failed} failed")
@@ -248,15 +326,17 @@ class AdPosterService(BaseService):
         idx = 0
         while not self._stop_event.is_set():
             self._stats["scans"] = self._stats.get("scans", 0) + 1
-            trade = trades[idx % len(trades)]
+            trade = loop[idx % len(loop)]
             idx += 1
-            self.log(f"ad {idx}/{len(trades)}: {trade['name']}")
-            self._stats["activity"] = f"Posting ad {idx}/{len(trades)}: {trade['name']}"
-            result = self._post_one(trade, cfg, player_id, roli)
-            self.dlog(f"cycle {idx}: '{trade['name']}' -> {result}; "
+            name = trade.get("name") or trade.get("kind", "custom")
+            self.log(f"ad {idx}/{len(loop)}: {name}")
+            self._stats["activity"] = f"Posting ad {idx}/{len(loop)}: {name}"
+            result = self._post_one(trade, cfg, player_id, roli, cookie,
+                                    get_catalog())
+            self.dlog(f"cycle {idx}: '{name}' -> {result}; "
                       f"sleeping {delay_minutes} min")
             self._stats["activity"] = (f"Waiting {delay_minutes} min until next post "
-                                       f"({trade['name']} -> {result})")
+                                       f"({name} -> {result})")
             self.sleep(delay_minutes * 60)
             # re-read config each cycle so edits apply without restart
             cfg = self._cfg()
@@ -264,5 +344,11 @@ class AdPosterService(BaseService):
             self._debug_cfg = full
             cfg = dict(cfg, webhook_url=core_config.shared_webhook(full, "poster"))
             player_id = cfg.get("player_id")
+            cookie = cfg.get("roblox_cookie") or ""
+            loop = [t for t in cfg.get("trade_loop", []) or [] if isinstance(t, dict)]
+            if not loop:
+                self.log("trade loop is empty - stopping")
+                return
             roli = cfg.get("roli_verification") or ""
+            cookie = cfg.get("roblox_cookie") or ""
             delay_minutes = max(15, int(cfg.get("delay_minutes") or 15))

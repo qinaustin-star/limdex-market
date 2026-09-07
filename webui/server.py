@@ -4,7 +4,9 @@ Tabs: Ad Poster | Trade Alerts | Adurite Deals | Settings.
 Service threads register themselves in services.registry by name
 ("poster" | "alerts" | "deals"); start/stop/status/log routes are generic.
 """
+import json
 import os
+import re
 import time
 
 from flask import Flask, jsonify, request, render_template, Response
@@ -122,6 +124,73 @@ def create_app():
         for row in rows:
             row["image_url"] = thumbs.get(row["id"], "")
         return jsonify({"rows": rows, "migrated": migrated})
+
+    # ---- trade loops (poster) ----
+    def _safe_name(name):
+        return re.sub(r"[^\w\- ]+", "", str(name or "")).strip()[:60]
+
+    def _loops_dir():
+        path = state.store_path("trade loops")
+        os.makedirs(path, exist_ok=True)
+        return path
+
+    @app.get("/api/tags")
+    def get_tags():
+        from rolimons_api import TAG_MAP
+        return jsonify([{"id": tag_id, "label": label}
+                        for label, tag_id in sorted(TAG_MAP.items(),
+                                                   key=lambda kv: kv[1])])
+
+    @app.get("/api/loops")
+    def list_loops():
+        out = []
+        for fname in sorted(os.listdir(_loops_dir())):
+            if not fname.endswith(".json"):
+                continue
+            try:
+                with open(os.path.join(_loops_dir(), fname), "r",
+                          encoding="utf-8") as f:
+                    data = json.load(f)
+                trades = data.get("trades", [])
+                out.append({"name": fname[:-5],
+                            "count": len(trades) if isinstance(trades, list) else 0,
+                            "created": data.get("created", 0)})
+            except (OSError, ValueError):
+                continue
+        return jsonify({"loops": out})
+
+    @app.get("/api/loops/<name>")
+    def get_loop(name):
+        path = os.path.join(_loops_dir(), _safe_name(name) + ".json")
+        try:
+            with open(path, "r", encoding="utf-8") as f:
+                return jsonify(json.load(f))
+        except (OSError, ValueError):
+            return jsonify({"error": "loop not found"}), 404
+
+    @app.post("/api/loops")
+    def save_loop():
+        body = request.get_json(force=True, silent=True) or {}
+        name = _safe_name(body.get("name"))
+        trades = body.get("trades")
+        if not name or not isinstance(trades, list):
+            return jsonify({"error": "need {name, trades[]}"}), 400
+        path = os.path.join(_loops_dir(), name + ".json")
+        tmp = path + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump({"name": name, "created": body.get("created", 0),
+                       "trades": trades}, f, indent=2)
+        os.replace(tmp, path)
+        return jsonify({"ok": True})
+
+    @app.delete("/api/loops/<name>")
+    def delete_loop(name):
+        path = os.path.join(_loops_dir(), _safe_name(name) + ".json")
+        try:
+            os.remove(path)
+        except OSError:
+            return jsonify({"error": "loop not found"}), 404
+        return jsonify({"ok": True})
 
     # ---- generic service control ----
     def _svc(name):

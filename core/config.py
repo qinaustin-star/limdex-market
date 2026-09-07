@@ -28,6 +28,8 @@ _DEFAULTS = {
         "delay_minutes": 24,
         "use_webhook": True,
         "webhook_url": "",
+        "exclude_hold": True,
+        "trade_loop": [],
     },
     "trade_alerts": {
         "webhook_url": "",

@@ -113,8 +113,10 @@ class TestInventory(TmpData):
             return _Resp(pages.pop(0))
 
         copies = inventory.fetch_collectibles(9, fetcher=fake_get)
-        self.assertEqual(copies, [{"asset_id": "101", "name": "A"},
-                                 {"asset_id": "102", "name": "B"}])
+        self.assertEqual(copies, [{"asset_id": "101", "name": "A",
+                                  "is_on_hold": False},
+                                 {"asset_id": "102", "name": "B",
+                                  "is_on_hold": False}])
 
         def denied(url, params=None, headers=None, timeout=None):
             return _Resp({}, status=401)
