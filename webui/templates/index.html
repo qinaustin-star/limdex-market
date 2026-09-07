@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rolimons App</title>
+<style>
+  :root{
+    --bg:#0e1116; --panel:#161b22; --panel2:#1c222b; --line:#2a313c;
+    --text:#e6edf3; --dim:#8b949e; --accent:#58a6ff; --ok:#3fb950; --warn:#d29922; --err:#f85149;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 "Segoe UI",system-ui,sans-serif}
+  header{display:flex;align-items:center;gap:12px;padding:10px 16px;border-bottom:1px solid var(--line)}
+  header h1{font-size:16px;margin:0}
+  .hint{color:var(--dim);font-size:12px}
+  main{padding:14px 16px;max-width:1100px;margin:0 auto}
+  .tabs{display:flex;gap:6px;margin-bottom:14px}
+  .tabs button{background:var(--panel);border:1px solid var(--line);color:var(--dim);
+    padding:8px 16px;border-radius:8px 8px 0 0;cursor:pointer;font:inherit}
+  .tabs button.on{color:var(--text);border-bottom-color:var(--bg);font-weight:600}
+  .tab{display:none}
+  .tab.on{display:block}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:12px}
+  .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  label{color:var(--dim);font-size:13px}
+  input[type=text],input[type=number],select,textarea{
+    background:var(--panel2);border:1px solid var(--line);color:var(--text);
+    border-radius:6px;padding:6px 8px;font:inherit}
+  textarea{width:100%;min-height:110px;font-family:Consolas,monospace;font-size:12px}
+  input[type=checkbox]{width:16px;height:16px;accent-color:var(--accent)}
+  .btn{background:var(--panel2);border:1px solid var(--line);color:var(--text);
+    padding:8px 14px;border-radius:8px;cursor:pointer;font:inherit}
+  .btn:hover{border-color:var(--accent)}
+  .btn-ok{background:#1a3d1f;border-color:#2ea043;color:#7ee787}
+  .btn-warn{background:#3d2e1a;border-color:#9e6a03;color:#f1c232}
+  .btn:disabled{opacity:.45;cursor:not-allowed}
+  .log{background:#0a0d12;border:1px solid var(--line);border-radius:8px;padding:8px 10px;
+    font:12px/1.5 Consolas,monospace;white-space:pre-wrap;max-height:320px;overflow-y:auto}
+  .statline{font-size:13px;margin-bottom:8px}
+  .statline b.ok{color:var(--ok)} .statline b.err{color:var(--err)}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  @media(max-width:900px){.grid2{grid-template-columns:1fr}}
+  .field{display:flex;flex-direction:column;gap:4px;margin-bottom:10px}
+  .field input,.field select{width:100%}
+</style>
+</head>
+<body>
+<header>
+  <h1>Rolimons App</h1>
+  <span class="hint" id="seedStatus"></span>
+  <span class="hint" style="margin-left:auto"></span>
+</header>
+<main>
+  <div class="tabs">
+    <button data-tab="poster" class="on" onclick="showTab('poster',this)">Ad Poster</button>
+    <button data-tab="alerts" onclick="showTab('alerts',this)">Trade Alerts</button>
+    <button data-tab="deals" onclick="showTab('deals',this)">Adurite Deals</button>
+    <button data-tab="settings" onclick="showTab('settings',this)">Settings</button>
+  </div>
+
+  <!-- ============ AD POSTER ============ -->
+  <section class="tab on" id="tab-poster">
+    <div class="panel">
+      <div class="grid2">
+        <div class="field"><label>Roblox player ID</label><input type="number" id="p_player_id"></div>
+        <div class="field"><label>Google Sheet ID</label><input type="text" id="p_sheet_id"></div>
+        <div class="field"><label>Delay between ads (minutes, min 15)</label><input type="number" id="p_delay_minutes"></div>
+        <div class="field"><label>Test mode (never posts real ads)</label>
+          <div class="row"><input type="checkbox" id="p_test_mode"><label for="p_test_mode">enabled</label></div>
+        </div>
+        <div class="field"><label>Discord webhook</label><input type="text" id="p_webhook_url" placeholder="https://discord.com/api/webhooks/..."></div>
+        <div class="field"><label>Use webhook logging</label>
+          <div class="row"><input type="checkbox" id="p_use_webhook"><label for="p_use_webhook">enabled</label></div>
+        </div>
+      </div>
+      <div class="row" style="margin-top:6px">
+        <button class="btn" onclick="saveCfg('poster')">Save settings</button>
+        <button class="btn btn-ok" id="posterStart" onclick="svc('poster','start')">Start poster</button>
+        <button class="btn btn-warn" id="posterStop" onclick="svc('poster','stop')">Stop</button>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="statline" id="posterStat"></div>
+      <div class="log" id="posterLog">log idle</div>
+    </div>
+  </section>
+
+  <!-- ============ TRADE ALERTS ============ -->
+  <section class="tab" id="tab-alerts">
+    <div class="panel">
+      <div class="grid2">
+        <div class="field"><label>Discord webhook</label><input type="text" id="t_webhook_url" placeholder="https://discord.com/api/webhooks/..."></div>
+        <div class="field"><label>Discord user ID (mention)</label><input type="text" id="t_discord_user_id"></div>
+        <div class="field"><label>Min profit %</label><input type="number" id="t_min_profit_percent"></div>
+        <div class="field"><label>Avoid projected offers</label>
+          <div class="row"><input type="checkbox" id="t_avoid_projected_offers"><label for="t_avoid_projected_offers">enabled</label></div>
+        </div>
+        <div class="field"><label>Require ALL requested items owned</label>
+          <div class="row"><input type="checkbox" id="t_require_all_requested"><label for="t_require_all_requested">enabled</label></div>
+        </div>
+      </div>
+      <div class="field"><label>My inventory (one item per line)</label><textarea id="t_inventory_txt" spellcheck="false"></textarea></div>
+      <div class="field"><label>Wanted items (one item per line)</label><textarea id="t_wanted_txt" spellcheck="false"></textarea></div>
+      <div class="row" style="margin-top:6px">
+        <button class="btn" onclick="saveCfg('trade_alerts')">Save settings</button>
+        <button class="btn btn-ok" id="alertsStart" onclick="svc('alerts','start')">Start alerts</button>
+        <button class="btn btn-warn" id="alertsStop" onclick="svc('alerts','stop')">Stop</button>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="statline" id="alertsStat"></div>
+      <div class="log" id="alertsLog">log idle</div>
+    </div>
+  </section>
+
+  <!-- ============ ADURITE DEALS ============ -->
+  <section class="tab" id="tab-deals">
+    <div class="panel">
+      <div class="grid2">
+        <div class="field"><label>Min value</label><input type="number" id="a_min_value"></div>
+        <div class="field"><label>Max value (blank = no cap)</label><input type="number" id="a_max_value"></div>
+        <div class="field"><label>Max rate ($ per 1k value)</label><input type="number" step="0.1" id="a_max_rate"></div>
+        <div class="field"><label>Poll interval (seconds)</label><input type="number" id="a_poll_interval"></div>
+        <div class="field"><label>Snipe mode</label>
+          <div class="row"><input type="checkbox" id="a_snipe_mode"><label for="a_snipe_mode">enabled</label></div>
+        </div>
+      </div>
+      <div class="field"><label>Snipe item IDs (comma separated)</label><textarea id="a_snipe_item_ids" spellcheck="false"></textarea></div>
+      <div class="field"><label>Payment methods</label><div class="row" id="a_payRow"></div></div>
+      <div class="row" style="margin-top:6px">
+        <button class="btn" onclick="saveCfg('adurite')">Save settings</button>
+        <button class="btn btn-ok" id="dealsStart" onclick="svc('deals','start')">Start deals</button>
+        <button class="btn btn-warn" id="dealsStop" onclick="svc('deals','stop')">Stop</button>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="statline" id="dealsStat"></div>
+      <div class="log" id="dealsLog">log idle</div>
+    </div>
+  </section>
+
+  <!-- ============ SETTINGS ============ -->
+  <section class="tab" id="tab-settings">
+    <div class="panel">
+      <h3 style="margin:4px 0 10px">Rolimons credentials</h3>
+      <div class="field"><label>_RoliVerification (JWT - used for posting trade ads)</label>
+        <textarea id="s_roli_verification" spellcheck="false" style="min-height:70px"></textarea>
+        <span class="hint" id="roliExpiry"></span>
+      </div>
+      <h3 style="margin:14px 0 10px">Adurite cookies (JSON)</h3>
+      <div class="field"><textarea id="s_cookies" spellcheck="false" style="min-height:110px"></textarea></div>
+      <div class="row"><button class="btn" onclick="saveCfg('settings')">Save settings</button></div>
+    </div>
+  </section>
+</main>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+let cfg = null;
+
+function showTab(name, btn){
+  document.querySelectorAll(".tab").forEach(t=>t.classList.remove("on"));
+  $("tab-"+name).classList.add("on");
+  document.querySelectorAll(".tabs button").forEach(b=>b.classList.remove("on"));
+  btn.classList.add("on");
+}
+
+async function loadCfg(){
+  const r = await fetch("/api/config?full=1");
+  cfg = await r.json();
+  // poster
+  $("p_player_id").value = cfg.poster.player_id ?? "";
+  $("p_sheet_id").value = cfg.poster.sheet_id || "";
+  $("p_delay_minutes").value = cfg.poster.delay_minutes ?? 24;
+  $("p_test_mode").checked = !!cfg.poster.test_mode;
+  $("p_webhook_url").value = cfg.poster.webhook_url || "";
+  $("p_use_webhook").checked = !!cfg.poster.use_webhook;
+  // trade alerts
+  $("t_webhook_url").value = cfg.trade_alerts.webhook_url || "";
+  $("t_discord_user_id").value = cfg.trade_alerts.discord_user_id || "";
+  $("t_min_profit_percent").value = cfg.trade_alerts.min_profit_percent ?? 10;
+  $("t_avoid_projected_offers").checked = !!cfg.trade_alerts.avoid_projected_offers;
+  $("t_require_all_requested").checked = !!cfg.trade_alerts.require_all_requested;
+  $("t_inventory_txt").value = cfg.trade_alerts.inventory_txt || "";
+  $("t_wanted_txt").value = cfg.trade_alerts.wanted_txt || "";
+  // adurite
+  $("a_min_value").value = cfg.adurite.min_value ?? "";
+  $("a_max_value").value = cfg.adurite.max_value ?? "";
+  $("a_max_rate").value = cfg.adurite.max_rate ?? "";
+  $("a_poll_interval").value = cfg.adurite.poll_interval ?? 2;
+  $("a_snipe_mode").checked = !!cfg.adurite.snipe_mode;
+  $("a_snipe_item_ids").value = (cfg.adurite.snipe_item_ids || []).join(", ");
+  renderPayToggles(cfg.adurite.payment_toggles || {});
+  // settings
+  $("s_roli_verification").value = cfg.poster.roli_verification || "";
+  $("s_cookies").value = JSON.stringify(cfg.adurite.cookies || {}, null, 2);
+  renderSeedStatus();
+  renderRoliExpiry();
+}
+
+const PAY_KEYS = [["stripe","Stripe"],["paypal","PayPal"],["card","Card"],["applepay","Apple Pay"],["aduritepay","Adurite Pay"]];
+function renderPayToggles(toggles){
+  $("a_payRow").innerHTML = PAY_KEYS.map(([k,label])=>
+    `<span class="row"><input type="checkbox" id="pay_${k}" ${toggles[k]?"checked":""}><label for="pay_${k}">${label}</label></span>`).join("");
+}
+
+function renderSeedStatus(){
+  if(cfg.app && cfg.app.seeded) $("seedStatus").textContent = "settings seeded from original scripts";
+}
+function renderRoliExpiry(){
+  const jwt = ($("s_roli_verification").value||"").split(".");
+  $("roliExpiry").textContent = "";
+  try{
+    if(jwt.length === 3){
+      const payload = JSON.parse(atob(jwt[1].replace(/-/g,"+").replace(/_/g,"/")));
+      if(payload.exp){
+        const d = new Date(payload.exp*1000);
+        const days = Math.round((payload.exp*1000 - Date.now())/86400000);
+        $("roliExpiry").textContent = `expires ${d.toISOString().slice(0,10)} (${days} days)`;
+      }
+    }
+  }catch(e){}
+}
+
+async function saveCfg(section){
+  let body;
+  if(section === "poster"){
+    body = {poster:{
+      player_id: Number($("p_player_id").value) || null,
+      sheet_id: $("p_sheet_id").value.trim(),
+      delay_minutes: Number($("p_delay_minutes").value) || 24,
+      test_mode: $("p_test_mode").checked,
+      webhook_url: $("p_webhook_url").value.trim(),
+      use_webhook: $("p_use_webhook").checked,
+    }};
+  } else if(section === "trade_alerts"){
+    body = {trade_alerts:{
+      webhook_url: $("t_webhook_url").value.trim(),
+      discord_user_id: $("t_discord_user_id").value.trim(),
+      min_profit_percent: Number($("t_min_profit_percent").value) || 0,
+      avoid_projected_offers: $("t_avoid_projected_offers").checked,
+      require_all_requested: $("t_require_all_requested").checked,
+      inventory_txt: $("t_inventory_txt").value,
+      wanted_txt: $("t_wanted_txt").value,
+    }};
+  } else if(section === "adurite"){
+    const cookies = JSON.parse($("s_cookies").value || "{}");
+    body = {adurite:{
+      min_value: Number($("a_min_value").value) || 0,
+      max_value: Number($("a_max_value").value) || null,
+      max_rate: Number($("a_max_rate").value) || 0,
+      poll_interval: Number($("a_poll_interval").value) || 2,
+      snipe_mode: $("a_snipe_mode").checked,
+      snipe_item_ids: $("a_snipe_item_ids").value.split(",").map(s=>s.trim()).filter(Boolean),
+      payment_toggles: Object.fromEntries(PAY_KEYS.map(([k])=>[k, $("pay_"+k).checked])),
+      cookies,
+    }};
+  } else {
+    body = {
+      poster:{roli_verification: $("s_roli_verification").value.trim()},
+      adurite:{cookies: JSON.parse($("s_cookies").value || "{}")},
+    };
+  }
+  const r = await fetch("/api/config",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+  if(r.ok){ cfg = await (await fetch("/api/config?full=1")).json(); }
+  else alert("Save failed: HTTP "+r.status);
+}
+
+async function svc(name, action){
+  const r = await fetch(`/api/${name}/${action}`,{method:"POST"});
+  const d = await r.json().catch(()=>({}));
+  if(!r.ok) alert(d.error || `HTTP ${r.status}`);
+}
+
+async function pollSvc(name){
+  try{
+    const [st, lg] = await Promise.all([
+      fetch(`/api/${name}/status`).then(r=>r.json()),
+      fetch(`/api/${name}/log`).then(r=>r.json()),
+    ]);
+    const running = st.running ? "RUNNING" : "stopped";
+    const extra = ["sent","posted","deals","alerts","scans","errors"]
+      .filter(k=>st[k]!==undefined).map(k=>`${k} ${st[k]}`).join(" | ");
+    $(name+"Stat").innerHTML = `<b class="${st.running?'ok':'err'}">${running}</b>${extra?` | ${extra}`:""}`;
+    const box = $(name+"Log");
+    const text = (lg.lines||[]).join("\n") || "log idle";
+    if(box.textContent !== text){ box.textContent = text; box.scrollTop = box.scrollHeight; }
+    $(name+"Start").disabled = !!st.running;
+    $(name+"Stop").disabled = !st.running;
+  }catch(e){/* server gone - window is closing */}
+}
+
+setInterval(()=>{ ["poster","alerts","deals"].forEach(pollSvc); }, 1500);
+loadCfg().catch(e=>console.error(e));
+</script>
+</body>
+</html>

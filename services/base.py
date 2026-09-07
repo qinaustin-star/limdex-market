@@ -1,0 +1,62 @@
+"""Base class for background service threads (ring log + start/stop/status)."""
+import threading
+import time
+from collections import deque
+
+
+class BaseService:
+    NAME = "base"
+
+    def __init__(self, log_lines=200):
+        self._stop_event = threading.Event()
+        self._thread = None
+        self._lock = threading.Lock()
+        self._log = deque(maxlen=log_lines)
+        self._stats = {}
+        self._started_at = None
+
+    # ---- lifecycle ----
+    def start(self):
+        with self._lock:
+            if self._thread and self._thread.is_alive():
+                return
+            self._stop_event.clear()
+            self._started_at = time.time()
+            self._thread = threading.Thread(
+                target=self._run_guarded, daemon=True, name=self.NAME)
+            self._thread.start()
+
+    def stop(self):
+        self._stop_event.set()
+        self.log("stop requested")
+
+    def is_running(self):
+        return bool(self._thread and self._thread.is_alive())
+
+    def _run_guarded(self):
+        self.log(f"{self.NAME} started")
+        try:
+            self.run()
+        except Exception as e:  # keep the thread from dying silently
+            self.log(f"[ERROR] {e}")
+        self.log(f"{self.NAME} stopped")
+
+    def run(self):
+        """Override: loop while not self._stop_event.is_set()."""
+        raise NotImplementedError
+
+    # ---- helpers ----
+    def log(self, msg):
+        self._log.append(time.strftime("%H:%M:%S ") + str(msg))
+
+    def log_tail(self, n=200):
+        return list(self._log)[-n:]
+
+    def status(self):
+        out = {"running": self.is_running(),
+               "phase": "running" if self.is_running() else "stopped"}
+        out.update(self._stats)
+        return out
+
+    def sleep(self, seconds):
+        self._stop_event.wait(seconds)

@@ -1,0 +1,269 @@
+r"""Rolimons App configuration: schema, one-shot seed import, loading.
+
+The one-shot seed (first run only, when data\config.json is absent) parses
+the ORIGINAL sibling scripts READ-ONLY to pull in their hard-coded values:
+  ..\Trade Ad Poster\Trade Ad Poster.py      (CONFIG dict)
+  ..\Adurite Alerter\Alerter.py              (module constants)
+  ..\Rolimons Trade Alerter\rolimon_bot.py   (__main__ constants)
+  ..\Rolimons Trade Alerter\my_inventory.txt / wanted_items.txt
+Originals are never mutated. When the sources are absent (frozen exe moved
+away from them, or already seeded) defaults are written instead.
+"""
+import json
+import os
+import re
+import sys
+
+from core import state
+
+_SCHEMA_VERSION = 1
+
+_DEFAULTS = {
+    "poster": {
+        "player_id": None,
+        "roli_verification": "",
+        "sheet_id": "",
+        "test_mode": True,   # safe default: never post ads until user flips it
+        "delay_minutes": 24,
+        "use_webhook": True,
+        "webhook_url": "",
+    },
+    "trade_alerts": {
+        "webhook_url": "",
+        "discord_user_id": "",
+        "min_profit_percent": 10,
+        "avoid_projected_offers": True,
+        "require_all_requested": False,
+        "inventory_txt": "",
+        "wanted_txt": "",
+    },
+    "adurite": {
+        "webhook_url": "",
+        "discord_user_id": "",
+        "min_value": 20000,
+        "max_value": 100000,
+        "max_rate": 10.0,
+        "poll_interval": 2,
+        "snipe_mode": True,
+        "snipe_item_ids": [],
+        "payment_toggles": {"stripe": True, "paypal": True, "card": True,
+                            "applepay": True, "aduritepay": True},
+        "cookies": {},
+    },
+    "app": {"seeded": False},
+}
+
+
+def ua_root():
+    """App root (exe dir when frozen, source root otherwise)."""
+    if getattr(sys, "frozen", False):
+        return os.path.dirname(sys.executable)
+    return os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def data_dir():
+    return state.data_dir()
+
+
+def config_path():
+    return os.path.join(state.data_dir(), "config.json")
+
+
+def _deep_merge(base, extra):
+    out = dict(base)
+    for k, v in extra.items():
+        if isinstance(v, dict) and isinstance(out.get(k), dict):
+            out[k] = _deep_merge(out[k], v)
+        else:
+            out[k] = v
+    return out
+
+
+def _read(path):
+    with open(path, "r", encoding="utf-8", errors="replace") as f:
+        return f.read()
+
+
+def _eco_root():
+    """The Rolimons Ecosystem folder (parent of the app dir) when present."""
+    parent = os.path.dirname(ua_root())
+    return parent if os.path.isdir(parent) else None
+
+
+def _script_path(*parts):
+    root = _eco_root()
+    if not root:
+        return None
+    p = os.path.join(root, *parts)
+    return p if os.path.isfile(p) else None
+
+
+def _rx(pattern, text, flags=0):
+    m = re.search(pattern, text, flags)
+    return m.group(1) if m else None
+
+
+def _bool_like(v):
+    if v is None:
+        return None
+    return str(v).strip().lower() in ("true", "1")
+
+
+def seed_from_originals():
+    """Parse the original scripts (READ-ONLY) -> config dict or None.
+
+    Returns a partially-filled dict; missing pieces keep defaults.
+    """
+    poster_src_path = _script_path("Trade Ad Poster", "Trade Ad Poster.py")
+    alerter_src_path = _script_path("Adurite Alerter", "Alerter.py")
+    bot_src_path = _script_path("Rolimons Trade Alerter", "rolimon_bot.py")
+    if not any((poster_src_path, alerter_src_path, bot_src_path)):
+        return None
+    try:
+        poster = _read(poster_src_path) if poster_src_path else ""
+        alerter = _read(alerter_src_path) if alerter_src_path else ""
+        bot = _read(bot_src_path) if bot_src_path else ""
+    except OSError:
+        return None
+
+    cfg = {}
+    if poster:
+        p = {}
+        pid = _rx(r"'player_id'\s*:\s*(\d+)", poster)
+        if pid:
+            p["player_id"] = int(pid)
+        roli = _rx(r"'roli_verification'\s*:\s*'([^']+)'", poster)
+        if roli:
+            p["roli_verification"] = roli
+        sheet = _rx(r"'sheet_id'\s*:\s*'([^']+)'", poster)
+        if sheet:
+            p["sheet_id"] = sheet
+        tm = _rx(r"'test_mode'\s*:\s*(True|False)", poster)
+        if tm is not None:
+            p["test_mode"] = tm == "True"
+        delay = _rx(r"'delay_minutes'\s*:\s*(\d+)", poster)
+        if delay:
+            p["delay_minutes"] = int(delay)
+        wh = _rx(r"'webhook_url'\s*:\s*'(https://discord\.com/api/webhooks/[^']+)'", poster)
+        if wh:
+            p["webhook_url"] = wh
+        cfg["poster"] = p
+
+    if alerter:
+        a = {}
+        wh = _rx(r'DISCORD_WEBHOOK_URL\s*=\s*"(https://discord\.com/api/webhooks/[^"]+)"',
+                 alerter)
+        if wh:
+            a["webhook_url"] = wh
+        for key in ("MIN_VALUE", "MAX_VALUE", "MAX_RATE", "POLL_INTERVAL"):
+            v = _rx(rf"{key}\s*=\s*([\d.]+|None)", alerter)
+            if v is not None:
+                a[key.lower()] = None if v == "None" else float(v) if "." in v else int(v)
+        snipe = _rx(r"SNIPE_MODE\s*=\s*(True|False)", alerter)
+        if snipe is not None:
+            a["snipe_mode"] = snipe == "True"
+        raw = _rx(r'SNIPE_ITEM_IDS_RAW\s*=\s*"([^"]+)"', alerter, re.DOTALL)
+        if raw:
+            a["snipe_item_ids"] = [s.strip() for s in raw.replace("\n", ",").split(",")
+                                   if s.strip()]
+        cookies = _rx(r"ADURITE_COOKIES\s*=\s*\{(.*?)^\}", alerter,
+                      re.DOTALL | re.MULTILINE)
+        if cookies:
+            jar = {}
+            for k, v in re.findall(r"""["']([^"']+)["']\s*:\s*["']([^"']*)["']""",
+                                   cookies):
+                jar[k] = v
+            a["cookies"] = jar
+        cfg["adurite"] = a
+
+    if bot:
+        t = {}
+        wh = _rx(r'DISCORD_WEBHOOK_URL\s*=\s*"(https://discord\.com/api/webhooks/[^"]+)"',
+                 bot)
+        if wh:
+            t["webhook_url"] = wh
+        uid = _rx(r'DISCORD_USER_ID\s*=\s*"(\d+)"', bot)
+        if uid:
+            t["discord_user_id"] = uid
+        mp = _rx(r"MIN_PROFIT_PERCENT\s*=\s*(-?\d+)", bot)
+        if mp is not None:
+            t["min_profit_percent"] = int(mp)
+        ap = _rx(r"AVOID_PROJECTED_OFFERS\s*=\s*(True|False)", bot)
+        if ap is not None:
+            t["avoid_projected_offers"] = ap == "True"
+        ra = _rx(r"REQUIRE_ALL_REQUESTED_ITEMS\s*=\s*(True|False)", bot)
+        if ra is not None:
+            t["require_all_requested"] = ra == "True"
+        inv_path = _script_path("Rolimons Trade Alerter", "my_inventory.txt")
+        wanted_path = _script_path("Rolimons Trade Alerter", "wanted_items.txt")
+        try:
+            if inv_path:
+                t["inventory_txt"] = _read(inv_path)
+            if wanted_path:
+                t["wanted_txt"] = _read(wanted_path)
+        except OSError:
+            pass
+        cfg["trade_alerts"] = t
+    return cfg
+
+
+def ensure_ready(force=False):
+    """Create data\\config.json on first run (seeding originals); return cfg.
+
+    Existing files are deep-merged over defaults so NEW default keys appear
+    on old installs (missing keys filled in, saved values never clobbered).
+    Corrupt existing JSON raises ConfigError without writing anything.
+    """
+    path = config_path()
+    if os.path.isfile(path) and not force:
+        try:
+            loaded = _read_json(path)
+        except (json.JSONDecodeError, OSError) as e:
+            raise ConfigError(
+                f"Existing config at {path} is unreadable ({e}). "
+                f"Fix or delete it manually; nothing was overwritten.")
+        return _upgrade_loaded(loaded)
+
+    cfg = json.loads(json.dumps(_DEFAULTS))
+    warnings = []
+    if not cfg["app"].get("seeded"):
+        seeded = seed_from_originals()
+        if seeded:
+            for section, values in seeded.items():
+                cfg[section] = _deep_merge(cfg[section], values)
+            warnings.append("seeded settings from the original scripts")
+        else:
+            warnings.append("original scripts not found - defaults written")
+        cfg["app"]["seeded"] = True
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(cfg, f, indent=2)
+    os.replace(tmp, path)  # atomic: no partial writes
+    for w in warnings:
+        print(f"[config] {w}")
+    return cfg
+
+
+def _read_json(path):
+    with open(path, "r", encoding="utf-8") as f:
+        return json.load(f)
+
+
+def _upgrade_loaded(cfg):
+    if not isinstance(cfg, dict):
+        cfg = {}
+    return _deep_merge(_DEFAULTS, cfg)
+
+
+def save_config(cfg):
+    """Persist edits back to data\\config.json atomically."""
+    cfg["schema_version"] = _SCHEMA_VERSION
+    path = config_path()
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(cfg, f, indent=2)
+    os.replace(tmp, path)
+
+
+class ConfigError(Exception):
+    pass

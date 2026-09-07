@@ -1,0 +1,105 @@
+"""WebUI server for the Rolimons App - Flask routes behind the pywebview window.
+
+Tabs: Ad Poster | Trade Alerts | Adurite Deals | Settings.
+Service threads register themselves in services.registry by name
+("poster" | "alerts" | "deals"); start/stop/status/log routes are generic.
+"""
+import os
+import time
+
+from flask import Flask, jsonify, request, render_template, Response
+
+from core import config as core_config
+from core import state
+
+
+def _tail(path, n=200):
+    try:
+        with open(path, "r", encoding="utf-8", errors="replace") as f:
+            lines = f.read().splitlines()
+        return lines[-n:]
+    except OSError:
+        return []
+
+
+def create_app():
+    app = Flask(__name__)
+
+    @app.get("/")
+    def index():
+        return render_template("index.html")
+
+    # ---- config ----
+    @app.get("/api/config")
+    def get_config():
+        full = request.args.get("full")
+        cfg = core_config.ensure_ready()
+        if full:
+            return jsonify(cfg)
+        return jsonify(cfg)
+
+    @app.post("/api/config")
+    def post_config():
+        body = request.get_json(force=True, silent=True) or {}
+        if not isinstance(body, dict) or not body:
+            return jsonify({"error": "body must be a JSON object"}), 400
+        cfg = core_config.ensure_ready()
+        for section, values in body.items():
+            if section in ("schema_version",):
+                continue
+            if section not in cfg or not isinstance(values, dict):
+                continue
+            cfg[section].update(values)
+        core_config.save_config(cfg)
+        return jsonify({"ok": True})
+
+    # ---- generic service control ----
+    def _svc(name):
+        from services.registry import registry
+        return registry.get(name)
+
+    @app.post("/api/<name>/start")
+    def svc_start(name):
+        svc = _svc(name)
+        if svc is None:
+            return jsonify({"error": f"unknown service '{name}'"}), 404
+        try:
+            svc.start()
+        except Exception as e:
+            return jsonify({"error": str(e)}), 500
+        return jsonify({"ok": True})
+
+    @app.post("/api/<name>/stop")
+    def svc_stop(name):
+        svc = _svc(name)
+        if svc is None:
+            return jsonify({"error": f"unknown service '{name}'"}), 404
+        svc.stop()
+        return jsonify({"ok": True})
+
+    @app.get("/api/<name>/status")
+    def svc_status(name):
+        svc = _svc(name)
+        if svc is None:
+            return jsonify({"running": False, "phase": "unavailable"})
+        return jsonify(svc.status())
+
+    @app.get("/api/<name>/log")
+    def svc_log(name):
+        svc = _svc(name)
+        if svc is None:
+            return jsonify({"lines": []})
+        return jsonify({"lines": svc.log_tail()})
+
+    # ---- app log tail (main.py stdout) ----
+    @app.get("/api/applog")
+    def applog():
+        base = (os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        return jsonify({"lines": _tail(os.path.join(base, "app.log"))})
+
+    @app.after_request
+    def _no_store(resp):
+        resp.headers.setdefault("Cache-Control", "no-store")
+        return resp
+
+    return app
