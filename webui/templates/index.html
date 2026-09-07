@@ -29,10 +29,10 @@
     border-radius:6px;padding:6px 8px;font:inherit}
   textarea{width:100%;min-height:110px;font-family:Consolas,monospace;font-size:12px}
   .check{display:flex;gap:8px;align-items:center;cursor:pointer;color:var(--text)!important;font-size:13px!important}
-  .check input{appearance:none;width:16px;height:16px;margin:0;flex:none;cursor:pointer;
+  .check input[type=checkbox]{appearance:none;width:16px;height:16px;margin:0;flex:none;cursor:pointer;
     background:var(--panel2);border:1px solid var(--line);border-radius:4px;position:relative}
-  .check input:checked{background:var(--accent);border-color:var(--accent)}
-  .check input:checked::after{content:"";position:absolute;left:5px;top:2px;width:4px;height:8px;
+  .check input[type=checkbox]:checked{background:var(--accent);border-color:var(--accent)}
+  .check input[type=checkbox]:checked::after{content:"";position:absolute;left:5px;top:2px;width:4px;height:8px;
     border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg)}
   .btn{background:var(--panel2);border:1px solid var(--line);color:var(--text);
     padding:8px 14px;border-radius:8px;cursor:pointer;font:inherit}
@@ -147,7 +147,9 @@
       </div>
       <h3 style="margin:14px 0 10px">Adurite cookies (JSON)</h3>
       <div class="field"><textarea id="s_cookies" spellcheck="false" style="min-height:110px"></textarea></div>
-      <div class="row"><button class="btn" onclick="saveCfg('settings')">Save settings</button></div>
+      <div class="row"><button class="btn" onclick="saveCfg('settings')">Save settings</button>
+        <button class="btn" onclick="loadCfg()">Reload</button>
+        <span class="hint" id="cfgPath"></span></div>
     </div>
   </section>
 </main>
@@ -165,35 +167,43 @@ function showTab(name, btn){
 }
 
 async function loadCfg(){
-  const r = await fetch("/api/config?full=1");
-  cfg = await r.json();
+  try{
+    const r = await fetch("/api/config?full=1");
+    cfg = await r.json();
+  }catch(e){ $("seedStatus").textContent = "could not load config: " + e; return; }
+  const P = cfg.poster || {}, T = cfg.trade_alerts || {},
+        A = cfg.adurite || {}, S = cfg.app || {};
   // poster
-  $("p_sheet_id").value = cfg.poster.sheet_id || "";
-  $("p_delay_minutes").value = cfg.poster.delay_minutes ?? 24;
-  $("p_test_mode").checked = !!cfg.poster.test_mode;
-  $("p_use_webhook").checked = !!cfg.poster.use_webhook;
+  $("p_sheet_id").value = P.sheet_id || "";
+  $("p_delay_minutes").value = P.delay_minutes ?? 24;
+  $("p_test_mode").checked = !!P.test_mode;
+  $("p_use_webhook").checked = !!P.use_webhook;
   // trade alerts
-  $("t_discord_user_id").value = cfg.trade_alerts.discord_user_id || "";
-  $("t_min_profit_percent").value = cfg.trade_alerts.min_profit_percent ?? 10;
-  $("t_avoid_projected_offers").checked = !!cfg.trade_alerts.avoid_projected_offers;
-  $("t_require_all_requested").checked = !!cfg.trade_alerts.require_all_requested;
-  $("t_inventory_txt").value = cfg.trade_alerts.inventory_txt || "";
-  $("t_wanted_txt").value = cfg.trade_alerts.wanted_txt || "";
+  $("t_discord_user_id").value = T.discord_user_id || "";
+  $("t_min_profit_percent").value = T.min_profit_percent ?? 10;
+  $("t_avoid_projected_offers").checked = !!T.avoid_projected_offers;
+  $("t_require_all_requested").checked = !!T.require_all_requested;
+  $("t_inventory_txt").value = T.inventory_txt || "";
+  $("t_wanted_txt").value = T.wanted_txt || "";
   // adurite
-  $("a_min_value").value = cfg.adurite.min_value ?? "";
-  $("a_max_value").value = cfg.adurite.max_value ?? "";
-  $("a_max_rate").value = cfg.adurite.max_rate ?? "";
-  $("a_poll_interval").value = cfg.adurite.poll_interval ?? 2;
-  $("a_snipe_mode").checked = !!cfg.adurite.snipe_mode;
-  $("a_snipe_item_ids").value = (cfg.adurite.snipe_item_ids || []).join(", ");
-  renderPayToggles(cfg.adurite.payment_toggles || {});
+  $("a_min_value").value = A.min_value ?? "";
+  $("a_max_value").value = A.max_value ?? "";
+  $("a_max_rate").value = A.max_rate ?? "";
+  $("a_poll_interval").value = A.poll_interval ?? 2;
+  $("a_snipe_mode").checked = !!A.snipe_mode;
+  $("a_snipe_item_ids").value = (A.snipe_item_ids || []).join(", ");
+  renderPayToggles(A.payment_toggles || {});
   // settings
-  $("s_player_id").value = cfg.poster.player_id ?? "";
-  $("s_webhook_url").value = (cfg.app && cfg.app.webhook_url) || "";
-  $("s_discord_user_id").value = (cfg.app && cfg.app.discord_user_id) || "";
-  $("s_debug").checked = !!(cfg.app && cfg.app.debug);
-  $("s_roli_verification").value = cfg.poster.roli_verification || "";
-  $("s_cookies").value = JSON.stringify(cfg.adurite.cookies || {}, null, 2);
+  $("s_player_id").value = P.player_id ?? "";
+  $("s_webhook_url").value = S.webhook_url || "";
+  $("s_discord_user_id").value = S.discord_user_id || "";
+  $("s_debug").checked = !!S.debug;
+  $("s_roli_verification").value = P.roli_verification || "";
+  $("s_cookies").value = JSON.stringify(A.cookies || {}, null, 2);
+  try{
+    const pr = await (await fetch("/api/config/path")).json();
+    $("cfgPath").textContent = pr.path || "";
+  }catch(e){}
   renderSeedStatus();
   renderRoliExpiry();
 }

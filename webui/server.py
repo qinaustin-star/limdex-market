@@ -37,6 +37,10 @@ def create_app():
     def get_config():
         return jsonify(core_config.ensure_ready())
 
+    @app.get("/api/config/path")
+    def get_config_path():
+        return jsonify({"path": core_config.config_path()})
+
     @app.post("/api/config")
     def post_config():
         body = request.get_json(force=True, silent=True) or {}
