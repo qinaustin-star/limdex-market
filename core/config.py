@@ -294,13 +294,25 @@ def shared_mention(cfg, section):
 
 
 def save_config(cfg):
-    """Persist edits back to data\\config.json atomically."""
+    """Persist edits back to data\\config.json atomically.
+
+    Retries transient Windows file locks (AV/indexer vs rapid autosaves).
+    """
+    import time
     cfg["schema_version"] = _SCHEMA_VERSION
     path = config_path()
-    tmp = path + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(cfg, f, indent=2)
-    os.replace(tmp, path)
+    payload = json.dumps(cfg, indent=2)
+    for attempt in range(5):
+        try:
+            tmp = path + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as f:
+                f.write(payload)
+            os.replace(tmp, path)
+            return
+        except PermissionError:
+            if attempt == 4:
+                raise
+            time.sleep(0.3)
 
 
 class ConfigError(Exception):
