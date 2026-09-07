@@ -22,6 +22,7 @@ _DEFAULTS = {
     "poster": {
         "player_id": None,
         "roli_verification": "",
+        "roblox_cookie": "",
         "sheet_id": "",
         "test_mode": True,   # safe default: never post ads until user flips it
         "delay_minutes": 24,
@@ -36,6 +37,8 @@ _DEFAULTS = {
         "require_all_requested": False,
         "inventory_txt": "",
         "wanted_txt": "",
+        "inventory_ids": [],
+        "wanted_ids": [],
     },
     "adurite": {
         "webhook_url": "",

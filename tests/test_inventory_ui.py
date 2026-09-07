@@ -1,0 +1,219 @@
+"""Tests for inventory/wanted UI backend: catalog search, thumbs cache,
+live-inventory enrich, txt->id migration, ID-based alert matching (no network).
+"""
+import shutil
+import tempfile
+import unittest
+from unittest import mock
+
+from core import catalog, inventory, state, thumbs
+from services import trade_alerter as ta
+
+
+class _Resp:
+    def __init__(self, payload=None, status=200):
+        self._payload = payload or {}
+        self.status_code = status
+        self.ok = status == 200
+
+    def raise_for_status(self):
+        if self.status_code >= 400:
+            raise RuntimeError(f"HTTP {self.status_code}")
+
+    def json(self):
+        return self._payload
+
+
+CATALOG = {
+    "101": ["Cool Fedora", "x", 900, 1000, "y", False],
+    "102": ["Cool Fedora Clone", "x", 100, 150, "y", False],
+    "103": ["Unrelated Hat", "x", 10, 20, "y", False],
+    "bad": "nope",
+}
+
+
+class TmpData(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.mkdtemp(prefix="rolimons_inv_")
+        patcher = mock.patch.object(state, "data_dir", lambda: self._tmp)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.addCleanup(shutil.rmtree, self._tmp, ignore_errors=True)
+
+
+class TestSearch(TmpData):
+    def test_substring_cap_and_blank(self):
+        rows = catalog.search_catalog("cool fedora", CATALOG, limit=100)
+        self.assertEqual([r["id"] for r in rows], ["101", "102"])
+        self.assertEqual(rows[0]["value"], 1000)
+        self.assertEqual(rows[0]["rap"], 900)
+        self.assertEqual(catalog.search_catalog("cool", CATALOG, limit=1),
+                         [rows[0]])
+        self.assertEqual(catalog.search_catalog("  ", CATALOG), [])
+        self.assertEqual(catalog.search_catalog("zzz", CATALOG), [])
+
+    def test_name_index_first_id_wins(self):
+        index = catalog.build_name_index(
+            {"1": ["Same Name", "x", 1, 2], "2": ["Same Name", "x", 3, 4]})
+        self.assertEqual(index, {"same name": "1"})
+
+
+class TestThumbs(TmpData):
+    def _thumb_resp(self, ids):
+        return _Resp({"data": [
+            {"targetId": int(i), "state": "Completed",
+             "imageUrl": f"https://x/{i}.png"} for i in ids]})
+
+    def test_fetch_missing_only_and_persists(self):
+        calls = []
+
+        def fake_get(url, params=None, headers=None, timeout=None):
+            ids = [v for k, v in (params or []) if k == "assetIds"]
+            calls.append(ids)
+            return self._thumb_resp(ids)
+
+        merged = thumbs.fetch_thumbnails(["101", "102"], fetcher=fake_get)
+        self.assertEqual(merged, {"101": "https://x/101.png",
+                                 "102": "https://x/102.png"})
+        self.assertEqual(calls, [["101", "102"]])
+        # second call: fully cached -> no fetch
+        merged2 = thumbs.fetch_thumbnails(["101", "102"],
+                                          fetcher=fake_get)
+        self.assertEqual(merged2, merged)
+        self.assertEqual(len(calls), 1)
+
+    def test_batches_of_fifty(self):
+        calls = []
+
+        def fake_get(url, params=None, headers=None, timeout=None):
+            ids = [v for k, v in (params or []) if k == "assetIds"]
+            calls.append(ids)
+            return self._thumb_resp(ids)
+
+        ids = [str(i) for i in range(51)]
+        thumbs.fetch_thumbnails(ids, fetcher=fake_get)
+        self.assertEqual([len(c) for c in calls], [50, 1])
+
+    def test_misses_stay_absent(self):
+        def fake_get(url, params=None, headers=None, timeout=None):
+            return _Resp({"data": []})
+
+        self.assertEqual(thumbs.fetch_thumbnails(["101"], fetcher=fake_get),
+                         {})
+
+
+class TestInventory(TmpData):
+    def test_pagination_and_401(self):
+        pages = [{"data": [{"assetId": 101, "name": "A"}],
+                  "nextPageCursor": "c1"},
+                 {"data": [{"assetId": 102, "name": "B"}],
+                  "nextPageCursor": None}]
+
+        def fake_get(url, params=None, headers=None, timeout=None):
+            return _Resp(pages.pop(0))
+
+        copies = inventory.fetch_collectibles(9, fetcher=fake_get)
+        self.assertEqual(copies, [{"asset_id": "101", "name": "A"},
+                                 {"asset_id": "102", "name": "B"}])
+
+        def denied(url, params=None, headers=None, timeout=None):
+            return _Resp({}, status=401)
+
+        with self.assertRaises(inventory.InventoryError):
+            inventory.fetch_collectibles(9, fetcher=denied)
+
+    def test_enrich_collapses_copies(self):
+        copies = [{"asset_id": "101", "name": "Cool Fedora"},
+                  {"asset_id": "101", "name": "Cool Fedora"},
+                  {"asset_id": "999", "name": "Unknown Thing"}]
+        cards = inventory.enrich_inventory(
+            copies, CATALOG, {"101": "https://x/101.png"})
+        self.assertEqual(len(cards), 2)
+        fedora = cards[0]
+        self.assertEqual(fedora["copies"], 2)
+        self.assertEqual(fedora["value"], 1000)
+        self.assertEqual(fedora["rap"], 900)
+        self.assertEqual(fedora["image_url"], "https://x/101.png")
+        unknown = cards[1]
+        self.assertEqual(unknown["value"], 0)
+        self.assertEqual(unknown["image_url"], "")
+
+
+class TestMigration(TmpData):
+    INDEX = {"cool fedora": "101", "wanted hat": "103"}
+
+    def test_txt_to_ids_and_clears(self):
+        cfg = {"trade_alerts": {"inventory_txt": "Cool Fedora\nNope Missing",
+                                "wanted_txt": "Wanted Hat",
+                                "inventory_ids": [], "wanted_ids": []}}
+        done = catalog.migrate_lists(cfg, self.INDEX)
+        self.assertEqual(done, {"inventory_ids": (1, 1),
+                               "wanted_ids": (1, 0)})
+        sec = cfg["trade_alerts"]
+        self.assertEqual(sec["inventory_ids"], ["101"])
+        self.assertEqual(sec["wanted_ids"], ["103"])
+        self.assertEqual(sec["inventory_txt"], "")
+        self.assertEqual(sec["wanted_txt"], "")
+
+    def test_skips_when_ids_already_set(self):
+        cfg = {"trade_alerts": {"inventory_txt": "Cool Fedora",
+                                "inventory_ids": ["101"],
+                                "wanted_txt": "", "wanted_ids": []}}
+        self.assertEqual(catalog.migrate_lists(cfg, self.INDEX), {})
+        self.assertEqual(cfg["trade_alerts"]["inventory_ids"], ["101"])
+
+
+def _trade():
+    def item(iid, name):
+        return {"name": name, "value": 1000, "rap": 900, "id": iid,
+                "is_tag": False, "is_projected": False}
+    return {"id": 7, "timestamp": 1, "player_id": 42, "player_name": "Trader",
+            "offer_items": [item(201, "Offered Thing")],
+            "offer_value": 1000, "offer_rap": 900, "offer_robux": 0,
+            "request_items": [item(101, "Cool Fedora")],
+            "request_value": 1000, "request_rap": 900, "request_tags": []}
+
+
+class TestIdMatching(TmpData):
+    def test_inventory_id_hit(self):
+        self.assertTrue(ta.should_alert_trade(_trade(), {"101"}, set(),
+                                              False, False))
+
+    def test_wanted_id_hit_on_offer(self):
+        self.assertTrue(ta.should_alert_trade(_trade(), set(), {"201"},
+                                              False, False))
+
+    def test_name_lookalike_does_not_match(self):
+        self.assertFalse(ta.should_alert_trade(_trade(), {"999"}, {"999"},
+                                               False, False))
+
+    def test_empty_lists_alert_everything(self):
+        self.assertTrue(ta.should_alert_trade(_trade(), set(), set(),
+                                              False, False))
+
+    def test_require_all_needs_every_request_id(self):
+        trade = _trade()
+        trade["request_items"].append({"name": "Other", "value": 500,
+                                      "rap": 400, "id": 102, "is_tag": False})
+        self.assertTrue(ta.should_alert_trade(trade, {"101"}, set(),
+                                              False, False))
+        self.assertFalse(ta.should_alert_trade(trade, {"101"}, set(),
+                                               True, False))
+        self.assertTrue(ta.should_alert_trade(trade, {"101", "102"}, set(),
+                                              True, False))
+
+    def test_embed_marks_id_matches(self):
+        trade = _trade()
+        embed = ta.create_discord_embed(trade, ta.analyze_trade(trade, 0),
+                                        {"101"}, {"201"}, False, 0, False)
+        match = next(f for f in embed["fields"] if f["name"] == "Match Type")
+        self.assertIn("Inventory Match", match["value"])
+        self.assertIn("Wanted Item Offered", match["value"])
+        offered = next(f for f in embed["fields"] if f["name"] == "Offered")
+        self.assertIn("🎯", offered["value"])
+        requested = next(f for f in embed["fields"] if f["name"] == "Requested")
+        self.assertIn("✅", requested["value"])
+
+
+if __name__ == "__main__":
+    unittest.main()

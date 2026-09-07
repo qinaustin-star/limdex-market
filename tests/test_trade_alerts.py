@@ -64,24 +64,25 @@ class TestAds(unittest.TestCase):
 
 
 class TestFilters(unittest.TestCase):
-    def test_require_all_needs_every_requested_item(self):
+    def test_require_all_needs_every_request_id(self):
         trade = _trade()
         trade["request_items"].append(_item("Rare", 1000, 900))
+        trade["request_items"][1]["id"] = 2
         trade["request_value"] = 2000
-        self.assertTrue(ta.should_alert_trade(trade, {"cool hat"}, set(), False, False))
-        self.assertFalse(ta.should_alert_trade(trade, {"cool hat"}, set(), True, False))
+        self.assertTrue(ta.should_alert_trade(trade, {"1"}, set(), False, False))
+        self.assertFalse(ta.should_alert_trade(trade, {"1"}, set(), True, False))
 
     def test_avoid_projected_and_wanted_match(self):
         trade = _trade()
         trade["offer_items"][0]["is_projected"] = True
-        self.assertFalse(ta.should_alert_trade(trade, set(), {"dominus"}, False, True))
+        self.assertFalse(ta.should_alert_trade(trade, set(), {"1"}, False, True))
         trade["offer_items"][0]["is_projected"] = False
-        self.assertTrue(ta.should_alert_trade(trade, set(), {"dominus"}, False, True))
+        self.assertTrue(ta.should_alert_trade(trade, set(), {"1"}, False, True))
 
     def test_embed_shows_inventory_match_type(self):
         trade = _trade()
         embed = ta.create_discord_embed(trade, ta.analyze_trade(trade, 0),
-                                        {"cool hat"}, set(), False, 0, False)
+                                        {"1"}, set(), False, 0, False)
         match = next(field for field in embed["fields"] if field["name"] == "Match Type")
         self.assertIn("Inventory Match", match["value"])
 
@@ -92,7 +93,7 @@ class TestHandle(unittest.TestCase):
         trade = _trade()
         ctx = {"webhook": "", "user_id": "", "min_profit": 0,
                "avoid_projected": False, "require_all": False,
-               "inventory": {"cool hat"}, "wanted": set()}
+               "inventory": {"1"}, "wanted": set()}
         self.assertTrue(svc._handle_trade(trade, ctx))
         self.assertFalse(svc._handle_trade(trade, ctx))
 

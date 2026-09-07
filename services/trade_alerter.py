@@ -1,8 +1,10 @@
 r"""Trade Alerts service: Rolimons trade scrape -> filtered Discord alerts.
 
 Port of Rolimons Trade Alerter/rolimon_bot.py as a service thread. The only
-behavior change is list input: inventory/wanted come from config text areas
-instead of my_inventory.txt / wanted_items.txt.
+behavior change is list input: inventory/wanted come from config id sets
+(inventory_ids / wanted_ids, picked by clicking in the UI) instead of
+my_inventory.txt / wanted_items.txt. Name helpers stay for catalog search
+and the one-time txt -> id migration.
 """
 import json
 import re
@@ -161,8 +163,9 @@ def format_value(value):
 
 
 def _inventory_match(trade, inventory, require_all):
+    """inventory = set of id strings (trade item ids are Rolimons ids)."""
     owned = [item for item in trade["request_items"] if not item["is_tag"]
-             and item_in_list(item["name"], inventory)]
+             and str(item["id"]) in inventory]
     if require_all:
         real = [item for item in trade["request_items"] if not item["is_tag"]]
         return bool(inventory) and len(owned) == len(real) and bool(real)
@@ -175,7 +178,7 @@ def should_alert_trade(trade, inventory, wanted, require_all, avoid_projected):
     if not inventory and not wanted:
         return True
     return _inventory_match(trade, inventory, require_all) or any(
-        not item["is_tag"] and item_in_list(item["name"], wanted)
+        not item["is_tag"] and str(item["id"]) in wanted
         for item in trade["offer_items"])
 
 
@@ -188,7 +191,7 @@ def create_discord_embed(trade, analysis, inventory, wanted, require_all,
                      trade["offer_items"][0]["name"] if trade["offer_items"] else "No items")
     inventory_match = bool(inventory) and _inventory_match(trade, inventory, require_all)
     wanted_match = bool(wanted) and any(
-        not i["is_tag"] and item_in_list(i["name"], wanted) for i in trade["offer_items"])
+        not i["is_tag"] and str(i["id"]) in wanted for i in trade["offer_items"])
     if inventory_match and wanted_match:
         title = f"🎯💰 Good Deal {profit_str} with {main_item} by {trade['player_name']}"
     elif inventory_match:
@@ -202,7 +205,7 @@ def create_discord_embed(trade, analysis, inventory, wanted, require_all,
         if item["is_tag"]:
             offered += f"{item['name']}\n"
         else:
-            prefix = ("🎯 " if item_in_list(item["name"], wanted)
+            prefix = ("🎯 " if str(item["id"]) in wanted
                       else "⚠️ " if item.get("is_projected") else "")
             offered += f"{prefix}{item['name']} ({format_value(item['value'])})\n"
     if trade["offer_robux"]:
@@ -212,7 +215,7 @@ def create_discord_embed(trade, analysis, inventory, wanted, require_all,
         if item["is_tag"]:
             requested += f"{item['name']}\n"
         else:
-            mark = "✅ " if item_in_list(item["name"], inventory) else ""
+            mark = "✅ " if str(item["id"]) in inventory else ""
             requested += f"{mark}{item['name']} ({format_value(item['value'])})\n"
     if trade["request_tags"]:
         requested += f"\nTags: {', '.join(trade['request_tags'])}"
@@ -350,8 +353,8 @@ class TradeAlertsService(BaseService):
                "min_profit": float(cfg.get("min_profit_percent", 10)),
                "avoid_projected": bool(cfg.get("avoid_projected_offers", True)),
                "require_all": bool(cfg.get("require_all_requested", False)),
-               "inventory": parse_item_list(cfg.get("inventory_txt", "")),
-               "wanted": parse_item_list(cfg.get("wanted_txt", ""))}
+               "inventory": {str(i) for i in cfg.get("inventory_ids", []) or []},
+               "wanted": {str(i) for i in cfg.get("wanted_ids", []) or []}}
         self.log(f"inventory: {len(ctx['inventory'])} item(s), "
                  f"wanted: {len(ctx['wanted'])} item(s), "
                  f"min profit: {ctx['min_profit']}%")

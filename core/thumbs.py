@@ -1,0 +1,75 @@
+"""Item thumbnails: persistent disk cache + batch-50 fetch-missing-only.
+
+Thumbnails must be fetched server-side (the API sends no CORS headers).
+Cache file mirrors the Unified App convention: {str(asset_id): image_url}.
+Failed/missing ids stay absent so they retry on the next call.
+"""
+import json
+import os
+
+import requests
+
+from core import state
+
+THUMB_URL = "https://thumbnails.roblox.com/v1/assets"
+CACHE_FILE = os.path.join("item caches", "item_images_cache.json")
+BROWSER_UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+              "AppleWebKit/537.36 (KHTML, like Gecko) "
+              "Chrome/145.0.0.0 Safari/537.36")
+
+
+def load_cache():
+    try:
+        with open(state.store_path(CACHE_FILE), "r", encoding="utf-8") as f:
+            data = json.load(f)
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def save_cache(cache):
+    try:
+        with open(state.store_path(CACHE_FILE), "w", encoding="utf-8") as f:
+            json.dump(cache, f, indent=2)
+    except OSError:
+        pass
+
+
+def _parse_thumbs(payload):
+    out = {}
+    for row in (payload or {}).get("data", []) or []:
+        if row.get("state") != "Completed" or not row.get("imageUrl"):
+            continue
+        out[str(row.get("targetId"))] = row["imageUrl"]
+    return out
+
+
+def fetch_thumbnails(asset_ids, fetcher=None):
+    """{str(asset_id): image_url} for ids, fetching only cache misses in
+    batches of 50. Returns the merged map (cache is updated on disk)."""
+    cache = load_cache()
+    missing, seen = [], set()
+    for asset_id in asset_ids or []:
+        key = str(asset_id)
+        if key in seen or key in cache:
+            continue
+        seen.add(key)
+        missing.append(key)
+    if missing:
+        get = fetcher or requests.get
+        headers = {"User-Agent": BROWSER_UA}
+        fetched = {}
+        for i in range(0, len(missing), 50):
+            batch = missing[i:i + 50]
+            params = [("assetIds", a) for a in batch] + [
+                ("format", "Png"), ("isCircular", "false"), ("size", "420x420")]
+            try:
+                response = get(THUMB_URL, params=params, headers=headers,
+                               timeout=15)
+                if response.status_code == 200:
+                    fetched.update(_parse_thumbs(response.json()))
+            except Exception:
+                continue
+        cache.update(fetched)
+        save_cache(cache)
+    return cache

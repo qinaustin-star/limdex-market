@@ -57,6 +57,23 @@
   @media(max-width:900px){.grid2{grid-template-columns:1fr}}
   .field{display:flex;flex-direction:column;gap:4px;margin-bottom:10px}
   .field input,.field select{width:100%}
+  .invgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:10px;max-height:420px;overflow-y:auto;padding:2px}
+  .invcard{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:8px;cursor:pointer;text-align:center}
+  .invcard:hover{border-color:var(--accent)}
+  .invcard.sel{border-color:var(--ok);box-shadow:0 0 0 1px var(--ok)}
+  .invimg{width:72px;height:72px;margin:0 auto 6px;position:relative;background:#0a0d12;border-radius:6px;overflow:hidden}
+  .invimg img{width:100%;height:100%;object-fit:cover;display:none}
+  .invimg img.on{display:block}
+  .invimg .ph{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--dim);font-size:24px}
+  .invcopies{position:absolute;top:2px;left:4px;font-size:11px;color:var(--text);background:rgba(0,0,0,.55);border-radius:4px;padding:0 4px}
+  .invname{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .invmeta{font-size:11px;color:var(--dim)}
+  .wantlist{max-height:420px;overflow-y:auto;padding:2px}
+  .wantrow{display:flex;gap:10px;align-items:center;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:6px 10px;margin-bottom:6px}
+  .wantrow img{width:40px;height:40px;border-radius:6px;background:#0a0d12;flex:none}
+  .wantrow .wn{flex:1;min-width:0}
+  .wantrow .wn b{display:block;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .wantrow .wn span{font-size:11px;color:var(--dim)}
 </style>
 </head>
 <body>
@@ -104,8 +121,12 @@
         <div class="field"><label class="check"><input type="checkbox" id="t_avoid_projected_offers"><span>Avoid projected offers</span></label></div>
         <div class="field"><label class="check"><input type="checkbox" id="t_require_all_requested"><span>Require ALL requested items owned</span></label></div>
       </div>
-      <div class="field"><label>My inventory (one item per line)</label><textarea id="t_inventory_txt" spellcheck="false"></textarea></div>
-      <div class="field"><label>Wanted items (one item per line)</label><textarea id="t_wanted_txt" spellcheck="false"></textarea></div>
+      <div class="field"><label>My inventory — click cards to track (<span id="invCount">0</span> selected)</label>
+        <div class="row" style="margin-bottom:8px"><button class="btn" onclick="loadInvGrid()">Refresh inventory</button><span class="hint" id="invMsg"></span></div>
+        <div class="invgrid" id="invGrid"><span class="hint">loading…</span></div></div>
+      <div class="field"><label>Wanted items — search the catalog, click + to track (<span id="wantCount">0</span> selected)</label>
+        <input type="text" id="wantSearch" placeholder="Search the Rolimons catalog…" autocomplete="off">
+        <div class="wantlist" id="wantList" style="margin-top:8px"><span class="hint">type to search</span></div></div>
       <div class="row" style="margin-top:6px">
         <button class="btn btn-ok" id="alertsStart" onclick="svc('alerts','start')">Start alerts</button>
         <button class="btn btn-warn" id="alertsStop" onclick="svc('alerts','stop')">Stop</button>
@@ -173,6 +194,7 @@
 const $ = id => document.getElementById(id);
 let cfg = null;
 let uiMode = false;
+let invCards = [], invSel = new Set(), wantSel = new Set(), wantTimer = null;
 function esc(s){
   return String(s==null?"":s).replace(/[&<>"']/g, c =>
     ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -202,8 +224,9 @@ async function loadCfg(){
   $("t_min_profit_percent").value = T.min_profit_percent ?? 10;
   $("t_avoid_projected_offers").checked = !!T.avoid_projected_offers;
   $("t_require_all_requested").checked = !!T.require_all_requested;
-  $("t_inventory_txt").value = T.inventory_txt || "";
-  $("t_wanted_txt").value = T.wanted_txt || "";
+  invSel = new Set((T.inventory_ids || []).map(String));
+  wantSel = new Set((T.wanted_ids || []).map(String));
+  $("wantCount").textContent = wantSel.size;
   // adurite
   $("a_min_value").value = A.min_value ?? "";
   $("a_max_value").value = A.max_value ?? "";
@@ -227,6 +250,15 @@ async function loadCfg(){
   }catch(e){}
   renderSeedStatus();
   renderRoliExpiry();
+  loadInvGrid();
+  const ws = $("wantSearch");
+  if(ws && !ws.dataset.wired){
+    ws.dataset.wired = "1";
+    ws.addEventListener("input", ()=>{
+      clearTimeout(wantTimer);
+      wantTimer = setTimeout(searchCatalog, 400);
+    });
+  }
 }
 
 const PAY_KEYS = [["stripe","Stripe"],["paypal","PayPal"],["card","Card"],["applepay","Apple Pay"],["aduritepay","Adurite Pay"]];
@@ -273,8 +305,6 @@ async function saveCfg(section){
       min_profit_percent: Number($("t_min_profit_percent").value) || 0,
       avoid_projected_offers: $("t_avoid_projected_offers").checked,
       require_all_requested: $("t_require_all_requested").checked,
-      inventory_txt: $("t_inventory_txt").value,
-      wanted_txt: $("t_wanted_txt").value,
     }};
   } else if(section === "adurite"){
     const cookies = parseCookies();
@@ -342,12 +372,98 @@ function wireAutosave(){
       const el = $(id);
       if(el) el.addEventListener("change", ()=>saveCfg(section));
     }
-  for(const [section, ids] of [["trade_alerts", ["t_inventory_txt","t_wanted_txt"]],
-                               ["adurite", ["a_snipe_item_ids"]]])
+  for(const [section, ids] of [["adurite", ["a_snipe_item_ids"]]])
     for(const id of ids){
       const el = $(id);
       if(el) el.addEventListener("input", ()=>autoSaveSoon(section));
     }
+}
+
+async function saveIds(){
+  const body = {trade_alerts:{
+    inventory_ids: [...invSel], wanted_ids: [...wantSel]}};
+  const r = await fetch("/api/config",{method:"POST",
+    headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+  if(r.ok){
+    cfg = await (await fetch("/api/config?full=1")).json();
+    flashSaved("trade_alerts", true);
+  }
+  else flashSaved("trade_alerts", false, "Save failed: HTTP "+r.status);
+}
+
+function fmtVal(v){
+  if(!v) return "0";
+  if(v >= 1000000) return (v/1000000).toFixed(1)+"m";
+  if(v >= 1000) return (v/1000).toFixed(1)+"k";
+  return String(v);
+}
+
+async function loadInvGrid(){
+  const grid = $("invGrid"), msg = $("invMsg");
+  grid.innerHTML = '<span class="hint">loading…</span>';
+  msg.textContent = "";
+  let data;
+  try{
+    const r = await fetch("/api/inventory");
+    data = await r.json();
+    if(!r.ok) throw new Error(data.error || ("HTTP "+r.status));
+  }catch(e){ grid.innerHTML = ""; msg.textContent = "inventory failed: "+e; return; }
+  invCards = data.cards || [];
+  const mig = Object.entries(data.migrated || {}).filter(([,v])=>Array.isArray(v));
+  if(mig.length) msg.textContent = "migrated from text lists: " +
+    mig.map(([k,v])=>`${v[0]} item(s)`).join(", ");
+  renderInvGrid();
+}
+
+function renderInvGrid(){
+  const grid = $("invGrid");
+  $("invCount").textContent = invSel.size;
+  grid.innerHTML = invCards.map(c=>`
+    <div class="invcard ${invSel.has(c.id)?"sel":""}" onclick="toggleInv('${esc(c.id)}')">
+      <div class="invimg">
+        ${c.image_url?`<img alt="" src="${esc(c.image_url)}" onload="this.classList.add('on');const p=this.parentElement.querySelector('.ph');if(p)p.style.display='none';">`:""}
+        <div class="ph">🎲</div>
+        ${c.copies>1?`<div class="invcopies">${c.copies}x</div>`:""}
+      </div>
+      <div class="invname" title="${esc(c.name)}">${esc(c.name)}</div>
+      <div class="invmeta">val ${fmtVal(c.value)} · rap ${fmtVal(c.rap)}</div>
+    </div>`).join("") || '<span class="hint">no collectibles found</span>';
+}
+
+function toggleInv(id){
+  if(invSel.has(id)) invSel.delete(id);
+  else invSel.add(id);
+  renderInvGrid();
+  saveIds();
+}
+
+async function searchCatalog(){
+  const q = $("wantSearch").value.trim(), list = $("wantList");
+  if(!q){ list.innerHTML = '<span class="hint">type to search</span>'; return; }
+  list.innerHTML = '<span class="hint">searching…</span>';
+  let data;
+  try{
+    const r = await fetch("/api/catalog/search?q="+encodeURIComponent(q)+"&limit=100");
+    data = await r.json();
+    if(!r.ok) throw new Error(data.error || ("HTTP "+r.status));
+  }catch(e){ list.innerHTML = '<span class="hint">search failed: '+esc(String(e))+"</span>"; return; }
+  const rows = data.rows || [];
+  list.innerHTML = rows.map(c=>`
+    <div class="wantrow">
+      ${c.image_url?`<img alt="" src="${esc(c.image_url)}">`:`<img alt="">`}
+      <div class="wn"><b title="${esc(c.name)}">${esc(c.name)}</b>
+        <span>val ${fmtVal(c.value)} · rap ${fmtVal(c.rap)}</span></div>
+      <button class="btn" onclick="toggleWant('${esc(c.id)}')">${wantSel.has(c.id)?"✓":"+"}</button>
+    </div>`).join("") + (rows.length>=100?'<span class="hint">showing first 100 — refine search</span>':"")
+    || '<span class="hint">no matches</span>';
+}
+
+function toggleWant(id){
+  if(wantSel.has(id)) wantSel.delete(id);
+  else wantSel.add(id);
+  $("wantCount").textContent = wantSel.size;
+  searchCatalog();
+  saveIds();
 }
 
 async function svc(name, action){
