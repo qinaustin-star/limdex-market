@@ -24,7 +24,6 @@ _DEFAULTS = {
         "roli_verification": "",
         "roblox_cookie": "",
         "sheet_id": "",
-        "test_mode": True,   # safe default: never post ads until user flips it
         "delay_minutes": 24,
         "use_webhook": True,
         "webhook_url": "",
@@ -144,9 +143,6 @@ def seed_from_originals():
         sheet = _rx(r"'sheet_id'\s*:\s*'([^']+)'", poster)
         if sheet:
             p["sheet_id"] = sheet
-        tm = _rx(r"'test_mode'\s*:\s*(True|False)", poster)
-        if tm is not None:
-            p["test_mode"] = tm == "True"
         delay = _rx(r"'delay_minutes'\s*:\s*(\d+)", poster)
         if delay:
             p["delay_minutes"] = int(delay)

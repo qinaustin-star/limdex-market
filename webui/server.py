@@ -137,9 +137,12 @@ def create_app():
     @app.get("/api/tags")
     def get_tags():
         from rolimons_api import TAG_MAP
-        return jsonify([{"id": tag_id, "label": label}
-                        for label, tag_id in sorted(TAG_MAP.items(),
-                                                   key=lambda kv: kv[1])])
+        seen, out = set(), []
+        for label, tag_id in sorted(TAG_MAP.items(), key=lambda kv: kv[1]):
+            if tag_id not in seen:
+                seen.add(tag_id)
+                out.append({"id": tag_id, "label": label})
+        return jsonify(out)
 
     @app.get("/api/loops")
     def list_loops():

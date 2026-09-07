@@ -240,7 +240,7 @@ class AdPosterService(BaseService):
         exclude_hold = cfg.get("exclude_hold", True)
         self.dlog(f"post_one '{name}': kind={kind} "
                   f"robux={entry.get('offer_robux', 0)} asking={entry.get('asking_ids')} "
-                  f"tags={entry.get('asking_tags')} test={bool(cfg.get('test_mode'))}")
+                  f"tags={entry.get('asking_tags')}")
         try:
             copies = fetch_inv(player_id, cookie)
         except InventoryError as e:
@@ -261,13 +261,6 @@ class AdPosterService(BaseService):
                  "asking_ids": entry.get("asking_ids", []),
                  "asking_tags": entry.get("asking_tags", [])}
         webhook = cfg.get("webhook_url") if cfg.get("use_webhook") else None
-        if cfg.get("test_mode"):
-            off, ask = _describe(trade)
-            self.log(f"TEST - would post '{name}' | offering: {off} | asking: {ask}")
-            send_to_discord(webhook, trade, success=True)
-            self.dlog(f"post_one '{name}': test webhook "
-                      f"{'sent' if webhook else 'skipped (no webhook)'}")
-            return "posted"
         ok, msg = post_trade_ad(trade, player_id, roli)
         self.dlog(f"post_one '{name}': createad ok={ok} msg={msg}")
         self.log(f"{'posted' if ok else 'FAILED'} '{name}'{'' if ok else ' - ' + msg}")
@@ -289,7 +282,7 @@ class AdPosterService(BaseService):
         roli = cfg.get("roli_verification") or ""
         cookie = cfg.get("roblox_cookie") or ""
         self.dlog(f"start: player_id={player_id} "
-                  f"delay={cfg.get('delay_minutes')} test={bool(cfg.get('test_mode'))} "
+                  f"delay={cfg.get('delay_minutes')} "
                   f"webhook={'set' if cfg.get('webhook_url') else 'none'} "
                   f"roli={'set' if roli else 'MISSING'} "
                   f"exclude_hold={cfg.get('exclude_hold', True)}")
@@ -320,8 +313,6 @@ class AdPosterService(BaseService):
             self.log(f"item names: +{ok} cached, {failed} failed")
 
         delay_minutes = max(15, int(cfg.get("delay_minutes") or 15))
-        if cfg.get("test_mode"):
-            self.log("TEST MODE - no real ads will be posted")
         self._stats["scans"] = 0
         idx = 0
         while not self._stop_event.is_set():
