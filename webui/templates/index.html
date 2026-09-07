@@ -74,6 +74,8 @@
   .wantrow .wn{flex:1;min-width:0}
   .wantrow .wn b{display:block;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .wantrow .wn span{font-size:11px;color:var(--dim)}
+  .stepn{font-size:15px;margin:0 8px;color:var(--text)}
+  .presetind{display:inline-block;font-size:12px;color:#7ee787;background:#1a3d1f;border:1px solid #2ea043;border-radius:12px;padding:2px 10px;margin-left:8px}
 </style>
 </head>
 <body>
@@ -111,7 +113,7 @@
       <input type="text" id="loopSearch" placeholder="Search the Rolimons catalog…" autocomplete="off" style="width:100%">
       <div class="wantlist" id="loopWantList" style="margin-top:8px"><span class="hint">type to search</span></div>
       <div class="field" style="margin-top:8px"><label>Tags</label><div class="row" id="loopTags"><span class="hint">loading…</span></div></div>
-      <div class="row" style="margin:8px 0"><button class="btn btn-ok" onclick="generateTrade()">Generate trade</button><span class="hint" id="genMsg"></span></div>
+      <div class="row" style="margin:8px 0"><button class="btn btn-ok" id="genTradeBtn" onclick="generateTrade()">Generate trade</button><span class="hint" id="genMsg"></span></div>
       <h3 style="margin:12px 0 8px">Trade loop (<span id="loopCount">0</span>)</h3>
       <div id="loopList"><span class="hint">no trades yet</span></div>
       <div class="row" style="margin-top:8px">
@@ -219,7 +221,7 @@ const $ = id => document.getElementById(id);
 let cfg = null;
 let uiMode = false;
 let invCards = [], invSel = new Set(), wantSel = new Set(), wantTimer = null;
-let loopTrades = [], customCards = [], customSel = [], customRandom = new Set();
+let loopTrades = [], customCards = [], customSel = [], presetKind = null;
 let outIds = {}, outTags = new Set(), loopTimer = null, tagList = [];
 function esc(s){
   return String(s==null?"":s).replace(/[&<>"']/g, c =>
@@ -572,6 +574,7 @@ async function loadCustomGrid(){
 }
 
 function cardName(id){
+  if(String(id) === "__RANDOM__") return "Random";
   const c = customCards.find(c=>c.id === String(id));
   return c ? c.name : ("ID:"+id);
 }
@@ -587,62 +590,113 @@ function renderCustomGrid(){
       </div>
       <div class="invname" title="${esc(c.name)}">${esc(c.name)}</div>
       <div class="invmeta">val ${fmtVal(c.value)} · rap ${fmtVal(c.rap)}</div>
-    </div>`).join("") || '<span class="hint">no collectibles found</span>';
+    </div>`).join("") + `
+    <div class="invcard" id="cc___RANDOM__" onclick="addCustomSlot('__RANDOM__',this)">
+      <div class="invimg">
+        <div class="ph">🎲</div>
+      </div>
+      <div class="invname">+ Random</div>
+      <div class="invmeta">rolled fresh every post</div>
+    </div>` || '<span class="hint">no collectibles found</span>';
   renderCustomSlots();
 }
 
+function randomCount(){
+  return customSel.filter(x=>x === "__RANDOM__").length;
+}
+
 function renderCustomSlots(){
-  $("customSlots").innerHTML = customSel.map((id, i)=>
-    `<span class="hint">#${i+1} ${esc(cardName(id))} <a href="#" onclick="toggleRandomSlot(${i});return false;">[${customRandom.has(i)?"R":"_"}]</a> <a href="#" onclick="removeSlot(${i});return false;">[x]</a></span>`).join("")
+  const n = randomCount();
+  const slots = customSel.map((id, i)=>
+    `<span class="hint">#${i+1} ${esc(cardName(id))}</span>`).join(" ")
     || '<span class="hint">no input slots yet</span>';
+  $("customSlots").innerHTML = slots
+    + ` <span class="hint">Random:</span>
+       <button class="btn" onclick="bumpRandom(-1)">−</button><span class="stepn">${n}</span><button class="btn" onclick="bumpRandom(1)">+</button>`;
+}
+
+function bumpRandom(d){
+  if(d > 0){
+    if(customSel.length >= 4){ $("customMsg").textContent = "max 4 input slots"; return; }
+    customSel.push("__RANDOM__");
+  } else {
+    const at = customSel.lastIndexOf("__RANDOM__");
+    if(at < 0) return;
+    customSel.splice(at, 1);
+  }
+  $("customMsg").textContent = "";
+  renderCustomSlots();
+}
+
+function clearPreset(){
+  presetKind = null;
+  renderPresetInd();
+}
+
+function renderPresetInd(){
+  let el = document.getElementById("presetInd");
+  if(presetKind && !el){
+    const btn = document.getElementById("genTradeBtn");
+    el = document.createElement("span");
+    el.id = "presetInd";
+    el.className = "presetind";
+    if(btn) btn.after(el);
+  }
+  if(!presetKind){ if(el) el.remove(); return; }
+  if(el) el.textContent = "Preset: " + (presetKind === "top4" ? "Top 4" : "Random 4") + " ✓";
 }
 
 function addCustomSlot(id, el){
+  clearPreset();
+  if(id === "__RANDOM__"){
+    bumpRandom(1);
+    return;
+  }
   const at = customSel.indexOf(id);
-  if(at >= 0){ removeSlot(at); return; }
+  if(at >= 0){
+    customSel.splice(at, 1);
+    if(el) el.classList.remove("sel");
+    renderCustomSlots();
+    return;
+  }
   if(customSel.length >= 4){ $("customMsg").textContent = "max 4 input slots"; return; }
   customSel.push(id);
   if(el) el.classList.add("sel");
   renderCustomSlots();
 }
 
-function removeSlot(i){
-  const id = customSel[i];
-  customSel.splice(i, 1);
-  const nr = new Set();
-  for(const j of customRandom) if(j < i) nr.add(j); else if(j > i) nr.add(j-1);
-  customRandom = nr;
-  const card = document.getElementById("cc_"+id);
-  if(card) card.classList.remove("sel");
-  renderCustomSlots();
-}
-
-function toggleRandomSlot(i){
-  if(customRandom.has(i)) customRandom.delete(i);
-  else customRandom.add(i);
-  renderCustomSlots();
-}
-
 function addPreset(kind){
-  const out = cappedOutput();
-  loopTrades.push({kind, name: kind === "top4" ? "Top 4" : "Random 4",
-                   offer_robux: loopRobux(),
-                   asking_ids: out.ids,
-                   asking_tags: out.tags});
-  renderLoop();
-  persistLoop();
+  presetKind = (presetKind === kind) ? null : kind;
+  customSel = [];
+  renderCustomGrid();
+  renderPresetInd();
+  $("genMsg").textContent = presetKind
+    ? "preset staged — set the output, then Generate trade"
+    : "";
 }
 
 function generateTrade(){
+  const out = cappedOutput();
+  if(presetKind){
+    $("genMsg").textContent = "";
+    loopTrades.push({kind: presetKind,
+                     name: presetKind === "top4" ? "Top 4" : "Random 4",
+                     offer_robux: loopRobux(),
+                     asking_ids: out.ids,
+                     asking_tags: out.tags});
+    clearPreset();
+    renderLoop();
+    persistLoop();
+    return;
+  }
   if(!customSel.length){ $("genMsg").textContent = "pick 1-4 input items first"; return; }
   $("genMsg").textContent = "";
-  const out = cappedOutput();
   loopTrades.push({kind: "custom", name: "Custom "+(loopTrades.length+1),
-                   offering: customSel.map((id, i)=>customRandom.has(i)?"__RANDOM__":Number(id)),
+                   offering: customSel.map(id=>id === "__RANDOM__" ? "__RANDOM__" : Number(id)),
                    offer_robux: loopRobux(),
                    asking_ids: out.ids,
                    asking_tags: out.tags});
-  customSel = []; customRandom = new Set();
+  customSel = [];
   renderCustomGrid();
   renderLoop();
   persistLoop();
@@ -687,11 +741,12 @@ function editTrade(i){
   const t = loopTrades[i];
   loopTrades.splice(i, 1);
   if(t.kind === "custom"){
-    customSel = (t.offering || []).filter(x=>x !== "__RANDOM__").map(String);
-    customRandom = new Set((t.offering || []).map((x, j)=>x === "__RANDOM__" ? j : -1).filter(j=>j >= 0));
+    customSel = (t.offering || []).map(String);
     renderCustomGrid();
   } else {
-    customSel = []; customRandom = new Set();
+    customSel = [];
+    presetKind = (t.kind === "top4" || t.kind === "random4") ? t.kind : null;
+    renderPresetInd();
     renderCustomGrid();
   }
   outIds = {};
@@ -733,7 +788,7 @@ function stepHTML(id){
   id = String(id);
   const n = outQty(id);
   if(!n) return `<button class="btn" onclick="bumpOut('${esc(id)}',1)">+</button>`;
-  return `<button class="btn" onclick="bumpOut('${esc(id)}',-1)">−</button><span class="hint"> ${n} </span><button class="btn" onclick="bumpOut('${esc(id)}',1)">+</button>`;
+  return `<button class="btn" onclick="bumpOut('${esc(id)}',-1)">−</button><span class="stepn">${n}</span><button class="btn" onclick="bumpOut('${esc(id)}',1)">+</button>`;
 }
 
 function bumpOut(id, d){
