@@ -66,6 +66,10 @@
   .invimg img.on{display:block}
   .invimg .ph{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--dim);font-size:24px}
   .invcopies{position:absolute;top:2px;left:4px;font-size:11px;color:var(--text);background:rgba(0,0,0,.55);border-radius:4px;padding:0 4px}
+  .cbadge{position:absolute;top:6px;right:6px;font-size:12px;line-height:1;font-family:inherit;filter:drop-shadow(0 1px 2px rgba(0,0,0,.7));pointer-events:none}
+  .iclock{width:11px;height:11px;margin-left:2px;vertical-align:-1px}
+  .iclock circle,.iclock path{stroke:#fff;stroke-width:2.2;fill:none;stroke-linecap:round}
+  .invcard.allheld{opacity:.5}
   .invname{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .invmeta{font-size:11px;color:var(--dim)}
   .wantlist{max-height:420px;overflow-y:auto;padding:2px}
@@ -218,6 +222,7 @@
 <script>
 "use strict";
 const $ = id => document.getElementById(id);
+const iclockSVG = '<svg class="iclock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>';
 let cfg = null;
 let uiMode = false;
 let invCards = [], invSel = new Set(), wantSel = new Set(), wantTimer = null;
@@ -456,11 +461,12 @@ function renderInvGrid(){
   const grid = $("invGrid");
   $("invCount").textContent = invSel.size;
   grid.innerHTML = invCards.map(c=>`
-    <div class="invcard ${invSel.has(c.id)?"sel":""}" onclick="toggleInv('${esc(c.id)}',this)">
+    <div class="invcard ${invSel.has(c.id)?"sel":""} ${(c.held && c.held>=c.copies)?"allheld":""}" onclick="toggleInv('${esc(c.id)}',this)">
       <div class="invimg">
         ${c.image_url?`<img alt="" src="${esc(c.image_url)}" onload="this.classList.add('on');const p=this.parentElement.querySelector('.ph');if(p)p.style.display='none';">`:""}
         <div class="ph">🎲</div>
         ${c.copies>1?`<div class="invcopies">${c.copies}x</div>`:""}
+        ${c.held?`<div class="cbadge" title="${c.held} on hold">${c.held}x${iclockSVG}</div>`:""}
       </div>
       <div class="invname" title="${esc(c.name)}">${esc(c.name)}</div>
       <div class="invmeta">val ${fmtVal(c.value)} · rap ${fmtVal(c.rap)}</div>
@@ -582,11 +588,12 @@ function cardName(id){
 function renderCustomGrid(){
   const grid = $("customGrid");
   grid.innerHTML = customCards.map(c=>`
-    <div class="invcard ${customSel.includes(c.id)?"sel":""}" id="cc_${esc(c.id)}" onclick="addCustomSlot('${esc(c.id)}',this)">
+    <div class="invcard ${customSel.includes(c.id)?"sel":""} ${(c.held && c.held>=c.copies)?"allheld":""}" id="cc_${esc(c.id)}" onclick="addCustomSlot('${esc(c.id)}',this)">
       <div class="invimg">
         ${c.image_url?`<img alt="" src="${esc(c.image_url)}" onload="this.classList.add('on');const p=this.parentElement.querySelector('.ph');if(p)p.style.display='none';">`:""}
         <div class="ph">🎲</div>
         ${c.copies>1?`<div class="invcopies">${c.copies}x</div>`:""}
+        ${c.held?`<div class="cbadge" title="${c.held} on hold">${c.held}x${iclockSVG}</div>`:""}
       </div>
       <div class="invname" title="${esc(c.name)}">${esc(c.name)}</div>
       <div class="invmeta">val ${fmtVal(c.value)} · rap ${fmtVal(c.rap)}</div>

@@ -49,7 +49,8 @@ def fetch_collectibles(user_id, cookie="", fetcher=None):
 
 
 def enrich_inventory(collectibles, catalog, thumbs):
-    """Copies -> unique-asset cards [{id, name, value, rap, image_url, copies}].
+    """Copies -> unique-asset cards [{id, name, value, rap, image_url,
+    copies, held}].
 
     `thumbs` is the merged thumbnail map ({str(asset_id): url}).
     """
@@ -68,7 +69,10 @@ def enrich_inventory(collectibles, catalog, thumbs):
                 "rap": entry.get("rap", 0),
                 "image_url": (thumbs or {}).get(asset_id, ""),
                 "copies": 0,
+                "held": 0,
             }
             order.append(asset_id)
         cards[asset_id]["copies"] += 1
+        if row.get("is_on_hold"):
+            cards[asset_id]["held"] += 1
     return [cards[asset_id] for asset_id in order]

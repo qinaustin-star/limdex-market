@@ -139,6 +139,18 @@ class TestInventory(TmpData):
         unknown = cards[1]
         self.assertEqual(unknown["value"], 0)
         self.assertEqual(unknown["image_url"], "")
+        self.assertEqual(unknown["held"], 0)
+
+    def test_enrich_counts_held(self):
+        copies = [{"asset_id": "101", "name": "Cool Fedora",
+                   "is_on_hold": True},
+                  {"asset_id": "101", "name": "Cool Fedora",
+                   "is_on_hold": False},
+                  {"asset_id": "101", "name": "Cool Fedora",
+                   "is_on_hold": True}]
+        (card,) = inventory.enrich_inventory(copies, CATALOG, {})
+        self.assertEqual(card["copies"], 3)
+        self.assertEqual(card["held"], 2)
 
 
 class TestMigration(TmpData):
