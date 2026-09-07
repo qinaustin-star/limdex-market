@@ -181,6 +181,9 @@ class AdPosterService(BaseService):
 
     def run(self):
         cfg = self._cfg()
+        from core import config as core_config
+        cfg = dict(cfg, webhook_url=core_config.shared_webhook(
+            core_config.ensure_ready(), "poster"))
         player_id = cfg.get("player_id")
         roli = cfg.get("roli_verification") or ""
         sheet_id = cfg.get("sheet_id") or ""

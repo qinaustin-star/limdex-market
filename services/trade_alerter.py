@@ -328,8 +328,10 @@ class TradeAlertsService(BaseService):
 
     def run(self):
         cfg = self._cfg()
-        ctx = {"webhook": cfg.get("webhook_url") or "",
-               "user_id": cfg.get("discord_user_id") or "",
+        from core import config as core_config
+        shared = core_config.ensure_ready()
+        ctx = {"webhook": core_config.shared_webhook(shared, "trade_alerts"),
+               "user_id": core_config.shared_mention(shared, "trade_alerts"),
                "min_profit": float(cfg.get("min_profit_percent", 10)),
                "avoid_projected": bool(cfg.get("avoid_projected_offers", True)),
                "require_all": bool(cfg.get("require_all_requested", False)),

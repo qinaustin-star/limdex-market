@@ -50,7 +50,7 @@ _DEFAULTS = {
                             "applepay": True, "aduritepay": True},
         "cookies": {},
     },
-    "app": {"seeded": False},
+    "app": {"seeded": False, "webhook_url": "", "discord_user_id": ""},
 }
 
 
@@ -252,7 +252,39 @@ def _read_json(path):
 def _upgrade_loaded(cfg):
     if not isinstance(cfg, dict):
         cfg = {}
-    return _deep_merge(_DEFAULTS, cfg)
+    out = _deep_merge(_DEFAULTS, cfg)
+    # One shared Discord identity: first run after this change inherits the
+    # first non-empty legacy per-service value; the app-level value wins after.
+    app = out.setdefault("app", {})
+    if not app.get("webhook_url"):
+        for sec in ("poster", "trade_alerts", "adurite"):
+            hook = out.get(sec, {}).get("webhook_url") or ""
+            if hook:
+                app["webhook_url"] = hook
+                break
+    if not app.get("discord_user_id"):
+        for sec in ("trade_alerts", "adurite"):
+            uid = out.get(sec, {}).get("discord_user_id") or ""
+            if uid:
+                app["discord_user_id"] = uid
+                break
+    return out
+
+
+def shared_webhook(cfg, section):
+    """Effective webhook: shared app value, else the legacy per-service one."""
+    if not isinstance(cfg, dict):
+        return ""
+    return (cfg.get("app", {}).get("webhook_url") or ""
+            or cfg.get(section, {}).get("webhook_url") or "")
+
+
+def shared_mention(cfg, section):
+    """Effective @mention user id: shared app value, else legacy per-service."""
+    if not isinstance(cfg, dict):
+        return ""
+    return (cfg.get("app", {}).get("discord_user_id") or ""
+            or cfg.get(section, {}).get("discord_user_id") or "")
 
 
 def save_config(cfg):

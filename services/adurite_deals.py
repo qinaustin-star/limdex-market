@@ -41,10 +41,12 @@ class DealsService(BaseService):
 
     def run(self):
         cfg = self._cfg()
+        from core import config as core_config
+        shared = core_config.ensure_ready()
         min_value = cfg.get("min_value")
         max_value = cfg.get("max_value")
-        ctx = {"webhook": cfg.get("webhook_url") or "",
-               "user_id": cfg.get("discord_user_id") or "",
+        ctx = {"webhook": core_config.shared_webhook(shared, "adurite"),
+               "user_id": core_config.shared_mention(shared, "adurite"),
                "max_rate": float(cfg.get("max_rate", 10.0) or 0),
                "toggles": cfg.get("payment_toggles", {}),
                "snipe_mode": bool(cfg.get("snipe_mode", True)),

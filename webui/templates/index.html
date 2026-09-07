@@ -28,7 +28,12 @@
     background:var(--panel2);border:1px solid var(--line);color:var(--text);
     border-radius:6px;padding:6px 8px;font:inherit}
   textarea{width:100%;min-height:110px;font-family:Consolas,monospace;font-size:12px}
-  input[type=checkbox]{width:16px;height:16px;accent-color:var(--accent)}
+  .check{display:flex;gap:8px;align-items:center;cursor:pointer;color:var(--text)!important;font-size:13px!important}
+  .check input{appearance:none;width:16px;height:16px;margin:0;flex:none;cursor:pointer;
+    background:var(--panel2);border:1px solid var(--line);border-radius:4px;position:relative}
+  .check input:checked{background:var(--accent);border-color:var(--accent)}
+  .check input:checked::after{content:"";position:absolute;left:5px;top:2px;width:4px;height:8px;
+    border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg)}
   .btn{background:var(--panel2);border:1px solid var(--line);color:var(--text);
     padding:8px 14px;border-radius:8px;cursor:pointer;font:inherit}
   .btn:hover{border-color:var(--accent)}
@@ -63,16 +68,10 @@
   <section class="tab on" id="tab-poster">
     <div class="panel">
       <div class="grid2">
-        <div class="field"><label>Roblox player ID</label><input type="number" id="p_player_id"></div>
         <div class="field"><label>Google Sheet ID</label><input type="text" id="p_sheet_id"></div>
         <div class="field"><label>Delay between ads (minutes, min 15)</label><input type="number" id="p_delay_minutes"></div>
-        <div class="field"><label>Test mode (never posts real ads)</label>
-          <div class="row"><input type="checkbox" id="p_test_mode"><label for="p_test_mode">enabled</label></div>
-        </div>
-        <div class="field"><label>Discord webhook</label><input type="text" id="p_webhook_url" placeholder="https://discord.com/api/webhooks/..."></div>
-        <div class="field"><label>Use webhook logging</label>
-          <div class="row"><input type="checkbox" id="p_use_webhook"><label for="p_use_webhook">enabled</label></div>
-        </div>
+        <div class="field"><label class="check"><input type="checkbox" id="p_test_mode"><span>Test mode — never posts real ads</span></label></div>
+        <div class="field"><label class="check"><input type="checkbox" id="p_use_webhook"><span>Log activity to the shared Discord webhook</span></label></div>
       </div>
       <div class="row" style="margin-top:6px">
         <button class="btn" onclick="saveCfg('poster')">Save settings</button>
@@ -90,15 +89,10 @@
   <section class="tab" id="tab-alerts">
     <div class="panel">
       <div class="grid2">
-        <div class="field"><label>Discord webhook</label><input type="text" id="t_webhook_url" placeholder="https://discord.com/api/webhooks/..."></div>
         <div class="field"><label>Discord user ID (mention)</label><input type="text" id="t_discord_user_id"></div>
         <div class="field"><label>Min profit %</label><input type="number" id="t_min_profit_percent"></div>
-        <div class="field"><label>Avoid projected offers</label>
-          <div class="row"><input type="checkbox" id="t_avoid_projected_offers"><label for="t_avoid_projected_offers">enabled</label></div>
-        </div>
-        <div class="field"><label>Require ALL requested items owned</label>
-          <div class="row"><input type="checkbox" id="t_require_all_requested"><label for="t_require_all_requested">enabled</label></div>
-        </div>
+        <div class="field"><label class="check"><input type="checkbox" id="t_avoid_projected_offers"><span>Avoid projected offers</span></label></div>
+        <div class="field"><label class="check"><input type="checkbox" id="t_require_all_requested"><span>Require ALL requested items owned</span></label></div>
       </div>
       <div class="field"><label>My inventory (one item per line)</label><textarea id="t_inventory_txt" spellcheck="false"></textarea></div>
       <div class="field"><label>Wanted items (one item per line)</label><textarea id="t_wanted_txt" spellcheck="false"></textarea></div>
@@ -122,9 +116,7 @@
         <div class="field"><label>Max value (blank = no cap)</label><input type="number" id="a_max_value"></div>
         <div class="field"><label>Max rate ($ per 1k value)</label><input type="number" step="0.1" id="a_max_rate"></div>
         <div class="field"><label>Poll interval (seconds)</label><input type="number" id="a_poll_interval"></div>
-        <div class="field"><label>Snipe mode</label>
-          <div class="row"><input type="checkbox" id="a_snipe_mode"><label for="a_snipe_mode">enabled</label></div>
-        </div>
+        <div class="field"><label class="check"><input type="checkbox" id="a_snipe_mode"><span>Snipe mode — only watch targeted items</span></label></div>
       </div>
       <div class="field"><label>Snipe item IDs (comma separated)</label><textarea id="a_snipe_item_ids" spellcheck="false"></textarea></div>
       <div class="field"><label>Payment methods</label><div class="row" id="a_payRow"></div></div>
@@ -143,7 +135,11 @@
   <!-- ============ SETTINGS ============ -->
   <section class="tab" id="tab-settings">
     <div class="panel">
-      <h3 style="margin:4px 0 10px">Rolimons credentials</h3>
+      <h3 style="margin:4px 0 10px">Identity (player ID + Rolimons login kept fresh by the extension)</h3>
+      <div class="field"><label>Roblox player ID</label><input type="number" id="s_player_id"></div>
+      <div class="field"><label>Shared Discord webhook (used by all 3 services)</label><input type="text" id="s_webhook_url" placeholder="https://discord.com/api/webhooks/..."></div>
+      <div class="field"><label>Discord user ID (@mention on alerts)</label><input type="text" id="s_discord_user_id"></div>
+      <h3 style="margin:14px 0 10px">Rolimons credentials</h3>
       <div class="field"><label>_RoliVerification (JWT - used for posting trade ads)</label>
         <textarea id="s_roli_verification" spellcheck="false" style="min-height:70px"></textarea>
         <span class="hint" id="roliExpiry"></span>
@@ -171,14 +167,11 @@ async function loadCfg(){
   const r = await fetch("/api/config?full=1");
   cfg = await r.json();
   // poster
-  $("p_player_id").value = cfg.poster.player_id ?? "";
   $("p_sheet_id").value = cfg.poster.sheet_id || "";
   $("p_delay_minutes").value = cfg.poster.delay_minutes ?? 24;
   $("p_test_mode").checked = !!cfg.poster.test_mode;
-  $("p_webhook_url").value = cfg.poster.webhook_url || "";
   $("p_use_webhook").checked = !!cfg.poster.use_webhook;
   // trade alerts
-  $("t_webhook_url").value = cfg.trade_alerts.webhook_url || "";
   $("t_discord_user_id").value = cfg.trade_alerts.discord_user_id || "";
   $("t_min_profit_percent").value = cfg.trade_alerts.min_profit_percent ?? 10;
   $("t_avoid_projected_offers").checked = !!cfg.trade_alerts.avoid_projected_offers;
@@ -194,6 +187,9 @@ async function loadCfg(){
   $("a_snipe_item_ids").value = (cfg.adurite.snipe_item_ids || []).join(", ");
   renderPayToggles(cfg.adurite.payment_toggles || {});
   // settings
+  $("s_player_id").value = cfg.poster.player_id ?? "";
+  $("s_webhook_url").value = (cfg.app && cfg.app.webhook_url) || "";
+  $("s_discord_user_id").value = (cfg.app && cfg.app.discord_user_id) || "";
   $("s_roli_verification").value = cfg.poster.roli_verification || "";
   $("s_cookies").value = JSON.stringify(cfg.adurite.cookies || {}, null, 2);
   renderSeedStatus();
@@ -203,7 +199,7 @@ async function loadCfg(){
 const PAY_KEYS = [["stripe","Stripe"],["paypal","PayPal"],["card","Card"],["applepay","Apple Pay"],["aduritepay","Adurite Pay"]];
 function renderPayToggles(toggles){
   $("a_payRow").innerHTML = PAY_KEYS.map(([k,label])=>
-    `<span class="row"><input type="checkbox" id="pay_${k}" ${toggles[k]?"checked":""}><label for="pay_${k}">${label}</label></span>`).join("");
+    `<label class="check"><input type="checkbox" id="pay_${k}" ${toggles[k]?"checked":""}><span>${label}</span></label>`).join("");
 }
 
 function renderSeedStatus(){
@@ -233,16 +229,13 @@ async function saveCfg(section){
   let body;
   if(section === "poster"){
     body = {poster:{
-      player_id: Number($("p_player_id").value) || null,
       sheet_id: $("p_sheet_id").value.trim(),
       delay_minutes: Number($("p_delay_minutes").value) || 24,
       test_mode: $("p_test_mode").checked,
-      webhook_url: $("p_webhook_url").value.trim(),
       use_webhook: $("p_use_webhook").checked,
     }};
   } else if(section === "trade_alerts"){
     body = {trade_alerts:{
-      webhook_url: $("t_webhook_url").value.trim(),
       discord_user_id: $("t_discord_user_id").value.trim(),
       min_profit_percent: Number($("t_min_profit_percent").value) || 0,
       avoid_projected_offers: $("t_avoid_projected_offers").checked,
@@ -267,7 +260,10 @@ async function saveCfg(section){
     const cookies = parseCookies();
     if(cookies === null) return;
     body = {
-      poster:{roli_verification: $("s_roli_verification").value.trim()},
+      poster:{roli_verification: $("s_roli_verification").value.trim(),
+              player_id: Number($("s_player_id").value) || null},
+      app:{webhook_url: $("s_webhook_url").value.trim(),
+           discord_user_id: $("s_discord_user_id").value.trim()},
       adurite:{cookies},
     };
   }
