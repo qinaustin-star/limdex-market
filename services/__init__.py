@@ -4,5 +4,7 @@ from services.registry import registry
 
 def register_all():
     from services.ad_poster import AdPosterService
+    from services.trade_alerter import TradeAlertsService
     registry.setdefault("poster", AdPosterService())
-    # "alerts" / "deals" register as their phases land (P3 / P4).
+    registry.setdefault("alerts", TradeAlertsService())
+    # "deals" registers when its phase lands (P4).
