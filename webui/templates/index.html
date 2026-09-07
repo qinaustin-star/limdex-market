@@ -224,6 +224,11 @@ function renderRoliExpiry(){
   }catch(e){}
 }
 
+function parseCookies(){
+  try{ return JSON.parse($("s_cookies").value || "{}"); }
+  catch(e){ alert("Cookies must be valid JSON"); return null; }
+}
+
 async function saveCfg(section){
   let body;
   if(section === "poster"){
@@ -246,11 +251,12 @@ async function saveCfg(section){
       wanted_txt: $("t_wanted_txt").value,
     }};
   } else if(section === "adurite"){
-    const cookies = JSON.parse($("s_cookies").value || "{}");
+    const cookies = parseCookies();
+    if(cookies === null) return;
     body = {adurite:{
       min_value: Number($("a_min_value").value) || 0,
       max_value: Number($("a_max_value").value) || null,
-      max_rate: Number($("a_max_rate").value) || 0,
+      max_rate: Number($("a_max_rate").value) || 10,
       poll_interval: Number($("a_poll_interval").value) || 2,
       snipe_mode: $("a_snipe_mode").checked,
       snipe_item_ids: $("a_snipe_item_ids").value.split(",").map(s=>s.trim()).filter(Boolean),
@@ -258,9 +264,11 @@ async function saveCfg(section){
       cookies,
     }};
   } else {
+    const cookies = parseCookies();
+    if(cookies === null) return;
     body = {
       poster:{roli_verification: $("s_roli_verification").value.trim()},
-      adurite:{cookies: JSON.parse($("s_cookies").value || "{}")},
+      adurite:{cookies},
     };
   }
   const r = await fetch("/api/config",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});

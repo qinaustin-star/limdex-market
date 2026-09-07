@@ -35,11 +35,7 @@ def create_app():
     # ---- config ----
     @app.get("/api/config")
     def get_config():
-        full = request.args.get("full")
-        cfg = core_config.ensure_ready()
-        if full:
-            return jsonify(cfg)
-        return jsonify(cfg)
+        return jsonify(core_config.ensure_ready())
 
     @app.post("/api/config")
     def post_config():
