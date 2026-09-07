@@ -137,11 +137,23 @@ def create_app():
     @app.get("/api/tags")
     def get_tags():
         from rolimons_api import TAG_MAP
+        icons = {"upgrade": "tradetagupgrade-420.png",
+                 "downgrade": "tradetagdowngrade-420.png",
+                 "any": "tradetagany-420.png",
+                 "demand": "tradetagdemand-420.png",
+                 "rap": "tradetagrap-420.png",
+                 "wishlist": "tradetagwishlist-420.png",
+                 "robux": "tradetagrobux-420.png",
+                 "adds": "tradetagadds-420.png",
+                 "projecteds": "tradetagprojecteds-420.png",
+                 "rare items": "tradetagrares-420.png"}
         seen, out = set(), []
         for label, tag_id in sorted(TAG_MAP.items(), key=lambda kv: kv[1]):
-            if tag_id not in seen:
-                seen.add(tag_id)
-                out.append({"id": tag_id, "label": label})
+            if tag_id in seen or label not in icons:
+                continue  # dupes + "rap items"/aliases have no icon
+            seen.add(tag_id)
+            out.append({"id": tag_id, "label": label,
+                        "icon": "/static/tags/" + icons[label]})
         return jsonify(out)
 
     @app.get("/api/loops")

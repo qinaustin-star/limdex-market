@@ -78,6 +78,32 @@
   .wantrow .wn{flex:1;min-width:0}
   .wantrow .wn b{display:block;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .wantrow .wn span{font-size:11px;color:var(--dim)}
+  .offreq{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  @media(max-width:900px){.offreq{grid-template-columns:1fr}}
+  .offcell{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:12px}
+  .offcell h4{margin:0 0 8px;text-align:center;font-size:14px}
+  .slots{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+  .slot{position:relative;aspect-ratio:1/1;background:#0a0d12;border:1px solid var(--line);border-radius:8px;overflow:hidden;display:flex;align-items:center;justify-content:center;cursor:pointer}
+  .slot img{width:90%;height:90%;object-fit:contain}
+  .slot.empty{border-style:dashed;cursor:default}
+  .slot.empty span{color:var(--dim);font-size:20px}
+  .slot .qx{position:absolute;top:2px;right:4px;font-size:11px;color:var(--text);background:rgba(0,0,0,.55);border-radius:4px;padding:0 4px}
+  .slot .rx{position:absolute;top:2px;right:2px;width:20px;height:20px;border-radius:50%;background:rgba(0,0,0,.6);color:#fff;border:none;font-size:12px;cursor:pointer;line-height:1}
+  .totals{display:flex;gap:16px;justify-content:center;margin-top:8px;font-size:13px;color:var(--dim)}
+  .totals b{color:var(--text)}
+  .tagtile{background:var(--panel2);border:2px solid transparent;border-radius:8px;padding:2px;cursor:pointer;width:64px;height:64px}
+  .tagtile img{width:100%;height:100%;object-fit:contain}
+  .tagtile.sel{border-color:var(--ok)}
+  .miniprev{display:flex;gap:4px;align-items:center;flex-wrap:wrap}
+  .miniprev img{width:34px;height:34px;border-radius:6px;background:#0a0d12;object-fit:contain}
+  .miniprev .arr{color:var(--dim);font-size:13px}
+  .pickcell{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:12px;min-height:120px}
+  .pickcell h4{margin:0 0 8px;text-align:center;font-size:14px}
+  .pickgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+  .pickrow{display:flex;gap:8px;align-items:center;background:#0a0d12;border:1px solid var(--line);border-radius:8px;padding:4px 6px;cursor:pointer;min-width:0}
+  .pickrow img{width:32px;height:32px;border-radius:6px;object-fit:contain;flex:none}
+  .pickrow .pn{flex:1;min-width:0;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .pickrow .pm{font-size:10px;color:var(--dim);white-space:nowrap}
   .stepn{font-size:15px;margin:0 8px;color:var(--text)}
   .presetind{display:inline-block;font-size:12px;color:#7ee787;background:#1a3d1f;border:1px solid #2ea043;border-radius:12px;padding:2px 10px;margin-left:8px}
 </style>
@@ -103,11 +129,19 @@
         <div class="field"><label>Delay between ads (minutes, min 15)</label><input type="number" id="p_delay_minutes"></div>
       </div>
       <div class="field"><label class="check"><input type="checkbox" id="p_exclude_hold"><span>Exclude on-hold items from presets + random slots</span></label></div>
+      <h3 style="margin:12px 0 8px">Current trade</h3>
+      <div class="offreq">
+        <div class="offcell"><h4>Offer</h4><div class="slots" id="offSlots"></div>
+          <div class="row" style="justify-content:center;margin-top:8px"><label>Robux <input type="number" id="loopRobux" value="0" style="width:90px"></label></div>
+          <div class="totals"><span>Value <b id="offVal">0</b></span><span>RAP <b id="offRap">0</b></span></div></div>
+        <div class="offcell"><h4>Request</h4><div class="slots" id="reqSlots"></div>
+          <div class="totals"><span>Value <b id="reqVal">0</b></span><span>RAP <b id="reqRap">0</b></span></div></div>
+      </div>
+      <div class="row" style="margin:8px 0"><button class="btn btn-ok" id="genTradeBtn" onclick="generateTrade()">Generate trade</button><span class="hint" id="genMsg"></span></div>
       <h3 style="margin:12px 0 8px">Input station</h3>
       <div class="row" style="margin-bottom:8px">
         <button class="btn" onclick="addPreset('top4')">+ Top 4</button>
         <button class="btn" onclick="addPreset('random4')">+ Random 4</button>
-        <label style="margin-left:8px">Robux <input type="number" id="loopRobux" value="0" style="width:90px"></label>
       </div>
       <div class="field"><label>Custom — click cards in order (max 4); random slots re-roll fresh every post</label>
         <div class="row" style="margin-bottom:6px"><button class="btn" onclick="loadCustomGrid()">Refresh cards</button><span class="hint" id="customMsg"></span></div>
@@ -117,7 +151,6 @@
       <input type="text" id="loopSearch" placeholder="Search the Rolimons catalog…" autocomplete="off" style="width:100%">
       <div class="wantlist" id="loopWantList" style="margin-top:8px"><span class="hint">type to search</span></div>
       <div class="field" style="margin-top:8px"><label>Tags</label><div class="row" id="loopTags"><span class="hint">loading…</span></div></div>
-      <div class="row" style="margin:8px 0"><button class="btn btn-ok" id="genTradeBtn" onclick="generateTrade()">Generate trade</button><span class="hint" id="genMsg"></span></div>
       <h3 style="margin:12px 0 8px">Trade loop (<span id="loopCount">0</span>)</h3>
       <div id="loopList"><span class="hint">no trades yet</span></div>
       <div class="row" style="margin-top:8px">
@@ -152,6 +185,10 @@
       </div>
       <div class="field"><label>My inventory — click cards to track (<span id="invCount">0</span> selected)</label>
         <div class="row" style="margin-bottom:8px"><button class="btn" onclick="loadInvGrid()">Refresh inventory</button><span class="hint" id="invMsg"></span></div>
+        <div class="offreq" style="margin-bottom:10px">
+          <div class="pickcell"><h4>Tracked inventory</h4><div class="pickgrid" id="invCell"><span class="hint">nothing tracked yet</span></div></div>
+          <div class="pickcell"><h4>Tracked wanted</h4><div class="pickgrid" id="wantCell"><span class="hint">nothing tracked yet</span></div></div>
+        </div>
         <div class="invgrid" id="invGrid"><span class="hint">loading…</span></div></div>
       <div class="field"><label>Wanted items — search the catalog, click + to track (<span id="wantCount">0</span> selected)</label>
         <input type="text" id="wantSearch" placeholder="Search the Rolimons catalog…" autocomplete="off">
@@ -225,9 +262,73 @@ const $ = id => document.getElementById(id);
 const iclockSVG = '<svg class="iclock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>';
 let cfg = null;
 let uiMode = false;
-let invCards = [], invSel = new Set(), wantSel = new Set(), wantTimer = null;
+let invCards = [], invSel = new Set(), wantSel = new Set(), wantTimer = null, wantCache = {};
 let loopTrades = [], customCards = [], customSel = [], presetKind = null;
-let outIds = {}, outTags = new Set(), loopTimer = null, tagList = [];
+let outIds = {}, outTags = new Set(), loopTimer = null, tagList = [], outCache = {};
+
+function previewTop4(){
+  const scored = (customCards || []).map(c=>({id: c.id, value: c.value || 0,
+                                              rap: c.rap || 0}));
+  scored.sort((a, b)=>(b.value - a.value) || (b.rap - a.rap));
+  return scored.slice(0, 4).map(s=>s.id);
+}
+
+function slotImg(url, title){
+  return url ? `<img alt="" src="${esc(url)}">`
+             : `<span title="${esc(title || "")}">🎲</span>`;
+}
+
+function cardById(id){
+  return (customCards || []).find(c=>c.id === String(id)) || null;
+}
+
+function renderBuilder(){
+  const off = $("offSlots"), req = $("reqSlots");
+  if(!off || !req) return;
+  let offer = [], oVal = 0, oRap = 0;
+  if(presetKind === "top4") offer = previewTop4().map(id=>({id}));
+  else if(presetKind === "random4") offer = [{rnd: 1}, {rnd: 1}, {rnd: 1}, {rnd: 1}];
+  else offer = customSel.map(id=>id === "__RANDOM__" ? {rnd: 1} : {id: String(id)});
+  off.innerHTML = [0, 1, 2, 3].map(i=>{
+    const s = offer[i];
+    if(!s) return `<div class="slot empty"><span>＋</span></div>`;
+    if(s.rnd) return `<div class="slot" title="Random (re-rolled every post)"><span>🎲</span></div>`;
+    const c = cardById(s.id);
+    if(c){ oVal += c.value || 0; oRap += c.rap || 0; }
+    const rx = (presetKind || s.rnd) ? "" : `<button class="rx" onclick="removeBuilderSlot(${i})">×</button>`;
+    return `<div class="slot" title="${esc(c ? c.name : "ID:"+s.id)}">${slotImg(c && c.image_url, c ? c.name : s.id)}${rx}</div>`;
+  }).join("");
+  const reqIds = [];
+  for(const [id, n] of Object.entries(outIds))
+    for(let i = 0; i < n; i++) reqIds.push(String(id));
+  let rVal = 0, rRap = 0;
+  req.innerHTML = [0, 1, 2, 3].map(i=>{
+    const tg = [...outTags][i - reqIds.length];
+    const id = reqIds[i];
+    if(id === undefined && tg === undefined)
+      return `<div class="slot empty"><span>＋</span></div>`;
+    if(id === undefined){
+      const t = tagList.find(t=>t.id === tg) || {};
+      return `<div class="slot" title="#${esc(t.label || tg)}">${slotImg(t.icon, t.label)}<button class="rx" onclick="toggleTag(${tg});renderBuilder()">×</button></div>`;
+    }
+    const c = outCache[id];
+    if(c){ rVal += c.value || 0; rRap += c.rap || 0; }
+    return `<div class="slot" title="${esc(c ? c.name : "ID:"+id)}">${slotImg(c && c.image_url, c ? c.name : id)}<button class="rx" onclick="bumpOut('${esc(id)}',-1);renderBuilder()">×</button></div>`;
+  }).join("");
+  $("offVal").textContent = fmtVal(oVal);
+  $("offRap").textContent = fmtVal(oRap);
+  $("reqVal").textContent = fmtVal(rVal);
+  $("reqRap").textContent = fmtVal(rRap);
+}
+
+function removeBuilderSlot(i){
+  const id = customSel[i];
+  customSel.splice(i, 1);
+  const card = id && document.getElementById("cc_"+id);
+  if(card) card.classList.remove("sel");
+  renderCustomSlots();
+  renderBuilder();
+}
 function esc(s){
   return String(s==null?"":s).replace(/[&<>"']/g, c =>
     ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -260,9 +361,10 @@ async function loadCfg(){
   $("t_min_profit_percent").value = T.min_profit_percent ?? 10;
   $("t_avoid_projected_offers").checked = !!T.avoid_projected_offers;
   $("t_require_all_requested").checked = !!T.require_all_requested;
-  invSel = new Set((T.inventory_ids || []).map(String));
-  wantSel = new Set((T.wanted_ids || []).map(String));
-  $("wantCount").textContent = wantSel.size;
+  invSel = new Set();
+  wantSel = new Set();
+  $("wantCount").textContent = "0";
+  renderPickCells();
   // adurite
   $("a_min_value").value = A.min_value ?? "";
   $("a_max_value").value = A.max_value ?? "";
@@ -421,16 +523,28 @@ function wireAutosave(){
     }
 }
 
-async function saveIds(){
-  const body = {trade_alerts:{
-    inventory_ids: [...invSel], wanted_ids: [...wantSel]}};
-  const r = await fetch("/api/config",{method:"POST",
-    headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
-  if(r.ok){
-    cfg = await (await fetch("/api/config?full=1")).json();
-    flashSaved("trade_alerts", true);
-  }
-  else flashSaved("trade_alerts", false, "Save failed: HTTP "+r.status);
+function pickRow(c, onToggle){
+  return `<div class="pickrow" onclick="${onToggle}('${esc(c.id)}',null)">
+    ${c.image_url?`<img alt="" src="${esc(c.image_url)}">`:`<img alt="">`}
+    <div class="pn" title="${esc(c.name)}">${esc(c.name)}</div>
+    <div class="pm" title="val ${fmtVal(c.value)} · rap ${fmtVal(c.rap)}">val ${fmtVal(c.value)} · rap ${fmtVal(c.rap)}</div>
+  </div>`;
+}
+
+function renderPickCells(){
+  const inv = $("invCell"), want = $("wantCell");
+  if(!inv || !want) return;
+  inv.innerHTML = [...invSel].map(id=>{
+    const c = (invCards || []).find(c=>c.id === id);
+    return pickRow(c || {id, name: "ID:"+id, value: 0, rap: 0, image_url: ""},
+                   "toggleInv");
+  }).join("") || '<span class="hint">nothing tracked yet</span>';
+  want.innerHTML = [...wantSel].map(id=>{
+    const c = wantCache[id]
+      || (invCards || []).find(c=>c.id === id)
+      || {id, name: "ID:"+id, value: 0, rap: 0, image_url: ""};
+    return pickRow(c, "toggleWant");
+  }).join("") || '<span class="hint">nothing tracked yet</span>';
 }
 
 function fmtVal(v){
@@ -476,9 +590,9 @@ function renderInvGrid(){
 function toggleInv(id, el){
   if(invSel.has(id)) invSel.delete(id);
   else invSel.add(id);
-  if(el) el.classList.toggle("sel", invSel.has(id));
+  if(el && el.classList) el.classList.toggle("sel", invSel.has(id));
   $("invCount").textContent = invSel.size;
-  saveIds();
+  renderPickCells();
 }
 
 async function searchCatalog(){
@@ -492,6 +606,7 @@ async function searchCatalog(){
     if(!r.ok) throw new Error(data.error || ("HTTP "+r.status));
   }catch(e){ list.innerHTML = '<span class="hint">search failed: '+esc(String(e))+"</span>"; return; }
   const rows = data.rows || [];
+  for(const c of rows) wantCache[String(c.id)] = c;
   list.innerHTML = rows.map(c=>`
     <div class="wantrow">
       ${c.image_url?`<img alt="" src="${esc(c.image_url)}">`:`<img alt="">`}
@@ -505,9 +620,10 @@ async function searchCatalog(){
 function toggleWant(id, el){
   if(wantSel.has(id)) wantSel.delete(id);
   else wantSel.add(id);
-  if(el) el.textContent = wantSel.has(id) ? "✓" : "+";
+  if(el && el.classList && el.classList.contains("btn"))
+    el.textContent = wantSel.has(id) ? "✓" : "+";
   $("wantCount").textContent = wantSel.size;
-  saveIds();
+  renderPickCells();
 }
 
 function loopRobux(){
@@ -532,16 +648,17 @@ async function loadTags(){
     tagList = await r.json();
   }catch(e){ $("loopTags").innerHTML = '<span class="hint">tags failed to load</span>'; return; }
   $("loopTags").innerHTML = tagList.map(t=>
-    `<label class="check"><input type="checkbox" id="tag_${t.id}" onchange="toggleTag(${t.id})"><span>${esc(t.label)}</span></label>`).join("");
+    `<button class="tagtile ${outTags.has(t.id)?"sel":""}" id="tag_${t.id}" title="${esc(t.label)}" onclick="toggleTag(${t.id})"><img alt="${esc(t.label)}" src="${esc(t.icon)}"></button>`).join("");
   renderOutTags();
 }
 
 function renderOutTags(){
   for(const t of tagList){
     const el = $("tag_"+t.id);
-    if(el) el.checked = outTags.has(t.id);
+    if(el) el.classList.toggle("sel", outTags.has(t.id));
   }
   $("outCount").textContent = outCount();
+  renderBuilder();
 }
 
 function toggleTag(id){
@@ -618,6 +735,7 @@ function renderCustomSlots(){
   $("customSlots").innerHTML = customSel.map((id, i)=>
     `<span class="hint">#${i+1} ${esc(cardName(id))}</span>`).join(" ")
     || '<span class="hint">no input slots yet</span>';
+  renderBuilder();
 }
 
 function bumpRandom(d, ev){
@@ -681,6 +799,7 @@ function addPreset(kind){
   $("genMsg").textContent = presetKind
     ? "preset staged — set the output, then Generate trade"
     : "";
+  renderBuilder();
 }
 
 function generateTrade(){
@@ -688,7 +807,6 @@ function generateTrade(){
   if(presetKind){
     $("genMsg").textContent = "";
     loopTrades.push({kind: presetKind,
-                     name: presetKind === "top4" ? "Top 4" : "Random 4",
                      offer_robux: loopRobux(),
                      asking_ids: out.ids,
                      asking_tags: out.tags});
@@ -699,7 +817,7 @@ function generateTrade(){
   }
   if(!customSel.length){ $("genMsg").textContent = "pick 1-4 input items first"; return; }
   $("genMsg").textContent = "";
-  loopTrades.push({kind: "custom", name: "Custom "+(loopTrades.length+1),
+  loopTrades.push({kind: "custom",
                    offering: customSel.map(id=>id === "__RANDOM__" ? "__RANDOM__" : Number(id)),
                    offer_robux: loopRobux(),
                    asking_ids: out.ids,
@@ -710,12 +828,29 @@ function generateTrade(){
   persistLoop();
 }
 
-function loopDescr(t){
-  const off = t.kind === "custom" ? t.offering.map(x=>x === "__RANDOM__"?"RND":cardName(x)).join(", ")
-                                  : (t.kind === "top4" ? "top 4" : "random 4");
-  const ask = [...(t.asking_ids || []).map(cardName),
-               ...(t.asking_tags || []).map(id=>{const tg = tagList.find(t=>t.id===id); return tg?"#"+tg.label:"#"+id;})].join(", ");
-  return `${off}${t.offer_robux?` + ${t.offer_robux}R`:""} → ${ask || "anything"}`;
+function miniIcon(url, title){
+  return url ? `<img alt="" title="${esc(title || "")}" src="${esc(url)}">`
+             : `<img alt="" title="${esc(title || "")}">`;
+}
+
+function loopPreview(t){
+  let off;
+  if(t.kind === "top4") off = `<span class="hint">TOP 4 (live)</span>`;
+  else if(t.kind === "random4") off = `<span class="hint">RANDOM 4 (live)</span>`;
+  else off = (t.offering || []).map(x=>{
+    if(x === "__RANDOM__") return `<img alt="Random" title="Random">`;
+    const c = cardById(x);
+    return miniIcon(c && c.image_url, c ? c.name : "ID:"+x);
+  }).join("");
+  const ask = [...(t.asking_ids || []).map(id=>{
+      const c = outCache[String(id)] || cardById(id);
+      return miniIcon(c && c.image_url, c ? c.name : "ID:"+id);
+    }),
+    ...(t.asking_tags || []).map(id=>{
+      const tg = tagList.find(t=>t.id === id) || {};
+      return miniIcon(tg.icon, tg.label ? "#"+tg.label : "#"+id);
+    })].join("");
+  return `${off || '<span class="hint">—</span>'}<span class="arr">→</span>${ask || '<span class="hint">anything</span>'}${t.offer_robux?`<span class="hint">+${t.offer_robux}R</span>`:""}`;
 }
 
 function renderLoop(){
@@ -723,7 +858,8 @@ function renderLoop(){
   $("loopCount").textContent = loopTrades.length;
   box.innerHTML = loopTrades.map((t, i)=>`
     <div class="wantrow">
-      <div class="wn"><b>${esc(t.name || t.kind)} — ${esc(loopDescr(t))}</b></div>
+      <div class="wn"><b>Trade ${i + 1}</b>
+        <div class="miniprev">${loopPreview(t)}</div></div>
       <button class="btn" onclick="moveTrade(${i},-1)">↑</button>
       <button class="btn" onclick="moveTrade(${i},1)">↓</button>
       <button class="btn" onclick="editTrade(${i})">Edit</button>
@@ -781,6 +917,7 @@ function searchCatalogLoop(){
       if(!r.ok) throw new Error(data.error || ("HTTP "+r.status));
     }catch(e){ list.innerHTML = '<span class="hint">search failed: '+esc(String(e))+"</span>"; return; }
     const rows = data.rows || [];
+    for(const c of rows) outCache[String(c.id)] = c;
     list.innerHTML = rows.map(c=>`
       <div class="wantrow">
         ${c.image_url?`<img alt="" src="${esc(c.image_url)}">`:`<img alt="">`}
@@ -789,6 +926,7 @@ function searchCatalogLoop(){
         <span id="step_${esc(c.id)}">${stepHTML(c.id)}</span>
       </div>`).join("") + (rows.length>=100?'<span class="hint">showing first 100 — refine search</span>':"")
       || '<span class="hint">no matches</span>';
+    renderBuilder();
   }, 400);
 }
 
@@ -812,6 +950,7 @@ function bumpOut(id, d){
   $("outCount").textContent = outCount();
   const slot = document.getElementById("step_"+id);
   if(slot) slot.innerHTML = stepHTML(id);
+  renderBuilder();
 }
 
 async function refreshLoopSel(){
@@ -877,6 +1016,15 @@ async function deleteLoop(){
 }
 
 async function svc(name, action){
+  if(name === "alerts" && action === "start"){
+    // picks are session-only: snapshot them so the service sees them
+    const r0 = await fetch("/api/config",{method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({trade_alerts:{inventory_ids: [...invSel],
+                                         wanted_ids: [...wantSel]}})});
+    if(!r0.ok){ alert("Could not save picks: HTTP "+r0.status); return; }
+    cfg = await (await fetch("/api/config?full=1")).json();
+  }
   const r = await fetch(`/api/${name}/${action}`,{method:"POST"});
   const d = await r.json().catch(()=>({}));
   if(!r.ok) alert(d.error || `HTTP ${r.status}`);

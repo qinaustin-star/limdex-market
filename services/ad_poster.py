@@ -231,12 +231,13 @@ class AdPosterService(BaseService):
         from core import config as core_config
         return core_config.ensure_ready().get("poster", {})
 
-    def _post_one(self, entry, cfg, player_id, roli, cookie, catalog):
+    def _post_one(self, entry, cfg, player_id, roli, cookie, catalog,
+                    label="Trade"):
         from core.inventory import InventoryError
         from core.inventory import fetch_collectibles as fetch_inv
         entry = dict(entry)
         kind = entry.get("kind", "custom")
-        name = entry.get("name") or kind
+        name = label
         exclude_hold = cfg.get("exclude_hold", True)
         self.dlog(f"post_one '{name}': kind={kind} "
                   f"robux={entry.get('offer_robux', 0)} asking={entry.get('asking_ids')} "
@@ -319,11 +320,11 @@ class AdPosterService(BaseService):
             self._stats["scans"] = self._stats.get("scans", 0) + 1
             trade = loop[idx % len(loop)]
             idx += 1
-            name = trade.get("name") or trade.get("kind", "custom")
+            name = f"Trade {(idx - 1) % len(loop) + 1}"
             self.log(f"ad {idx}/{len(loop)}: {name}")
             self._stats["activity"] = f"Posting ad {idx}/{len(loop)}: {name}"
             result = self._post_one(trade, cfg, player_id, roli, cookie,
-                                    get_catalog())
+                                    get_catalog(), label=name)
             self.dlog(f"cycle {idx}: '{name}' -> {result}; "
                       f"sleeping {delay_minutes} min")
             self._stats["activity"] = (f"Waiting {delay_minutes} min until next post "
