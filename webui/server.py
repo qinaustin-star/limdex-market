@@ -25,6 +25,9 @@ def _tail(path, n=200):
 def create_app():
     app = Flask(__name__)
 
+    import services  # registers service singletons into the registry
+    services.register_all()
+
     @app.get("/")
     def index():
         return render_template("index.html")
