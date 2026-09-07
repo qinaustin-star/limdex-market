@@ -94,6 +94,7 @@ class DealsService(BaseService):
                 # re-read config each cycle so edits (incl. debug) apply live
                 self._debug_cfg = core_config.ensure_ready()
                 self._stats["scans"] += 1
+                self._stats["activity"] = "Polling the Adurite market…"
                 self.dlog(f"scan #{self._stats['scans']}: snipe={ctx['snipe_mode']} "
                           f"max_rate=${ctx['max_rate']}/1k "
                           f"toggles={[k for k, v in ctx['toggles'].items() if v]}")
@@ -101,12 +102,16 @@ class DealsService(BaseService):
                 if result is None:
                     self._stats["errors"] += 1
                     self.log("market fetch failed - skipping cycle")
+                    self._stats["activity"] = "Market fetch failed — retrying…"
                 else:
                     listings, rate = result
                     new = self._handle_market(listings, rate, valued, ctx)
                     self.log(f"{len(new)} new deal(s) from {len(listings)} listing(s)"
                              if new else
                              f"no new deals from {len(listings)} listing(s)")
+                    self._stats["activity"] = (
+                        f"Watching {len(valued)} item(s) — "
+                        f"{self._stats['deals']} deal(s) found so far")
             except Exception as e:
                 self._stats["errors"] += 1
                 self.log(f"deals scan failed: {e}")

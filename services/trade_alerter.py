@@ -375,6 +375,8 @@ class TradeAlertsService(BaseService):
                 shared = core_config.ensure_ready()
                 self._debug_cfg = shared
                 self._stats["scans"] += 1
+                self._stats["activity"] = (f"Scanning Rolimons trades "
+                                           f"(scan #{self._stats['scans']})")
                 self.dlog(f"scan #{self._stats['scans']}: min_profit={ctx['min_profit']}% "
                           f"inventory={len(ctx['inventory'])} wanted={len(ctx['wanted'])}")
                 found = 0
@@ -384,6 +386,8 @@ class TradeAlertsService(BaseService):
                         self._stats["alerts"] += 1
                 self.log(f"scan complete - {found} new good deal(s)" if found else
                          "scan complete - no matching good deals")
+                self._stats["activity"] = (f"Waiting {ALERT_INTERVAL}s until next scan "
+                                           f"({self._stats['alerts']} alert(s) so far)")
             except Exception as e:
                 self._stats["errors"] += 1
                 self.log(f"scan failed: {e}")

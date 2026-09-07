@@ -251,9 +251,12 @@ class AdPosterService(BaseService):
             trade = trades[idx % len(trades)]
             idx += 1
             self.log(f"ad {idx}/{len(trades)}: {trade['name']}")
+            self._stats["activity"] = f"Posting ad {idx}/{len(trades)}: {trade['name']}"
             result = self._post_one(trade, cfg, player_id, roli)
             self.dlog(f"cycle {idx}: '{trade['name']}' -> {result}; "
                       f"sleeping {delay_minutes} min")
+            self._stats["activity"] = (f"Waiting {delay_minutes} min until next post "
+                                       f"({trade['name']} -> {result})")
             self.sleep(delay_minutes * 60)
             # re-read config each cycle so edits apply without restart
             cfg = self._cfg()

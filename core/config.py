@@ -51,7 +51,7 @@ _DEFAULTS = {
         "cookies": {},
     },
     "app": {"seeded": False, "webhook_url": "", "discord_user_id": "",
-            "debug": False},
+            "debug": False, "ui_mode": False},
 }
 
 
