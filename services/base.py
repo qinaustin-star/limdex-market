@@ -14,6 +14,7 @@ class BaseService:
         self._log = deque(maxlen=log_lines)
         self._stats = {}
         self._started_at = None
+        self._debug_cfg = None  # full cfg dict; refreshed per service cycle
 
     # ---- lifecycle ----
     def start(self):
@@ -48,6 +49,11 @@ class BaseService:
     # ---- helpers ----
     def log(self, msg):
         self._log.append(time.strftime("%H:%M:%S ") + str(msg))
+
+    def dlog(self, msg):
+        """Temporary debug line -> app.log only (gated by app.debug)."""
+        from core import debug as _debug
+        _debug.dlog(self.NAME, msg, self._debug_cfg)
 
     def log_tail(self, n=200):
         return list(self._log)[-n:]

@@ -46,6 +46,8 @@ def main():
     cfg = core_config.ensure_ready()
 
     port = _free_port(5100)
+    print(f"Rolimons App on port {port} "
+          f"(debug={'ON' if cfg.get('app', {}).get('debug') else 'off'})")
     app = create_app()
     server = threading.Thread(
         target=lambda: app.run(host="127.0.0.1", port=port,

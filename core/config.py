@@ -50,7 +50,8 @@ _DEFAULTS = {
                             "applepay": True, "aduritepay": True},
         "cookies": {},
     },
-    "app": {"seeded": False, "webhook_url": "", "discord_user_id": ""},
+    "app": {"seeded": False, "webhook_url": "", "discord_user_id": "",
+            "debug": False},
 }
 
 

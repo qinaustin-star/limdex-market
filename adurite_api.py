@@ -135,30 +135,43 @@ def active_payment_labels(listing, toggles):
             if listing.get(field) and (toggles or {}).get(field, False)]
 
 
-def find_deals(listings, valued_items, max_rate, payment_toggles):
+def find_deals(listings, valued_items, max_rate, payment_toggles, log=None):
     """Cheapest qualifying listing per item id: rate <= max_rate and at
     least one enabled payment method. Snipe targets may use RAP as the
-    rate basis when Rolimons value is absent."""
+    rate basis when Rolimons value is absent. log (optional callable)
+    receives a line for every rejected listing (debug use)."""
     candidates = {}
     for listing in listings or []:
         item_id = str(listing.get("limited_id") or "")
         if not item_id or item_id not in (valued_items or {}):
+            if log:
+                log(f"skip untracked item_id={item_id or '?'}")
             continue
         price = _as_number(listing.get("numeric_price"))
         if price is None:
+            if log:
+                log(f"skip {item_id}: no numeric price")
             continue
         price = int(round(price))
         if price <= 0:
+            if log:
+                log(f"skip {item_id}: non-positive price {price}")
             continue
         labels = active_payment_labels(listing, payment_toggles)
         if not labels:
+            if log:
+                log(f"skip {item_id} @${price}: no enabled payment method")
             continue
         item = valued_items[item_id]
         ref_value = item.get("value") or item.get("rap") or listing.get("rap") or 0
         if not ref_value:
+            if log:
+                log(f"skip {item_id} @${price}: no value/RAP basis")
             continue
         rate = (price / ref_value) * 1000
         if rate > max_rate:
+            if log:
+                log(f"skip {item_id} @${price}: rate ${rate:.2f}/1k > max ${max_rate}/1k")
             continue
         deal = {
             "listing_id": (listing.get("listing_id") or listing.get("option_id")

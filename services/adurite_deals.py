@@ -21,9 +21,14 @@ class DealsService(BaseService):
         return core_config.ensure_ready().get("adurite", {})
 
     def _handle_market(self, listings, exchange_rate, valued, ctx):
+        self.dlog(f"cycle: {len(listings or [])} listing(s), "
+                  f"{len(valued or {})} tracked item(s), rate={exchange_rate}")
         self.active_alerts.intersection_update(current_combos(listings))
-        deals = find_deals(listings, valued, ctx["max_rate"], ctx["toggles"])
+        deals = find_deals(listings, valued, ctx["max_rate"], ctx["toggles"],
+                           log=self.dlog)
         new = [d for d in deals if d["combo_key"] not in self.active_alerts]
+        self.dlog(f"cycle: {len(deals)} qualifying deal(s), {len(new)} new "
+                  f"({len(deals) - len(new)} dedup-suppressed)")
         for deal in new:
             if not ctx["webhook"]:
                 self.log(f"no webhook - {deal['name']} ${deal['price']:.2f} "
@@ -43,6 +48,7 @@ class DealsService(BaseService):
         cfg = self._cfg()
         from core import config as core_config
         shared = core_config.ensure_ready()
+        self._debug_cfg = shared
         min_value = cfg.get("min_value")
         max_value = cfg.get("max_value")
         ctx = {"webhook": core_config.shared_webhook(shared, "adurite"),
@@ -85,7 +91,12 @@ class DealsService(BaseService):
         self._stats.update({"scans": 0, "deals": 0, "alerts": 0, "errors": 0})
         while not self._stop_event.is_set():
             try:
+                # re-read config each cycle so edits (incl. debug) apply live
+                self._debug_cfg = core_config.ensure_ready()
                 self._stats["scans"] += 1
+                self.dlog(f"scan #{self._stats['scans']}: snipe={ctx['snipe_mode']} "
+                          f"max_rate=${ctx['max_rate']}/1k "
+                          f"toggles={[k for k, v in ctx['toggles'].items() if v]}")
                 result = fetch_market(cookies=cfg.get("cookies", {}))
                 if result is None:
                     self._stats["errors"] += 1

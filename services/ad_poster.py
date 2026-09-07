@@ -160,33 +160,51 @@ class AdPosterService(BaseService):
 
     def _post_one(self, trade, cfg, player_id, roli):
         trade = dict(trade)
+        self.dlog(f"post_one '{trade['name']}': offering={trade['offering']} "
+                  f"robux={trade.get('offer_robux', 0)} asking={trade['asking_ids']} "
+                  f"tags={trade['asking_tags']} test={bool(cfg.get('test_mode'))}")
         collectibles = fetch_collectibles(player_id)
+        self.dlog(f"post_one '{trade['name']}': {len(collectibles)} collectible "
+                  f"copies fetched")
         resolved = resolve_offer_items(trade["offering"], collectibles)
         if resolved is None:
+            self.dlog(f"post_one '{trade['name']}': resolve FAILED "
+                      f"(fixed item on hold or missing)")
             self.log(f"skip '{trade['name']}' - fixed item on hold or missing")
             return "skip"
+        self.dlog(f"post_one '{trade['name']}': resolved offering={resolved}")
         trade["offering"] = resolved
         webhook = cfg.get("webhook_url") if cfg.get("use_webhook") else None
         if cfg.get("test_mode"):
             off, ask = _describe(trade)
             self.log(f"TEST - would post '{trade['name']}' | offering: {off} | asking: {ask}")
             send_to_discord(webhook, trade, success=True)
+            self.dlog(f"post_one '{trade['name']}': test webhook "
+                      f"{'sent' if webhook else 'skipped (no webhook)'}")
             return "posted"
         ok, msg = post_trade_ad(trade, player_id, roli)
+        self.dlog(f"post_one '{trade['name']}': createad ok={ok} msg={msg}")
         self.log(f"{'posted' if ok else 'FAILED'} '{trade['name']}'{'' if ok else ' - ' + msg}")
         self._stats["posted" if ok else "errors"] = \
             self._stats.get("posted" if ok else "errors", 0) + 1
         send_to_discord(webhook, trade, success=ok)
+        self.dlog(f"post_one '{trade['name']}': result webhook "
+                  f"{'sent' if webhook else 'skipped (no webhook)'}")
         return "posted" if ok else "failed"
 
     def run(self):
         cfg = self._cfg()
         from core import config as core_config
-        cfg = dict(cfg, webhook_url=core_config.shared_webhook(
-            core_config.ensure_ready(), "poster"))
+        full = core_config.ensure_ready()
+        self._debug_cfg = full
+        cfg = dict(cfg, webhook_url=core_config.shared_webhook(full, "poster"))
         player_id = cfg.get("player_id")
         roli = cfg.get("roli_verification") or ""
         sheet_id = cfg.get("sheet_id") or ""
+        self.dlog(f"start: player_id={player_id} sheet_id={'set' if sheet_id else 'MISSING'} "
+                  f"delay={cfg.get('delay_minutes')} test={bool(cfg.get('test_mode'))} "
+                  f"webhook={'set' if cfg.get('webhook_url') else 'none'} "
+                  f"roli={'set' if roli else 'MISSING'}")
         if not (player_id and sheet_id):
             self.log("missing player_id or sheet_id - start aborted")
             return
@@ -202,11 +220,14 @@ class AdPosterService(BaseService):
             tsv = requests.get(
                 f"https://docs.google.com/spreadsheets/d/{sheet_id}/export?format=tsv",
                 timeout=10)
+            self.dlog(f"sheet HTTP {tsv.status_code}, {len(tsv.text)} chars")
             tsv.raise_for_status()
         except Exception as e:
+            self.dlog(f"sheet download exception: {type(e).__name__}: {e}")
             self.log(f"sheet download failed: {e}")
             return
         trades = parse_trades(tsv.text)
+        self.dlog(f"sheet parsed: {len(trades)} valid trade(s)")
         if not trades:
             self.log("no valid trades in sheet")
             return
@@ -214,7 +235,9 @@ class AdPosterService(BaseService):
         load_item_names_cache()
         ids = [i for t in trades for i in t["offering"] + t["asking_ids"]
                if str(i) != "__RANDOM__"]
+        self.dlog(f"resolving {len(ids)} item name(s)")
         ok, failed = fetch_item_names(ids, self.log)
+        self.dlog(f"item names: +{ok} cached, {failed} failed")
         if ok or failed:
             self.log(f"item names: +{ok} cached, {failed} failed")
 
@@ -228,10 +251,15 @@ class AdPosterService(BaseService):
             trade = trades[idx % len(trades)]
             idx += 1
             self.log(f"ad {idx}/{len(trades)}: {trade['name']}")
-            self._post_one(trade, cfg, player_id, roli)
+            result = self._post_one(trade, cfg, player_id, roli)
+            self.dlog(f"cycle {idx}: '{trade['name']}' -> {result}; "
+                      f"sleeping {delay_minutes} min")
             self.sleep(delay_minutes * 60)
             # re-read config each cycle so edits apply without restart
             cfg = self._cfg()
+            full = core_config.ensure_ready()
+            self._debug_cfg = full
+            cfg = dict(cfg, webhook_url=core_config.shared_webhook(full, "poster"))
             player_id = cfg.get("player_id")
             roli = cfg.get("roli_verification") or ""
             delay_minutes = max(15, int(cfg.get("delay_minutes") or 15))

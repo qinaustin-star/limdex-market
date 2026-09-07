@@ -139,6 +139,7 @@
       <div class="field"><label>Roblox player ID</label><input type="number" id="s_player_id"></div>
       <div class="field"><label>Shared Discord webhook (used by all 3 services)</label><input type="text" id="s_webhook_url" placeholder="https://discord.com/api/webhooks/..."></div>
       <div class="field"><label>Discord user ID (@mention on alerts)</label><input type="text" id="s_discord_user_id"></div>
+      <div class="field"><label class="check"><input type="checkbox" id="s_debug"><span>Debug mode — verbose logging to app.log (temporary)</span></label></div>
       <h3 style="margin:14px 0 10px">Rolimons credentials</h3>
       <div class="field"><label>_RoliVerification (JWT - used for posting trade ads)</label>
         <textarea id="s_roli_verification" spellcheck="false" style="min-height:70px"></textarea>
@@ -190,6 +191,7 @@ async function loadCfg(){
   $("s_player_id").value = cfg.poster.player_id ?? "";
   $("s_webhook_url").value = (cfg.app && cfg.app.webhook_url) || "";
   $("s_discord_user_id").value = (cfg.app && cfg.app.discord_user_id) || "";
+  $("s_debug").checked = !!(cfg.app && cfg.app.debug);
   $("s_roli_verification").value = cfg.poster.roli_verification || "";
   $("s_cookies").value = JSON.stringify(cfg.adurite.cookies || {}, null, 2);
   renderSeedStatus();
@@ -263,7 +265,8 @@ async function saveCfg(section){
       poster:{roli_verification: $("s_roli_verification").value.trim(),
               player_id: Number($("s_player_id").value) || null},
       app:{webhook_url: $("s_webhook_url").value.trim(),
-           discord_user_id: $("s_discord_user_id").value.trim()},
+           discord_user_id: $("s_discord_user_id").value.trim(),
+           debug: $("s_debug").checked},
       adurite:{cookies},
     };
   }

@@ -292,33 +292,47 @@ class TradeAlertsService(BaseService):
 
     def scrape(self):
         response = self._http().get(TRADES_URL, timeout=15)
+        self.dlog(f"scrape HTTP {response.status_code}, {len(response.text)} chars")
         response.raise_for_status()
         html = response.text
         ads = extract_js_variable(html, "trade_ads") or \
             extract_js_variable(html, "trade_ads_full")
         details = extract_js_variable(html, "item_details")
+        self.dlog(f"scrape extracted: {len(ads) if ads else 0} ad(s), "
+                  f"{len(details) if details else 0} item detail(s)")
         if not ads or not details:
             self.log("could not extract trades/item details from page")
             return []
         trades = process_trade_ads(ads, details)
+        self.dlog(f"scrape parsed: {len(trades)} trade(s) with real requests")
         self.log(f"found {len(trades)} trade ad(s)")
         return trades
 
     def _handle_trade(self, trade, ctx):
         signature = get_trade_signature(trade)
         if signature in self.processed_ads:
+            self.dlog(f"trade {trade['id']} by {trade['player_name']}: "
+                      f"skip (already processed)")
             return False
         if not should_alert_trade(trade, ctx["inventory"], ctx["wanted"],
                                   ctx["require_all"], ctx["avoid_projected"]):
+            self.dlog(f"trade {trade['id']} by {trade['player_name']}: "
+                      f"skip (filters: offer_value={trade['offer_value']} "
+                      f"request_value={trade['request_value']})")
             return False
         analysis = analyze_trade(trade, ctx["min_profit"])
         if not analysis or not analysis["is_good_deal"]:
+            profit = (analysis or {}).get("profit_percentage", "n/a")
+            self.dlog(f"trade {trade['id']} by {trade['player_name']}: "
+                      f"skip (profit {profit}% < min {ctx['min_profit']}%)")
             return False
         if not ctx["webhook"]:
             self.log(f"no webhook - match from {trade['player_name']} "
                      f"(+{analysis['profit_percentage']:.1f}%)")
             self.processed_ads.add(signature)
             return True
+        self.dlog(f"trade {trade['id']} by {trade['player_name']}: posting "
+                  f"webhook (+{analysis['profit_percentage']:.1f}%)")
         send_trade_alert(ctx["webhook"], ctx["user_id"], trade, analysis,
                          ctx["inventory"], ctx["wanted"], ctx["require_all"],
                          ctx["min_profit"], ctx["avoid_projected"])
@@ -330,6 +344,7 @@ class TradeAlertsService(BaseService):
         cfg = self._cfg()
         from core import config as core_config
         shared = core_config.ensure_ready()
+        self._debug_cfg = shared
         ctx = {"webhook": core_config.shared_webhook(shared, "trade_alerts"),
                "user_id": core_config.shared_mention(shared, "trade_alerts"),
                "min_profit": float(cfg.get("min_profit_percent", 10)),
@@ -356,7 +371,12 @@ class TradeAlertsService(BaseService):
         self._stats.update({"scans": 0, "alerts": 0, "errors": 0})
         while not self._stop_event.is_set():
             try:
+                # re-read config each scan so edits (incl. debug) apply live
+                shared = core_config.ensure_ready()
+                self._debug_cfg = shared
                 self._stats["scans"] += 1
+                self.dlog(f"scan #{self._stats['scans']}: min_profit={ctx['min_profit']}% "
+                          f"inventory={len(ctx['inventory'])} wanted={len(ctx['wanted'])}")
                 found = 0
                 for trade in self.scrape():
                     if self._handle_trade(trade, ctx):

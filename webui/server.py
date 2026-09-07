@@ -50,6 +50,8 @@ def create_app():
                 continue
             cfg[section].update(values)
         core_config.save_config(cfg)
+        from core import debug as _debug
+        _debug.dlog("server", f"config saved: sections={sorted(body.keys())}")
         return jsonify({"ok": True})
 
     # ---- generic service control ----
@@ -66,6 +68,8 @@ def create_app():
             svc.start()
         except Exception as e:
             return jsonify({"error": str(e)}), 500
+        from core import debug as _debug
+        _debug.dlog("server", f"service '{name}' start requested")
         return jsonify({"ok": True})
 
     @app.post("/api/<name>/stop")
@@ -74,6 +78,8 @@ def create_app():
         if svc is None:
             return jsonify({"error": f"unknown service '{name}'"}), 404
         svc.stop()
+        from core import debug as _debug
+        _debug.dlog("server", f"service '{name}' stop requested")
         return jsonify({"ok": True})
 
     @app.get("/api/<name>/status")
