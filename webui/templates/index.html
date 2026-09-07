@@ -62,7 +62,7 @@
   .invcard:hover{border-color:var(--accent)}
   .invcard.sel{border-color:var(--ok);box-shadow:0 0 0 1px var(--ok)}
   .invimg{width:72px;height:72px;margin:0 auto 6px;position:relative;background:transparent;border-radius:6px;overflow:hidden;display:flex;align-items:center;justify-content:center}
-  .invimg img{width:80%;height:80%;object-fit:contain;display:none}
+  .invimg img{width:95%;height:95%;object-fit:contain;display:none}
   .invimg img.on{display:block}
   .invimg .ph{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--dim);font-size:24px}
   .invcopies{position:absolute;top:2px;left:4px;font-size:11px;color:var(--text);background:rgba(0,0,0,.55);border-radius:4px;padding:0 4px}
@@ -95,7 +95,6 @@
     <div class="panel">
       <div class="grid2">
         <div class="field"><label>Delay between ads (minutes, min 15)</label><input type="number" id="p_delay_minutes"></div>
-        <div class="field"><label class="check"><input type="checkbox" id="p_use_webhook"><span>Log activity to the shared Discord webhook</span></label></div>
         <div class="field"><label class="check"><input type="checkbox" id="p_exclude_hold"><span>Exclude on-hold items from presets + random slots</span></label></div>
       </div>
       <h3 style="margin:12px 0 8px">Input station</h3>
@@ -109,7 +108,7 @@
         <div class="invgrid" id="customGrid"><span class="hint">loading…</span></div>
         <div class="row" id="customSlots" style="margin-top:6px"></div></div>
       <h3 style="margin:12px 0 8px">Output station (<span id="outCount">0</span>/4)</h3>
-      <input type="text" id="loopSearch" placeholder="Search the Rolimons catalog…" autocomplete="off">
+      <input type="text" id="loopSearch" placeholder="Search the Rolimons catalog…" autocomplete="off" style="width:100%">
       <div class="wantlist" id="loopWantList" style="margin-top:8px"><span class="hint">type to search</span></div>
       <div class="field" style="margin-top:8px"><label>Tags</label><div class="row" id="loopTags"><span class="hint">loading…</span></div></div>
       <div class="row" style="margin:8px 0"><button class="btn btn-ok" onclick="generateTrade()">Generate trade</button><span class="hint" id="genMsg"></span></div>
@@ -196,6 +195,7 @@
       <div class="field"><label>Roblox player ID</label><input type="number" id="s_player_id"></div>
       <div class="field"><label>Shared Discord webhook (used by all 3 services)</label><input type="text" id="s_webhook_url" placeholder="https://discord.com/api/webhooks/..."></div>
       <div class="field"><label>Discord user ID (@mention on alerts)</label><input type="text" id="s_discord_user_id"></div>
+      <div class="field"><label class="check"><input type="checkbox" id="s_use_webhook"><span>Log activity to the shared Discord webhook</span></label></div>
       <div class="field"><label class="check"><input type="checkbox" id="s_debug"><span>Debug mode — verbose logging to app.log (temporary)</span></label></div>
       <div class="field"><label class="check"><input type="checkbox" id="s_ui_mode"><span>UI mode — status cards instead of raw logs</span></label></div>
       <h3 style="margin:14px 0 10px">Rolimons credentials</h3>
@@ -220,7 +220,7 @@ let cfg = null;
 let uiMode = false;
 let invCards = [], invSel = new Set(), wantSel = new Set(), wantTimer = null;
 let loopTrades = [], customCards = [], customSel = [], customRandom = new Set();
-let outIds = new Set(), outTags = new Set(), loopTimer = null, tagList = [];
+let outIds = {}, outTags = new Set(), loopTimer = null, tagList = [];
 function esc(s){
   return String(s==null?"":s).replace(/[&<>"']/g, c =>
     ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -242,7 +242,6 @@ async function loadCfg(){
         A = cfg.adurite || {}, S = cfg.app || {};
   // poster
   $("p_delay_minutes").value = P.delay_minutes ?? 24;
-  $("p_use_webhook").checked = !!P.use_webhook;
   $("p_exclude_hold").checked = P.exclude_hold !== false;
   loopTrades = Array.isArray(P.trade_loop) ? P.trade_loop : [];
   renderLoop();
@@ -269,6 +268,7 @@ async function loadCfg(){
   $("s_player_id").value = P.player_id ?? "";
   $("s_webhook_url").value = S.webhook_url || "";
   $("s_discord_user_id").value = S.discord_user_id || "";
+  $("s_use_webhook").checked = !!P.use_webhook;
   $("s_debug").checked = !!S.debug;
   $("s_ui_mode").checked = !!S.ui_mode;
   uiMode = !!S.ui_mode;
@@ -330,7 +330,6 @@ async function saveCfg(section){
   if(section === "poster"){
     body = {poster:{
       delay_minutes: Number($("p_delay_minutes").value) || 24,
-      use_webhook: $("p_use_webhook").checked,
       exclude_hold: $("p_exclude_hold").checked,
       trade_loop: loopTrades,
     }};
@@ -359,7 +358,8 @@ async function saveCfg(section){
     if(cookies === null) return;
     body = {
       poster:{roli_verification: $("s_roli_verification").value.trim(),
-              player_id: Number($("s_player_id").value) || null},
+              player_id: Number($("s_player_id").value) || null,
+              use_webhook: $("s_use_webhook").checked},
       app:{webhook_url: $("s_webhook_url").value.trim(),
            discord_user_id: $("s_discord_user_id").value.trim(),
            debug: $("s_debug").checked, ui_mode: $("s_ui_mode").checked},
@@ -396,7 +396,7 @@ function autoSaveSoon(section){
 
 function wireAutosave(){
   const immediate = [
-    ["poster", ["p_delay_minutes","p_use_webhook","p_exclude_hold"]],
+    ["poster", ["p_delay_minutes","p_exclude_hold"]],
     ["trade_alerts", ["t_discord_user_id","t_min_profit_percent",
                       "t_avoid_projected_offers","t_require_all_requested"]],
     ["adurite", ["a_min_value","a_max_value","a_max_rate","a_poll_interval",
@@ -454,7 +454,7 @@ function renderInvGrid(){
   const grid = $("invGrid");
   $("invCount").textContent = invSel.size;
   grid.innerHTML = invCards.map(c=>`
-    <div class="invcard ${invSel.has(c.id)?"sel":""}" onclick="toggleInv('${esc(c.id)}')">
+    <div class="invcard ${invSel.has(c.id)?"sel":""}" onclick="toggleInv('${esc(c.id)}',this)">
       <div class="invimg">
         ${c.image_url?`<img alt="" src="${esc(c.image_url)}" onload="this.classList.add('on');const p=this.parentElement.querySelector('.ph');if(p)p.style.display='none';">`:""}
         <div class="ph">🎲</div>
@@ -465,10 +465,11 @@ function renderInvGrid(){
     </div>`).join("") || '<span class="hint">no collectibles found</span>';
 }
 
-function toggleInv(id){
+function toggleInv(id, el){
   if(invSel.has(id)) invSel.delete(id);
   else invSel.add(id);
-  renderInvGrid();
+  if(el) el.classList.toggle("sel", invSel.has(id));
+  $("invCount").textContent = invSel.size;
   saveIds();
 }
 
@@ -488,16 +489,16 @@ async function searchCatalog(){
       ${c.image_url?`<img alt="" src="${esc(c.image_url)}">`:`<img alt="">`}
       <div class="wn"><b title="${esc(c.name)}">${esc(c.name)}</b>
         <span>val ${fmtVal(c.value)} · rap ${fmtVal(c.rap)}</span></div>
-      <button class="btn" onclick="toggleWant('${esc(c.id)}')">${wantSel.has(c.id)?"✓":"+"}</button>
+        <button class="btn" onclick="toggleWant('${esc(c.id)}',this)">${wantSel.has(c.id)?"✓":"+"}</button>
     </div>`).join("") + (rows.length>=100?'<span class="hint">showing first 100 — refine search</span>':"")
     || '<span class="hint">no matches</span>';
 }
 
-function toggleWant(id){
+function toggleWant(id, el){
   if(wantSel.has(id)) wantSel.delete(id);
   else wantSel.add(id);
+  if(el) el.textContent = wantSel.has(id) ? "✓" : "+";
   $("wantCount").textContent = wantSel.size;
-  searchCatalog();
   saveIds();
 }
 
@@ -510,7 +511,11 @@ function persistLoop(){
 }
 
 function outCount(){
-  return outIds.size + outTags.size;
+  return Object.values(outIds).reduce((a, n)=>a + n, 0) + outTags.size;
+}
+
+function outQty(id){
+  return outIds[String(id)] || 0;
 }
 
 async function loadTags(){
@@ -543,9 +548,13 @@ function toggleTag(id){
 
 function cappedOutput(){
   const tags = [...outTags];
-  const ids = [...outIds].map(Number).slice(0, Math.max(0, 4 - tags.length));
-  if(outIds.size > ids.length) $("genMsg").textContent = "output trimmed to 4 items + tags";
-  return {ids, tags};
+  const ids = [];
+  for(const [id, n] of Object.entries(outIds))
+    for(let i = 0; i < n; i++) ids.push(Number(id));
+  const room = Math.max(0, 4 - tags.length);
+  const kept = ids.slice(0, room);
+  if(ids.length > kept.length) $("genMsg").textContent = "output trimmed to 4 items + tags";
+  return {ids: kept, tags};
 }
 
 async function loadCustomGrid(){
@@ -570,7 +579,7 @@ function cardName(id){
 function renderCustomGrid(){
   const grid = $("customGrid");
   grid.innerHTML = customCards.map(c=>`
-    <div class="invcard ${customSel.includes(c.id)?"sel":""}" onclick="addCustomSlot('${esc(c.id)}')">
+    <div class="invcard ${customSel.includes(c.id)?"sel":""}" id="cc_${esc(c.id)}" onclick="addCustomSlot('${esc(c.id)}',this)">
       <div class="invimg">
         ${c.image_url?`<img alt="" src="${esc(c.image_url)}" onload="this.classList.add('on');const p=this.parentElement.querySelector('.ph');if(p)p.style.display='none';">`:""}
         <div class="ph">🎲</div>
@@ -588,20 +597,24 @@ function renderCustomSlots(){
     || '<span class="hint">no input slots yet</span>';
 }
 
-function addCustomSlot(id){
+function addCustomSlot(id, el){
   const at = customSel.indexOf(id);
   if(at >= 0){ removeSlot(at); return; }
   if(customSel.length >= 4){ $("customMsg").textContent = "max 4 input slots"; return; }
   customSel.push(id);
-  renderCustomGrid();
+  if(el) el.classList.add("sel");
+  renderCustomSlots();
 }
 
 function removeSlot(i){
+  const id = customSel[i];
   customSel.splice(i, 1);
   const nr = new Set();
   for(const j of customRandom) if(j < i) nr.add(j); else if(j > i) nr.add(j-1);
   customRandom = nr;
-  renderCustomGrid();
+  const card = document.getElementById("cc_"+id);
+  if(card) card.classList.remove("sel");
+  renderCustomSlots();
 }
 
 function toggleRandomSlot(i){
@@ -681,7 +694,8 @@ function editTrade(i){
     customSel = []; customRandom = new Set();
     renderCustomGrid();
   }
-  outIds = new Set((t.asking_ids || []).map(String));
+  outIds = {};
+  for(const id of (t.asking_ids || [])) outIds[String(id)] = (outIds[String(id)] || 0) + 1;
   outTags = new Set(t.asking_tags || []);
   renderOutTags();
   $("loopRobux").value = t.offer_robux || 0;
@@ -709,20 +723,32 @@ function searchCatalogLoop(){
         ${c.image_url?`<img alt="" src="${esc(c.image_url)}">`:`<img alt="">`}
         <div class="wn"><b title="${esc(c.name)}">${esc(c.name)}</b>
           <span>val ${fmtVal(c.value)} · rap ${fmtVal(c.rap)}</span></div>
-        <button class="btn" onclick="toggleOutId('${esc(c.id)}')">${outIds.has(c.id)?"✓":"+"}</button>
+        <span id="step_${esc(c.id)}">${stepHTML(c.id)}</span>
       </div>`).join("") + (rows.length>=100?'<span class="hint">showing first 100 — refine search</span>':"")
       || '<span class="hint">no matches</span>';
   }, 400);
 }
 
-function toggleOutId(id){
-  if(outIds.has(id)) outIds.delete(id);
-  else{
+function stepHTML(id){
+  id = String(id);
+  const n = outQty(id);
+  if(!n) return `<button class="btn" onclick="bumpOut('${esc(id)}',1)">+</button>`;
+  return `<button class="btn" onclick="bumpOut('${esc(id)}',-1)">−</button><span class="hint"> ${n} </span><button class="btn" onclick="bumpOut('${esc(id)}',1)">+</button>`;
+}
+
+function bumpOut(id, d){
+  id = String(id);
+  const cur = outQty(id);
+  if(d > 0){
     if(outCount() >= 4){ $("genMsg").textContent = "output capped at 4 items + tags"; return; }
-    outIds.add(id);
+    outIds[id] = cur + 1;
+  } else {
+    if(cur <= 1) delete outIds[id];
+    else outIds[id] = cur - 1;
   }
   $("outCount").textContent = outCount();
-  if($("loopSearch").value.trim()) searchCatalogLoop();
+  const slot = document.getElementById("step_"+id);
+  if(slot) slot.innerHTML = stepHTML(id);
 }
 
 async function refreshLoopSel(){
