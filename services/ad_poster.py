@@ -4,6 +4,9 @@ Port of Trade Ad Poster.py as a service thread (config from data/config.json,
 names cache shared via rolimons_api, ring log via BaseService).
 """
 import csv
+import datetime
+import json
+import os
 import random
 import time
 from collections import Counter
@@ -16,6 +19,46 @@ from rolimons_api import (fetch_item_names, get_item_name, load_item_names_cache
                           parse_tags, post_trade_ad, roli_verification_expiry,
                           tag_names)
 from services.base import BaseService
+
+
+def _daily_path():
+    return state.store_path("poster_daily.json")
+
+
+def read_daily_count(today=None):
+    """Successful posts so far today (date-keyed; rolls over at midnight)."""
+    today = today or datetime.date.today().isoformat()
+    try:
+        with open(_daily_path(), "r", encoding="utf-8") as f:
+            data = json.load(f)
+        if isinstance(data, dict) and data.get("date") == today:
+            return int(data.get("count") or 0)
+    except (OSError, ValueError, TypeError):
+        pass
+    return 0
+
+
+def bump_daily_count(today=None):
+    """Increment today's count atomically; returns the new total."""
+    today = today or datetime.date.today().isoformat()
+    path = _daily_path()
+    count = 0
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        if isinstance(data, dict) and data.get("date") == today:
+            count = int(data.get("count") or 0)
+    except (OSError, ValueError, TypeError):
+        pass
+    count += 1
+    try:
+        tmp = path + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump({"date": today, "count": count}, f)
+        os.replace(tmp, path)
+    except OSError:
+        pass
+    return count
 
 
 def parse_item_ids(id_string):
@@ -267,6 +310,8 @@ class AdPosterService(BaseService):
         self.log(f"{'posted' if ok else 'FAILED'} '{name}'{'' if ok else ' - ' + msg}")
         self._stats["posted" if ok else "errors"] = \
             self._stats.get("posted" if ok else "errors", 0) + 1
+        if ok:
+            self._stats["daily_posted"] = bump_daily_count()
         send_to_discord(webhook, trade, success=ok)
         self.dlog(f"post_one '{name}': result webhook "
                   f"{'sent' if webhook else 'skipped (no webhook)'}")
@@ -315,6 +360,7 @@ class AdPosterService(BaseService):
 
         delay_minutes = max(15, int(cfg.get("delay_minutes") or 15))
         self._stats["scans"] = 0
+        self._stats["daily_posted"] = read_daily_count()
         idx = 0
         while not self._stop_event.is_set():
             self._stats["scans"] = self._stats.get("scans", 0) + 1
@@ -329,7 +375,21 @@ class AdPosterService(BaseService):
                       f"sleeping {delay_minutes} min")
             self._stats["activity"] = (f"Waiting {delay_minutes} min until next post "
                                        f"({name} -> {result})")
-            self.sleep(delay_minutes * 60)
+            self._stats["next_post_at"] = time.time() + delay_minutes * 60
+            last_min = None
+            while not self._stop_event.is_set():
+                remaining = max(0.0, self._stats["next_post_at"] - time.time())
+                if remaining <= 0:
+                    break
+                self.sleep(min(60, remaining))
+                remaining = max(0.0, self._stats["next_post_at"] - time.time())
+                if remaining <= 0:
+                    break
+                mins = max(1, int((remaining + 59) // 60))
+                if mins != last_min:
+                    last_min = mins
+                    self.log(f"next ad in ~{mins} min")
+            self._stats.pop("next_post_at", None)
             # re-read config each cycle so edits apply without restart
             cfg = self._cfg()
             full = core_config.ensure_ready()

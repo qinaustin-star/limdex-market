@@ -87,6 +87,16 @@
   @media(max-width:900px){.offreq{grid-template-columns:1fr}}
   .offcell{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:12px}
   .offcell h4{margin:0 0 8px;text-align:center;font-size:14px}
+  .offcell.singleline{display:flex;align-items:center;justify-content:center;font-size:14px}
+  .trade3col{display:grid;grid-template-columns:1fr auto 1fr;gap:12px;align-items:start}
+  .trademid{display:flex;flex-direction:column;gap:8px;align-items:center;justify-content:center;min-width:130px;padding-top:24px}
+  .totalsplit{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:4px}
+  .subtabs{display:flex}
+  .subtabs button{flex:1}
+  .catgrid{display:grid;grid-template-columns:repeat(7,1fr);gap:10px;padding:2px}
+  @media(max-width:900px){.catgrid{grid-template-columns:repeat(4,1fr)}}
+  #loopTags{flex-wrap:nowrap}
+  #loopTags .tagtile{flex:1 1 0;min-width:0;width:auto;height:auto;aspect-ratio:1/1}
   .slots{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
   .slot{position:relative;aspect-ratio:1/1;background:#0a0d12;border:1px solid var(--line);border-radius:8px;overflow:hidden;display:flex;align-items:center;justify-content:center;cursor:pointer}
   .slot img{width:90%;height:90%;object-fit:contain}
@@ -130,25 +140,28 @@
   <!-- ============ AD POSTER ============ -->
   <section class="tab on" id="tab-poster">
     <div class="panel">
-      <div class="grid2">
-        <div class="field"><label>Delay between ads (minutes, min 15)</label><input type="number" id="p_delay_minutes"></div>
-      </div>
-      <div class="field"><label class="check"><input type="checkbox" id="p_exclude_hold"><span>Exclude on-hold items from presets + random slots</span></label></div>
       <div class="offreq" style="margin-bottom:10px">
-        <div class="offcell"><h4>Daily Ads Used</h4><div class="totals"><b id="adsUsed">0 / 60</b></div></div>
-        <div class="offcell"><h4>Ad Cooldown</h4><div class="totals"><b id="adsCooldown">—</b></div></div>
+        <div class="offcell singleline"><span>Daily Ads Used: <b id="adsUsed">0 / 60</b></span></div>
+        <div class="offcell singleline"><label>Ad Delay: <input type="number" id="p_delay_minutes" value="24" style="width:64px" title="Minutes between ads (min 15) — autosaves"> Minutes</label></div>
       </div>
       <h3 style="margin:12px 0 8px">Current trade</h3>
-      <div class="offreq">
-        <div class="offcell"><h4>Offer</h4><div class="slots" id="offSlots"></div>
-          <div class="row" style="justify-content:center;margin-top:8px"><label>Robux <input type="number" id="loopRobux" value="0" style="width:90px" oninput="renderBuilder()"></label></div>
-          <div class="row" style="justify-content:center"><span class="hint" id="robuxNote" style="color:var(--err)"></span></div>
-          <div class="totals"><span>Value <b id="offVal">0</b></span><span>RAP <b id="offRap">0</b></span></div></div>
-        <div class="offcell"><h4>Request</h4><div class="slots" id="reqSlots"></div>
-          <div class="totals"><span>Value <b id="reqVal">0</b></span><span>RAP <b id="reqRap">0</b></span></div></div>
+      <div class="offcell">
+        <div class="trade3col">
+          <div><h4>Offer</h4><div class="slots" id="offSlots"></div></div>
+          <div class="trademid">
+            <button class="btn btn-ok" id="genTradeBtn" onclick="generateTrade()">Generate trade</button>
+            <label>Robux <input type="number" id="loopRobux" value="0" style="width:90px" oninput="renderBuilder()"></label>
+            <span class="hint" id="robuxNote" style="color:var(--err)"></span>
+            <span class="hint" id="genMsg"></span>
+          </div>
+          <div><h4>Request</h4><div class="slots" id="reqSlots"></div></div>
+        </div>
+        <div class="totalsplit">
+          <div class="totals"><span>Value <b id="offVal">0</b></span><span>RAP <b id="offRap">0</b></span></div>
+          <div class="totals"><span>Value <b id="reqVal">0</b></span><span>RAP <b id="reqRap">0</b></span></div>
+        </div>
       </div>
-      <div class="row" style="margin:8px 0"><button class="btn btn-ok" id="genTradeBtn" onclick="generateTrade()">Generate trade</button><span class="hint" id="genMsg"></span></div>
-      <div class="tabs" style="margin:12px 0 10px">
+      <div class="tabs subtabs" style="margin:12px 0 10px">
         <button data-subtab="input" class="on" onclick="showSubTab('input',this)">Add to Offer</button>
         <button data-subtab="output" onclick="showSubTab('output',this)">Add to Request</button>
       </div>
@@ -158,18 +171,20 @@
         <button class="btn" onclick="addPreset('top4')">+ Top 4</button>
         <button class="btn" onclick="addPreset('random4')">+ Random 4</button>
       </div>
-      <div class="field"><label>Custom — click cards in order (max 4); random slots re-roll fresh every post</label>
+      <div class="field">
         <div class="row" style="margin-bottom:6px"><button class="btn" onclick="loadCustomGrid()">Refresh cards</button><span class="hint" id="customMsg"></span></div>
         <div class="invgrid" id="customGrid"><span class="hint">loading…</span></div>
         <div class="row" id="customSlots" style="margin-top:6px"></div></div>
       </div>
       <div class="subtab" id="subtab-output">
       <h3 style="margin:12px 0 8px">Output station (<span id="outCount">0</span>/4)</h3>
-      <div class="row"><input type="text" id="loopSearch" placeholder="Search the Rolimons catalog…" autocomplete="off" style="width:100%;flex:1"><button class="btn" id="loopClearBtn" onclick="clearSearch('loopSearch','loopWantList')" title="Clear search">×</button></div>
-      <div class="invgrid" id="loopWantList" style="margin-top:8px"><span class="hint">type to search</span></div>
-      <div class="field" style="margin-top:8px"><label>Tags</label><div class="row" id="loopTags"><span class="hint">loading…</span></div></div>
+      <div class="field"><label>Tags</label><div class="row" id="loopTags"><span class="hint">loading…</span></div></div>
+      <div class="row" style="margin-top:8px"><input type="text" id="loopSearch" placeholder="Search the Rolimons catalog…" autocomplete="off" style="width:100%;flex:1"><button class="btn" id="loopClearBtn" onclick="clearSearch('loopSearch','loopWantList')" title="Clear search">×</button></div>
+      <div class="catgrid" id="loopWantList" style="margin-top:8px"><span class="hint">type to search</span></div>
       </div>
-      <h3 style="margin:12px 0 8px">Trade loop (<span id="loopCount">0</span>)</h3>
+    </div>
+    <div class="panel">
+      <h3 style="margin:4px 0 8px">Trade loop (<span id="loopCount">0</span>)</h3>
       <div id="loopList"><span class="hint">no trades yet</span></div>
       <div class="row" style="margin-top:8px">
         <input type="text" id="loopName" placeholder="Loop name…" style="width:170px">
@@ -257,6 +272,7 @@
       <div class="field"><label>Shared Discord webhook (used by all 3 services)</label><input type="text" id="s_webhook_url" placeholder="https://discord.com/api/webhooks/..."></div>
       <div class="field"><label>Discord user ID (@mention on alerts)</label><input type="text" id="s_discord_user_id"></div>
       <div class="field"><label class="check"><input type="checkbox" id="s_use_webhook"><span>Log activity to the shared Discord webhook</span></label></div>
+      <div class="field"><label class="check"><input type="checkbox" id="s_exclude_hold"><span>Exclude on-hold items from presets + random slots</span></label></div>
       <div class="field"><label class="check"><input type="checkbox" id="s_debug"><span>Debug mode — verbose logging to app.log (temporary)</span></label></div>
       <div class="field"><label class="check"><input type="checkbox" id="s_ui_mode"><span>UI mode — status cards instead of raw logs</span></label></div>
       <h3 style="margin:14px 0 10px">Rolimons credentials</h3>
@@ -374,10 +390,14 @@ function showTab(name, btn){
 }
 
 function showSubTab(name, btn){
+  const pane = $("subtab-"+name);
+  const wasOn = pane.classList.contains("on");
   document.querySelectorAll("#tab-poster .subtab").forEach(t=>t.classList.remove("on"));
-  $("subtab-"+name).classList.add("on");
-  document.querySelectorAll("#tab-poster .tabs button").forEach(b=>b.classList.remove("on"));
-  btn.classList.add("on");
+  document.querySelectorAll("#tab-poster .subtabs button").forEach(b=>b.classList.remove("on"));
+  if(!wasOn){
+    pane.classList.add("on");
+    btn.classList.add("on");
+  }
 }
 
 async function loadCfg(){
@@ -389,7 +409,6 @@ async function loadCfg(){
         A = cfg.adurite || {}, S = cfg.app || {};
   // poster
   $("p_delay_minutes").value = P.delay_minutes ?? 24;
-  $("p_exclude_hold").checked = P.exclude_hold !== false;
   loopTrades = Array.isArray(P.trade_loop) ? P.trade_loop : [];
   renderLoop();
   refreshLoopSel();
@@ -419,6 +438,7 @@ async function loadCfg(){
   $("s_webhook_url").value = S.webhook_url || "";
   $("s_discord_user_id").value = S.discord_user_id || "";
   $("s_use_webhook").checked = !!P.use_webhook;
+  $("s_exclude_hold").checked = P.exclude_hold !== false;
   $("s_debug").checked = !!S.debug;
   $("s_ui_mode").checked = !!S.ui_mode;
   uiMode = !!S.ui_mode;
@@ -480,7 +500,6 @@ async function saveCfg(section){
   if(section === "poster"){
     body = {poster:{
       delay_minutes: Number($("p_delay_minutes").value) || 24,
-      exclude_hold: $("p_exclude_hold").checked,
       trade_loop: loopTrades,
     }};
   } else if(section === "trade_alerts"){
@@ -509,7 +528,8 @@ async function saveCfg(section){
     body = {
       poster:{roli_verification: $("s_roli_verification").value.trim(),
               player_id: Number($("s_player_id").value) || null,
-              use_webhook: $("s_use_webhook").checked},
+              use_webhook: $("s_use_webhook").checked,
+              exclude_hold: $("s_exclude_hold").checked},
       app:{webhook_url: $("s_webhook_url").value.trim(),
            discord_user_id: $("s_discord_user_id").value.trim(),
            debug: $("s_debug").checked, ui_mode: $("s_ui_mode").checked},
@@ -546,7 +566,7 @@ function autoSaveSoon(section){
 
 function wireAutosave(){
   const immediate = [
-    ["poster", ["p_delay_minutes","p_exclude_hold"]],
+    ["poster", ["p_delay_minutes"]],
     ["trade_alerts", ["t_discord_user_id","t_min_profit_percent",
                       "t_avoid_projected_offers","t_require_all_requested"]],
     ["adurite", ["a_min_value","a_max_value","a_max_rate","a_poll_interval",
@@ -787,9 +807,6 @@ function randomCount(){
 }
 
 function renderCustomSlots(){
-  $("customSlots").innerHTML = customSel.map((id, i)=>
-    `<span class="hint">#${i+1} ${esc(cardName(id))}</span>`).join(" ")
-    || '<span class="hint">no input slots yet</span>';
   renderBuilder();
 }
 
@@ -967,7 +984,7 @@ function searchCatalogLoop(){
     list.innerHTML = '<span class="hint">searching…</span>';
     let data;
     try{
-    const r = await fetch("/api/catalog/search?q="+encodeURIComponent(q)+"&limit=28");
+    const r = await fetch("/api/catalog/search?q="+encodeURIComponent(q)+"&limit=21");
     data = await r.json();
     if(!r.ok) throw new Error(data.error || ("HTTP "+r.status));
   }catch(e){ list.innerHTML = '<span class="hint">search failed: '+esc(String(e))+"</span>"; return; }
@@ -975,7 +992,6 @@ function searchCatalogLoop(){
   for(const c of rows) outCache[String(c.id)] = c;
     list.innerHTML = rows.map(c=>searchCard(c, `addOut('${esc(c.id)}',this)`,
                                             outQty(c.id) > 0, outQty(c.id))).join("")
-      + (rows.length>=28?'<span class="hint">showing first 28 — refine search</span>':"")
       || '<span class="hint">no matches</span>';
     renderBuilder();
   }, 400);
@@ -1095,7 +1111,13 @@ function renderSvcUI(name, st){
   const counters = ["sent","posted","deals","alerts","scans","errors"]
     .filter(k=>st[k]!==undefined)
     .map(k=>`<div class="uistat"><b>${st[k]}</b><span>${k}</span></div>`).join("");
-  const act = st.activity || (running ? "Working…" : "Stopped — press Start to run");
+  let act = st.activity || (running ? "Working…" : "Stopped — press Start to run");
+  if(running && st.next_post_at){
+    const secs = Math.max(0, Math.round(st.next_post_at - Date.now() / 1000));
+    const mm = String(Math.floor(secs / 60)).padStart(2, "0");
+    const ss = String(secs % 60).padStart(2, "0");
+    act = `Next ad in ${mm}:${ss}`;
+  }
   el.innerHTML = `<div class="uibadge ${running?'on':'off'}">${running?'RUNNING':'STOPPED'}</div>`
     + `<div class="uiact">${esc(act)}</div>`
     + (counters?`<div class="uirow">${counters}</div>`:"");
@@ -1112,10 +1134,8 @@ async function pollSvc(name){
       .filter(k=>st[k]!==undefined).map(k=>`${k} ${st[k]}`).join(" | ");
     $(name+"Stat").innerHTML = `<b class="${st.running?'ok':'err'}">${running}</b>${extra?` | ${extra}`:""}`;
     if(name === "poster"){
-      const used = $("adsUsed"), cd = $("adsCooldown");
-      if(used) used.textContent = `${st.posted || 0} / 60`;
-      if(cd && cfg && cfg.poster)
-        cd.textContent = `${cfg.poster.delay_minutes ?? 24} Minutes`;
+      const used = $("adsUsed");
+      if(used) used.textContent = `${st.daily_posted ?? st.posted ?? 0} / 60`;
     }
     const box = $(name+"Log");
     const card = $(name+"UI");
