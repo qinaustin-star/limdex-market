@@ -117,13 +117,6 @@
   .miniprev{display:flex;gap:4px;align-items:center;flex-wrap:wrap}
   .miniprev img{width:34px;height:34px;border-radius:6px;background:#0a0d12;object-fit:contain}
   .miniprev .arr{color:var(--dim);font-size:13px}
-  .pickcell{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:12px;min-height:120px}
-  .pickcell h4{margin:0 0 8px;text-align:center;font-size:14px}
-  .pickgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
-  .pickrow{display:flex;gap:8px;align-items:center;background:#0a0d12;border:1px solid var(--line);border-radius:8px;padding:4px 6px;cursor:pointer;min-width:0}
-  .pickrow img{width:32px;height:32px;border-radius:6px;object-fit:contain;flex:none}
-  .pickrow .pn{flex:1;min-width:0;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .pickrow .pm{font-size:10px;color:var(--dim);white-space:nowrap}
   .presetind{display:inline-block;font-size:12px;color:#7ee787;background:#1a3d1f;border:1px solid #2ea043;border-radius:12px;padding:2px 10px;margin-left:8px}
 </style>
 </head>
@@ -211,16 +204,18 @@
         <div class="field"><label class="check"><input type="checkbox" id="t_avoid_projected_offers"><span>Avoid projected offers</span></label></div>
         <div class="field"><label class="check"><input type="checkbox" id="t_require_all_requested"><span>Require ALL requested items owned</span></label></div>
       </div>
-      <div class="field"><label>My inventory — click cards to track (<span id="invCount">0</span> selected)</label>
+      <div class="field"><label>My inventory — click cards to track</label>
         <div class="row" style="margin-bottom:8px"><button class="btn" onclick="loadInvGrid()">Refresh inventory</button><span class="hint" id="invMsg"></span></div>
         <div class="offreq" style="margin-bottom:10px">
-          <div class="pickcell"><h4>Tracked inventory</h4><div class="pickgrid" id="invCell"><span class="hint">nothing tracked yet</span></div></div>
-          <div class="pickcell"><h4>Tracked wanted</h4><div class="pickgrid" id="wantCell"><span class="hint">nothing tracked yet</span></div></div>
+          <div class="offcell"><h4>Inventory</h4><div class="slots" id="invCell" style="grid-template-columns:repeat(4,1fr)"><span class="hint">nothing tracked yet</span></div></div>
+          <div class="offcell"><h4>Wanted</h4><div class="slots" id="wantCell" style="grid-template-columns:repeat(4,1fr)"><span class="hint">nothing tracked yet</span></div></div>
         </div>
         <div class="invgrid" id="invGrid"><span class="hint">loading…</span></div></div>
-      <div class="field"><label>Wanted items — search the catalog, click + to track (<span id="wantCount">0</span> selected)</label>
+      <div class="field"><label>Wanted items — search the catalog, click a card to track</label>
         <div class="row"><input type="text" id="wantSearch" placeholder="Search the Rolimons catalog…" autocomplete="off" style="flex:1"><button class="btn" id="wantClearBtn" onclick="clearSearch('wantSearch','wantList')" title="Clear search">×</button></div>
         <div class="invgrid" id="wantList" style="margin-top:8px"><span class="hint">type to search</span></div></div>
+    </div>
+    <div class="panel">
       <div class="row" style="margin-top:6px">
         <button class="btn btn-ok" id="alertsStart" onclick="svc('alerts','start')">Start alerts</button>
         <button class="btn btn-warn" id="alertsStop" onclick="svc('alerts','stop')">Stop</button>
@@ -421,7 +416,6 @@ async function loadCfg(){
   $("t_require_all_requested").checked = !!T.require_all_requested;
   invSel = new Set();
   wantSel = new Set();
-  $("wantCount").textContent = "0";
   renderPickCells();
   // adurite
   $("a_min_value").value = A.min_value ?? "";
@@ -582,12 +576,13 @@ function wireAutosave(){
     }
 }
 
-function pickRow(c, onToggle){
-  return `<div class="pickrow" onclick="${onToggle}('${esc(c.id)}',null)">
-    ${c.image_url?`<img alt="" src="${esc(c.image_url)}">`:`<img alt="">`}
-    <div class="pn" title="${esc(c.name)}">${esc(c.name)}</div>
-    <div class="pm" title="val ${fmtVal(c.value)} · rap ${fmtVal(c.rap)}">val ${fmtVal(c.value)} · rap ${fmtVal(c.rap)}</div>
-  </div>`;
+function alertSlot(id, c, onToggle){
+  const img = (c && c.image_url)
+    ? `<img alt="" src="${esc(c.image_url)}">`
+    : `<span>🎲</span>`;
+  const title = c && c.name && !String(c.name).startsWith("ID:")
+    ? c.name : "ID:"+id;
+  return `<div class="slot" title="${esc(title)} — click to remove" onclick="${onToggle}('${esc(id)}')">${img}</div>`;
 }
 
 function renderPickCells(){
@@ -595,14 +590,12 @@ function renderPickCells(){
   if(!inv || !want) return;
   inv.innerHTML = [...invSel].map(id=>{
     const c = (invCards || []).find(c=>c.id === id);
-    return pickRow(c || {id, name: "ID:"+id, value: 0, rap: 0, image_url: ""},
-                   "toggleInv");
+    return alertSlot(id, c, "toggleInv");
   }).join("") || '<span class="hint">nothing tracked yet</span>';
   want.innerHTML = [...wantSel].map(id=>{
     const c = wantCache[id]
-      || (invCards || []).find(c=>c.id === id)
-      || {id, name: "ID:"+id, value: 0, rap: 0, image_url: ""};
-    return pickRow(c, "toggleWant");
+      || (invCards || []).find(c=>c.id === id);
+    return alertSlot(id, c, "toggleWant");
   }).join("") || '<span class="hint">nothing tracked yet</span>';
 }
 
@@ -634,9 +627,8 @@ async function loadInvGrid(){
 
 function renderInvGrid(){
   const grid = $("invGrid");
-  $("invCount").textContent = invSel.size;
   grid.innerHTML = invCards.map(c=>`
-    <div class="invcard ${invSel.has(c.id)?"sel":""} ${(c.held && c.held>=c.copies)?"allheld":""}" onclick="toggleInv('${esc(c.id)}',this)">
+    <div class="invcard ${invSel.has(c.id)?"sel":""} ${(c.held && c.held>=c.copies)?"allheld":""}" id="ic_${esc(c.id)}" onclick="toggleInv('${esc(c.id)}',this)">
       ${c.held?`<div class="cbadge" title="${c.held} on hold">${c.held}x${iclockSVG}</div>`:""}
       <div class="invimg">
         ${c.image_url?`<img alt="" src="${esc(c.image_url)}" onload="this.classList.add('on');const p=this.parentElement.querySelector('.ph');if(p)p.style.display='none';">`:""}
@@ -650,10 +642,12 @@ function renderInvGrid(){
 }
 
 function toggleInv(id, el){
+  id = String(id);
   if(invSel.has(id)) invSel.delete(id);
   else invSel.add(id);
   if(el && el.classList) el.classList.toggle("sel", invSel.has(id));
-  $("invCount").textContent = invSel.size;
+  const card = document.getElementById("ic_"+id);
+  if(card && card !== el) card.classList.toggle("sel", invSel.has(id));
   renderPickCells();
 }
 
@@ -680,7 +674,7 @@ async function searchCatalog(){
   list.innerHTML = '<span class="hint">searching…</span>';
   let data;
   try{
-    const r = await fetch("/api/catalog/search?q="+encodeURIComponent(q)+"&limit=28");
+    const r = await fetch("/api/catalog/search?q="+encodeURIComponent(q)+"&limit=21");
     data = await r.json();
     if(!r.ok) throw new Error(data.error || ("HTTP "+r.status));
   }catch(e){ list.innerHTML = '<span class="hint">search failed: '+esc(String(e))+"</span>"; return; }
@@ -688,7 +682,6 @@ async function searchCatalog(){
   for(const c of rows) wantCache[String(c.id)] = c;
   list.innerHTML = rows.map(c=>searchCard(c, `toggleWant('${esc(c.id)}',this)`,
                                           wantSel.has(c.id), 0)).join("")
-    + (rows.length>=28?'<span class="hint">showing first 28 — refine search</span>':"")
     || '<span class="hint">no matches</span>';
 }
 
@@ -698,7 +691,8 @@ function toggleWant(id, el){
   else wantSel.add(id);
   if(el && el.classList && el.classList.contains("invcard"))
     el.classList.toggle("sel", wantSel.has(id));
-  $("wantCount").textContent = wantSel.size;
+  const card = document.getElementById("sc_"+id);
+  if(card && card !== el) card.classList.toggle("sel", wantSel.has(id));
   renderPickCells();
 }
 
