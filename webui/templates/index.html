@@ -292,7 +292,14 @@
 "use strict";
 const $ = id => document.getElementById(id);
 const iclockSVG = '<svg class="iclock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>';
-const rankSVG = n => `<svg class="ranksvg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="none" stroke="#fff" stroke-width="2"/><text x="12" y="16.5" text-anchor="middle" font-size="12" font-weight="bold" fill="#fff">${n}</text></svg>`;
+const rankSVG = n => {
+  const medals = {1: ["#fff6c9", "#d4af37", "#8a6d1c"],
+                  2: ["#ffffff", "#c0c0c0", "#6e7a8a"],
+                  3: ["#ffd9b3", "#cd7f32", "#7a4a1e"]};
+  const m = medals[n] || ["#3a4350", "#232a33", "#0e1116"];
+  const ink = n <= 3 ? "#231a05" : "#fff";
+  return `<svg class="ranksvg" viewBox="0 0 24 24"><defs><radialGradient id="rg${n}" cx="35%" cy="30%" r="80%"><stop offset="0%" stop-color="${m[0]}"/><stop offset="55%" stop-color="${m[1]}"/><stop offset="100%" stop-color="${m[2]}"/></radialGradient></defs><circle cx="12" cy="12" r="10" fill="url(#rg${n})"/><circle cx="12" cy="12" r="10" fill="none" stroke="rgba(255,255,255,.65)" stroke-width="1.2"/><text x="12" y="16.5" text-anchor="middle" font-size="12" font-weight="bold" fill="${ink}">${n}</text></svg>`;
+};
 let cfg = null;
 let uiMode = false;
 let invCards = [], invSel = new Set(), wantSel = new Set(), wantTimer = null, wantCache = {};
@@ -541,9 +548,10 @@ function parseCookies(){
 async function saveCfg(section){
   let body;
   if(section === "poster"){
+    // Manual-save only: the working list is never written here.
+    // Only Load (loop file -> active loop) persists trade_loop.
     body = {poster:{
       delay_minutes: Number($("p_delay_minutes").value) || 24,
-      trade_loop: loopTrades,
     }};
   } else if(section === "trade_alerts"){
     body = {trade_alerts:{
@@ -757,8 +765,11 @@ function loopRobux(){
   return Math.max(0, Number($("loopRobux").value) || 0);
 }
 
-function persistLoop(){
-  saveCfg("poster");
+// Manual-save only: Load is the SOLE writer of the active trade_loop.
+// Nothing else (generate/edit/reorder/delay autosave) touches it.
+function setActiveLoop(){
+  return fetch("/api/config",{method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({poster:{trade_loop: loopTrades}})});
 }
 
 function outCount(){
@@ -919,7 +930,6 @@ function generateTrade(){
     clearPreset();
     renderBuilder();
     renderLoop();
-    persistLoop();
     return;
   }
   if(!filledCount(customSel)){ $("genMsg").textContent = "pick 1-4 input items first"; return; }
@@ -932,7 +942,6 @@ function generateTrade(){
   customSel = [];
   renderCustomGrid();
   renderLoop();
-  persistLoop();
 }
 
 function miniIcon(url, title){
@@ -979,13 +988,11 @@ function moveTrade(i, d){
   if(j < 0 || j >= loopTrades.length) return;
   [loopTrades[i], loopTrades[j]] = [loopTrades[j], loopTrades[i]];
   renderLoop();
-  persistLoop();
 }
 
 function removeTrade(i){
   loopTrades.splice(i, 1);
   renderLoop();
-  persistLoop();
 }
 
 function editTrade(i){
@@ -1007,7 +1014,6 @@ function editTrade(i){
   $("loopRobux").value = t.offer_robux || 0;
   searchCatalogLoop();
   renderLoop();
-  persistLoop();
 }
 
 let loopSearchTimer = null;
@@ -1091,7 +1097,7 @@ async function loadLoop(){
   const data = await r.json();
   loopTrades = Array.isArray(data.trades) ? data.trades : [];
   renderLoop();
-  persistLoop();
+  await setActiveLoop();
   $("loopMsg").textContent = `loaded "${name}" — ${loopTrades.length} trade(s)`;
   // load-time stale check: fixed ids must still be owned
   try{
@@ -1179,6 +1185,8 @@ async function pollSvc(name){
     const card = $(name+"UI");
     if(card) card.style.display = uiMode ? "" : "none";
     box.style.display = uiMode ? "none" : "";
+    const stat = $(name+"Stat");
+    if(stat) stat.style.display = uiMode ? "none" : "";
     if(uiMode && card) renderSvcUI(name, st);
     else{
       const text = (lg.lines||[]).join("\n") || "log idle";
