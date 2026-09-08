@@ -15,7 +15,8 @@ class TestTags(unittest.TestCase):
         self.assertNotIn(10, ids)  # "rap items" has no icon file
         for row in rows:
             self.assertTrue(row["label"])
-            self.assertTrue(row["icon"].startswith("/static/tags/"))
+            self.assertTrue(row["icon"].startswith(
+                "https://www.rolimons.com/images/tradetag"))
             self.assertTrue(row["icon"].endswith(".png"))
 
 

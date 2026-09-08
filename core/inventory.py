@@ -67,6 +67,7 @@ def enrich_inventory(collectibles, catalog, thumbs):
                 "name": row.get("name") or entry.get("name") or f"ID:{asset_id}",
                 "value": entry.get("value", 0),
                 "rap": entry.get("rap", 0),
+                "rare": entry.get("rare", False),
                 "image_url": (thumbs or {}).get(asset_id, ""),
                 "copies": 0,
                 "held": 0,

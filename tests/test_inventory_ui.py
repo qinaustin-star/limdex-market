@@ -57,6 +57,21 @@ class TestSearch(TmpData):
             {"1": ["Same Name", "x", 1, 2], "2": ["Same Name", "x", 3, 4]})
         self.assertEqual(index, {"same name": "1"})
 
+    def test_rare_flag_index_nine(self):
+        cat = {
+            "1": ["Rare Thing", "x", 100, 200, 0, 0, 0, 0, 0, 1],
+            "2": ["Common Thing", "x", 100, 200, 0, 0, 0, 0, 0, -1],
+            "3": ["Short Thing", "x", 100, 200],
+        }
+        rows = {r["id"]: r for r in catalog.search_catalog("thing", cat)}
+        self.assertTrue(rows["1"]["rare"])
+        self.assertFalse(rows["2"]["rare"])
+        self.assertIn("3", rows)
+        self.assertFalse(rows["3"]["rare"])
+        entry = catalog.catalog_entry("1", cat)
+        self.assertTrue(entry["rare"])
+        self.assertFalse(catalog.catalog_entry("2", cat)["rare"])
+
 
 class TestThumbs(TmpData):
     def _thumb_resp(self, ids):

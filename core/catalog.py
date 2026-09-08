@@ -45,10 +45,18 @@ def build_name_index(itemdetails):
     return index
 
 
+def _rare_flag(details):
+    """itemdetails index 9 (Rare): 1 means rare. -1/0/missing means not."""
+    try:
+        return details[9] == 1
+    except (IndexError, TypeError):
+        return False
+
+
 def search_catalog(query, catalog, limit=100):
     """Substring search over normalized names; capped at limit rows.
 
-    Returns [{id, name, value, rap}] in catalog order.
+    Returns [{id, name, value, rap, rare}] in catalog order.
     """
     from services.trade_alerter import normalize_item_name
     needle = normalize_item_name(query)
@@ -64,21 +72,23 @@ def search_catalog(query, catalog, limit=100):
         rap = details[2] if isinstance(details[2], (int, float)) else 0
         value = details[3] if isinstance(details[3], (int, float)) else 0
         out.append({"id": str(item_id), "name": name,
-                    "value": value or 0, "rap": rap or 0})
+                    "value": value or 0, "rap": rap or 0,
+                    "rare": _rare_flag(details)})
         if len(out) >= limit:
             break
     return out
 
 
 def catalog_entry(item_id, catalog):
-    """Single catalog row -> {name, value, rap}, or None when unknown."""
+    """Single catalog row -> {name, value, rap, rare}, or None when unknown."""
     details = (catalog or {}).get(str(item_id))
     if not isinstance(details, list) or len(details) < 4:
         return None
     rap = details[2] if isinstance(details[2], (int, float)) else 0
     value = details[3] if isinstance(details[3], (int, float)) else 0
     return {"name": details[0] or f"ID:{item_id}",
-            "value": value or 0, "rap": rap or 0}
+            "value": value or 0, "rap": rap or 0,
+            "rare": _rare_flag(details)}
 
 
 def migrate_lists(cfg, index):

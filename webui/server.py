@@ -147,13 +147,14 @@ def create_app():
                  "adds": "tradetagadds-420.png",
                  "projecteds": "tradetagprojecteds-420.png",
                  "rare items": "tradetagrares-420.png"}
+        base = "https://www.rolimons.com/images/"
         seen, out = set(), []
         for label, tag_id in sorted(TAG_MAP.items(), key=lambda kv: kv[1]):
             if tag_id in seen or label not in icons:
                 continue  # dupes + "rap items"/aliases have no icon
             seen.add(tag_id)
             out.append({"id": tag_id, "label": label,
-                        "icon": "/static/tags/" + icons[label]})
+                        "icon": base + icons[label]})
         return jsonify(out)
 
     @app.get("/api/loops")

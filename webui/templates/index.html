@@ -67,6 +67,9 @@
   .invimg .ph{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--dim);font-size:24px}
   .invcopies{position:absolute;top:2px;left:4px;font-size:11px;color:var(--text);background:rgba(0,0,0,.55);border-radius:4px;padding:0 4px}
   .cbadge{position:absolute;top:6px;right:6px;font-size:12px;line-height:1;font-family:inherit;filter:drop-shadow(0 1px 2px rgba(0,0,0,.7));pointer-events:none}
+  .cbadge.rare{left:4px;right:auto}
+  .cbadge.rare + .invcopies{top:22px}
+  .qbadge{position:absolute;top:2px;right:4px;font-size:11px;color:var(--text);background:rgba(0,0,0,.55);border-radius:4px;padding:0 4px}
   .iclock{width:11px;height:11px;margin-left:2px;vertical-align:-1px}
   .iclock circle,.iclock path{stroke:#fff;stroke-width:2.2;fill:none;stroke-linecap:round}
   .invcard.allheld{opacity:.5}
@@ -129,10 +132,15 @@
         <div class="field"><label>Delay between ads (minutes, min 15)</label><input type="number" id="p_delay_minutes"></div>
       </div>
       <div class="field"><label class="check"><input type="checkbox" id="p_exclude_hold"><span>Exclude on-hold items from presets + random slots</span></label></div>
+      <div class="offreq" style="margin-bottom:10px">
+        <div class="offcell"><h4>Daily Ads Used</h4><div class="totals"><b id="adsUsed">0 / 60</b></div></div>
+        <div class="offcell"><h4>Ad Cooldown</h4><div class="totals"><b id="adsCooldown">—</b></div></div>
+      </div>
       <h3 style="margin:12px 0 8px">Current trade</h3>
       <div class="offreq">
         <div class="offcell"><h4>Offer</h4><div class="slots" id="offSlots"></div>
-          <div class="row" style="justify-content:center;margin-top:8px"><label>Robux <input type="number" id="loopRobux" value="0" style="width:90px"></label></div>
+          <div class="row" style="justify-content:center;margin-top:8px"><label>Robux <input type="number" id="loopRobux" value="0" style="width:90px" oninput="renderBuilder()"></label></div>
+          <div class="row" style="justify-content:center"><span class="hint" id="robuxNote" style="color:var(--err)"></span></div>
           <div class="totals"><span>Value <b id="offVal">0</b></span><span>RAP <b id="offRap">0</b></span></div></div>
         <div class="offcell"><h4>Request</h4><div class="slots" id="reqSlots"></div>
           <div class="totals"><span>Value <b id="reqVal">0</b></span><span>RAP <b id="reqRap">0</b></span></div></div>
@@ -148,8 +156,8 @@
         <div class="invgrid" id="customGrid"><span class="hint">loading…</span></div>
         <div class="row" id="customSlots" style="margin-top:6px"></div></div>
       <h3 style="margin:12px 0 8px">Output station (<span id="outCount">0</span>/4)</h3>
-      <input type="text" id="loopSearch" placeholder="Search the Rolimons catalog…" autocomplete="off" style="width:100%">
-      <div class="wantlist" id="loopWantList" style="margin-top:8px"><span class="hint">type to search</span></div>
+      <div class="row"><input type="text" id="loopSearch" placeholder="Search the Rolimons catalog…" autocomplete="off" style="width:100%;flex:1"><button class="btn" id="loopClearBtn" onclick="clearSearch('loopSearch','loopWantList')" title="Clear search">×</button></div>
+      <div class="invgrid" id="loopWantList" style="margin-top:8px"><span class="hint">type to search</span></div>
       <div class="field" style="margin-top:8px"><label>Tags</label><div class="row" id="loopTags"><span class="hint">loading…</span></div></div>
       <h3 style="margin:12px 0 8px">Trade loop (<span id="loopCount">0</span>)</h3>
       <div id="loopList"><span class="hint">no trades yet</span></div>
@@ -191,8 +199,8 @@
         </div>
         <div class="invgrid" id="invGrid"><span class="hint">loading…</span></div></div>
       <div class="field"><label>Wanted items — search the catalog, click + to track (<span id="wantCount">0</span> selected)</label>
-        <input type="text" id="wantSearch" placeholder="Search the Rolimons catalog…" autocomplete="off">
-        <div class="wantlist" id="wantList" style="margin-top:8px"><span class="hint">type to search</span></div></div>
+        <div class="row"><input type="text" id="wantSearch" placeholder="Search the Rolimons catalog…" autocomplete="off" style="flex:1"><button class="btn" id="wantClearBtn" onclick="clearSearch('wantSearch','wantList')" title="Clear search">×</button></div>
+        <div class="invgrid" id="wantList" style="margin-top:8px"><span class="hint">type to search</span></div></div>
       <div class="row" style="margin-top:6px">
         <button class="btn btn-ok" id="alertsStart" onclick="svc('alerts','start')">Start alerts</button>
         <button class="btn btn-warn" id="alertsStop" onclick="svc('alerts','stop')">Stop</button>
@@ -264,7 +272,8 @@ let cfg = null;
 let uiMode = false;
 let invCards = [], invSel = new Set(), wantSel = new Set(), wantTimer = null, wantCache = {};
 let loopTrades = [], customCards = [], customSel = [], presetKind = null;
-let outIds = {}, outTags = new Set(), loopTimer = null, tagList = [], outCache = {};
+let outOrder = [], outTags = new Set(), loopTimer = null, tagList = [], outCache = {};
+let lastOfferRap = 0, lastOfferUnresolved = false;
 
 function previewTop4(){
   const scored = (customCards || []).map(c=>({id: c.id, value: c.value || 0,
@@ -298,9 +307,7 @@ function renderBuilder(){
     const rx = (presetKind || s.rnd) ? "" : `<button class="rx" onclick="removeBuilderSlot(${i})">×</button>`;
     return `<div class="slot" title="${esc(c ? c.name : "ID:"+s.id)}">${slotImg(c && c.image_url, c ? c.name : s.id)}${rx}</div>`;
   }).join("");
-  const reqIds = [];
-  for(const [id, n] of Object.entries(outIds))
-    for(let i = 0; i < n; i++) reqIds.push(String(id));
+  const reqIds = [...outOrder];
   let rVal = 0, rRap = 0;
   req.innerHTML = [0, 1, 2, 3].map(i=>{
     const tg = [...outTags][i - reqIds.length];
@@ -313,12 +320,27 @@ function renderBuilder(){
     }
     const c = outCache[id];
     if(c){ rVal += c.value || 0; rRap += c.rap || 0; }
-    return `<div class="slot" title="${esc(c ? c.name : "ID:"+id)}">${slotImg(c && c.image_url, c ? c.name : id)}<button class="rx" onclick="bumpOut('${esc(id)}',-1);renderBuilder()">×</button></div>`;
+    return `<div class="slot" title="${esc(c ? c.name : "ID:"+id)}">${slotImg(c && c.image_url, c ? c.name : id)}<button class="rx" onclick="removeOutAt(${i})">×</button></div>`;
   }).join("");
   $("offVal").textContent = fmtVal(oVal);
   $("offRap").textContent = fmtVal(oRap);
   $("reqVal").textContent = fmtVal(rVal);
   $("reqRap").textContent = fmtVal(rRap);
+  lastOfferRap = oRap;
+  lastOfferUnresolved = !!presetKind || customSel.some(x=>x === "__RANDOM__");
+  const chk = robuxCheck();
+  $("robuxNote").textContent = chk.ok ? "" : chk.msg;
+}
+
+function robuxCheck(){
+  // Official rule: offered robux must be <= half the offered RAP.
+  // Unresolvable while presets/random slots are staged (RAP unknown).
+  if(lastOfferUnresolved) return {ok: true, skipped: true};
+  const max = Math.floor((lastOfferRap || 0) / 2);
+  const want = loopRobux();
+  if(want > max)
+    return {ok: false, max, msg: `Robux must be ≤ half the offered RAP (max ${max})`};
+  return {ok: true, max};
 }
 
 function removeBuilderSlot(i){
@@ -579,6 +601,7 @@ function renderInvGrid(){
       <div class="invimg">
         ${c.image_url?`<img alt="" src="${esc(c.image_url)}" onload="this.classList.add('on');const p=this.parentElement.querySelector('.ph');if(p)p.style.display='none';">`:""}
         <div class="ph">🎲</div>
+        ${c.rare?`<div class="cbadge rare" title="Rare">◆</div>`:""}
         ${c.copies>1?`<div class="invcopies">${c.copies}x</div>`:""}
         ${c.held?`<div class="cbadge" title="${c.held} on hold">${c.held}x${iclockSVG}</div>`:""}
       </div>
@@ -595,33 +618,48 @@ function toggleInv(id, el){
   renderPickCells();
 }
 
+function searchCard(c, onclick, sel, qty){
+  return `<div class="invcard ${sel?"sel":""}" id="sc_${esc(c.id)}" onclick="${onclick}">
+    <div class="invimg">
+      ${c.image_url?`<img alt="" src="${esc(c.image_url)}" onload="this.classList.add('on');const p=this.parentElement.querySelector('.ph');if(p)p.style.display='none';">`:""}
+      <div class="ph">🎲</div>
+      ${c.rare?`<div class="cbadge rare" title="Rare">◆</div>`:""}
+      ${qty?`<div class="qbadge">x${qty}</div>`:""}
+    </div>
+    <div class="invname" title="${esc(c.name)}">${esc(c.name)}</div>
+    <div class="invmeta">val ${fmtVal(c.value)} · rap ${fmtVal(c.rap)}</div>
+  </div>`;
+}
+
+function clearSearch(inputId, listId){
+  $(inputId).value = "";
+  $(listId).innerHTML = '<span class="hint">type to search</span>';
+}
+
 async function searchCatalog(){
   const q = $("wantSearch").value.trim(), list = $("wantList");
   if(!q){ list.innerHTML = '<span class="hint">type to search</span>'; return; }
   list.innerHTML = '<span class="hint">searching…</span>';
   let data;
   try{
-    const r = await fetch("/api/catalog/search?q="+encodeURIComponent(q)+"&limit=100");
+    const r = await fetch("/api/catalog/search?q="+encodeURIComponent(q)+"&limit=28");
     data = await r.json();
     if(!r.ok) throw new Error(data.error || ("HTTP "+r.status));
   }catch(e){ list.innerHTML = '<span class="hint">search failed: '+esc(String(e))+"</span>"; return; }
   const rows = data.rows || [];
   for(const c of rows) wantCache[String(c.id)] = c;
-  list.innerHTML = rows.map(c=>`
-    <div class="wantrow">
-      ${c.image_url?`<img alt="" src="${esc(c.image_url)}">`:`<img alt="">`}
-      <div class="wn"><b title="${esc(c.name)}">${esc(c.name)}</b>
-        <span>val ${fmtVal(c.value)} · rap ${fmtVal(c.rap)}</span></div>
-        <button class="btn" onclick="toggleWant('${esc(c.id)}',this)">${wantSel.has(c.id)?"✓":"+"}</button>
-    </div>`).join("") + (rows.length>=100?'<span class="hint">showing first 100 — refine search</span>':"")
+  list.innerHTML = rows.map(c=>searchCard(c, `toggleWant('${esc(c.id)}',this)`,
+                                          wantSel.has(c.id), 0)).join("")
+    + (rows.length>=28?'<span class="hint">showing first 28 — refine search</span>':"")
     || '<span class="hint">no matches</span>';
 }
 
 function toggleWant(id, el){
+  id = String(id);
   if(wantSel.has(id)) wantSel.delete(id);
   else wantSel.add(id);
-  if(el && el.classList && el.classList.contains("btn"))
-    el.textContent = wantSel.has(id) ? "✓" : "+";
+  if(el && el.classList && el.classList.contains("invcard"))
+    el.classList.toggle("sel", wantSel.has(id));
   $("wantCount").textContent = wantSel.size;
   renderPickCells();
 }
@@ -635,11 +673,12 @@ function persistLoop(){
 }
 
 function outCount(){
-  return Object.values(outIds).reduce((a, n)=>a + n, 0) + outTags.size;
+  return outOrder.length + outTags.size;
 }
 
 function outQty(id){
-  return outIds[String(id)] || 0;
+  id = String(id);
+  return outOrder.filter(x=>x === id).length;
 }
 
 async function loadTags(){
@@ -673,12 +712,9 @@ function toggleTag(id){
 
 function cappedOutput(){
   const tags = [...outTags];
-  const ids = [];
-  for(const [id, n] of Object.entries(outIds))
-    for(let i = 0; i < n; i++) ids.push(Number(id));
   const room = Math.max(0, 4 - tags.length);
-  const kept = ids.slice(0, room);
-  if(ids.length > kept.length) $("genMsg").textContent = "output trimmed to 4 items + tags";
+  const kept = outOrder.slice(0, room).map(Number);
+  if(outOrder.length > kept.length) $("genMsg").textContent = "output trimmed to 4 items + tags";
   return {ids: kept, tags};
 }
 
@@ -709,6 +745,7 @@ function renderCustomGrid(){
       <div class="invimg">
         ${c.image_url?`<img alt="" src="${esc(c.image_url)}" onload="this.classList.add('on');const p=this.parentElement.querySelector('.ph');if(p)p.style.display='none';">`:""}
         <div class="ph">🎲</div>
+        ${c.rare?`<div class="cbadge rare" title="Rare">◆</div>`:""}
         ${c.copies>1?`<div class="invcopies">${c.copies}x</div>`:""}
         ${c.held?`<div class="cbadge" title="${c.held} on hold">${c.held}x${iclockSVG}</div>`:""}
       </div>
@@ -804,6 +841,8 @@ function addPreset(kind){
 
 function generateTrade(){
   const out = cappedOutput();
+  const chk = robuxCheck();
+  if(!chk.ok){ $("genMsg").textContent = chk.msg; return; }
   if(presetKind){
     $("genMsg").textContent = "";
     loopTrades.push({kind: presetKind,
@@ -893,8 +932,7 @@ function editTrade(i){
     renderPresetInd();
     renderCustomGrid();
   }
-  outIds = {};
-  for(const id of (t.asking_ids || [])) outIds[String(id)] = (outIds[String(id)] || 0) + 1;
+  outOrder = (t.asking_ids || []).map(String);
   outTags = new Set(t.asking_tags || []);
   renderOutTags();
   $("loopRobux").value = t.offer_robux || 0;
@@ -912,44 +950,47 @@ function searchCatalogLoop(){
     list.innerHTML = '<span class="hint">searching…</span>';
     let data;
     try{
-      const r = await fetch("/api/catalog/search?q="+encodeURIComponent(q)+"&limit=100");
-      data = await r.json();
-      if(!r.ok) throw new Error(data.error || ("HTTP "+r.status));
-    }catch(e){ list.innerHTML = '<span class="hint">search failed: '+esc(String(e))+"</span>"; return; }
-    const rows = data.rows || [];
-    for(const c of rows) outCache[String(c.id)] = c;
-    list.innerHTML = rows.map(c=>`
-      <div class="wantrow">
-        ${c.image_url?`<img alt="" src="${esc(c.image_url)}">`:`<img alt="">`}
-        <div class="wn"><b title="${esc(c.name)}">${esc(c.name)}</b>
-          <span>val ${fmtVal(c.value)} · rap ${fmtVal(c.rap)}</span></div>
-        <span id="step_${esc(c.id)}">${stepHTML(c.id)}</span>
-      </div>`).join("") + (rows.length>=100?'<span class="hint">showing first 100 — refine search</span>':"")
+    const r = await fetch("/api/catalog/search?q="+encodeURIComponent(q)+"&limit=28");
+    data = await r.json();
+    if(!r.ok) throw new Error(data.error || ("HTTP "+r.status));
+  }catch(e){ list.innerHTML = '<span class="hint">search failed: '+esc(String(e))+"</span>"; return; }
+  const rows = data.rows || [];
+  for(const c of rows) outCache[String(c.id)] = c;
+    list.innerHTML = rows.map(c=>searchCard(c, `addOut('${esc(c.id)}',this)`,
+                                            outQty(c.id) > 0, outQty(c.id))).join("")
+      + (rows.length>=28?'<span class="hint">showing first 28 — refine search</span>':"")
       || '<span class="hint">no matches</span>';
     renderBuilder();
   }, 400);
 }
 
-function stepHTML(id){
+function addOut(id, el){
   id = String(id);
-  const n = outQty(id);
-  if(!n) return `<button class="btn" onclick="bumpOut('${esc(id)}',1)">+</button>`;
-  return `<button class="btn" onclick="bumpOut('${esc(id)}',-1)">−</button><span class="stepn">${n}</span><button class="btn" onclick="bumpOut('${esc(id)}',1)">+</button>`;
-}
-
-function bumpOut(id, d){
-  id = String(id);
-  const cur = outQty(id);
-  if(d > 0){
-    if(outCount() >= 4){ $("genMsg").textContent = "output capped at 4 items + tags"; return; }
-    outIds[id] = cur + 1;
-  } else {
-    if(cur <= 1) delete outIds[id];
-    else outIds[id] = cur - 1;
+  if(outCount() >= 4){ $("genMsg").textContent = "output capped at 4 items + tags"; return; }
+  outOrder.push(id);
+  if(el && el.classList && el.classList.contains("invcard")){
+    el.classList.add("sel");
+    const img = el.querySelector(".invimg");
+    let q = el.querySelector(".qbadge");
+    if(q) q.textContent = "x"+outQty(id);
+    else if(img){ q = document.createElement("div"); q.className = "qbadge"; q.textContent = "x"+outQty(id); img.appendChild(q); }
   }
   $("outCount").textContent = outCount();
-  const slot = document.getElementById("step_"+id);
-  if(slot) slot.innerHTML = stepHTML(id);
+  renderBuilder();
+}
+
+function removeOutAt(i){
+  const [id] = outOrder.splice(i, 1);
+  if(id !== undefined){
+    const el = document.getElementById("sc_"+id);
+    if(el && el.classList){
+      const n = outQty(id);
+      el.classList.toggle("sel", n > 0);
+      const q = el.querySelector(".qbadge");
+      if(q){ if(n) q.textContent = "x"+n; else q.remove(); }
+    }
+  }
+  $("outCount").textContent = outCount();
   renderBuilder();
 }
 
@@ -1053,6 +1094,12 @@ async function pollSvc(name){
     const extra = ["sent","posted","deals","alerts","scans","errors"]
       .filter(k=>st[k]!==undefined).map(k=>`${k} ${st[k]}`).join(" | ");
     $(name+"Stat").innerHTML = `<b class="${st.running?'ok':'err'}">${running}</b>${extra?` | ${extra}`:""}`;
+    if(name === "poster"){
+      const used = $("adsUsed"), cd = $("adsCooldown");
+      if(used) used.textContent = `${st.posted || 0} / 60`;
+      if(cd && cfg && cfg.poster)
+        cd.textContent = `${cfg.poster.delay_minutes ?? 24} Minutes`;
+    }
     const box = $(name+"Log");
     const card = $(name+"UI");
     if(card) card.style.display = uiMode ? "" : "none";
