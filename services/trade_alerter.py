@@ -81,7 +81,7 @@ def _item_entry(item_id, item_details):
         return None
     return {"name": info[0], "value": info[3] or info[2] or 0,
             "rap": info[2] or 0, "id": item_id, "is_tag": False,
-            "is_projected": len(info) > 5 and bool(info[5])}
+            "is_projected": len(info) > 7 and info[7] == 1}
 
 
 def process_trade_ads(trade_ads, item_details):

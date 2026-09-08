@@ -49,8 +49,26 @@ class TestSearch(TmpData):
         self.assertEqual(rows[0]["rap"], 900)
         self.assertEqual(catalog.search_catalog("cool", CATALOG, limit=1),
                          [rows[0]])
-        self.assertEqual(catalog.search_catalog("  ", CATALOG), [])
         self.assertEqual(catalog.search_catalog("zzz", CATALOG), [])
+
+    def test_blank_query_browses_first_rows(self):
+        rows = catalog.search_catalog("", CATALOG, limit=2)
+        self.assertEqual([r["id"] for r in rows], ["101", "102"])
+        rows = catalog.search_catalog("  ", CATALOG, limit=100)
+        self.assertEqual([r["id"] for r in rows], ["101", "102", "103"])
+
+    def test_acronym_exact_and_prefix(self):
+        cat = {"1": ["Crimson Destiny Turban", "CDT", 1, 2],
+               "2": ["Tentacles Junior", "TJ", 1, 2],
+               "3": ["Empyrean", "Emp", 1, 2]}
+        self.assertEqual([r["id"] for r in catalog.search_catalog("cdt", cat)],
+                         ["1"])
+        self.assertEqual([r["id"] for r in catalog.search_catalog("TJ", cat)],
+                         ["2"])
+        self.assertEqual([r["id"] for r in catalog.search_catalog("em", cat)],
+                         ["3"])
+        # junk matches neither names nor acronyms
+        self.assertEqual(catalog.search_catalog("zx", cat), [])
 
     def test_name_index_first_id_wins(self):
         index = catalog.build_name_index(

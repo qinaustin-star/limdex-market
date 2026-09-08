@@ -54,21 +54,28 @@ def _rare_flag(details):
 
 
 def search_catalog(query, catalog, limit=100):
-    """Substring search over normalized names; capped at limit rows.
+    """Name-substring or acronym search over the catalog; capped at limit.
+
+    Empty query returns the first `limit` valid rows (browse mode).
+    Acronym matches when the query equals or extends the acronym
+    (case-insensitive), so "cdt"/"tj"/"emp" hit without "e" matching
+    half the catalog.
 
     Returns [{id, name, value, rap, rare}] in catalog order.
     """
     from services.trade_alerter import normalize_item_name
     needle = normalize_item_name(query)
-    if not needle:
-        return []
     out = []
     for item_id, details in (catalog or {}).items():
         if not isinstance(details, list) or len(details) < 4:
             continue
         name = details[0] or ""
-        if needle not in normalize_item_name(name):
-            continue
+        if needle:
+            acronym = str(details[1] or "").strip().lower()
+            if needle not in normalize_item_name(name) and \
+                    not (acronym and (needle == acronym or
+                                      acronym.startswith(needle))):
+                continue
         rap = details[2] if isinstance(details[2], (int, float)) else 0
         value = details[3] if isinstance(details[3], (int, float)) else 0
         out.append({"id": str(item_id), "name": name,

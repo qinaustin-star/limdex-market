@@ -21,6 +21,8 @@
   .tabs button.on{color:var(--text);border-bottom-color:var(--bg);font-weight:600}
   .tab{display:none}
   .tab.on{display:block}
+  .subtab{display:none}
+  .subtab.on{display:block}
   .panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:12px}
   .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
   label{color:var(--dim);font-size:13px}
@@ -146,6 +148,11 @@
           <div class="totals"><span>Value <b id="reqVal">0</b></span><span>RAP <b id="reqRap">0</b></span></div></div>
       </div>
       <div class="row" style="margin:8px 0"><button class="btn btn-ok" id="genTradeBtn" onclick="generateTrade()">Generate trade</button><span class="hint" id="genMsg"></span></div>
+      <div class="tabs" style="margin:12px 0 10px">
+        <button data-subtab="input" class="on" onclick="showSubTab('input',this)">Add to Offer</button>
+        <button data-subtab="output" onclick="showSubTab('output',this)">Add to Request</button>
+      </div>
+      <div class="subtab on" id="subtab-input">
       <h3 style="margin:12px 0 8px">Input station</h3>
       <div class="row" style="margin-bottom:8px">
         <button class="btn" onclick="addPreset('top4')">+ Top 4</button>
@@ -155,10 +162,13 @@
         <div class="row" style="margin-bottom:6px"><button class="btn" onclick="loadCustomGrid()">Refresh cards</button><span class="hint" id="customMsg"></span></div>
         <div class="invgrid" id="customGrid"><span class="hint">loading…</span></div>
         <div class="row" id="customSlots" style="margin-top:6px"></div></div>
+      </div>
+      <div class="subtab" id="subtab-output">
       <h3 style="margin:12px 0 8px">Output station (<span id="outCount">0</span>/4)</h3>
       <div class="row"><input type="text" id="loopSearch" placeholder="Search the Rolimons catalog…" autocomplete="off" style="width:100%;flex:1"><button class="btn" id="loopClearBtn" onclick="clearSearch('loopSearch','loopWantList')" title="Clear search">×</button></div>
       <div class="invgrid" id="loopWantList" style="margin-top:8px"><span class="hint">type to search</span></div>
       <div class="field" style="margin-top:8px"><label>Tags</label><div class="row" id="loopTags"><span class="hint">loading…</span></div></div>
+      </div>
       <h3 style="margin:12px 0 8px">Trade loop (<span id="loopCount">0</span>)</h3>
       <div id="loopList"><span class="hint">no trades yet</span></div>
       <div class="row" style="margin-top:8px">
@@ -363,6 +373,13 @@ function showTab(name, btn){
   btn.classList.add("on");
 }
 
+function showSubTab(name, btn){
+  document.querySelectorAll("#tab-poster .subtab").forEach(t=>t.classList.remove("on"));
+  $("subtab-"+name).classList.add("on");
+  document.querySelectorAll("#tab-poster .tabs button").forEach(b=>b.classList.remove("on"));
+  btn.classList.add("on");
+}
+
 async function loadCfg(){
   try{
     const r = await fetch("/api/config?full=1");
@@ -378,6 +395,8 @@ async function loadCfg(){
   refreshLoopSel();
   loadTags();
   loadCustomGrid();
+  searchCatalogLoop();
+  searchCatalog();
   // trade alerts
   $("t_discord_user_id").value = T.discord_user_id || "";
   $("t_min_profit_percent").value = T.min_profit_percent ?? 10;
@@ -638,7 +657,6 @@ function clearSearch(inputId, listId){
 
 async function searchCatalog(){
   const q = $("wantSearch").value.trim(), list = $("wantList");
-  if(!q){ list.innerHTML = '<span class="hint">type to search</span>'; return; }
   list.innerHTML = '<span class="hint">searching…</span>';
   let data;
   try{
@@ -946,7 +964,6 @@ function searchCatalogLoop(){
   clearTimeout(loopSearchTimer);
   loopSearchTimer = setTimeout(async ()=>{
     const q = $("loopSearch").value.trim(), list = $("loopWantList");
-    if(!q){ list.innerHTML = '<span class="hint">type to search</span>'; return; }
     list.innerHTML = '<span class="hint">searching…</span>';
     let data;
     try{

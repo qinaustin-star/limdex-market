@@ -63,6 +63,33 @@ class TestAds(unittest.TestCase):
         self.assertEqual(analysis["profit_percentage"], float("inf"))
 
 
+class TestProjectedIndex(unittest.TestCase):
+    # Live itemdetails v3 shapes: index 7 is Projected (1 = yes, -1 = no).
+    # Index 5 is Demand — must NOT drive the flag.
+    DETAILS = {
+        "20641998": ["Crimson Destiny Turban", "CDT", 222744, 60000, 60000,
+                      0, 2, 1, -1],
+        "15054210": ["Tentacles Junior", "TJ", 21834, 22000, 22000,
+                      2, 2, -1, -1],
+    }
+
+    def test_crimson_destiny_turban_is_projected(self):
+        entry = ta._item_entry(20641998, self.DETAILS)
+        self.assertTrue(entry["is_projected"])
+
+    def test_tentacles_junior_is_not_projected(self):
+        entry = ta._item_entry(15054210, self.DETAILS)
+        self.assertFalse(entry["is_projected"])
+
+    def test_avoid_projected_filters_live_shape(self):
+        trade = _trade()
+        trade["offer_items"] = [
+            {"name": "Crimson Destiny Turban", "value": 60000, "rap": 222744,
+             "id": 20641998, "is_tag": False, "is_projected": True}]
+        self.assertFalse(ta.should_alert_trade(trade, set(), {"x"},
+                                               False, True))
+
+
 class TestFilters(unittest.TestCase):
     def test_require_all_needs_every_request_id(self):
         trade = _trade()
