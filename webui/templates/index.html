@@ -74,6 +74,7 @@
   .qbadge{position:absolute;top:2px;right:4px;font-size:11px;color:var(--text);background:rgba(0,0,0,.55);border-radius:4px;padding:0 4px}
   .iclock{width:11px;height:11px;margin-left:2px;vertical-align:-1px}
   .iclock circle,.iclock path{stroke:#fff;stroke-width:2.2;fill:none;stroke-linecap:round}
+  .ranksvg{width:60%;height:60%}
   .invcard.allheld{opacity:.5}
   .invname{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .invmeta{font-size:11px;color:var(--dim)}
@@ -265,13 +266,13 @@
       <div class="field"><label>Shared Discord webhook (used by all 3 services)</label><input type="text" id="s_webhook_url" placeholder="https://discord.com/api/webhooks/..."></div>
       <div class="field"><label>Discord user ID (@mention on alerts)</label><input type="text" id="s_discord_user_id"></div>
       <div class="field"><label class="check"><input type="checkbox" id="s_use_webhook"><span>Log activity to the shared Discord webhook</span></label></div>
+      <div class="field"><label class="check"><input type="checkbox" id="s_debug"><span>Debug mode — verbose logging to app.log (temporary)</span></label></div>
+      <div class="field"><label class="check"><input type="checkbox" id="s_ui_mode"><span>UI mode — status cards instead of raw logs</span></label></div>
       <h3 style="margin:14px 0 10px">Ad Poster</h3>
       <div class="field"><label class="check"><input type="checkbox" id="s_exclude_hold"><span>Exclude on-hold items from presets + random slots</span></label></div>
       <h3 style="margin:14px 0 10px">Trade Alerts</h3>
       <div class="field"><label class="check"><input type="checkbox" id="s_avoid_projected_offers"><span>Avoid projected offers</span></label></div>
       <div class="field"><label class="check"><input type="checkbox" id="s_require_all_requested"><span>Require ALL requested items owned</span></label></div>
-      <div class="field"><label class="check"><input type="checkbox" id="s_debug"><span>Debug mode — verbose logging to app.log (temporary)</span></label></div>
-      <div class="field"><label class="check"><input type="checkbox" id="s_ui_mode"><span>UI mode — status cards instead of raw logs</span></label></div>
       <h3 style="margin:14px 0 10px">Rolimons credentials</h3>
       <div class="field"><label>_RoliVerification (JWT - used for posting trade ads)</label>
         <textarea id="s_roli_verification" spellcheck="false" style="min-height:70px"></textarea>
@@ -291,10 +292,12 @@
 "use strict";
 const $ = id => document.getElementById(id);
 const iclockSVG = '<svg class="iclock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>';
+const rankSVG = n => `<svg class="ranksvg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="none" stroke="#fff" stroke-width="2"/><text x="12" y="16.5" text-anchor="middle" font-size="12" font-weight="bold" fill="#fff">${n}</text></svg>`;
 let cfg = null;
 let uiMode = false;
 let invCards = [], invSel = new Set(), wantSel = new Set(), wantTimer = null, wantCache = {};
 let loopTrades = [], customCards = [], customSel = [], presetKind = null;
+let armedOff = -1, armedReq = -1;
 let outOrder = [], outTags = new Set(), loopTimer = null, tagList = [], outCache = {};
 let lastOfferRap = 0, lastOfferUnresolved = false;
 
@@ -320,10 +323,13 @@ function renderBuilder(){
   let offer = [], oVal = 0, oRap = 0;
   if(presetKind === "top4") offer = previewTop4().map(id=>({id}));
   else if(presetKind === "random4") offer = [{rnd: 1}, {rnd: 1}, {rnd: 1}, {rnd: 1}];
-  else offer = customSel.map(id=>id === "__RANDOM__" ? {rnd: 1} : {id: String(id)});
+  else offer = customSel.map(id=>id == null ? null
+    : id === "__RANDOM__" ? {rnd: 1} : {id: String(id)});
   off.innerHTML = [0, 1, 2, 3].map(i=>{
     const s = offer[i];
-    if(!s) return `<div class="slot empty"><span>＋</span></div>`;
+    if(presetKind === "top4")
+      return `<div class="slot" title="Top 4 rank #${i+1} (live ranking)">${rankSVG(i+1)}</div>`;
+    if(!s) return `<div class="slot empty" onclick="armSlot('off',${i})"><span>${armedOff===i?"select":"＋"}</span></div>`;
     if(s.rnd) return presetKind
       ? `<div class="slot" title="Random (re-rolled every post)"><span>🎲</span></div>`
       : `<div class="slot" title="Random (re-rolled every post) — click to remove" onclick="removeBuilderSlot(${i})"><span>🎲</span></div>`;
@@ -334,19 +340,20 @@ function renderBuilder(){
     return `<div class="slot" title="${esc(c ? c.name : "ID:"+s.id)} — click to remove" onclick="removeBuilderSlot(${i})">${slotImg(c && c.image_url, c ? c.name : s.id)}</div>`;
   }).join("");
   const reqIds = [...outOrder];
+  const tagQ = [...outTags];
   let rVal = 0, rRap = 0;
   req.innerHTML = [0, 1, 2, 3].map(i=>{
-    const tg = [...outTags][i - reqIds.length];
-    const id = reqIds[i];
-    if(id === undefined && tg === undefined)
-      return `<div class="slot empty"><span>＋</span></div>`;
-    if(id === undefined){
-      const t = tagList.find(t=>t.id === tg) || {};
-      return `<div class="slot" title="#${esc(t.label || tg)} — click to remove" onclick="toggleTag(${tg})">${slotImg(t.icon, t.label)}</div>`;
+    const id = i < reqIds.length ? reqIds[i] : undefined;
+    if(id != null){
+      const c = outCache[id];
+      if(c){ rVal += Math.max(0, c.value || 0); rRap += Math.max(0, c.rap || 0); }
+      return `<div class="slot" title="${esc(c ? c.name : "ID:"+id)} — click to remove" onclick="removeOutAt(${i})">${slotImg(c && c.image_url, c ? c.name : id)}</div>`;
     }
-    const c = outCache[id];
-    if(c){ rVal += Math.max(0, c.value || 0); rRap += Math.max(0, c.rap || 0); }
-    return `<div class="slot" title="${esc(c ? c.name : "ID:"+id)} — click to remove" onclick="removeOutAt(${i})">${slotImg(c && c.image_url, c ? c.name : id)}</div>`;
+    const tg = tagQ.shift();
+    if(tg === undefined)
+      return `<div class="slot empty" onclick="armSlot('req',${i})"><span>${armedReq===i?"select":"＋"}</span></div>`;
+    const t = tagList.find(t=>t.id === tg) || {};
+    return `<div class="slot" title="#${esc(t.label || tg)} — click to remove" onclick="toggleTag(${tg})">${slotImg(t.icon, t.label)}</div>`;
   }).join("");
   $("offVal").textContent = fmtVal(oVal);
   $("offRap").textContent = fmtVal(oRap);
@@ -369,9 +376,34 @@ function robuxCheck(){
   return {ok: true, max};
 }
 
+function armSlot(side, i){
+  if(side === "off") armedOff = (armedOff === i) ? -1 : i;
+  else armedReq = (armedReq === i) ? -1 : i;
+  renderBuilder();
+}
+
+function clearArmed(){
+  armedOff = -1;
+  armedReq = -1;
+}
+
+function filledCount(arr){
+  return (arr || []).filter(x=>x != null).length;
+}
+
+function fillSlot(arr, i, val){
+  while(arr.length <= i) arr.push(null);
+  arr[i] = val;
+}
+
+function firstHole(arr){
+  return (arr || []).findIndex(x=>x == null);
+}
+
 function removeBuilderSlot(i){
   const id = customSel[i];
-  customSel.splice(i, 1);
+  customSel[i] = null;
+  clearArmed();
   const card = id && document.getElementById("cc_"+id);
   if(card) card.classList.remove("sel");
   renderCustomSlots();
@@ -598,13 +630,15 @@ function renderPickCells(){
     const c = (invCards || []).find(c=>c.id === id);
     if(c){ iV += Math.max(0, c.value || 0); iR += Math.max(0, c.rap || 0); }
     return alertSlot(id, c, "toggleInv");
-  }).join("") || '<span class="hint">nothing tracked yet</span>';
+  }).join("") || [0, 1, 2, 3].map(()=>
+    `<div class="slot empty"><span>＋</span></div>`).join("");
   want.innerHTML = [...wantSel].map(id=>{
     const c = wantCache[id]
       || (invCards || []).find(c=>c.id === id);
     if(c){ wV += Math.max(0, c.value || 0); wR += Math.max(0, c.rap || 0); }
     return alertSlot(id, c, "toggleWant");
-  }).join("") || '<span class="hint">nothing tracked yet</span>';
+  }).join("") || [0, 1, 2, 3].map(()=>
+    `<div class="slot empty"><span>＋</span></div>`).join("");
   $("invTotV").textContent = fmtVal(iV);
   $("invTotR").textContent = fmtVal(iR);
   $("wantTotV").textContent = fmtVal(wV);
@@ -721,7 +755,7 @@ function persistLoop(){
 }
 
 function outCount(){
-  return outOrder.length + outTags.size;
+  return filledCount(outOrder) + outTags.size;
 }
 
 function outQty(id){
@@ -755,14 +789,17 @@ function toggleTag(id){
     if(outCount() >= 4) $("genMsg").textContent = "output capped at 4 items + tags";
     else outTags.add(id);
   }
+  clearArmed();
   renderOutTags();
+  renderBuilder();
 }
 
 function cappedOutput(){
   const tags = [...outTags];
+  const dense = outOrder.filter(x=>x != null);
   const room = Math.max(0, 4 - tags.length);
-  const kept = outOrder.slice(0, room).map(Number);
-  if(outOrder.length > kept.length) $("genMsg").textContent = "output trimmed to 4 items + tags";
+  const kept = dense.slice(0, room).map(Number);
+  if(dense.length > kept.length) $("genMsg").textContent = "output trimmed to 4 items + tags";
   return {ids: kept, tags};
 }
 
@@ -835,27 +872,29 @@ function renderPresetInd(){
 function addCustomSlot(id, el){
   clearPreset();
   if(id === "__RANDOM__"){
-    if(customSel.length >= 4){ $("customMsg").textContent = "max 4 input slots"; return; }
-    customSel.push("__RANDOM__");
+    if(filledCount(customSel) >= 4){ $("customMsg").textContent = "max 4 input slots"; return; }
+    if(armedOff >= 0) fillSlot(customSel, armedOff, "__RANDOM__");
+    else { const h = firstHole(customSel); if(h >= 0) customSel[h] = "__RANDOM__"; else customSel.push("__RANDOM__"); }
     $("customMsg").textContent = "";
+    clearArmed();
     renderCustomSlots();
     return;
   }
   if(customSel.includes(id)) return;  // removal happens in the builder
-  if(customSel.length >= 4){ $("customMsg").textContent = "max 4 input slots"; return; }
-  customSel.push(id);
+  if(filledCount(customSel) >= 4){ $("customMsg").textContent = "max 4 input slots"; return; }
+  if(armedOff >= 0) fillSlot(customSel, armedOff, id);
+  else { const h = firstHole(customSel); if(h >= 0) customSel[h] = id; else customSel.push(id); }
   if(el) el.classList.add("sel");
+  clearArmed();
   renderCustomSlots();
 }
 
 function addPreset(kind){
   presetKind = (presetKind === kind) ? null : kind;
   customSel = [];
+  clearArmed();
   renderCustomGrid();
   renderPresetInd();
-  $("genMsg").textContent = presetKind
-    ? "preset staged — set the output, then Generate trade"
-    : "";
   renderBuilder();
 }
 
@@ -863,6 +902,7 @@ function generateTrade(){
   const out = cappedOutput();
   const chk = robuxCheck();
   if(!chk.ok){ $("genMsg").textContent = chk.msg; return; }
+  clearArmed();
   if(presetKind){
     $("genMsg").textContent = "";
     loopTrades.push({kind: presetKind,
@@ -870,14 +910,15 @@ function generateTrade(){
                      asking_ids: out.ids,
                      asking_tags: out.tags});
     clearPreset();
+    renderBuilder();
     renderLoop();
     persistLoop();
     return;
   }
-  if(!customSel.length){ $("genMsg").textContent = "pick 1-4 input items first"; return; }
+  if(!filledCount(customSel)){ $("genMsg").textContent = "pick 1-4 input items first"; return; }
   $("genMsg").textContent = "";
   loopTrades.push({kind: "custom",
-                   offering: customSel.map(id=>id === "__RANDOM__" ? "__RANDOM__" : Number(id)),
+                   offering: customSel.filter(x=>x != null).map(id=>id === "__RANDOM__" ? "__RANDOM__" : Number(id)),
                    offer_robux: loopRobux(),
                    asking_ids: out.ids,
                    asking_tags: out.tags});
@@ -943,6 +984,7 @@ function removeTrade(i){
 function editTrade(i){
   const t = loopTrades[i];
   loopTrades.splice(i, 1);
+  clearArmed();
   if(t.kind === "custom"){
     customSel = (t.offering || []).map(String);
     renderCustomGrid();
@@ -985,7 +1027,9 @@ function searchCatalogLoop(){
 function addOut(id, el){
   id = String(id);
   if(outCount() >= 4){ $("genMsg").textContent = "output capped at 4 items + tags"; return; }
-  outOrder.push(id);
+  if(armedReq >= 0) fillSlot(outOrder, armedReq, id);
+  else { const h = firstHole(outOrder); if(h >= 0) outOrder[h] = id; else outOrder.push(id); }
+  clearArmed();
   if(el && el.classList && el.classList.contains("invcard")){
     el.classList.add("sel");
     const img = el.querySelector(".invimg");
@@ -998,7 +1042,9 @@ function addOut(id, el){
 }
 
 function removeOutAt(i){
-  const [id] = outOrder.splice(i, 1);
+  const id = outOrder[i];
+  outOrder[i] = null;
+  clearArmed();
   if(id !== undefined){
     const el = document.getElementById("sc_"+id);
     if(el && el.classList){
