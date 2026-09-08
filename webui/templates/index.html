@@ -150,10 +150,10 @@
       </div>
       <div class="row" style="justify-content:center;align-items:center;margin:8px 0"><label>Robux <input type="number" id="loopRobux" value="0" style="width:90px" oninput="renderBuilder()"></label><button class="btn btn-ok" id="genTradeBtn" onclick="generateTrade()">Generate trade</button><span class="hint" id="genMsg"></span><span class="hint" id="robuxNote" style="color:var(--err)"></span></div>
       <div class="tabs subtabs" style="margin:12px 0 10px">
-        <button data-subtab="input" class="on" onclick="showSubTab('input',this)">Add to Offer</button>
-        <button data-subtab="output" onclick="showSubTab('output',this)">Add to Request</button>
+        <button data-subtab="input" class="on" onclick="showSubTab('tab-poster','input',this)">Add to Offer</button>
+        <button data-subtab="output" onclick="showSubTab('tab-poster','output',this)">Add to Request</button>
       </div>
-      <div class="subtab on" id="subtab-input">
+      <div class="subtab on" id="subtab-input" data-subpane="input">
       <h3 style="margin:12px 0 8px">Input station</h3>
       <div class="row" style="margin-bottom:8px">
         <button class="btn" onclick="addPreset('top4')">+ Top 4</button>
@@ -164,7 +164,7 @@
         <div class="invgrid" id="customGrid"><span class="hint">loading…</span></div>
         <div class="row" id="customSlots" style="margin-top:6px"></div></div>
       </div>
-      <div class="subtab" id="subtab-output">
+      <div class="subtab" id="subtab-output" data-subpane="output">
       <h3 style="margin:12px 0 8px">Output station (<span id="outCount">0</span>/4)</h3>
       <div class="field"><label>Tags</label><div class="row" id="loopTags"><span class="hint">loading…</span></div></div>
       <div class="row" style="margin-top:8px"><input type="text" id="loopSearch" placeholder="Search the Rolimons catalog…" autocomplete="off" style="width:100%;flex:1"><button class="btn" id="loopClearBtn" onclick="clearSearch('loopSearch','loopWantList')" title="Clear search">×</button></div>
@@ -198,22 +198,25 @@
   <!-- ============ TRADE ALERTS ============ -->
   <section class="tab" id="tab-alerts">
     <div class="panel">
-      <div class="grid2">
-        <div class="field"><label>Discord user ID (mention)</label><input type="text" id="t_discord_user_id"></div>
-        <div class="field"><label>Min profit %</label><input type="number" id="t_min_profit_percent"></div>
-        <div class="field"><label class="check"><input type="checkbox" id="t_avoid_projected_offers"><span>Avoid projected offers</span></label></div>
-        <div class="field"><label class="check"><input type="checkbox" id="t_require_all_requested"><span>Require ALL requested items owned</span></label></div>
+      <div class="offreq" style="margin-bottom:10px">
+        <div class="offcell"><h4>Inventory</h4><div class="slots" id="invCell" style="grid-template-columns:repeat(4,1fr)"><span class="hint">nothing tracked yet</span></div>
+          <div class="totals"><span>Value <b id="invTotV">0</b></span><span>RAP <b id="invTotR">0</b></span></div></div>
+        <div class="offcell"><h4>Wanted</h4><div class="slots" id="wantCell" style="grid-template-columns:repeat(4,1fr)"><span class="hint">nothing tracked yet</span></div>
+          <div class="totals"><span>Value <b id="wantTotV">0</b></span><span>RAP <b id="wantTotR">0</b></span></div></div>
       </div>
-      <div class="field"><label>My inventory — click cards to track</label>
-        <div class="row" style="margin-bottom:8px"><button class="btn" onclick="loadInvGrid()">Refresh inventory</button><span class="hint" id="invMsg"></span></div>
-        <div class="offreq" style="margin-bottom:10px">
-          <div class="offcell"><h4>Inventory</h4><div class="slots" id="invCell" style="grid-template-columns:repeat(4,1fr)"><span class="hint">nothing tracked yet</span></div></div>
-          <div class="offcell"><h4>Wanted</h4><div class="slots" id="wantCell" style="grid-template-columns:repeat(4,1fr)"><span class="hint">nothing tracked yet</span></div></div>
-        </div>
-        <div class="invgrid" id="invGrid"><span class="hint">loading…</span></div></div>
-      <div class="field"><label>Wanted items — search the catalog, click a card to track</label>
+      <div class="tabs subtabs" style="margin:12px 0 10px">
+        <button data-subtab="inv" class="on" onclick="showSubTab('tab-alerts','inv',this)">Inventory</button>
+        <button data-subtab="want" onclick="showSubTab('tab-alerts','want',this)">Wanted</button>
+      </div>
+      <div class="subtab on" data-subpane="inv">
+        <div class="row" style="margin-bottom:8px"><button class="btn" onclick="loadInvGrid()">Refresh inventory</button><label>Min profit % <input type="number" id="t_min_profit_percent" style="width:80px;padding:8px"></label><span class="hint" id="invMsg"></span></div>
+        <div class="invgrid" id="invGrid"><span class="hint">loading…</span></div>
+      </div>
+      <div class="subtab" data-subpane="want">
         <div class="row"><input type="text" id="wantSearch" placeholder="Search the Rolimons catalog…" autocomplete="off" style="flex:1"><button class="btn" id="wantClearBtn" onclick="clearSearch('wantSearch','wantList')" title="Clear search">×</button></div>
-        <div class="invgrid" id="wantList" style="margin-top:8px"><span class="hint">type to search</span></div></div>
+        <div class="invgrid" id="wantList" style="margin-top:8px"><span class="hint">type to search</span></div>
+      </div>
+    </div>
     </div>
     <div class="panel">
       <div class="row" style="margin-top:6px">
@@ -262,7 +265,11 @@
       <div class="field"><label>Shared Discord webhook (used by all 3 services)</label><input type="text" id="s_webhook_url" placeholder="https://discord.com/api/webhooks/..."></div>
       <div class="field"><label>Discord user ID (@mention on alerts)</label><input type="text" id="s_discord_user_id"></div>
       <div class="field"><label class="check"><input type="checkbox" id="s_use_webhook"><span>Log activity to the shared Discord webhook</span></label></div>
+      <h3 style="margin:14px 0 10px">Ad Poster</h3>
       <div class="field"><label class="check"><input type="checkbox" id="s_exclude_hold"><span>Exclude on-hold items from presets + random slots</span></label></div>
+      <h3 style="margin:14px 0 10px">Trade Alerts</h3>
+      <div class="field"><label class="check"><input type="checkbox" id="s_avoid_projected_offers"><span>Avoid projected offers</span></label></div>
+      <div class="field"><label class="check"><input type="checkbox" id="s_require_all_requested"><span>Require ALL requested items owned</span></label></div>
       <div class="field"><label class="check"><input type="checkbox" id="s_debug"><span>Debug mode — verbose logging to app.log (temporary)</span></label></div>
       <div class="field"><label class="check"><input type="checkbox" id="s_ui_mode"><span>UI mode — status cards instead of raw logs</span></label></div>
       <h3 style="margin:14px 0 10px">Rolimons credentials</h3>
@@ -382,11 +389,12 @@ function showTab(name, btn){
   btn.classList.add("on");
 }
 
-function showSubTab(name, btn){
-  const pane = $("subtab-"+name);
+function showSubTab(tab, name, btn){
+  const scope = document.getElementById(tab);
+  const pane = scope.querySelector(`[data-subpane="${name}"]`);
   const wasOn = pane.classList.contains("on");
-  document.querySelectorAll("#tab-poster .subtab").forEach(t=>t.classList.remove("on"));
-  document.querySelectorAll("#tab-poster .subtabs button").forEach(b=>b.classList.remove("on"));
+  scope.querySelectorAll(".subtab").forEach(t=>t.classList.remove("on"));
+  scope.querySelectorAll(".subtabs button").forEach(b=>b.classList.remove("on"));
   if(!wasOn){
     pane.classList.add("on");
     btn.classList.add("on");
@@ -410,10 +418,9 @@ async function loadCfg(){
   searchCatalogLoop();
   searchCatalog();
   // trade alerts
-  $("t_discord_user_id").value = T.discord_user_id || "";
   $("t_min_profit_percent").value = T.min_profit_percent ?? 10;
-  $("t_avoid_projected_offers").checked = !!T.avoid_projected_offers;
-  $("t_require_all_requested").checked = !!T.require_all_requested;
+  $("s_avoid_projected_offers").checked = !!T.avoid_projected_offers;
+  $("s_require_all_requested").checked = !!T.require_all_requested;
   invSel = new Set();
   wantSel = new Set();
   renderPickCells();
@@ -496,10 +503,7 @@ async function saveCfg(section){
     }};
   } else if(section === "trade_alerts"){
     body = {trade_alerts:{
-      discord_user_id: $("t_discord_user_id").value.trim(),
       min_profit_percent: Number($("t_min_profit_percent").value) || 0,
-      avoid_projected_offers: $("t_avoid_projected_offers").checked,
-      require_all_requested: $("t_require_all_requested").checked,
     }};
   } else if(section === "adurite"){
     const cookies = parseCookies();
@@ -522,6 +526,8 @@ async function saveCfg(section){
               player_id: Number($("s_player_id").value) || null,
               use_webhook: $("s_use_webhook").checked,
               exclude_hold: $("s_exclude_hold").checked},
+      trade_alerts:{avoid_projected_offers: $("s_avoid_projected_offers").checked,
+                    require_all_requested: $("s_require_all_requested").checked},
       app:{webhook_url: $("s_webhook_url").value.trim(),
            discord_user_id: $("s_discord_user_id").value.trim(),
            debug: $("s_debug").checked, ui_mode: $("s_ui_mode").checked},
@@ -559,8 +565,7 @@ function autoSaveSoon(section){
 function wireAutosave(){
   const immediate = [
     ["poster", ["p_delay_minutes"]],
-    ["trade_alerts", ["t_discord_user_id","t_min_profit_percent",
-                      "t_avoid_projected_offers","t_require_all_requested"]],
+    ["trade_alerts", ["t_min_profit_percent"]],
     ["adurite", ["a_min_value","a_max_value","a_max_rate","a_poll_interval",
                  "a_snipe_mode"]],
   ];
@@ -588,15 +593,26 @@ function alertSlot(id, c, onToggle){
 function renderPickCells(){
   const inv = $("invCell"), want = $("wantCell");
   if(!inv || !want) return;
+  let iV = 0, iR = 0, wV = 0, wR = 0;
   inv.innerHTML = [...invSel].map(id=>{
     const c = (invCards || []).find(c=>c.id === id);
+    if(c){ iV += Math.max(0, c.value || 0); iR += Math.max(0, c.rap || 0); }
     return alertSlot(id, c, "toggleInv");
   }).join("") || '<span class="hint">nothing tracked yet</span>';
   want.innerHTML = [...wantSel].map(id=>{
     const c = wantCache[id]
       || (invCards || []).find(c=>c.id === id);
+    if(c){ wV += Math.max(0, c.value || 0); wR += Math.max(0, c.rap || 0); }
     return alertSlot(id, c, "toggleWant");
   }).join("") || '<span class="hint">nothing tracked yet</span>';
+  $("invTotV").textContent = fmtVal(iV);
+  $("invTotR").textContent = fmtVal(iR);
+  $("wantTotV").textContent = fmtVal(wV);
+  $("wantTotR").textContent = fmtVal(wR);
+}
+
+function valRap(c){
+  return (c.value || 0) > 0 ? `Value ${fmtVal(c.value)}` : `RAP ${fmtVal(c.rap)}`;
 }
 
 function fmtVal(v){
@@ -637,7 +653,7 @@ function renderInvGrid(){
         ${c.copies>1?`<div class="invcopies">${c.copies}x</div>`:""}
       </div>
       <div class="invname" title="${esc(c.name)}">${esc(c.name)}</div>
-      <div class="invmeta">val ${fmtVal(c.value)} · rap ${fmtVal(c.rap)}</div>
+      <div class="invmeta">${valRap(c)}</div>
     </div>`).join("") || '<span class="hint">no collectibles found</span>';
 }
 
@@ -660,7 +676,7 @@ function searchCard(c, onclick, sel, qty){
       ${qty?`<div class="qbadge">x${qty}</div>`:""}
     </div>
     <div class="invname" title="${esc(c.name)}">${esc(c.name)}</div>
-    <div class="invmeta">val ${fmtVal(c.value)} · rap ${fmtVal(c.rap)}</div>
+    <div class="invmeta">${valRap(c)}</div>
   </div>`;
 }
 
@@ -782,7 +798,7 @@ function renderCustomGrid(){
         ${c.copies>1?`<div class="invcopies">${c.copies}x</div>`:""}
       </div>
       <div class="invname" title="${esc(c.name)}">${esc(c.name)}</div>
-      <div class="invmeta">val ${fmtVal(c.value)} · rap ${fmtVal(c.rap)}</div>
+      <div class="invmeta">${valRap(c)}</div>
     </div>`).join("") + `
     <div class="invcard" id="cc___RANDOM__" onclick="addCustomSlot('__RANDOM__',this)">
       <div class="invimg">
