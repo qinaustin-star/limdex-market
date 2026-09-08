@@ -60,7 +60,7 @@
   .field{display:flex;flex-direction:column;gap:4px;margin-bottom:10px}
   .field input,.field select{width:100%}
   .invgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:10px;max-height:420px;overflow-y:auto;padding:2px}
-  .invcard{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:8px;cursor:pointer;text-align:center}
+  .invcard{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:8px;cursor:pointer;text-align:center;position:relative}
   .invcard:hover{border-color:var(--accent)}
   .invcard.sel{border-color:var(--ok);box-shadow:0 0 0 1px var(--ok)}
   .invimg{width:72px;height:72px;margin:0 auto 6px;position:relative;background:transparent;border-radius:6px;overflow:hidden;display:flex;align-items:center;justify-content:center}
@@ -68,7 +68,7 @@
   .invimg img.on{display:block}
   .invimg .ph{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--dim);font-size:24px}
   .invcopies{position:absolute;top:2px;left:4px;font-size:11px;color:var(--text);background:rgba(0,0,0,.55);border-radius:4px;padding:0 4px}
-  .cbadge{position:absolute;top:6px;right:6px;font-size:12px;line-height:1;font-family:inherit;background:rgba(0,0,0,.55);border-radius:4px;padding:2px 4px;pointer-events:none}
+  .cbadge{position:absolute;top:6px;right:6px;font-size:12px;line-height:1;font-family:inherit;filter:drop-shadow(0 1px 2px rgba(0,0,0,.7));pointer-events:none;z-index:2}
   .cbadge.rare{left:4px;right:auto}
   .cbadge.rare + .invcopies{top:22px}
   .qbadge{position:absolute;top:2px;right:4px;font-size:11px;color:var(--text);background:rgba(0,0,0,.55);border-radius:4px;padding:0 4px}
@@ -92,6 +92,9 @@
   .trademid{display:flex;flex-direction:column;gap:8px;align-items:center;justify-content:center;min-width:130px;padding-top:24px}
   .totalsplit{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:4px}
   #p_delay_minutes{text-align:center}
+  #p_delay_minutes::-webkit-outer-spin-button,#p_delay_minutes::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+  #p_delay_minutes{-moz-appearance:textfield;appearance:textfield}
+  .catgrid .invcard{max-width:170px}
   .subtabs{display:flex}
   .subtabs button{flex:1}
   .catgrid{display:grid;grid-template-columns:repeat(7,1fr);gap:10px;padding:2px}
@@ -146,15 +149,17 @@
         <div class="offcell singleline"><label>Ad Delay: <input type="number" id="p_delay_minutes" value="24" style="width:64px" title="Minutes between ads (min 15) — autosaves"> Minutes</label></div>
       </div>
       <h3 style="margin:12px 0 8px">Current trade</h3>
-      <div class="offreq">
-        <div class="offcell"><h4>Offer</h4><div class="slots" id="offSlots"></div>
-          <div class="row" style="justify-content:center;margin-top:8px"><label>Robux <input type="number" id="loopRobux" value="0" style="width:90px" oninput="renderBuilder()"></label></div>
-          <div class="row" style="justify-content:center"><span class="hint" id="robuxNote" style="color:var(--err)"></span></div>
-          <div class="totals"><span>Value <b id="offVal">0</b></span><span>RAP <b id="offRap">0</b></span></div></div>
-        <div class="offcell"><h4>Request</h4><div class="slots" id="reqSlots"></div>
-          <div class="totals"><span>Value <b id="reqVal">0</b></span><span>RAP <b id="reqRap">0</b></span></div></div>
+      <div class="offcell">
+        <div class="offreq">
+          <div><h4>Offer</h4><div class="slots" id="offSlots"></div></div>
+          <div><h4>Request</h4><div class="slots" id="reqSlots"></div></div>
+        </div>
+        <div class="totalsplit" style="margin-top:8px">
+          <div class="totals"><span>Value <b id="offVal">0</b></span><span>RAP <b id="offRap">0</b></span></div>
+          <div class="totals"><span>Value <b id="reqVal">0</b></span><span>RAP <b id="reqRap">0</b></span></div>
+        </div>
       </div>
-      <div class="row" style="justify-content:center;margin:8px 0"><button class="btn btn-ok" id="genTradeBtn" onclick="generateTrade()">Generate trade</button><span class="hint" id="genMsg"></span></div>
+      <div class="row" style="justify-content:center;align-items:center;margin:8px 0"><label>Robux <input type="number" id="loopRobux" value="0" style="width:90px" oninput="renderBuilder()"></label><button class="btn btn-ok" id="genTradeBtn" onclick="generateTrade()">Generate trade</button><span class="hint" id="genMsg"></span><span class="hint" id="robuxNote" style="color:var(--err)"></span></div>
       <div class="tabs subtabs" style="margin:12px 0 10px">
         <button data-subtab="input" class="on" onclick="showSubTab('input',this)">Add to Offer</button>
         <button data-subtab="output" onclick="showSubTab('output',this)">Add to Request</button>
@@ -325,7 +330,7 @@ function renderBuilder(){
       ? `<div class="slot" title="Random (re-rolled every post)"><span>🎲</span></div>`
       : `<div class="slot" title="Random (re-rolled every post) — click to remove" onclick="removeBuilderSlot(${i})"><span>🎲</span></div>`;
     const c = cardById(s.id);
-    if(c){ oVal += c.value || 0; oRap += c.rap || 0; }
+    if(c){ oVal += Math.max(0, c.value || 0); oRap += Math.max(0, c.rap || 0); }
     if(presetKind)
       return `<div class="slot" title="${esc(c ? c.name : "ID:"+s.id)}">${slotImg(c && c.image_url, c ? c.name : s.id)}</div>`;
     return `<div class="slot" title="${esc(c ? c.name : "ID:"+s.id)} — click to remove" onclick="removeBuilderSlot(${i})">${slotImg(c && c.image_url, c ? c.name : s.id)}</div>`;
@@ -342,7 +347,7 @@ function renderBuilder(){
       return `<div class="slot" title="#${esc(t.label || tg)} — click to remove" onclick="toggleTag(${tg})">${slotImg(t.icon, t.label)}</div>`;
     }
     const c = outCache[id];
-    if(c){ rVal += c.value || 0; rRap += c.rap || 0; }
+    if(c){ rVal += Math.max(0, c.value || 0); rRap += Math.max(0, c.rap || 0); }
     return `<div class="slot" title="${esc(c ? c.name : "ID:"+id)} — click to remove" onclick="removeOutAt(${i})">${slotImg(c && c.image_url, c ? c.name : id)}</div>`;
   }).join("");
   $("offVal").textContent = fmtVal(oVal);
@@ -606,6 +611,8 @@ function renderPickCells(){
 }
 
 function fmtVal(v){
+  if(v === null || v === undefined) return "0";
+  if(v < 0) return "—";
   if(!v) return "0";
   if(v >= 1000000) return (v/1000000).toFixed(1)+"m";
   if(v >= 1000) return (v/1000).toFixed(1)+"k";
@@ -634,12 +641,12 @@ function renderInvGrid(){
   $("invCount").textContent = invSel.size;
   grid.innerHTML = invCards.map(c=>`
     <div class="invcard ${invSel.has(c.id)?"sel":""} ${(c.held && c.held>=c.copies)?"allheld":""}" onclick="toggleInv('${esc(c.id)}',this)">
+      ${c.held?`<div class="cbadge" title="${c.held} on hold">${c.held}x${iclockSVG}</div>`:""}
       <div class="invimg">
         ${c.image_url?`<img alt="" src="${esc(c.image_url)}" onload="this.classList.add('on');const p=this.parentElement.querySelector('.ph');if(p)p.style.display='none';">`:""}
         <div class="ph">🎲</div>
         ${c.rare?`<div class="cbadge rare" title="Rare">◆</div>`:""}
         ${c.copies>1?`<div class="invcopies">${c.copies}x</div>`:""}
-        ${c.held?`<div class="cbadge" title="${c.held} on hold">${c.held}x${iclockSVG}</div>`:""}
       </div>
       <div class="invname" title="${esc(c.name)}">${esc(c.name)}</div>
       <div class="invmeta">val ${fmtVal(c.value)} · rap ${fmtVal(c.rap)}</div>
@@ -777,12 +784,12 @@ function renderCustomGrid(){
   const grid = $("customGrid");
   grid.innerHTML = customCards.map(c=>`
     <div class="invcard ${customSel.includes(c.id)?"sel":""} ${(c.held && c.held>=c.copies)?"allheld":""}" id="cc_${esc(c.id)}" onclick="addCustomSlot('${esc(c.id)}',this)">
+      ${c.held?`<div class="cbadge" title="${c.held} on hold">${c.held}x${iclockSVG}</div>`:""}
       <div class="invimg">
         ${c.image_url?`<img alt="" src="${esc(c.image_url)}" onload="this.classList.add('on');const p=this.parentElement.querySelector('.ph');if(p)p.style.display='none';">`:""}
         <div class="ph">🎲</div>
         ${c.rare?`<div class="cbadge rare" title="Rare">◆</div>`:""}
         ${c.copies>1?`<div class="invcopies">${c.copies}x</div>`:""}
-        ${c.held?`<div class="cbadge" title="${c.held} on hold">${c.held}x${iclockSVG}</div>`:""}
       </div>
       <div class="invname" title="${esc(c.name)}">${esc(c.name)}</div>
       <div class="invmeta">val ${fmtVal(c.value)} · rap ${fmtVal(c.rap)}</div>
