@@ -149,15 +149,11 @@
         <div class="offcell singleline"><label>Ad Delay: <input type="number" id="p_delay_minutes" value="24" style="width:64px" title="Minutes between ads (min 15) — autosaves"> Minutes</label></div>
       </div>
       <h3 style="margin:12px 0 8px">Current trade</h3>
-      <div class="offcell">
-        <div class="offreq">
-          <div><h4>Offer</h4><div class="slots" id="offSlots"></div></div>
-          <div><h4>Request</h4><div class="slots" id="reqSlots"></div></div>
-        </div>
-        <div class="totalsplit" style="margin-top:8px">
-          <div class="totals"><span>Value <b id="offVal">0</b></span><span>RAP <b id="offRap">0</b></span></div>
-          <div class="totals"><span>Value <b id="reqVal">0</b></span><span>RAP <b id="reqRap">0</b></span></div>
-        </div>
+      <div class="offreq">
+        <div class="offcell"><h4>Offer</h4><div class="slots" id="offSlots"></div>
+          <div class="totals"><span>Value <b id="offVal">0</b></span><span>RAP <b id="offRap">0</b></span></div></div>
+        <div class="offcell"><h4>Request</h4><div class="slots" id="reqSlots"></div>
+          <div class="totals"><span>Value <b id="reqVal">0</b></span><span>RAP <b id="reqRap">0</b></span></div></div>
       </div>
       <div class="row" style="justify-content:center;align-items:center;margin:8px 0"><label>Robux <input type="number" id="loopRobux" value="0" style="width:90px" oninput="renderBuilder()"></label><button class="btn btn-ok" id="genTradeBtn" onclick="generateTrade()">Generate trade</button><span class="hint" id="genMsg"></span><span class="hint" id="robuxNote" style="color:var(--err)"></span></div>
       <div class="tabs subtabs" style="margin:12px 0 10px">
