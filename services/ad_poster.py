@@ -4,7 +4,6 @@ Port of Trade Ad Poster.py as a service thread (config from data/config.json,
 names cache shared via rolimons_api, ring log via BaseService).
 """
 import csv
-import datetime
 import json
 import os
 import random
@@ -21,44 +20,47 @@ from rolimons_api import (fetch_item_names, get_item_name, load_item_names_cache
 from services.base import BaseService
 
 
+DAY_SECONDS = 24 * 3600
+
+
 def _daily_path():
     return state.store_path("poster_daily.json")
 
 
-def read_daily_count(today=None):
-    """Successful posts so far today (date-keyed; rolls over at midnight)."""
-    today = today or datetime.date.today().isoformat()
+def _load_stamps():
     try:
         with open(_daily_path(), "r", encoding="utf-8") as f:
             data = json.load(f)
-        if isinstance(data, dict) and data.get("date") == today:
-            return int(data.get("count") or 0)
+        if isinstance(data, dict) and isinstance(data.get("stamps"), list):
+            return [float(s) for s in data["stamps"]]
     except (OSError, ValueError, TypeError):
         pass
-    return 0
+    return []
 
 
-def bump_daily_count(today=None):
-    """Increment today's count atomically; returns the new total."""
-    today = today or datetime.date.today().isoformat()
-    path = _daily_path()
-    count = 0
+def _save_stamps(stamps):
     try:
-        with open(path, "r", encoding="utf-8") as f:
-            data = json.load(f)
-        if isinstance(data, dict) and data.get("date") == today:
-            count = int(data.get("count") or 0)
-    except (OSError, ValueError, TypeError):
-        pass
-    count += 1
-    try:
-        tmp = path + ".tmp"
+        tmp = _daily_path() + ".tmp"
         with open(tmp, "w", encoding="utf-8") as f:
-            json.dump({"date": today, "count": count}, f)
-        os.replace(tmp, path)
+            json.dump({"stamps": stamps}, f)
+        os.replace(tmp, _daily_path())
     except OSError:
         pass
-    return count
+
+
+def read_daily_count(now=None):
+    """Successful posts within the trailing 24 hours (rolling window)."""
+    now = now if now is not None else time.time()
+    return sum(1 for s in _load_stamps() if s > now - DAY_SECONDS)
+
+
+def bump_daily_count(now=None):
+    """Record one successful post; returns the new trailing-24h total."""
+    now = now if now is not None else time.time()
+    stamps = [s for s in _load_stamps() if s > now - DAY_SECONDS]
+    stamps.append(float(now))
+    _save_stamps(stamps)
+    return len(stamps)
 
 
 def parse_item_ids(id_string):

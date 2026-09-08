@@ -68,7 +68,7 @@
   .invimg img.on{display:block}
   .invimg .ph{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--dim);font-size:24px}
   .invcopies{position:absolute;top:2px;left:4px;font-size:11px;color:var(--text);background:rgba(0,0,0,.55);border-radius:4px;padding:0 4px}
-  .cbadge{position:absolute;top:6px;right:6px;font-size:12px;line-height:1;font-family:inherit;filter:drop-shadow(0 1px 2px rgba(0,0,0,.7));pointer-events:none}
+  .cbadge{position:absolute;top:6px;right:6px;font-size:12px;line-height:1;font-family:inherit;background:rgba(0,0,0,.55);border-radius:4px;padding:2px 4px;pointer-events:none}
   .cbadge.rare{left:4px;right:auto}
   .cbadge.rare + .invcopies{top:22px}
   .qbadge{position:absolute;top:2px;right:4px;font-size:11px;color:var(--text);background:rgba(0,0,0,.55);border-radius:4px;padding:0 4px}
@@ -91,6 +91,7 @@
   .trade3col{display:grid;grid-template-columns:1fr auto 1fr;gap:12px;align-items:start}
   .trademid{display:flex;flex-direction:column;gap:8px;align-items:center;justify-content:center;min-width:130px;padding-top:24px}
   .totalsplit{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:4px}
+  #p_delay_minutes{text-align:center}
   .subtabs{display:flex}
   .subtabs button{flex:1}
   .catgrid{display:grid;grid-template-columns:repeat(7,1fr);gap:10px;padding:2px}
@@ -101,6 +102,7 @@
   .slot{position:relative;aspect-ratio:1/1;background:#0a0d12;border:1px solid var(--line);border-radius:8px;overflow:hidden;display:flex;align-items:center;justify-content:center;cursor:pointer}
   .slot img{width:90%;height:90%;object-fit:contain}
   .slot.empty{border-style:dashed;cursor:default}
+  .slot:not(.empty){cursor:pointer}
   .slot.empty span{color:var(--dim);font-size:20px}
   .slot .qx{position:absolute;top:2px;right:4px;font-size:11px;color:var(--text);background:rgba(0,0,0,.55);border-radius:4px;padding:0 4px}
   .slot .rx{position:absolute;top:2px;right:2px;width:20px;height:20px;border-radius:50%;background:rgba(0,0,0,.6);color:#fff;border:none;font-size:12px;cursor:pointer;line-height:1}
@@ -119,7 +121,6 @@
   .pickrow img{width:32px;height:32px;border-radius:6px;object-fit:contain;flex:none}
   .pickrow .pn{flex:1;min-width:0;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .pickrow .pm{font-size:10px;color:var(--dim);white-space:nowrap}
-  .stepn{font-size:15px;margin:0 8px;color:var(--text)}
   .presetind{display:inline-block;font-size:12px;color:#7ee787;background:#1a3d1f;border:1px solid #2ea043;border-radius:12px;padding:2px 10px;margin-left:8px}
 </style>
 </head>
@@ -145,22 +146,15 @@
         <div class="offcell singleline"><label>Ad Delay: <input type="number" id="p_delay_minutes" value="24" style="width:64px" title="Minutes between ads (min 15) — autosaves"> Minutes</label></div>
       </div>
       <h3 style="margin:12px 0 8px">Current trade</h3>
-      <div class="offcell">
-        <div class="trade3col">
-          <div><h4>Offer</h4><div class="slots" id="offSlots"></div></div>
-          <div class="trademid">
-            <button class="btn btn-ok" id="genTradeBtn" onclick="generateTrade()">Generate trade</button>
-            <label>Robux <input type="number" id="loopRobux" value="0" style="width:90px" oninput="renderBuilder()"></label>
-            <span class="hint" id="robuxNote" style="color:var(--err)"></span>
-            <span class="hint" id="genMsg"></span>
-          </div>
-          <div><h4>Request</h4><div class="slots" id="reqSlots"></div></div>
-        </div>
-        <div class="totalsplit">
-          <div class="totals"><span>Value <b id="offVal">0</b></span><span>RAP <b id="offRap">0</b></span></div>
-          <div class="totals"><span>Value <b id="reqVal">0</b></span><span>RAP <b id="reqRap">0</b></span></div>
-        </div>
+      <div class="offreq">
+        <div class="offcell"><h4>Offer</h4><div class="slots" id="offSlots"></div>
+          <div class="row" style="justify-content:center;margin-top:8px"><label>Robux <input type="number" id="loopRobux" value="0" style="width:90px" oninput="renderBuilder()"></label></div>
+          <div class="row" style="justify-content:center"><span class="hint" id="robuxNote" style="color:var(--err)"></span></div>
+          <div class="totals"><span>Value <b id="offVal">0</b></span><span>RAP <b id="offRap">0</b></span></div></div>
+        <div class="offcell"><h4>Request</h4><div class="slots" id="reqSlots"></div>
+          <div class="totals"><span>Value <b id="reqVal">0</b></span><span>RAP <b id="reqRap">0</b></span></div></div>
       </div>
+      <div class="row" style="justify-content:center;margin:8px 0"><button class="btn btn-ok" id="genTradeBtn" onclick="generateTrade()">Generate trade</button><span class="hint" id="genMsg"></span></div>
       <div class="tabs subtabs" style="margin:12px 0 10px">
         <button data-subtab="input" class="on" onclick="showSubTab('input',this)">Add to Offer</button>
         <button data-subtab="output" onclick="showSubTab('output',this)">Add to Request</button>
@@ -170,9 +164,9 @@
       <div class="row" style="margin-bottom:8px">
         <button class="btn" onclick="addPreset('top4')">+ Top 4</button>
         <button class="btn" onclick="addPreset('random4')">+ Random 4</button>
+        <button class="btn" onclick="loadCustomGrid()">Refresh cards</button><span class="hint" id="customMsg"></span>
       </div>
       <div class="field">
-        <div class="row" style="margin-bottom:6px"><button class="btn" onclick="loadCustomGrid()">Refresh cards</button><span class="hint" id="customMsg"></span></div>
         <div class="invgrid" id="customGrid"><span class="hint">loading…</span></div>
         <div class="row" id="customSlots" style="margin-top:6px"></div></div>
       </div>
@@ -327,11 +321,14 @@ function renderBuilder(){
   off.innerHTML = [0, 1, 2, 3].map(i=>{
     const s = offer[i];
     if(!s) return `<div class="slot empty"><span>＋</span></div>`;
-    if(s.rnd) return `<div class="slot" title="Random (re-rolled every post)"><span>🎲</span></div>`;
+    if(s.rnd) return presetKind
+      ? `<div class="slot" title="Random (re-rolled every post)"><span>🎲</span></div>`
+      : `<div class="slot" title="Random (re-rolled every post) — click to remove" onclick="removeBuilderSlot(${i})"><span>🎲</span></div>`;
     const c = cardById(s.id);
     if(c){ oVal += c.value || 0; oRap += c.rap || 0; }
-    const rx = (presetKind || s.rnd) ? "" : `<button class="rx" onclick="removeBuilderSlot(${i})">×</button>`;
-    return `<div class="slot" title="${esc(c ? c.name : "ID:"+s.id)}">${slotImg(c && c.image_url, c ? c.name : s.id)}${rx}</div>`;
+    if(presetKind)
+      return `<div class="slot" title="${esc(c ? c.name : "ID:"+s.id)}">${slotImg(c && c.image_url, c ? c.name : s.id)}</div>`;
+    return `<div class="slot" title="${esc(c ? c.name : "ID:"+s.id)} — click to remove" onclick="removeBuilderSlot(${i})">${slotImg(c && c.image_url, c ? c.name : s.id)}</div>`;
   }).join("");
   const reqIds = [...outOrder];
   let rVal = 0, rRap = 0;
@@ -342,11 +339,11 @@ function renderBuilder(){
       return `<div class="slot empty"><span>＋</span></div>`;
     if(id === undefined){
       const t = tagList.find(t=>t.id === tg) || {};
-      return `<div class="slot" title="#${esc(t.label || tg)}">${slotImg(t.icon, t.label)}<button class="rx" onclick="toggleTag(${tg});renderBuilder()">×</button></div>`;
+      return `<div class="slot" title="#${esc(t.label || tg)} — click to remove" onclick="toggleTag(${tg})">${slotImg(t.icon, t.label)}</div>`;
     }
     const c = outCache[id];
     if(c){ rVal += c.value || 0; rRap += c.rap || 0; }
-    return `<div class="slot" title="${esc(c ? c.name : "ID:"+id)}">${slotImg(c && c.image_url, c ? c.name : id)}<button class="rx" onclick="removeOutAt(${i})">×</button></div>`;
+    return `<div class="slot" title="${esc(c ? c.name : "ID:"+id)} — click to remove" onclick="removeOutAt(${i})">${slotImg(c && c.image_url, c ? c.name : id)}</div>`;
   }).join("");
   $("offVal").textContent = fmtVal(oVal);
   $("offRap").textContent = fmtVal(oRap);
@@ -795,35 +792,13 @@ function renderCustomGrid(){
         <div class="ph">🎲</div>
       </div>
       <div class="invname">+ Random</div>
-      <div class="invmeta"><button class="btn" style="padding:2px 8px" onclick="bumpRandom(-1,event)">−</button><span class="stepn" id="randCellN">0</span><button class="btn" style="padding:2px 8px" onclick="bumpRandom(1,event)">+</button></div>
+      <div class="invmeta">click to add, re-rolls every post</div>
     </div>` || '<span class="hint">no collectibles found</span>';
   renderCustomSlots();
-  const rc = document.getElementById("randCellN");
-  if(rc) rc.textContent = randomCount();
-}
-
-function randomCount(){
-  return customSel.filter(x=>x === "__RANDOM__").length;
 }
 
 function renderCustomSlots(){
   renderBuilder();
-}
-
-function bumpRandom(d, ev){
-  if(ev) ev.stopPropagation();
-  if(d > 0){
-    if(customSel.length >= 4){ $("customMsg").textContent = "max 4 input slots"; return; }
-    customSel.push("__RANDOM__");
-  } else {
-    const at = customSel.lastIndexOf("__RANDOM__");
-    if(at < 0) return;
-    customSel.splice(at, 1);
-  }
-  $("customMsg").textContent = "";
-  const rc = document.getElementById("randCellN");
-  if(rc) rc.textContent = randomCount();
-  renderCustomSlots();
 }
 
 function clearPreset(){
@@ -847,16 +822,13 @@ function renderPresetInd(){
 function addCustomSlot(id, el){
   clearPreset();
   if(id === "__RANDOM__"){
-    bumpRandom(1);
-    return;
-  }
-  const at = customSel.indexOf(id);
-  if(at >= 0){
-    customSel.splice(at, 1);
-    if(el) el.classList.remove("sel");
+    if(customSel.length >= 4){ $("customMsg").textContent = "max 4 input slots"; return; }
+    customSel.push("__RANDOM__");
+    $("customMsg").textContent = "";
     renderCustomSlots();
     return;
   }
+  if(customSel.includes(id)) return;  // removal happens in the builder
   if(customSel.length >= 4){ $("customMsg").textContent = "max 4 input slots"; return; }
   customSel.push(id);
   if(el) el.classList.add("sel");
