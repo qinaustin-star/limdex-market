@@ -97,7 +97,7 @@
   .catgrid .invcard{max-width:170px}
   .subtabs{display:flex}
   .subtabs button{flex:1}
-  .catgrid{display:grid;grid-template-columns:repeat(7,1fr);gap:10px;padding:2px}
+  .catgrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px;padding:2px}
   @media(max-width:900px){.catgrid{grid-template-columns:repeat(4,1fr)}}
   #loopTags{flex-wrap:nowrap}
   #loopTags .tagtile{flex:1 1 0;min-width:0;width:auto;height:auto;aspect-ratio:1/1}
