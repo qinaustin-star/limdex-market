@@ -14,7 +14,9 @@ class BaseService:
         self._log = deque(maxlen=log_lines)
         self._stats = {}
         self._started_at = None
-        self._debug_cfg = None  # full cfg dict; refreshed per service cycle
+        # full cfg dict; refreshed per service cycle. {} (not None) so an
+        # unstarted service stays quiet: None means "read the config file".
+        self._debug_cfg = {}
 
     # ---- lifecycle ----
     def start(self):

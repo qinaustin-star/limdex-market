@@ -1,26 +1,25 @@
-r"""Ad Poster service: Google Sheet trades -> rotating Rolimons trade ads.
+r"""Ad Poster service: the trade loop -> rotating Rolimons trade ads.
 
-Port of Trade Ad Poster.py as a service thread (config from data/config.json,
-names cache shared via rolimons_api, ring log via BaseService).
+Trades come from poster.trade_loop in data/config.json (built on the poster
+tab); presets resolve against live inventory every cycle. Names cache shared
+via rolimons_api, ring log via BaseService.
 """
-import csv
 import json
 import os
 import random
 import time
 from collections import Counter
-from io import StringIO
 
 import requests
 
 from core import state
 from rolimons_api import (fetch_item_names, get_item_name, load_item_names_cache,
-                          parse_tags, post_trade_ad, roli_verification_expiry,
-                          tag_names)
+                          post_trade_ad, roli_verification_expiry, tag_names)
 from services.base import BaseService
 
 
 DAY_SECONDS = 24 * 3600
+DAILY_CAP = 60  # Rolimons' own ceiling: further ads that day are rejected
 
 
 def _daily_path():
@@ -61,101 +60,6 @@ def bump_daily_count(now=None):
     stamps.append(float(now))
     _save_stamps(stamps)
     return len(stamps)
-
-
-def parse_item_ids(id_string):
-    """Comma-separated ids -> ([ids incl __RANDOM__], robux)."""
-    if not id_string or not isinstance(id_string, str):
-        return [], 0
-    ids, robux = [], 0
-    for part in id_string.split(","):
-        part = part.strip().lower()
-        if not part:
-            continue
-        if part.startswith("robux "):
-            try:
-                robux = int(part.replace("robux ", "").strip())
-            except ValueError:
-                pass
-        elif "x" in part:
-            try:
-                item_str, quantity_str = part.split("x", 1)
-                quantity = int(quantity_str.strip())
-                quantity = min(quantity, 10)
-                if item_str.strip() == "random":
-                    ids.extend(["__RANDOM__"] * quantity)
-                else:
-                    ids.extend([int(item_str.strip())] * quantity)
-            except ValueError:
-                pass
-        elif part == "random":
-            ids.append("__RANDOM__")
-        elif part.isdigit():
-            ids.append(int(part))
-    return ids, robux
-
-
-def parse_trades(tsv_content):
-    """TSV -> [{name, offering, offer_robux, asking_ids, asking_tags}].
-
-    Offering/asking capped at 4 items (Rolimons restriction)."""
-    trades = []
-    for row in csv.DictReader(StringIO(tsv_content), delimiter="\t"):
-        try:
-            offering_ids, offer_robux = parse_item_ids(row.get("Offering", ""))
-            asking_input = row.get("Asking", "")
-            asking_ids, _ = parse_item_ids(asking_input)
-            asking_tags = [t for t in parse_tags(asking_input)]
-            asking_ids = [x for x in asking_ids if isinstance(x, int)]
-            offering_ids = offering_ids[:4]
-            asking_ids = asking_ids[:4]
-            if offering_ids or asking_ids or asking_tags or offer_robux:
-                trades.append({
-                    "name": row.get("Trade Ad Name", "Unnamed Trade"),
-                    "offering": offering_ids,
-                    "offer_robux": offer_robux,
-                    "asking_ids": asking_ids,
-                    "asking_tags": asking_tags,
-                })
-        except Exception:
-            continue
-    return trades
-
-
-def resolve_offer_items(offer_items, collectibles, allow_hold=False):
-    """Validate fixed items; fill __RANDOM__ slots.
-
-    Returns resolved id list, or None when a fixed item lacks copies.
-    With allow_hold=False (default) only off-hold copies count; with True
-    on-hold copies count too (custom fixed picks).
-    """
-    counts = Counter()
-    for item in collectibles:
-        if item.get("isOnHold") and not allow_hold:
-            continue
-        counts[item.get("assetId")] += 1
-    fixed_counts = Counter(x for x in offer_items if x != "__RANDOM__")
-    for asset_id, count in fixed_counts.items():
-        if counts[asset_id] < count:
-            return None
-        counts[asset_id] -= count
-    if "__RANDOM__" not in offer_items:
-        return [x for x in offer_items if x != "__RANDOM__"]
-    pool = []
-    for asset_id, count in counts.items():
-        if count > 0:
-            pool.extend([asset_id] * count)
-    random.shuffle(pool)
-    resolved = []
-    for item in offer_items:
-        if item == "__RANDOM__":
-            if pool:
-                choice = random.choice(pool)
-                resolved.append(choice)
-                pool.remove(choice)
-        else:
-            resolved.append(item)
-    return resolved
 
 
 def visible_copies(collectibles, exclude_hold):
@@ -276,6 +180,15 @@ class AdPosterService(BaseService):
         from core import config as core_config
         return core_config.ensure_ready().get("poster", {})
 
+    def status(self):
+        """Same as base, but read the rolling count from disk while stopped so
+        the UI shows real usage before the first Start of a session."""
+        out = super().status()
+        if not out["running"]:
+            out["daily_posted"] = read_daily_count()
+        out["daily_cap"] = DAILY_CAP
+        return out
+
     def _post_one(self, entry, cfg, player_id, roli, cookie, catalog,
                     label="Trade"):
         from core.inventory import InventoryError
@@ -287,6 +200,12 @@ class AdPosterService(BaseService):
         self.dlog(f"post_one '{name}': kind={kind} "
                   f"robux={entry.get('offer_robux', 0)} asking={entry.get('asking_ids')} "
                   f"tags={entry.get('asking_tags')}")
+        used = read_daily_count()
+        if used >= DAILY_CAP:
+            self._stats["daily_posted"] = used
+            self.dlog(f"post_one '{name}': daily cap hit ({used}/{DAILY_CAP})")
+            self.log(f"skip '{name}' - daily cap reached ({used}/{DAILY_CAP} in 24h)")
+            return "skip"
         try:
             copies = fetch_inv(player_id, cookie)
         except InventoryError as e:
@@ -398,7 +317,6 @@ class AdPosterService(BaseService):
             self._debug_cfg = full
             cfg = dict(cfg, webhook_url=core_config.shared_webhook(full, "poster"))
             player_id = cfg.get("player_id")
-            cookie = cfg.get("roblox_cookie") or ""
             loop = [t for t in cfg.get("trade_loop", []) or [] if isinstance(t, dict)]
             if not loop:
                 self.log("trade loop is empty - stopping")

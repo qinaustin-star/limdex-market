@@ -23,7 +23,6 @@ _DEFAULTS = {
         "player_id": None,
         "roli_verification": "",
         "roblox_cookie": "",
-        "sheet_id": "",
         "delay_minutes": 24,
         "use_webhook": True,
         "webhook_url": "",
@@ -140,9 +139,6 @@ def seed_from_originals():
         roli = _rx(r"'roli_verification'\s*:\s*'([^']+)'", poster)
         if roli:
             p["roli_verification"] = roli
-        sheet = _rx(r"'sheet_id'\s*:\s*'([^']+)'", poster)
-        if sheet:
-            p["sheet_id"] = sheet
         delay = _rx(r"'delay_minutes'\s*:\s*(\d+)", poster)
         if delay:
             p["delay_minutes"] = int(delay)

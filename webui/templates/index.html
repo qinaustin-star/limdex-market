@@ -540,9 +540,10 @@ function renderRoliExpiry(){
   }catch(e){}
 }
 
-function parseCookies(){
+function parseCookies(section){
   try{ return JSON.parse($("s_cookies").value || "{}"); }
-  catch(e){ alert("Cookies must be valid JSON"); return null; }
+  // window.alert is a no-op inside pywebview: report inline or it vanishes.
+  catch(e){ flashSaved(section, false, "Cookies must be valid JSON"); return null; }
 }
 
 async function saveCfg(section){
@@ -558,7 +559,7 @@ async function saveCfg(section){
       min_profit_percent: Number($("t_min_profit_percent").value) || 0,
     }};
   } else if(section === "adurite"){
-    const cookies = parseCookies();
+    const cookies = parseCookies(section);
     if(cookies === null) return;
     body = {adurite:{
       min_value: Number($("a_min_value").value) || 0,
@@ -571,7 +572,7 @@ async function saveCfg(section){
       cookies,
     }};
   } else {
-    const cookies = parseCookies();
+    const cookies = parseCookies(section);
     if(cookies === null) return;
     body = {
       poster:{roli_verification: $("s_roli_verification").value.trim(),
@@ -1133,19 +1134,34 @@ async function deleteLoop(){
   refreshLoopSel();
 }
 
+const SVC_SECTION = {poster:"poster", alerts:"trade_alerts", deals:"adurite"};
+
 async function svc(name, action){
   if(name === "alerts" && action === "start"){
-    // picks are session-only: snapshot them so the service sees them
-    const r0 = await fetch("/api/config",{method:"POST",
-      headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({trade_alerts:{inventory_ids: [...invSel],
-                                         wanted_ids: [...wantSel]}})});
-    if(!r0.ok){ alert("Could not save picks: HTTP "+r0.status); return; }
-    cfg = await (await fetch("/api/config?full=1")).json();
+    // picks are session-only: snapshot them so the service sees them.
+    // Nothing picked but ids already saved? Keep the saved lists - clicking
+    // Start on a blank grid must not wipe a list set up in an earlier session.
+    const saved = (cfg.trade_alerts || {});
+    const savedInv = (saved.inventory_ids || []).length;
+    const savedWant = (saved.wanted_ids || []).length;
+    if(!invSel.size && !wantSel.size && (savedInv || savedWant)){
+      flashSaved("trade_alerts", true,
+        `using saved lists (${savedInv} inv / ${savedWant} wanted)`);
+    } else {
+      const r0 = await fetch("/api/config",{method:"POST",
+        headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({trade_alerts:{inventory_ids: [...invSel],
+                                           wanted_ids: [...wantSel]}})});
+      if(!r0.ok){
+        flashSaved("trade_alerts", false, "Could not save picks: HTTP "+r0.status);
+        return;
+      }
+      cfg = await (await fetch("/api/config?full=1")).json();
+    }
   }
   const r = await fetch(`/api/${name}/${action}`,{method:"POST"});
   const d = await r.json().catch(()=>({}));
-  if(!r.ok) alert(d.error || `HTTP ${r.status}`);
+  if(!r.ok) flashSaved(SVC_SECTION[name] || name, false, d.error || `HTTP ${r.status}`);
 }
 
 function renderSvcUI(name, st){
@@ -1179,7 +1195,7 @@ async function pollSvc(name){
     $(name+"Stat").innerHTML = `<b class="${st.running?'ok':'err'}">${running}</b>${extra?` | ${extra}`:""}`;
     if(name === "poster"){
       const used = $("adsUsed");
-      if(used) used.textContent = `${st.daily_posted ?? st.posted ?? 0} / 60`;
+      if(used) used.textContent = `${st.daily_posted ?? st.posted ?? 0} / ${st.daily_cap ?? 60}`;
     }
     const box = $(name+"Log");
     const card = $(name+"UI");

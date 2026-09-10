@@ -24,6 +24,59 @@ def _tail(path, n=200):
         return []
 
 
+MASK = "\u2022" * 8
+# section -> keys never sent to the UI in the clear. "cookies" is a dict of
+# name -> value; every value inside it is masked.
+SECRET_KEYS = {
+    "poster": ("roblox_cookie", "roli_verification", "webhook_url"),
+    "trade_alerts": ("webhook_url",),
+    "adurite": ("webhook_url", "cookies"),
+    "app": ("webhook_url",),
+}
+
+
+def _masked_config(cfg):
+    """Copy of cfg with secret values replaced by MASK (empty stays empty)."""
+    out = dict(cfg)
+    for section, keys in SECRET_KEYS.items():
+        values = cfg.get(section)
+        if not isinstance(values, dict):
+            continue
+        clone = dict(values)
+        for key in keys:
+            current = clone.get(key)
+            if isinstance(current, dict):
+                clone[key] = {k: (MASK if v else v) for k, v in current.items()}
+            elif current:
+                clone[key] = MASK
+        out[section] = clone
+    return out
+
+
+def _is_masked(value):
+    """True when the UI echoed a masked value back instead of a real one."""
+    if isinstance(value, str):
+        return value == MASK or (bool(value) and set(value) == {"\u2022"})
+    if isinstance(value, dict):
+        return bool(value) and all(_is_masked(v) for v in value.values())
+    return False
+
+
+def _keep_secret(section, key, value):
+    """True when an incoming value must NOT overwrite what is stored: blank or
+    a mask echo. Prevents a settings save from wiping a cookie or token."""
+    if key not in SECRET_KEYS.get(section, ()):
+        return False
+    if value is None:
+        return True
+    if isinstance(value, str) and not value.strip():
+        return True
+    # empty dict = the cookie jar field was blank; keep what is stored
+    if isinstance(value, dict) and not value:
+        return True
+    return _is_masked(value)
+
+
 def create_app():
     app = Flask(__name__)
 
@@ -37,7 +90,10 @@ def create_app():
     # ---- config ----
     @app.get("/api/config")
     def get_config():
-        return jsonify(core_config.ensure_ready())
+        cfg = core_config.ensure_ready()
+        if request.args.get("full") == "1":
+            return jsonify(cfg)  # settings page: real values
+        return jsonify(_masked_config(cfg))
 
     @app.get("/api/config/path")
     def get_config_path():
@@ -54,7 +110,8 @@ def create_app():
                 continue
             if section not in cfg or not isinstance(values, dict):
                 continue
-            cfg[section].update(values)
+            cfg[section].update({k: v for k, v in values.items()
+                                 if not _keep_secret(section, k, v)})
         core_config.save_config(cfg)
         from core import debug as _debug
         _debug.dlog("server", f"config saved: sections={sorted(body.keys())}")
