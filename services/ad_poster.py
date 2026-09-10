@@ -19,7 +19,7 @@ from services.base import BaseService
 
 
 DAY_SECONDS = 24 * 3600
-DAILY_CAP = 60  # Rolimons' own ceiling: further ads that day are rejected
+DAILY_CAP = 60  # display only: the "x / 60" the UI shows, not enforced here
 
 
 def _daily_path():
@@ -200,12 +200,6 @@ class AdPosterService(BaseService):
         self.dlog(f"post_one '{name}': kind={kind} "
                   f"robux={entry.get('offer_robux', 0)} asking={entry.get('asking_ids')} "
                   f"tags={entry.get('asking_tags')}")
-        used = read_daily_count()
-        if used >= DAILY_CAP:
-            self._stats["daily_posted"] = used
-            self.dlog(f"post_one '{name}': daily cap hit ({used}/{DAILY_CAP})")
-            self.log(f"skip '{name}' - daily cap reached ({used}/{DAILY_CAP} in 24h)")
-            return "skip"
         try:
             copies = fetch_inv(player_id, cookie)
         except InventoryError as e:
