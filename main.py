@@ -61,21 +61,42 @@ def _free_port(start=5100):
     raise RuntimeError("no free port found")
 
 
+def _fatal(msg):
+    """Startup cannot continue (no port, no backend). The windowed exe shows
+    no console, so surface it: log file first, then a native message box."""
+    try:
+        print(f"FATAL: {msg}")
+    except Exception:
+        pass
+    try:
+        import ctypes
+        ctypes.windll.user32.MessageBoxW(0, msg, "Rolimons App - startup failed", 0x10)
+    except Exception:
+        pass
+    raise SystemExit(1)
+
+
 def main():
     _redirect_output_to_log()
     logging.getLogger("werkzeug").setLevel(logging.ERROR)
     from core import config as core_config
-    cfg = core_config.ensure_ready()
-
+    try:
+        cfg = core_config.ensure_ready()
+    except Exception as e:
+        _fatal(f"config is unreadable: {e}")
     port = _free_port(5100)
     print(f"Rolimons App on port {port} "
           f"(debug={'ON' if cfg.get('app', {}).get('debug') else 'off'})")
     app = create_app()
-    server = threading.Thread(
-        target=lambda: app.run(host="127.0.0.1", port=port,
-                               debug=False, use_reloader=False, threaded=True),
-        daemon=True)
-    server.start()
+    try:
+        # bind in the MAIN thread: a probe-then-bind race (or a second
+        # instance grabbing the port) raises here, before the window opens —
+        # not as a silent traceback in a dead daemon thread
+        from werkzeug.serving import make_server
+        server = make_server("127.0.0.1", port, app, threaded=True)
+    except Exception as e:
+        _fatal(f"could not start the local server on port {port}: {e}")
+    threading.Thread(target=server.serve_forever, daemon=True).start()
     time.sleep(1)  # give Flask a moment before the window opens
 
     try:
@@ -87,6 +108,8 @@ def main():
         print(f"pywebview not available - server running at http://127.0.0.1:{port}")
         while True:
             time.sleep(3600)
+    except Exception as e:
+        _fatal(f"could not open the app window: {e}")
 
 
 if __name__ == "__main__":

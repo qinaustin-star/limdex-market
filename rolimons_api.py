@@ -62,7 +62,13 @@ def fetch_item_names(asset_ids, log=print):
     url = "https://catalog.roblox.com/v1/catalog/items/details"
     for i in range(0, len(missing), 120):
         chunk = missing[i:i + 120]
-        payload = {"items": [{"itemType": "Asset", "id": int(a)} for a in chunk]}
+        # a hand-edited trade loop can hold non-numeric ids: count them as
+        # failed instead of letting int() kill the caller's thread
+        good = [a for a in chunk if str(a).isdigit()]
+        failed += len(chunk) - len(good)
+        if not good:
+            continue
+        payload = {"items": [{"itemType": "Asset", "id": int(a)} for a in good]}
         try:
             r = session.post(url, json=payload, timeout=10)
             if r.status_code == 403 and "x-csrf-token" in r.headers:
@@ -70,7 +76,10 @@ def fetch_item_names(asset_ids, log=print):
                 r = session.post(url, json=payload, timeout=10)
             if r.status_code == 200:
                 for item in r.json().get("data", []):
-                    _NAMES_CACHE[str(item.get("id"))] = item.get("name")
+                    # a null name row must not poison the cache: _describe does
+                    # ", ".join(...) on these and None would TypeError the post
+                    _NAMES_CACHE[str(item.get("id"))] = (
+                        item.get("name") or str(item.get("id")))
                     ok += 1
             else:
                 failed += len(chunk)

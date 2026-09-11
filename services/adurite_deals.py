@@ -20,6 +20,34 @@ class DealsService(BaseService):
         from core import config as core_config
         return core_config.ensure_ready().get("adurite", {})
 
+    def _build_ctx(self, cfg, shared):
+        from core import config as core_config
+        return {"webhook": core_config.shared_webhook(shared, "adurite"),
+                "user_id": core_config.shared_mention(shared, "adurite"),
+                "max_rate": float(cfg.get("max_rate", 10.0) or 0),
+                "toggles": cfg.get("payment_toggles", {}),
+                "snipe_mode": bool(cfg.get("snipe_mode", True)),
+                "snipe_ids": cfg.get("snipe_item_ids", []),
+                "interval": float(cfg.get("poll_interval", 2) or 0)}
+
+    def _load_valued(self, ctx, min_value, max_value):
+        """Valued-item basis with retries: one Rolimons blip at startup must
+        not kill the service. self.sleep between attempts so Stop still lands
+        instantly; None when stopping or still failing after 3 tries."""
+        for attempt in range(3):
+            try:
+                return fetch_valued_items(snipe_mode=ctx["snipe_mode"],
+                                          snipe_ids=ctx["snipe_ids"],
+                                          min_value=min_value,
+                                          max_value=max_value)
+            except Exception as e:
+                if attempt < 2 and not self._stop_event.is_set():
+                    self.log(f"valued-item load failed ({e}) - retrying…")
+                    self.sleep(30)
+                else:
+                    self.log(f"valued-item load failed: {e}")
+        return None
+
     def _handle_market(self, listings, exchange_rate, valued, ctx):
         self.dlog(f"cycle: {len(listings or [])} listing(s), "
                   f"{len(valued or {})} tracked item(s), rate={exchange_rate}")
@@ -51,13 +79,7 @@ class DealsService(BaseService):
         self._debug_cfg = shared
         min_value = cfg.get("min_value")
         max_value = cfg.get("max_value")
-        ctx = {"webhook": core_config.shared_webhook(shared, "adurite"),
-               "user_id": core_config.shared_mention(shared, "adurite"),
-               "max_rate": float(cfg.get("max_rate", 10.0) or 0),
-               "toggles": cfg.get("payment_toggles", {}),
-               "snipe_mode": bool(cfg.get("snipe_mode", True)),
-               "snipe_ids": cfg.get("snipe_item_ids", []),
-               "interval": float(cfg.get("poll_interval", 2) or 0)}
+        ctx = self._build_ctx(cfg, shared)
         self.log(f"snipe mode: {ctx['snipe_mode']}, max rate: ${ctx['max_rate']}/1k, "
                  f"interval: {ctx['interval']}s")
         if ctx["webhook"]:
@@ -80,26 +102,45 @@ class DealsService(BaseService):
                 self.log(f"startup message failed: {e}")
         else:
             self.log("no webhook_url - deals will only be logged")
-        try:
-            valued = fetch_valued_items(snipe_mode=ctx["snipe_mode"],
-                                        snipe_ids=ctx["snipe_ids"],
-                                        min_value=min_value, max_value=max_value)
-        except Exception as e:
-            self.log(f"valued-item load failed: {e}")
+        valued = self._load_valued(ctx, min_value, max_value)
+        if valued is None:
+            if not self._stop_event.is_set():
+                self.log("no valued-item basis - stopping")
             return
+        val_sig = (ctx["snipe_mode"], sorted(ctx["snipe_ids"] or []),
+                   min_value, max_value)
         self.log(f"tracking {len(valued)} item(s)")
         self._stats.update({"scans": 0, "deals": 0, "alerts": 0, "errors": 0})
         while not self._stop_event.is_set():
             try:
-                # re-read config each cycle so edits (incl. debug) apply live
-                self._debug_cfg = core_config.ensure_ready()
+                # settings truly apply live: rebuild the whole context every
+                # cycle, and reload the valued-item basis when the watched set
+                # or value window changed (snipe edits, mode flip, min/max)
+                shared = core_config.ensure_ready()
+                self._debug_cfg = shared
+                cfg = self._cfg()
+                ctx = self._build_ctx(cfg, shared)
+                min_value = cfg.get("min_value")
+                max_value = cfg.get("max_value")
+                sig = (ctx["snipe_mode"], sorted(ctx["snipe_ids"] or []),
+                       min_value, max_value)
+                if sig != val_sig:
+                    val_sig = sig
+                    fresh = self._load_valued(ctx, min_value, max_value)
+                    if fresh is not None:
+                        valued = fresh
+                        self.log(f"settings changed - now tracking "
+                                 f"{len(valued)} item(s)")
                 self._stats["scans"] += 1
                 self._stats["activity"] = "Polling the Adurite market…"
                 self.dlog(f"scan #{self._stats['scans']}: snipe={ctx['snipe_mode']} "
                           f"max_rate=${ctx['max_rate']}/1k "
                           f"toggles={[k for k, v in ctx['toggles'].items() if v]}")
-                result = fetch_market(cookies=cfg.get("cookies", {}))
+                result = fetch_market(cookies=cfg.get("cookies", {}),
+                                      sleep=self.sleep)
                 if result is None:
+                    if self._stop_event.is_set():
+                        break
                     self._stats["errors"] += 1
                     self.log("market fetch failed - skipping cycle")
                     self._stats["activity"] = "Market fetch failed — retrying…"

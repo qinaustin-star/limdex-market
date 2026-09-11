@@ -1,5 +1,6 @@
 """Tests for trade-loop resolvers + missing-id detection (no network)."""
 import unittest
+from unittest import mock
 
 from services import ad_poster as ap
 
@@ -100,17 +101,84 @@ class TestCustom(unittest.TestCase):
 
 
 class TestMissing(unittest.TestCase):
-    def test_flags_only_custom_fixed(self):
+    def test_flags_only_offered_fixed(self):
         loop = [{"kind": "top4", "offer_robux": 0},
                 {"kind": "custom", "offering": [101, "__RANDOM__"],
                  "asking_ids": [202, 303]},
                 {"kind": "random4", "offer_robux": 10}]
+        # 202 owned, 303 not — but asking ids never flag (things you ask for
+        # are normally not owned)
         out = ap.loop_missing_ids(loop, ["101", "202"])
-        self.assertEqual(out, {1: ["303"]})
+        self.assertEqual(out, {})
+
+    def test_missing_offered_still_flags(self):
+        loop = [{"kind": "custom", "offering": [101, 999], "asking_ids": []}]
+        self.assertEqual(ap.loop_missing_ids(loop, ["101"]), {0: ["999"]})
 
     def test_empty_when_all_owned(self):
         loop = [{"kind": "custom", "offering": [101], "asking_ids": []}]
         self.assertEqual(ap.loop_missing_ids(loop, ["101"]), {})
+
+
+class TestSafeDelay(unittest.TestCase):
+    def test_floors_at_15(self):
+        self.assertEqual(ap._safe_delay({"delay_minutes": 5}), 15)
+        self.assertEqual(ap._safe_delay({"delay_minutes": 0}), 15)
+
+    def test_garbage_falls_back(self):
+        self.assertEqual(ap._safe_delay({"delay_minutes": "abc"}), 15)
+        self.assertEqual(ap._safe_delay({"delay_minutes": [1]}), 15)
+        self.assertEqual(ap._safe_delay({}), 15)
+        self.assertEqual(ap._safe_delay(None), 15)
+
+    def test_sane_values_pass(self):
+        self.assertEqual(ap._safe_delay({"delay_minutes": 30}), 30)
+        self.assertEqual(ap._safe_delay({"delay_minutes": "45"}), 45)
+
+
+class TestRobuxRule(unittest.TestCase):
+    # CATALOG above: id "1" rap 100; id "2" rap 200 (details[2] is rap)
+    COPIES = [{"asset_id": "1", "name": "Low", "is_on_hold": False},
+              {"asset_id": "2", "name": "Mid", "is_on_hold": False}]
+
+    def _post_one(self, robux):
+        svc = ap.AdPosterService()
+        entry = {"kind": "custom", "offering": [1, 2],
+                 "offer_robux": robux, "asking_ids": [], "asking_tags": []}
+        with mock.patch("core.inventory.fetch_collectibles",
+                         return_value=self.COPIES), \
+             mock.patch.object(ap, "post_trade_ad",
+                               return_value=(True, "posted")) as post:
+            return svc._post_one(entry, {"exclude_hold": True}, 7,
+                                 "roli", "cookie", CATALOG), post
+
+    def test_robux_over_half_rap_skips_without_posting(self):
+        # offered RAP = 100 + 200 = 300; 200 > 150 -> skip, no POST
+        result, post = self._post_one(200)
+        self.assertEqual(result, "skip")
+        post.assert_not_called()
+
+    def test_robux_within_half_rap_posts(self):
+        result, post = self._post_one(150)
+        self.assertEqual(result, "posted")
+        post.assert_called_once()
+
+    def test_unresolved_rap_skips_the_check(self):
+        # id 999 is owned but has no catalog entry -> no RAP basis, so the
+        # rule is skipped (mirrors the UI) and the trade still posts
+        svc = ap.AdPosterService()
+        entry = {"kind": "custom", "offering": [999],
+                 "offer_robux": 999999, "asking_ids": [], "asking_tags": []}
+        copies = [{"asset_id": "999", "name": "Mystery", "is_on_hold": False}]
+        self.assertEqual(ap._offer_rap([999], CATALOG), None)
+        with mock.patch("core.inventory.fetch_collectibles",
+                         return_value=copies), \
+             mock.patch.object(ap, "post_trade_ad",
+                               return_value=(True, "posted")) as post:
+            result = svc._post_one(entry, {"exclude_hold": True}, 7,
+                                   "roli", "cookie", CATALOG)
+        self.assertEqual(result, "posted")
+        post.assert_called_once()
 
 
 if __name__ == "__main__":

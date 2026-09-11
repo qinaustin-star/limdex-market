@@ -88,7 +88,9 @@ def fetch_valued_items(fetcher=None, snipe_mode=True, snipe_ids=(),
 def fetch_market(fetcher=None, headers=None, cookies=None, max_retries=10,
                  rate_limit_wait=2, sleep=time.sleep):
     """Fetch Adurite listings with 429/HTTP retry behavior. Returns
-    (listings, exchange_rate) or None after max_retries."""
+    (listings, exchange_rate) or None after max_retries. sleep's return value
+    is honored: pass BaseService.sleep and a stop request aborts the retries
+    immediately instead of blocking Stop for minutes."""
     get = fetcher or _cf_get
     attempt = 0
     while attempt < max_retries:
@@ -98,11 +100,13 @@ def fetch_market(fetcher=None, headers=None, cookies=None, max_retries=10,
                        timeout=15)
             if resp.status_code == 429:
                 attempt += 1
-                sleep(rate_limit_wait * attempt)
+                if sleep(rate_limit_wait * attempt):
+                    return None
                 continue
             if not resp.ok:
                 attempt += 1
-                sleep(rate_limit_wait)
+                if sleep(rate_limit_wait):
+                    return None
                 continue
             data = resp.json()
             try:
@@ -116,7 +120,8 @@ def fetch_market(fetcher=None, headers=None, cookies=None, max_retries=10,
             return [], rate
         except Exception:
             attempt += 1
-            sleep(rate_limit_wait)
+            if sleep(rate_limit_wait):
+                return None
     return None
 
 

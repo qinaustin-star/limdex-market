@@ -1,5 +1,6 @@
 """Tests for Adurite market helpers and DealsService (no network)."""
 import unittest
+from unittest import mock
 
 import adurite_api as aa
 from core import catalog
@@ -91,6 +92,18 @@ class TestMarket(unittest.TestCase):
             max_retries=2, sleep=lambda s: None)
         self.assertIsNone(result)
 
+    def test_stop_request_aborts_retries_immediately(self):
+        calls = []
+
+        def fake_get(*a, **k):
+            calls.append(1)
+            return _Resp(status=500, ok=False)
+
+        result = aa.fetch_market(fetcher=fake_get, max_retries=5,
+                                 sleep=lambda s: True)
+        self.assertIsNone(result)
+        self.assertEqual(len(calls), 1)
+
 
 class TestDeals(unittest.TestCase):
     VALUED = {
@@ -133,6 +146,39 @@ class TestDeals(unittest.TestCase):
         self.assertTrue(payload["embeds"][0]["title"].startswith("🎯"))
         no_mention = aa.create_discord_payload(deal)
         self.assertNotIn("content", no_mention)
+
+
+class TestValuedRetry(unittest.TestCase):
+    def test_blip_then_success(self):
+        svc = deals.DealsService()
+        ctx = {"snipe_mode": False, "snipe_ids": []}
+        good = {"101": {"name": "T", "value": 1000, "rap": 900,
+                        "sniped": False}}
+        with mock.patch.object(deals, "fetch_valued_items",
+                               side_effect=[RuntimeError("blip"), good]), \
+             mock.patch.object(svc, "sleep", return_value=False):
+            self.assertEqual(svc._load_valued(ctx, None, None), good)
+
+    def test_gives_up_after_three(self):
+        svc = deals.DealsService()
+        ctx = {"snipe_mode": False, "snipe_ids": []}
+        with mock.patch.object(deals, "fetch_valued_items",
+                               side_effect=RuntimeError("down")), \
+             mock.patch.object(svc, "sleep", return_value=False):
+            self.assertIsNone(svc._load_valued(ctx, None, None))
+
+    def test_ctx_rebuilds_from_config(self):
+        svc = deals.DealsService()
+        cfg = {"max_rate": "5", "payment_toggles": {"stripe": True},
+               "snipe_mode": False, "snipe_item_ids": ["101"],
+               "poll_interval": 3}
+        shared = {"app": {"webhook_url": "hook", "discord_user_id": "7"}}
+        ctx = svc._build_ctx(cfg, shared)
+        self.assertEqual(ctx["max_rate"], 5.0)
+        self.assertEqual(ctx["webhook"], "hook")
+        self.assertEqual(ctx["user_id"], "7")
+        self.assertEqual(ctx["snipe_ids"], ["101"])
+        self.assertEqual(ctx["interval"], 3.0)
 
 
 class TestServiceHandle(unittest.TestCase):

@@ -37,7 +37,11 @@ def fetch_collectibles(user_id, cookie="", fetcher=None):
                                  "make it public or sync the extension cookie")
         if response.status_code != 200:
             raise InventoryError(f"inventory HTTP {response.status_code}")
-        data = response.json()
+        try:
+            data = response.json()
+        except ValueError:
+            # a 200 with an HTML body (Roblox interstitial) is not inventory
+            raise InventoryError("inventory reply was not JSON")
         for row in data.get("data", []) or []:
             if row.get("assetId") is not None:
                 out.append({"asset_id": str(row["assetId"]),

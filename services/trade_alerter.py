@@ -282,7 +282,12 @@ def send_trade_alert(webhook_url, discord_user_id, trade, analysis, inventory, w
     }
     response = requests.post(webhook_url, json=payload, timeout=10)
     if response.status_code == 429:
-        time.sleep(response.json().get("retry_after", 1.0))
+        try:
+            wait = float(response.json().get("retry_after", 1.0))
+        except (ValueError, TypeError, AttributeError):
+            # non-JSON 429 (Cloudflare fronting Discord): fixed backoff
+            wait = 2.0
+        time.sleep(min(wait, 30))
         response = requests.post(webhook_url, json=payload, timeout=10)
     response.raise_for_status()
     return True
@@ -364,18 +369,22 @@ class TradeAlertsService(BaseService):
         self.processed_ads.add(signature)
         return True
 
+    def _build_ctx(self, cfg, shared):
+        from core import config as core_config
+        return {"webhook": core_config.shared_webhook(shared, "trade_alerts"),
+                "user_id": core_config.shared_mention(shared, "trade_alerts"),
+                "min_profit": float(cfg.get("min_profit_percent", 10)),
+                "avoid_projected": bool(cfg.get("avoid_projected_offers", True)),
+                "require_all": bool(cfg.get("require_all_requested", False)),
+                "inventory": {str(i) for i in cfg.get("inventory_ids", []) or []},
+                "wanted": {str(i) for i in cfg.get("wanted_ids", []) or []}}
+
     def run(self):
         cfg = self._cfg()
         from core import config as core_config
         shared = core_config.ensure_ready()
         self._debug_cfg = shared
-        ctx = {"webhook": core_config.shared_webhook(shared, "trade_alerts"),
-               "user_id": core_config.shared_mention(shared, "trade_alerts"),
-               "min_profit": float(cfg.get("min_profit_percent", 10)),
-               "avoid_projected": bool(cfg.get("avoid_projected_offers", True)),
-               "require_all": bool(cfg.get("require_all_requested", False)),
-               "inventory": {str(i) for i in cfg.get("inventory_ids", []) or []},
-               "wanted": {str(i) for i in cfg.get("wanted_ids", []) or []}}
+        ctx = self._build_ctx(cfg, shared)
         self.log(f"inventory: {len(ctx['inventory'])} item(s), "
                  f"wanted: {len(ctx['wanted'])} item(s), "
                  f"min profit: {ctx['min_profit']}%")
@@ -395,9 +404,11 @@ class TradeAlertsService(BaseService):
         self._stats.update({"scans": 0, "alerts": 0, "errors": 0})
         while not self._stop_event.is_set():
             try:
-                # re-read config each scan so edits (incl. debug) apply live
+                # settings truly apply live: rebuild the whole context every
+                # scan (threshold, filters, lists, webhook) — no restart needed
                 shared = core_config.ensure_ready()
                 self._debug_cfg = shared
+                ctx = self._build_ctx(self._cfg(), shared)
                 self._stats["scans"] += 1
                 self._stats["activity"] = (f"Scanning Rolimons trades "
                                            f"(scan #{self._stats['scans']})")

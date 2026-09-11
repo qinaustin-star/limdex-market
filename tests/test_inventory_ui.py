@@ -134,6 +134,20 @@ class TestThumbs(TmpData):
         self.assertEqual(thumbs.fetch_thumbnails(["101"], fetcher=fake_get),
                          {})
 
+    def test_cache_capped_on_save(self):
+        old, thumbs.CACHE_MAX = thumbs.CACHE_MAX, 3
+        try:
+            thumbs.save_cache({str(i): f"https://x/{i}.png" for i in range(5)})
+        finally:
+            thumbs.CACHE_MAX = old
+        self.assertEqual(len(thumbs.load_cache()), 3)
+
+    def test_no_rewrite_when_nothing_fetched(self):
+        import os
+        thumbs.fetch_thumbnails(
+            ["101"], fetcher=lambda *a, **k: _Resp({"data": []}))
+        self.assertFalse(os.path.exists(state.store_path(thumbs.CACHE_FILE)))
+
 
 class TestInventory(TmpData):
     def test_pagination_and_401(self):
@@ -208,6 +222,67 @@ class TestMigration(TmpData):
                                 "wanted_txt": "", "wanted_ids": []}}
         self.assertEqual(catalog.migrate_lists(cfg, self.INDEX), {})
         self.assertEqual(cfg["trade_alerts"]["inventory_ids"], ["101"])
+
+
+class TestMigrationRoute(TmpData):
+    CAT = {"101": ["Cool Fedora", "CF", 900, 1000, "y", False]}
+    COPIES = [{"asset_id": "101", "name": "Cool Fedora", "is_on_hold": False}]
+
+    def _client(self, alerts):
+        import shutil as _shutil
+        from unittest import mock as _mock
+        from core import config as core_config
+        from webui import server as srv
+        seed = _mock.patch.object(core_config, "seed_from_originals",
+                                  lambda: None)
+        seed.start()
+        self.addCleanup(seed.stop)
+        cfg = core_config.ensure_ready(force=True)
+        cfg["poster"]["player_id"] = 7
+        cfg["trade_alerts"].update(alerts)
+        core_config.save_config(cfg)
+        return srv.create_app().test_client()
+
+    def _stubs(self):
+        from unittest import mock as _mock
+        from core import catalog as _cat
+        from core import inventory as _inv
+        from core import thumbs as _th
+        get = _mock.patch.object(_cat, "get_catalog", return_value=self.CAT)
+        get.start()
+        self.addCleanup(get.stop)
+        inv = _mock.patch.object(_inv, "fetch_collectibles",
+                                 return_value=self.COPIES)
+        inv.start()
+        self.addCleanup(inv.stop)
+        th = _mock.patch.object(_th, "fetch_thumbnails", return_value={})
+        th.start()
+        self.addCleanup(th.stop)
+
+    def test_paste_with_ids_set_is_kept_and_reported(self):
+        self._stubs()
+        client = self._client({"inventory_ids": ["101"],
+                               "inventory_txt": "Cool Fedora",
+                               "wanted_txt": "", "wanted_ids": []})
+        body = client.get("/api/inventory").get_json()
+        self.assertEqual(body["migrated"].get("pending_txt"),
+                         ["inventory_txt"])
+        from core import config as core_config
+        sec = core_config.ensure_ready()["trade_alerts"]
+        self.assertEqual(sec["inventory_txt"], "Cool Fedora")
+        self.assertEqual(sec["inventory_ids"], ["101"])
+
+    def test_unmatched_names_counted_not_silent(self):
+        self._stubs()
+        client = self._client({"inventory_ids": [],
+                               "inventory_txt": "Cool Fedora\nNope Missing",
+                               "wanted_txt": "", "wanted_ids": []})
+        body = client.get("/api/inventory").get_json()
+        self.assertEqual(body["migrated"]["inventory_ids"], [1, 1])
+        from core import config as core_config
+        sec = core_config.ensure_ready()["trade_alerts"]
+        self.assertEqual(sec["inventory_txt"], "")
+        self.assertEqual(sec["inventory_ids"], ["101"])
 
 
 def _trade():

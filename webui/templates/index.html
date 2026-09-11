@@ -268,7 +268,10 @@
     <div class="panel">
       <h3 style="margin:4px 0 10px">Identity (player ID + Rolimons login kept fresh by the extension)</h3>
       <div class="field"><label>Roblox player ID</label><input type="number" id="s_player_id"></div>
-      <div class="field"><label>Shared Discord webhook (used by all 3 services)</label><input type="text" id="s_webhook_url" placeholder="https://discord.com/api/webhooks/..."></div>
+      <div class="field"><label>Shared Discord webhook (used by all 3 services)</label>
+        <div class="row"><input type="text" id="s_webhook_url" placeholder="https://discord.com/api/webhooks/..." style="flex:1">
+        <button class="btn" onclick="clearWebhook()" title="Remove the stored webhook (blank keeps the current one)">Clear</button></div>
+        <span class="hint">Blank keeps the current value — Clear actually removes it.</span></div>
       <div class="field"><label>Discord user ID (@mention on alerts)</label><input type="text" id="s_discord_user_id"></div>
       <div class="field"><label class="check"><input type="checkbox" id="s_use_webhook"><span>Log activity to the shared Discord webhook</span></label></div>
       <div class="field"><label class="check"><input type="checkbox" id="s_debug"><span>Debug mode — verbose logging to app.log (temporary)</span></label></div>
@@ -306,12 +309,28 @@ const rankSVG = n => {
   return `<svg class="ranksvg" viewBox="0 0 24 24"><defs><radialGradient id="rg${n}" cx="35%" cy="30%" r="80%"><stop offset="0%" stop-color="${m[0]}"/><stop offset="55%" stop-color="${m[1]}"/><stop offset="100%" stop-color="${m[2]}"/></radialGradient></defs><circle cx="12" cy="12" r="10" fill="url(#rg${n})"/><circle cx="12" cy="12" r="10" fill="none" stroke="rgba(255,255,255,.65)" stroke-width="1.2"/><text x="12" y="16.5" text-anchor="middle" font-size="12" font-weight="bold" fill="${ink}">${n}</text></svg>`;
 };
 let cfg = null;
+let cfgLoaded = false;  // loadCfg sets this; saves refuse until it is true
 let uiMode = false;
-let invCards = [], invSel = new Set(), wantSel = new Set(), wantTimer = null, wantCache = {};
+let invCards = [], invSel = new Set(), wantSel = new Set(), wantTimer = null, wantCache = {}, wantSeq = 0;
 let loopTrades = [], customCards = [], customSel = [], presetKind = null;
 let armedOff = -1, armedReq = -1;
-let outOrder = [], outTags = new Set(), loopTimer = null, tagList = [], outCache = {};
+let outOrder = [], outTags = new Set(), loopTimer = null, tagList = [], outCache = {}, loopSeq = 0;
 let lastOfferRap = 0, lastOfferUnresolved = false;
+// one in-flight /api/inventory shared by concurrent loaders (startup fires
+// two); sequential refreshes still fetch fresh
+let _invFlight = null;
+async function getInventory(){
+  if(!_invFlight){
+    _invFlight = (async ()=>{
+      const r = await fetch("/api/inventory");
+      const data = await r.json();
+      if(!r.ok) throw new Error(data.error || ("HTTP "+r.status));
+      return data;
+    })();
+    _invFlight.finally(()=>{ _invFlight = null; });
+  }
+  return _invFlight;
+}
 
 function previewTop4(){
   const scored = (customCards || []).map(c=>({id: c.id, value: c.value || 0,
@@ -509,6 +528,7 @@ async function loadCfg(){
   renderSeedStatus();
   renderRoliExpiry();
   loadInvGrid();
+  cfgLoaded = true;
   const ws = $("wantSearch");
   if(ws && !ws.dataset.wired){
     ws.dataset.wired = "1";
@@ -554,14 +574,35 @@ function parseCookies(section){
   catch(e){ flashSaved(section, false, "Cookies must be valid JSON"); return null; }
 }
 
+// Blank means "keep stored" for secrets, so clearing the shared webhook gets
+// its own call: explicit null, which the server honors for this one key.
+async function clearWebhook(){
+  const r = await fetch("/api/config",{method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({app:{webhook_url: null}})});
+  if(r.ok){
+    $("s_webhook_url").value = "";
+    cfg = await (await fetch("/api/config?full=1")).json();
+    flashSaved("settings", true, "Webhook cleared");
+  }
+  else flashSaved("settings", false, "Clear failed: HTTP "+r.status);
+}
+
 async function saveCfg(section){
+  // saving over a failed startup load would write blank DOM defaults (null
+  // player id, flipped toggles) over real settings: refuse instead
+  if(!cfgLoaded && !cfg){
+    flashSaved(section, false, "Config not loaded - press Reload first");
+    return;
+  }
   let body;
   if(section === "poster"){
     // Manual-save only: the working list is never written here.
     // Only Load (loop file -> active loop) persists trade_loop.
-    body = {poster:{
-      delay_minutes: Number($("p_delay_minutes").value) || 24,
-    }};
+    // The service floors the delay at 15: clamp here so the box shows the
+    // real value instead of a "5" the loop will never honor.
+    const delay = Math.max(15, Number($("p_delay_minutes").value) || 15);
+    $("p_delay_minutes").value = delay;
+    body = {poster:{delay_minutes: delay}};
   } else if(section === "trade_alerts"){
     body = {trade_alerts:{
       min_profit_percent: Number($("t_min_profit_percent").value) || 0,
@@ -688,14 +729,16 @@ async function loadInvGrid(){
   msg.textContent = "";
   let data;
   try{
-    const r = await fetch("/api/inventory");
-    data = await r.json();
-    if(!r.ok) throw new Error(data.error || ("HTTP "+r.status));
+    data = await getInventory();
   }catch(e){ grid.innerHTML = ""; msg.textContent = "inventory failed: "+e; return; }
   invCards = data.cards || [];
   const mig = Object.entries(data.migrated || {}).filter(([,v])=>Array.isArray(v));
-  if(mig.length) msg.textContent = "migrated from text lists: " +
-    mig.map(([k,v])=>`${v[0]} item(s)`).join(", ");
+  const parts = mig.map(([k,v])=>`${v[0]} item(s)` +
+    (v[1] ? `, ${v[1]} unmatched name(s) dropped` : ""));
+  if(data.migrated && data.migrated.pending_txt)
+    parts.push("text list ignored - ids already set (" +
+      data.migrated.pending_txt.join(", ") + ")");
+  if(parts.length) msg.textContent = "migrated from text lists: " + parts.join("; ");
   renderInvGrid();
 }
 
@@ -744,6 +787,7 @@ function clearSearch(inputId, listId){
 }
 
 async function searchCatalog(){
+  const my = ++wantSeq;
   const q = $("wantSearch").value.trim(), list = $("wantList");
   list.innerHTML = '<span class="hint">searching…</span>';
   let data;
@@ -752,6 +796,7 @@ async function searchCatalog(){
     data = await r.json();
     if(!r.ok) throw new Error(data.error || ("HTTP "+r.status));
   }catch(e){ list.innerHTML = '<span class="hint">search failed: '+esc(String(e))+"</span>"; return; }
+  if(my !== wantSeq) return;  // a newer keystroke owns the grid now
   const rows = data.rows || [];
   for(const c of rows) wantCache[String(c.id)] = c;
   list.innerHTML = rows.map(c=>searchCard(c, `toggleWant('${esc(c.id)}',this)`,
@@ -836,9 +881,7 @@ async function loadCustomGrid(){
   msg.textContent = "";
   let data;
   try{
-    const r = await fetch("/api/inventory");
-    data = await r.json();
-    if(!r.ok) throw new Error(data.error || ("HTTP "+r.status));
+    data = await getInventory();
   }catch(e){ grid.innerHTML = ""; msg.textContent = "inventory failed: "+e; return; }
   customCards = data.cards || [];
   renderCustomGrid();
@@ -1046,6 +1089,7 @@ let loopSearchTimer = null;
 function searchCatalogLoop(){
   clearTimeout(loopSearchTimer);
   loopSearchTimer = setTimeout(async ()=>{
+    const my = ++loopSeq;
     const q = $("loopSearch").value.trim(), list = $("loopWantList");
     list.innerHTML = '<span class="hint">searching…</span>';
     let data;
@@ -1054,6 +1098,7 @@ function searchCatalogLoop(){
     data = await r.json();
     if(!r.ok) throw new Error(data.error || ("HTTP "+r.status));
   }catch(e){ list.innerHTML = '<span class="hint">search failed: '+esc(String(e))+"</span>"; return; }
+  if(my !== loopSeq) return;  // a newer keystroke owns the grid now
   const rows = data.rows || [];
   for(const c of rows) outCache[String(c.id)] = c;
     list.innerHTML = rows.map(c=>searchCard(c, `addOut('${esc(c.id)}',this)`,
@@ -1123,8 +1168,14 @@ async function loadLoop(){
   const data = await r.json();
   loopTrades = Array.isArray(data.trades) ? data.trades : [];
   renderLoop();
-  await setActiveLoop();
+  const pub = await setActiveLoop();
+  if(!pub.ok){
+    $("loopMsg").textContent = `loaded "${name}" locally - publish failed: HTTP ${pub.status}`;
+    return;
+  }
   $("loopMsg").textContent = `loaded "${name}" — ${loopTrades.length} trade(s)`;
+  // load-time stale check: OFFERED fixed ids must still be owned. Requested
+  // ids are deliberately skipped (things you ask for are normally not owned).
   // load-time stale check: fixed ids must still be owned
   try{
     const inv = await (await fetch("/api/inventory")).json();
@@ -1134,7 +1185,7 @@ async function loadLoop(){
       if(t.kind !== "custom"){
         return;
       }
-      for(const id of [...(t.offering || []).filter(x=>x !== "__RANDOM__"), ...(t.asking_ids || [])]){
+      for(const id of (t.offering || []).filter(x=>x !== "__RANDOM__")){
         if(!owned.has(String(id))) missing.push(`#${i+1} ${cardName(id)}`);
       }
     });
@@ -1179,7 +1230,7 @@ async function svc(name, action){
     // picks are session-only: snapshot them so the service sees them.
     // Nothing picked but ids already saved? Keep the saved lists - clicking
     // Start on a blank grid must not wipe a list set up in an earlier session.
-    const saved = (cfg.trade_alerts || {});
+    const saved = (((cfg || {}).trade_alerts) || {});
     const savedInv = (saved.inventory_ids || []).length;
     const savedWant = (saved.wanted_ids || []).length;
     if(!invSel.size && !wantSel.size && (savedInv || savedWant)){

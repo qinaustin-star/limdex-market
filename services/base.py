@@ -20,17 +20,24 @@ class BaseService:
 
     # ---- lifecycle ----
     def start(self):
+        """Spawn the thread unless one is already alive. Returns True when a
+        new thread was started; False when the old one is still dying (the
+        caller should say so instead of reporting a silent success)."""
         with self._lock:
             if self._thread and self._thread.is_alive():
-                return
+                return False
             self._stop_event.clear()
             self._started_at = time.time()
             self._thread = threading.Thread(
                 target=self._run_guarded, daemon=True, name=self.NAME)
             self._thread.start()
+            return True
 
     def stop(self):
         self._stop_event.set()
+        # drop the last activity line so a STOPPED badge never sits next to a
+        # stale "waiting / polling" message from the previous run
+        self._stats.pop("activity", None)
         self.log("stop requested")
 
     def is_running(self):

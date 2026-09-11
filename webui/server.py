@@ -9,19 +9,10 @@ import os
 import re
 import time
 
-from flask import Flask, jsonify, request, render_template, Response
+from flask import Flask, jsonify, request, render_template
 
 from core import config as core_config
 from core import state
-
-
-def _tail(path, n=200):
-    try:
-        with open(path, "r", encoding="utf-8", errors="replace") as f:
-            lines = f.read().splitlines()
-        return lines[-n:]
-    except OSError:
-        return []
 
 
 MASK = "\u2022" * 8
@@ -64,11 +55,13 @@ def _is_masked(value):
 
 def _keep_secret(section, key, value):
     """True when an incoming value must NOT overwrite what is stored: blank or
-    a mask echo. Prevents a settings save from wiping a cookie or token."""
+    a mask echo. Prevents a settings save from wiping a cookie or token.
+    Explicit JSON null clears the shared Discord webhook only (its Clear
+    button sends null); every other secret keeps blank-means-unchanged."""
     if key not in SECRET_KEYS.get(section, ()):
         return False
     if value is None:
-        return True
+        return not (section == "app" and key == "webhook_url")
     if isinstance(value, str) and not value.strip():
         return True
     # empty dict = the cookie jar field was blank; keep what is stored
@@ -101,7 +94,9 @@ def create_app():
 
     @app.post("/api/config")
     def post_config():
-        body = request.get_json(force=True, silent=True) or {}
+        # no force=True: only real JSON posts are parsed, so a cross-site
+        # text/plain POST can no longer smuggle a config write past CORS
+        body = request.get_json(silent=True) or {}
         if not isinstance(body, dict) or not body:
             return jsonify({"error": "body must be a JSON object"}), 400
         cfg = core_config.ensure_ready()
@@ -119,7 +114,10 @@ def create_app():
 
     # ---- inventory + catalog (trade-alert list pickers) ----
     def _ensure_migrated(cfg):
-        """One-time txt -> id migration; returns {id_key: (matched, missed)}."""
+        """One-time txt -> id migration; returns {id_key: (matched, missed)}.
+        Only blanks a txt key that was actually migrated. A paste made while
+        id lists already exist is left in place and reported as pending_txt
+        instead of being silently discarded."""
         from core import catalog as _catalog
         section = cfg.get("trade_alerts", {})
         if not (section.get("inventory_txt") or section.get("wanted_txt")):
@@ -129,8 +127,15 @@ def create_app():
         except Exception as e:
             return {"error": f"catalog fetch failed: {e}"}
         done = _catalog.migrate_lists(cfg, _catalog.build_name_index(data))
-        section["inventory_txt"] = ""
-        section["wanted_txt"] = ""
+        pending = []
+        for txt_key, id_key in (("inventory_txt", "inventory_ids"),
+                                ("wanted_txt", "wanted_ids")):
+            if id_key in done:
+                section[txt_key] = ""
+            elif (section.get(txt_key) or "").strip():
+                pending.append(txt_key)
+        if pending:
+            done["pending_txt"] = pending
         core_config.save_config(cfg)
         return done
 
@@ -243,13 +248,13 @@ def create_app():
 
     @app.post("/api/loops")
     def save_loop():
-        body = request.get_json(force=True, silent=True) or {}
+        body = request.get_json(silent=True) or {}
         name = _safe_name(body.get("name"))
         trades = body.get("trades")
         if not name or not isinstance(trades, list):
             return jsonify({"error": "need {name, trades[]}"}), 400
         path = os.path.join(_loops_dir(), name + ".json")
-        tmp = path + ".tmp"
+        tmp = f"{path}.{os.getpid()}.tmp"
         with open(tmp, "w", encoding="utf-8") as f:
             json.dump({"name": name, "created": body.get("created", 0),
                        "trades": trades}, f, indent=2)
@@ -276,9 +281,17 @@ def create_app():
         if svc is None:
             return jsonify({"error": f"unknown service '{name}'"}), 404
         try:
-            svc.start()
+            started = svc.start()
         except Exception as e:
             return jsonify({"error": str(e)}), 500
+        if not started:
+            # start() returns False while the old thread is still alive: the
+            # old thread either keeps running (stop was a no-op mid-post) or
+            # is exiting. Say which instead of a silent fake success.
+            if svc.is_running():
+                return jsonify({"error": "already running"}), 409
+            return jsonify({"error": "previous run still stopping - "
+                                     "try again in a few seconds"}), 409
         from core import debug as _debug
         _debug.dlog("server", f"service '{name}' start requested")
         return jsonify({"ok": True})
@@ -306,12 +319,6 @@ def create_app():
         if svc is None:
             return jsonify({"lines": []})
         return jsonify({"lines": svc.log_tail()})
-
-    # ---- app log tail (main.py stdout) ----
-    @app.get("/api/applog")
-    def applog():
-        base = (os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-        return jsonify({"lines": _tail(os.path.join(base, "app.log"))})
 
     @app.after_request
     def _no_store(resp):

@@ -13,6 +13,9 @@ from core import state
 
 THUMB_URL = "https://thumbnails.roblox.com/v1/assets"
 CACHE_FILE = os.path.join("item caches", "item_images_cache.json")
+# oldest entries are dropped past this: months of browsing must not grow the
+# file (rewritten in full on every save) without bound
+CACHE_MAX = 5000
 BROWSER_UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
               "AppleWebKit/537.36 (KHTML, like Gecko) "
               "Chrome/145.0.0.0 Safari/537.36")
@@ -29,8 +32,12 @@ def load_cache():
 
 def save_cache(cache):
     try:
-        with open(state.store_path(CACHE_FILE), "w", encoding="utf-8") as f:
+        while len(cache) > CACHE_MAX:
+            cache.pop(next(iter(cache)))
+        tmp = state.store_path(CACHE_FILE) + f".{os.getpid()}.tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
             json.dump(cache, f, indent=2)
+        os.replace(tmp, state.store_path(CACHE_FILE))
     except OSError:
         pass
 
@@ -70,6 +77,7 @@ def fetch_thumbnails(asset_ids, fetcher=None):
                     fetched.update(_parse_thumbs(response.json()))
             except Exception:
                 continue
-        cache.update(fetched)
-        save_cache(cache)
+        if fetched:
+            cache.update(fetched)
+            save_cache(cache)
     return cache

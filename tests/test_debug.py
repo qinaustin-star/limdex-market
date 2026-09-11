@@ -96,5 +96,22 @@ class TestServiceDlog(unittest.TestCase):
         self.assertIn("[DEBUG][alerts]", buf.getvalue())
 
 
+class TestAlerterCtx(unittest.TestCase):
+    def test_build_ctx_reads_everything_live(self):
+        svc = alerts_mod.TradeAlertsService()
+        ctx = svc._build_ctx(
+            {"min_profit_percent": 5, "avoid_projected_offers": False,
+             "require_all_requested": True, "inventory_ids": [101],
+             "wanted_ids": ["202"]},
+            {"app": {"webhook_url": "hook", "discord_user_id": "7"}})
+        self.assertEqual(ctx["min_profit"], 5.0)
+        self.assertFalse(ctx["avoid_projected"])
+        self.assertTrue(ctx["require_all"])
+        self.assertEqual(ctx["inventory"], {"101"})
+        self.assertEqual(ctx["wanted"], {"202"})
+        self.assertEqual(ctx["webhook"], "hook")
+        self.assertEqual(ctx["user_id"], "7")
+
+
 if __name__ == "__main__":
     unittest.main()

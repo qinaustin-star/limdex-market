@@ -39,7 +39,7 @@ def _load_stamps():
 
 def _save_stamps(stamps):
     try:
-        tmp = _daily_path() + ".tmp"
+        tmp = _daily_path() + f".{os.getpid()}.tmp"
         with open(tmp, "w", encoding="utf-8") as f:
             json.dump({"stamps": stamps}, f)
         os.replace(tmp, _daily_path())
@@ -62,7 +62,33 @@ def bump_daily_count(now=None):
     return len(stamps)
 
 
+def _safe_delay(cfg):
+    """delay_minutes as int, floored at 15. A hand-edited garbage value must
+    never crash the loop mid-run - fall back to 15 and say so."""
+    try:
+        return max(15, int((cfg or {}).get("delay_minutes") or 15))
+    except (TypeError, ValueError):
+        return 15
+
+
+def _offer_rap(resolved, catalog):
+    """Summed live RAP of resolved offering ids, or None when any id has no
+    usable RAP (mirrors the UI: no RAP basis means no robux verdict)."""
+    from core.catalog import catalog_entry
+    total = 0
+    for asset_id in resolved or []:
+        rap = (catalog_entry(asset_id, catalog) or {}).get("rap") or 0
+        if not rap:
+            return None
+        total += rap
+    return total
+
+
 def visible_copies(collectibles, exclude_hold):
+    """Raw collectible rows minus on-hold copies when excluding holds."""
+    if not exclude_hold:
+        return list(collectibles or [])
+    return [c for c in collectibles or [] if not c.get("isOnHold")]
     """Raw collectible rows minus on-hold copies when excluding holds."""
     if not exclude_hold:
         return list(collectibles or [])
@@ -128,8 +154,10 @@ def entry_offering(entry, collectibles, catalog, exclude_hold):
 
 
 def loop_missing_ids(loop, inventory_ids):
-    """{entry_index: [missing fixed ids]} for fixed offering/asking ids not
-    in the inventory id set. Presets and __RANDOM__ slots never flag."""
+    """{entry_index: [missing fixed ids]} for OFFERED ids not in the inventory
+    id set. Presets and __RANDOM__ slots never flag — and neither do
+    asking_ids: requested items are things you ask FOR, normally not owned,
+    so checking them only produces false "no longer in inventory" warnings."""
     inv = {str(i) for i in inventory_ids or []}
     out = {}
     for idx, entry in enumerate(loop or []):
@@ -138,7 +166,6 @@ def loop_missing_ids(loop, inventory_ids):
         if (entry.get("kind", "custom")) != "custom":
             continue
         fixed = [str(x) for x in entry.get("offering", []) if x != "__RANDOM__"]
-        fixed += [str(x) for x in entry.get("asking_ids", [])]
         missing = sorted({i for i in fixed if i not in inv},
                          key=lambda x: (0, int(x)) if x.isdigit() else (1, x))
         if missing:
@@ -215,8 +242,19 @@ class AdPosterService(BaseService):
             self.log(f"skip '{name}' - fixed item missing or empty pool")
             return "skip"
         self.dlog(f"post_one '{name}': resolved offering={resolved}")
+        offer_robux = entry.get("offer_robux", 0) or 0
+        if offer_robux > 0:
+            # Rolimons' own rule (also enforced in the UI for fixed trades):
+            # Robux must be <= half the offered RAP. Presets/random slots skip
+            # the UI check (RAP unknown until resolve time), so enforce it here
+            # against live RAP instead of letting Rolimons reject every cycle.
+            offer_rap = _offer_rap(resolved, catalog)
+            if offer_rap is not None and offer_robux > offer_rap // 2:
+                self.log(f"skip '{name}' - {offer_robux} Robux exceeds half "
+                         f"the offered RAP ({offer_rap})")
+                return "skip"
         trade = {"name": name, "offering": resolved,
-                 "offer_robux": entry.get("offer_robux", 0),
+                 "offer_robux": offer_robux,
                  "asking_ids": entry.get("asking_ids", []),
                  "asking_tags": entry.get("asking_tags", [])}
         webhook = cfg.get("webhook_url") if cfg.get("use_webhook") else None
@@ -273,8 +311,12 @@ class AdPosterService(BaseService):
         self.dlog(f"item names: +{ok} cached, {failed} failed")
         if ok or failed:
             self.log(f"item names: +{ok} cached, {failed} failed")
+        try:
+            names_sig = json.dumps(loop, sort_keys=True)
+        except (TypeError, ValueError):
+            names_sig = None
 
-        delay_minutes = max(15, int(cfg.get("delay_minutes") or 15))
+        delay_minutes = _safe_delay(cfg)
         self._stats["scans"] = 0
         self._stats["daily_posted"] = read_daily_count()
         idx = 0
@@ -285,8 +327,15 @@ class AdPosterService(BaseService):
             name = f"Trade {(idx - 1) % len(loop) + 1}"
             self.log(f"ad {idx}/{len(loop)}: {name}")
             self._stats["activity"] = f"Posting ad {idx}/{len(loop)}: {name}"
-            result = self._post_one(trade, cfg, player_id, roli, cookie,
-                                    get_catalog(), label=name)
+            try:
+                result = self._post_one(trade, cfg, player_id, roli, cookie,
+                                        get_catalog(), label=name)
+            except Exception as e:
+                # one bad cycle (network blip, unparseable reply) must not end
+                # the service: log it and sleep out the delay like a failure
+                self.log(f"'{name}' errored ({e}) - retrying next cycle")
+                result = "failed"
+                self._stats["errors"] = self._stats.get("errors", 0) + 1
             self.dlog(f"cycle {idx}: '{name}' -> {result}; "
                       f"sleeping {delay_minutes} min")
             self._stats["activity"] = (f"Waiting {delay_minutes} min until next post "
@@ -307,10 +356,13 @@ class AdPosterService(BaseService):
                     self.log(f"next ad in ~{mins} min")
             self._stats.pop("next_post_at", None)
             # re-read config each cycle so edits apply without restart
-            cfg = self._cfg()
-            full = core_config.ensure_ready()
-            self._debug_cfg = full
-            cfg = dict(cfg, webhook_url=core_config.shared_webhook(full, "poster"))
+            try:
+                cfg = self._cfg()
+                full = core_config.ensure_ready()
+                self._debug_cfg = full
+                cfg = dict(cfg, webhook_url=core_config.shared_webhook(full, "poster"))
+            except Exception as e:
+                self.log(f"config re-read failed ({e}) - keeping last good values")
             player_id = cfg.get("player_id")
             loop = [t for t in cfg.get("trade_loop", []) or [] if isinstance(t, dict)]
             if not loop:
@@ -319,4 +371,19 @@ class AdPosterService(BaseService):
             self._stats["loop_size"] = len(loop)
             roli = cfg.get("roli_verification") or ""
             cookie = cfg.get("roblox_cookie") or ""
-            delay_minutes = max(15, int(cfg.get("delay_minutes") or 15))
+            delay_minutes = _safe_delay(cfg)
+            # loop changed mid-run (user loaded a new one)? refresh the name
+            # cache so Discord embeds show names, not raw numeric ids
+            try:
+                sig = json.dumps(loop, sort_keys=True)
+            except (TypeError, ValueError):
+                sig = None
+            if sig != names_sig:
+                names_sig = sig
+                ids = []
+                for t in loop:
+                    ids += [i for i in t.get("offering", []) + t.get("asking_ids", [])
+                            if str(i) != "__RANDOM__"]
+                ok, failed = fetch_item_names(ids, self.log)
+                if ok or failed:
+                    self.log(f"item names: +{ok} cached, {failed} failed")

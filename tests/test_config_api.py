@@ -116,6 +116,77 @@ class TestConfigMasking(unittest.TestCase):
         self.assertTrue(self._stored("app", "ui_mode"))
 
 
+    def test_null_clears_shared_webhook_only(self):
+        self.assertTrue(self._post({"app": {"webhook_url": None}}).status_code == 200)
+        self.assertIsNone(self._stored("app", "webhook_url"))
+        # null anywhere else still means "keep stored"
+        self._post({"poster": {"roli_verification": "NEW-JWT"}})
+        self.assertTrue(self._post({"poster": {"roli_verification": None}}).status_code == 200)
+        self.assertEqual(self._stored("poster", "roli_verification"), "NEW-JWT")
+
+    def test_plain_text_post_is_rejected(self):
+        # no force=True: a cross-site text/plain POST must not parse as JSON
+        r = self.app.post("/api/config", data='{"poster": {}}',
+                          content_type="text/plain")
+        self.assertEqual(r.status_code, 400)
+
+
+class TestServiceStart(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.mkdtemp(prefix="rolimons_cfgapi_")
+        patcher = mock.patch.object(state, "data_dir", lambda: self._tmp)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.addCleanup(shutil.rmtree, self._tmp, ignore_errors=True)
+        seed = mock.patch.object(core_config, "seed_from_originals",
+                                 lambda: None)
+        seed.start()
+        self.addCleanup(seed.stop)
+        core_config.ensure_ready(force=True)
+        self.app = srv.create_app().test_client()
+        from services.registry import registry
+        self.svc = registry.get("poster")
+
+    def test_start_reports_already_running(self):
+        with mock.patch.object(self.svc, "start", return_value=False), \
+             mock.patch.object(self.svc, "is_running", return_value=True):
+            r = self.app.post("/api/poster/start")
+        self.assertEqual(r.status_code, 409)
+        self.assertIn("already running", r.get_json()["error"])
+
+    def test_start_reports_dying_thread(self):
+        with mock.patch.object(self.svc, "start", return_value=False), \
+             mock.patch.object(self.svc, "is_running", return_value=False):
+            r = self.app.post("/api/poster/start")
+        self.assertEqual(r.status_code, 409)
+        self.assertIn("still stopping", r.get_json()["error"])
+
+
+class TestLifecycle(unittest.TestCase):
+    def test_start_returns_bool(self):
+        from services.base import BaseService
+
+        class _Slow(BaseService):
+            NAME = "slow"
+
+            def run(self):
+                self._stop_event.wait(30)
+
+        svc = _Slow()
+        self.assertTrue(svc.start())
+        try:
+            self.assertFalse(svc.start())
+        finally:
+            svc.stop()
+
+    def test_stop_clears_activity(self):
+        from services.base import BaseService
+        svc = BaseService()
+        svc._stats["activity"] = "Polling…"
+        svc.stop()
+        self.assertNotIn("activity", svc._stats)
+
+
 class TestMaskHelpers(unittest.TestCase):
     def test_is_masked(self):
         self.assertTrue(srv._is_masked(srv.MASK))
@@ -133,6 +204,8 @@ class TestMaskHelpers(unittest.TestCase):
         self.assertFalse(srv._keep_secret("poster", "roblox_cookie", "x"))
         self.assertFalse(srv._keep_secret("poster", "player_id", None))
         self.assertFalse(srv._keep_secret("trade_alerts", "inventory_ids", []))
+        # explicit null clears the shared webhook (Clear button), nowhere else
+        self.assertFalse(srv._keep_secret("app", "webhook_url", None))
 
 
 if __name__ == "__main__":

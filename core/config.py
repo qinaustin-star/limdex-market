@@ -233,13 +233,21 @@ def ensure_ready(force=False):
         else:
             warnings.append("original scripts not found - defaults written")
         cfg["app"]["seeded"] = True
-    tmp = path + ".tmp"
+    tmp = _unique_tmp(path)
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(cfg, f, indent=2)
     os.replace(tmp, path)  # atomic: no partial writes
     for w in warnings:
         print(f"[config] {w}")
     return cfg
+
+
+def _unique_tmp(path):
+    """Per-process temp path. Two overlapping saves (Flask threads, rapid
+    autosaves) must never share one tmp file: same-name tmps let one thread
+    truncate the other's half-written file and publish corruption."""
+    import threading
+    return f"{path}.{os.getpid()}.{threading.get_ident()}.tmp"
 
 
 def _read_json(path):
@@ -296,7 +304,7 @@ def save_config(cfg):
     payload = json.dumps(cfg, indent=2)
     for attempt in range(5):
         try:
-            tmp = path + ".tmp"
+            tmp = _unique_tmp(path)
             with open(tmp, "w", encoding="utf-8") as f:
                 f.write(payload)
             os.replace(tmp, path)
