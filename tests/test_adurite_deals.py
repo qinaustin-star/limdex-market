@@ -2,6 +2,7 @@
 import unittest
 
 import adurite_api as aa
+from core import catalog
 from services import adurite_deals as deals
 
 
@@ -26,6 +27,27 @@ class TestValuedItems(unittest.TestCase):
         "103": ["RAP-only", "x", 1200, 0, "y", False],
         "bad": "nope",
     }
+
+    def setUp(self):
+        # fetch_valued_items reads core.catalog's shared cache: clear it so
+        # each test actually exercises its own payload.
+        catalog._CACHE = {"at": 0.0, "data": None}
+
+    tearDown = setUp
+
+    def test_shares_catalog_cache(self):
+        calls = []
+
+        def counted(*a, **k):
+            calls.append(1)
+            return _Resp({"assets": self.DETAILS, "bundles": {}})
+
+        first = aa.fetch_valued_items(fetcher=counted, snipe_mode=False,
+                                      min_value=700, max_value=1100)
+        second = aa.fetch_valued_items(fetcher=counted, snipe_mode=False,
+                                       min_value=700, max_value=1100)
+        self.assertEqual(len(calls), 1, "itemdetails should be fetched once")
+        self.assertEqual(first, second)
 
     def test_snipe_keeps_targets_and_rap_fallback(self):
         valued = aa.fetch_valued_items(

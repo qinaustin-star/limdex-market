@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 
 import requests
 
-ROLIMONS_ITEMDETAILS_URL = "https://api.rolimons.com/items/v3/itemdetails"
+# itemdetails now comes from core.catalog (single cached fetch for the app).
 ADURITE_MARKET_URL = "https://adurite.com/api/market/roblox"
 
 ADURITE_HEADERS = {
@@ -48,12 +48,13 @@ def _as_number(value):
 
 def fetch_valued_items(fetcher=None, snipe_mode=True, snipe_ids=(),
                        min_value=None, max_value=None):
-    """Load Rolimons assets+bundles once, indexed by item id string."""
-    get = fetcher or _cf_get
-    response = get(ROLIMONS_ITEMDETAILS_URL, impersonate="chrome120", timeout=15)
-    response.raise_for_status()
-    data = response.json()
-    raw = {**data.get("assets", {}), **data.get("bundles", {})}
+    """Load Rolimons assets+bundles once, indexed by item id string.
+
+    Shares core.catalog's 30-minute cache: the poster/alerts tabs usually
+    populated it already, so this normally costs no request at all.
+    """
+    from core.catalog import get_catalog
+    raw = get_catalog(fetcher)
     wanted = {str(i) for i in snipe_ids or []}
     valued = {}
     for item_id, details in raw.items():
