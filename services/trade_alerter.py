@@ -17,9 +17,22 @@ from services.base import BaseService
 
 TRADES_URL = "https://www.rolimons.com/trades"
 ALERT_INTERVAL = 30
+# Cloudflare 403s the bare two-header request this used to send. It gates the
+# HTML page (the JSON API is open), so the page fetch needs a real browser
+# fingerprint - curl_cffi impersonation, same as adurite_api.
+IMPERSONATE = "chrome120"
 HEADERS = {
-    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
-    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "User-Agent": ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+                   "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"),
+    "Accept": ("text/html,application/xhtml+xml,application/xml;q=0.9,"
+               "image/avif,image/webp,*/*;q=0.8"),
+    "Accept-Language": "en-US,en;q=0.9",
+    "Upgrade-Insecure-Requests": "1",
+    "Sec-Fetch-Dest": "document",
+    "Sec-Fetch-Mode": "navigate",
+    "Sec-Fetch-Site": "none",
+    "Sec-Fetch-User": "?1",
+    "Connection": "keep-alive",
 }
 SPECIAL_TAGS = {
     1: "Demand", 2: "Rares", 3: "Robux", 4: "Any",
@@ -288,14 +301,22 @@ class TradeAlertsService(BaseService):
         return core_config.ensure_ready().get("trade_alerts", {})
 
     def _http(self):
+        """curl_cffi session when available, plain requests as a fallback."""
         if self._session is None:
-            self._session = requests.Session()
+            try:
+                from curl_cffi import requests as cf
+                self._session = cf.Session(impersonate=IMPERSONATE)
+            except Exception:
+                self._session = requests.Session()
             self._session.headers.update(HEADERS)
         return self._session
 
     def scrape(self):
         response = self._http().get(TRADES_URL, timeout=15)
         self.dlog(f"scrape HTTP {response.status_code}, {len(response.text)} chars")
+        if response.status_code == 403:
+            self.log("Rolimons blocked the request (Cloudflare 403) - retrying next scan")
+            return []
         response.raise_for_status()
         html = response.text
         ads = extract_js_variable(html, "trade_ads") or \
