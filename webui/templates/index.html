@@ -97,13 +97,11 @@
   #p_delay_minutes{-moz-appearance:textfield;appearance:textfield}
   .catgrid .invcard{max-width:170px}
   .subtabs{display:flex}
-  .subtabs button{flex:1;border-radius:8px;position:relative;padding-bottom:11px}
+  .subtabs button{flex:1;border-radius:8px}
   /* .tabs button.on only recolors text and hides the bottom border - invisible
      here, where subtab buttons don't sit flush against their pane. */
   .subtabs button.on{background:rgba(88,166,255,.14);border-color:var(--accent);
     color:var(--accent);font-weight:600}
-  .subtabs button.on::after{content:"";position:absolute;left:10px;right:10px;bottom:4px;
-    height:3px;border-radius:2px;background:var(--accent)}
   .catgrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px;padding:2px}
   @media(max-width:900px){.catgrid{grid-template-columns:repeat(4,1fr)}}
   #loopTags{flex-wrap:nowrap}
@@ -927,31 +925,48 @@ function addPreset(kind){
   renderBuilder();
 }
 
+// Both sides of the builder reset together. editTrade deliberately repopulates
+// the request side, so only generateTrade calls this.
+function clearBuilder(){
+  customSel = [];
+  clearPreset();
+  // request-side catalog tiles carry sel/xN badges set straight on the DOM,
+  // so drop those marks before wiping the state they came from.
+  for(const id of new Set(outOrder.filter(x=>x != null))){
+    const el = document.getElementById("sc_"+id);
+    if(el && el.classList){
+      el.classList.remove("sel");
+      const q = el.querySelector(".qbadge");
+      if(q) q.remove();
+    }
+  }
+  outOrder = [];
+  outTags.clear();
+  renderCustomGrid();
+  renderOutTags();  // repaints tag tiles, #outCount, and the builder
+}
+
 function generateTrade(){
   const out = cappedOutput();
   const chk = robuxCheck();
   if(!chk.ok){ $("genMsg").textContent = chk.msg; return; }
-  clearArmed();
-  if(presetKind){
-    $("genMsg").textContent = "";
-    loopTrades.push({kind: presetKind,
-                     offer_robux: loopRobux(),
-                     asking_ids: out.ids,
-                     asking_tags: out.tags});
-    clearPreset();
-    renderBuilder();
-    renderLoop();
+  if(!presetKind && !filledCount(customSel)){
+    $("genMsg").textContent = "pick 1-4 input items first";
     return;
   }
-  if(!filledCount(customSel)){ $("genMsg").textContent = "pick 1-4 input items first"; return; }
+  clearArmed();
   $("genMsg").textContent = "";
-  loopTrades.push({kind: "custom",
-                   offering: customSel.filter(x=>x != null).map(id=>id === "__RANDOM__" ? "__RANDOM__" : Number(id)),
-                   offer_robux: loopRobux(),
-                   asking_ids: out.ids,
-                   asking_tags: out.tags});
-  customSel = [];
-  renderCustomGrid();
+  loopTrades.push(presetKind
+    ? {kind: presetKind,
+       offer_robux: loopRobux(),
+       asking_ids: out.ids,
+       asking_tags: out.tags}
+    : {kind: "custom",
+       offering: customSel.filter(x=>x != null).map(id=>id === "__RANDOM__" ? "__RANDOM__" : Number(id)),
+       offer_robux: loopRobux(),
+       asking_ids: out.ids,
+       asking_tags: out.tags});
+  clearBuilder();
   renderLoop();
 }
 
