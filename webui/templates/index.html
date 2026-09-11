@@ -97,7 +97,13 @@
   #p_delay_minutes{-moz-appearance:textfield;appearance:textfield}
   .catgrid .invcard{max-width:170px}
   .subtabs{display:flex}
-  .subtabs button{flex:1}
+  .subtabs button{flex:1;border-radius:8px;position:relative;padding-bottom:11px}
+  /* .tabs button.on only recolors text and hides the bottom border - invisible
+     here, where subtab buttons don't sit flush against their pane. */
+  .subtabs button.on{background:rgba(88,166,255,.14);border-color:var(--accent);
+    color:var(--accent);font-weight:600}
+  .subtabs button.on::after{content:"";position:absolute;left:10px;right:10px;bottom:4px;
+    height:3px;border-radius:2px;background:var(--accent)}
   .catgrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px;padding:2px}
   @media(max-width:900px){.catgrid{grid-template-columns:repeat(4,1fr)}}
   #loopTags{flex-wrap:nowrap}
@@ -173,9 +179,7 @@
       </div>
     </div>
     <div class="panel">
-      <h3 style="margin:4px 0 8px">Trade loop (<span id="loopCount">0</span>)</h3>
-      <div id="loopList"><span class="hint">no trades yet</span></div>
-      <div class="row" style="margin-top:8px">
+      <div class="row">
         <input type="text" id="loopName" placeholder="Loop name…" style="width:170px">
         <button class="btn" onclick="saveLoop()">Save loop</button>
         <select id="loopSel" style="min-width:150px"><option value="">load…</option></select>
@@ -188,6 +192,9 @@
         <button class="btn btn-warn" id="posterStop" onclick="svc('poster','stop')">Stop</button>
         <span class="hint" id="posterSaved"></span>
       </div>
+      <h3 style="margin:14px 0 8px">Trade loop (<span id="loopCount">0</span>)
+        <span class="hint" id="loopLive" style="font-weight:400"></span></h3>
+      <div id="loopList"><span class="hint">no trades yet</span></div>
     </div>
     <div class="panel">
       <div class="statline" id="posterStat"></div>
@@ -436,7 +443,9 @@ function esc(s){
 function showTab(name, btn){
   document.querySelectorAll(".tab").forEach(t=>t.classList.remove("on"));
   $("tab-"+name).classList.add("on");
-  document.querySelectorAll(".tabs button").forEach(b=>b.classList.remove("on"));
+  // .subtabs rows are also .tabs: only clear the top row, or switching tabs
+  // silently unmarks the open subtab while its pane stays visible.
+  document.querySelectorAll(".tabs:not(.subtabs) button").forEach(b=>b.classList.remove("on"));
   btn.classList.add("on");
 }
 
@@ -461,7 +470,8 @@ async function loadCfg(){
         A = cfg.adurite || {}, S = cfg.app || {};
   // poster
   $("p_delay_minutes").value = P.delay_minutes ?? 24;
-  loopTrades = Array.isArray(P.trade_loop) ? P.trade_loop : [];
+  // The builder always opens empty. poster.trade_loop is the service's input
+  // (written at Start), not an editing buffer - never seed the UI from it.
   renderLoop();
   refreshLoopSel();
   loadTags();
@@ -766,7 +776,7 @@ function loopRobux(){
   return Math.max(0, Number($("loopRobux").value) || 0);
 }
 
-// Manual-save only: Load is the SOLE writer of the active trade_loop.
+// Manual-save only: just Start and Load write the active trade_loop.
 // Nothing else (generate/edit/reorder/delay autosave) touches it.
 function setActiveLoop(){
   return fetch("/api/config",{method:"POST",headers:{"Content-Type":"application/json"},
@@ -1137,6 +1147,19 @@ async function deleteLoop(){
 const SVC_SECTION = {poster:"poster", alerts:"trade_alerts", deals:"adurite"};
 
 async function svc(name, action){
+  if(name === "poster" && action === "start"){
+    // The list on screen is what runs, saved or not. Empty means refuse -
+    // publishing [] would wipe a stored loop the user still wants.
+    if(!loopTrades.length){
+      flashSaved("poster", false, "Trade loop is empty - generate or load a trade first");
+      return;
+    }
+    const r0 = await setActiveLoop();
+    if(!r0.ok){
+      flashSaved("poster", false, "Could not publish loop: HTTP "+r0.status);
+      return;
+    }
+  }
   if(name === "alerts" && action === "start"){
     // picks are session-only: snapshot them so the service sees them.
     // Nothing picked but ids already saved? Keep the saved lists - clicking
@@ -1196,6 +1219,10 @@ async function pollSvc(name){
     if(name === "poster"){
       const used = $("adsUsed");
       if(used) used.textContent = `${st.daily_posted ?? st.posted ?? 0} / ${st.daily_cap ?? 60}`;
+      // An edited list isn't live until restart: say what's actually running.
+      const live = $("loopLive");
+      if(live) live.textContent = st.running
+        ? `running ${st.loop_size ?? "?"} trade(s) — restart to apply edits` : "";
     }
     const box = $(name+"Log");
     const card = $(name+"UI");

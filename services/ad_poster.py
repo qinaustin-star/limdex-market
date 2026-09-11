@@ -262,6 +262,7 @@ class AdPosterService(BaseService):
             self.log("trade loop is empty - build one on the poster tab")
             return
         self.log(f"loaded {len(loop)} trade(s) from the loop")
+        self._stats["loop_size"] = len(loop)
         load_item_names_cache()
         ids = []
         for t in loop:
@@ -315,6 +316,7 @@ class AdPosterService(BaseService):
             if not loop:
                 self.log("trade loop is empty - stopping")
                 return
+            self._stats["loop_size"] = len(loop)
             roli = cfg.get("roli_verification") or ""
             cookie = cfg.get("roblox_cookie") or ""
             delay_minutes = max(15, int(cfg.get("delay_minutes") or 15))
