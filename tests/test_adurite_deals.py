@@ -151,7 +151,7 @@ class TestDeals(unittest.TestCase):
 class TestValuedRetry(unittest.TestCase):
     def test_blip_then_success(self):
         svc = deals.DealsService()
-        ctx = {"snipe_mode": False, "snipe_ids": []}
+        ctx = {"snipe_mode": False, "snipe_ids": [], "blacklist": []}
         good = {"101": {"name": "T", "value": 1000, "rap": 900,
                         "sniped": False}}
         with mock.patch.object(deals, "fetch_valued_items",
@@ -161,7 +161,7 @@ class TestValuedRetry(unittest.TestCase):
 
     def test_gives_up_after_three(self):
         svc = deals.DealsService()
-        ctx = {"snipe_mode": False, "snipe_ids": []}
+        ctx = {"snipe_mode": False, "snipe_ids": [], "blacklist": []}
         with mock.patch.object(deals, "fetch_valued_items",
                                side_effect=RuntimeError("down")), \
              mock.patch.object(svc, "sleep", return_value=False):

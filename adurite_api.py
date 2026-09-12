@@ -47,18 +47,22 @@ def _as_number(value):
 
 
 def fetch_valued_items(fetcher=None, snipe_mode=True, snipe_ids=(),
-                       min_value=None, max_value=None):
+                       min_value=None, max_value=None, blacklist_ids=()):
     """Load Rolimons assets+bundles once, indexed by item id string.
 
     Shares core.catalog's 30-minute cache: the poster/alerts tabs usually
     populated it already, so this normally costs no request at all.
+    Blacklisted ids are dropped in BOTH modes.
     """
     from core.catalog import get_catalog
     raw = get_catalog(fetcher)
     wanted = {str(i) for i in snipe_ids or []}
+    banned = {str(i) for i in blacklist_ids or []}
     valued = {}
     for item_id, details in raw.items():
         if not isinstance(details, list) or len(details) < 4:
+            continue
+        if item_id in banned:
             continue
         name = details[0]
         rap = details[2] if isinstance(details[2], (int, float)) and details[2] > 0 else 0
@@ -225,7 +229,11 @@ def create_discord_payload(deal, exchange_rate=0.0, discord_user_id="",
                 {"name": "🛒 Payment", "value": payments, "inline": True},
                 {"name": "👤 Seller", "value": f"`{deal['seller']}`", "inline": True},
                 {"name": "🆔 Limited ID",
-                 "value": f"[{deal['item_id']}]({item_url})", "inline": True},
+                 "value": (f"[{deal['item_id']}]({item_url}) • "
+                           f"[🚫 Blacklist](http://127.0.0.1:5100/api/blacklist"
+                           f"?item_id={deal['item_id']}"
+                           f"&name={urllib.parse.quote(deal['name'] or '')})"),
+                 "inline": True},
             ],
             "footer": {"text": ("Adurite Alerter • " +
                                 datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S") +

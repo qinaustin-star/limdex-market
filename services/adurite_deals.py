@@ -28,6 +28,7 @@ class DealsService(BaseService):
                 "toggles": cfg.get("payment_toggles", {}),
                 "snipe_mode": bool(cfg.get("snipe_mode", True)),
                 "snipe_ids": cfg.get("snipe_item_ids", []),
+                "blacklist": cfg.get("blacklist_ids", []),
                 "interval": float(cfg.get("poll_interval", 2) or 0)}
 
     def _load_valued(self, ctx, min_value, max_value):
@@ -39,7 +40,8 @@ class DealsService(BaseService):
                 return fetch_valued_items(snipe_mode=ctx["snipe_mode"],
                                           snipe_ids=ctx["snipe_ids"],
                                           min_value=min_value,
-                                          max_value=max_value)
+                                          max_value=max_value,
+                                          blacklist_ids=ctx["blacklist"])
             except Exception as e:
                 if attempt < 2 and not self._stop_event.is_set():
                     self.log(f"valued-item load failed ({e}) - retrying…")
@@ -108,7 +110,7 @@ class DealsService(BaseService):
                 self.log("no valued-item basis - stopping")
             return
         val_sig = (ctx["snipe_mode"], sorted(ctx["snipe_ids"] or []),
-                   min_value, max_value)
+                   sorted(ctx["blacklist"] or []), min_value, max_value)
         self.log(f"tracking {len(valued)} item(s)")
         self._stats.update({"scans": 0, "deals": 0, "alerts": 0, "errors": 0})
         while not self._stop_event.is_set():
@@ -123,7 +125,7 @@ class DealsService(BaseService):
                 min_value = cfg.get("min_value")
                 max_value = cfg.get("max_value")
                 sig = (ctx["snipe_mode"], sorted(ctx["snipe_ids"] or []),
-                       min_value, max_value)
+                       sorted(ctx["blacklist"] or []), min_value, max_value)
                 if sig != val_sig:
                     val_sig = sig
                     fresh = self._load_valued(ctx, min_value, max_value)

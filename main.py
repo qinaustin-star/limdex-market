@@ -1,12 +1,11 @@
 """Rolimons App entry point.
 
-Starts the Flask server on a free port (5100 preferred, scans upward on
-conflict - distinct from the Unified App's 5000 base so both can run at
-once), then opens the pywebview window pointing at it.
+Runs the Flask server on the FIXED port 5100 (the extension's App Export and
+Discord blacklist links hardcode it), then opens the pywebview window pointing
+at it.
 """
 import logging
 import os
-import socket
 import sys
 import threading
 import time
@@ -53,14 +52,6 @@ def _redirect_output_to_log():
         pass  # never block startup over logging
 
 
-def _free_port(start=5100):
-    for port in range(start, start + 50):
-        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
-            if s.connect_ex(("127.0.0.1", port)) != 0:
-                return port
-    raise RuntimeError("no free port found")
-
-
 def _fatal(msg):
     """Startup cannot continue (no port, no backend). The windowed exe shows
     no console, so surface it: log file first, then a native message box."""
@@ -84,7 +75,7 @@ def main():
         cfg = core_config.ensure_ready()
     except Exception as e:
         _fatal(f"config is unreadable: {e}")
-    port = _free_port(5100)
+    port = 5100
     print(f"Rolimons App on port {port} "
           f"(debug={'ON' if cfg.get('app', {}).get('debug') else 'off'})")
     app = create_app()

@@ -246,9 +246,8 @@
         <div class="field"><label>Max value (blank = no cap)</label><input type="number" id="a_max_value"></div>
         <div class="field"><label>Max rate ($ per 1k value)</label><input type="number" step="0.1" id="a_max_rate"></div>
         <div class="field"><label>Poll interval (seconds)</label><input type="number" id="a_poll_interval"></div>
-        <div class="field"><label class="check"><input type="checkbox" id="a_snipe_mode"><span>Snipe mode — only watch targeted items</span></label></div>
+        <div class="field"><label class="check"><input type="checkbox" id="a_snipe_mode"><span>Snipe mode — only watch targeted items (pick them in Settings)</span></label></div>
       </div>
-      <div class="field"><label>Snipe item IDs (comma separated)</label><textarea id="a_snipe_item_ids" spellcheck="false"></textarea></div>
       <div class="field"><label>Payment methods</label><div class="row" id="a_payRow"></div></div>
       <div class="row" style="margin-top:6px">
         <button class="btn btn-ok" id="dealsStart" onclick="svc('deals','start')">Start deals</button>
@@ -288,6 +287,22 @@
       </div>
       <h3 style="margin:14px 0 10px">Adurite cookies (JSON)</h3>
       <div class="field"><textarea id="s_cookies" spellcheck="false" style="min-height:110px"></textarea></div>
+      <h3 style="margin:14px 0 10px">Adurite snipe items <span class="hint">(watched by Deals when Snipe mode is on — also filled by App Export from the extension)</span></h3>
+      <div class="field"><label>Search the catalog (name or ID)</label>
+        <div class="row"><input type="text" id="snipeSearch" placeholder="name, acronym or ID" style="flex:1">
+        <button class="btn" onclick="clearSearch('snipeSearch','snipeList')">Clear</button>
+        <span class="hint" id="snipeSaved"></span></div></div>
+      <div class="invgrid" id="snipeList" style="margin-top:8px"><span class="hint">type to search</span></div>
+      <div class="field" style="margin-top:10px"><label>Selected (click a thumbnail to remove)</label>
+        <div class="slots" id="snipeSlots" style="grid-template-columns:repeat(8,1fr)"><span class="hint">nothing selected</span></div></div>
+      <h3 style="margin:14px 0 10px">Adurite blacklist <span class="hint">(items here are never alerted — permanent until removed here)</span></h3>
+      <div class="field"><label>Search the catalog (name or ID)</label>
+        <div class="row"><input type="text" id="blackSearch" placeholder="name, acronym or ID" style="flex:1">
+        <button class="btn" onclick="clearSearch('blackSearch','blackList')">Clear</button>
+        <span class="hint" id="blackSaved"></span></div></div>
+      <div class="invgrid" id="blackList" style="margin-top:8px"><span class="hint">type to search</span></div>
+      <div class="field" style="margin-top:10px"><label>Blacklisted (click a thumbnail to remove)</label>
+        <div class="slots" id="blackSlots" style="grid-template-columns:repeat(8,1fr)"><span class="hint">nothing blacklisted</span></div></div>
       <div class="row"><button class="btn" onclick="saveCfg('settings')">Save settings</button>
         <button class="btn" onclick="loadCfg()">Reload</button>
         <span class="hint" id="settingsSaved"></span>
@@ -508,7 +523,10 @@ async function loadCfg(){
   $("a_max_rate").value = A.max_rate ?? "";
   $("a_poll_interval").value = A.poll_interval ?? 2;
   $("a_snipe_mode").checked = !!A.snipe_mode;
-  $("a_snipe_item_ids").value = (A.snipe_item_ids || []).join(", ");
+  snipeSel = new Set((A.snipe_item_ids || []).map(String));
+  blackSel = new Set((A.blacklist_ids || []).map(String));
+  renderPickerSlots("snipe");
+  renderPickerSlots("black");
   renderPayToggles(A.payment_toggles || {});
   // settings
   $("s_player_id").value = P.player_id ?? "";
@@ -541,6 +559,18 @@ async function loadCfg(){
   if(ls && !ls.dataset.wired){
     ls.dataset.wired = "1";
     ls.addEventListener("input", searchCatalogLoop);
+  }
+  for(const kind of ["snipe", "black"]){
+    const inp = $(kind+"Search");
+    if(inp && !inp.dataset.wired){
+      inp.dataset.wired = "1";
+      inp.addEventListener("input", ()=>{
+        const t = kind === "snipe" ? snipeTimer : blackTimer;
+        clearTimeout(t);
+        if(kind === "snipe") snipeTimer = setTimeout(()=>pickerSearch("snipe"), 400);
+        else blackTimer = setTimeout(()=>pickerSearch("black"), 400);
+      });
+    }
   }
 }
 
@@ -616,7 +646,6 @@ async function saveCfg(section){
       max_rate: Number($("a_max_rate").value) || 10,
       poll_interval: Number($("a_poll_interval").value) || 2,
       snipe_mode: $("a_snipe_mode").checked,
-      snipe_item_ids: $("a_snipe_item_ids").value.split(",").map(s=>s.trim()).filter(Boolean),
       payment_toggles: Object.fromEntries(PAY_KEYS.map(([k])=>[k, $("pay_"+k).checked])),
       cookies,
     }};
@@ -676,11 +705,7 @@ function wireAutosave(){
       const el = $(id);
       if(el) el.addEventListener("change", ()=>saveCfg(section));
     }
-  for(const [section, ids] of [["adurite", ["a_snipe_item_ids"]]])
-    for(const id of ids){
-      const el = $(id);
-      if(el) el.addEventListener("input", ()=>autoSaveSoon(section));
-    }
+  // snipe/blacklist pickers persist themselves on every toggle (persistSel)
 }
 
 function alertSlot(id, c, onToggle){
@@ -768,8 +793,8 @@ function toggleInv(id, el){
   renderPickCells();
 }
 
-function searchCard(c, onclick, sel, qty){
-  return `<div class="invcard ${sel?"sel":""}" id="sc_${esc(c.id)}" onclick="${onclick}">
+function searchCard(c, onclick, sel, qty, prefix){
+  return `<div class="invcard ${sel?"sel":""}" id="${prefix || "sc_"}${esc(c.id)}" onclick="${onclick}">
     <div class="invimg">
       ${c.image_url?`<img alt="" src="${esc(c.image_url)}" onload="this.classList.add('on');const p=this.parentElement.querySelector('.ph');if(p)p.style.display='none';">`:""}
       <div class="ph">🎲</div>
@@ -813,6 +838,108 @@ function toggleWant(id, el){
   const card = document.getElementById("sc_"+id);
   if(card && card !== el) card.classList.toggle("sel", wantSel.has(id));
   renderPickCells();
+}
+
+// ---- Settings-tab pickers (Adurite snipe + blacklist) ----
+// Each picker persists its id list to the adurite config section on every
+// toggle, so the Deals service picks changes up live (ensure_ready re-reads
+// the config file every cycle).
+let snipeSel = new Set(), blackSel = new Set();
+let snipeCache = {}, blackCache = {};
+let snipeTimer = null, blackTimer = null, snipeSeq = 0, blackSeq = 0;
+const _resolving = new Set();
+
+function flashPicker(kind, ok, text){
+  const el = $(kind === "snipe" ? "snipeSaved" : "blackSaved");
+  if(!el) return;
+  el.textContent = ok ? (text || "Saved") : (text || "Save failed");
+  setTimeout(()=>{ el.textContent = ""; }, 3000);
+}
+
+async function persistSel(kind){
+  const key = kind === "snipe" ? "snipe_item_ids" : "blacklist_ids";
+  const set = kind === "snipe" ? snipeSel : blackSel;
+  try{
+    const r = await fetch("/api/config",{method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({adurite:{[key]: [...set].map(Number)}})});
+    if(r.ok) flashPicker(kind, true);
+    else flashPicker(kind, false, "Save failed: HTTP "+r.status);
+  }catch(e){ flashPicker(kind, false, "Save failed: "+e); }
+}
+
+async function pickerSearch(kind){
+  const seq = kind === "snipe" ? ++snipeSeq : ++blackSeq;
+  const q = $(kind+"Search").value.trim(), list = $(kind+"List");
+  list.innerHTML = '<span class="hint">searching…</span>';
+  let data;
+  try{
+    const r = await fetch("/api/catalog/search?q="+encodeURIComponent(q)+"&limit=21");
+    data = await r.json();
+    if(!r.ok) throw new Error(data.error || ("HTTP "+r.status));
+  }catch(e){ list.innerHTML = '<span class="hint">search failed: '+esc(String(e))+"</span>"; return; }
+  if(kind === "snipe" ? seq !== snipeSeq : seq !== blackSeq) return;
+  const cache = kind === "snipe" ? snipeCache : blackCache;
+  const sel = kind === "snipe" ? snipeSel : blackSel;
+  const fn = kind === "snipe" ? "toggleSnipe" : "toggleBlack";
+  const rows = data.rows || [];
+  for(const c of rows) cache[String(c.id)] = c;
+  list.innerHTML = rows.map(c=>searchCard(c, `${fn}('${esc(c.id)}',this)`,
+                                          sel.has(String(c.id)), 0,
+                                          "sc_"+kind+"_")).join("")
+    || '<span class="hint">no matches</span>';
+}
+
+function pickerToggle(kind, id, el){
+  id = String(id);
+  const sel = kind === "snipe" ? snipeSel : blackSel;
+  if(sel.has(id)) sel.delete(id);
+  else sel.add(id);
+  if(el && el.classList) el.classList.toggle("sel", sel.has(id));
+  const card = document.getElementById("sc_"+kind+"_"+id);
+  if(card && card !== el) card.classList.toggle("sel", sel.has(id));
+  renderPickerSlots(kind);
+  persistSel(kind);
+}
+
+function toggleSnipe(id, el){ pickerToggle("snipe", id, el); }
+function toggleBlack(id, el){ pickerToggle("black", id, el); }
+
+function pickerSlot(kind, id){
+  const cache = kind === "snipe" ? snipeCache : blackCache;
+  const c = cache[id] || null;
+  const fn = kind === "snipe" ? "toggleSnipe" : "toggleBlack";
+  const title = c && c.name ? c.name : "ID:"+id;
+  return `<div class="slot" title="${esc(title)} — click to remove" onclick="${fn}('${esc(id)}')">${slotImg(c && c.image_url, title)}</div>`;
+}
+
+function renderPickerSlots(kind){
+  const el = $(kind+"Slots");
+  if(!el) return;
+  const sel = kind === "snipe" ? snipeSel : blackSel;
+  el.innerHTML = sel.size ? [...sel].map(id=>pickerSlot(kind, id)).join("")
+    : '<span class="hint">nothing selected</span>';
+  resolveMissing(kind);
+}
+
+// Selected ids loaded from config have no card data yet: resolve each once
+// via an id search so the slot shows name + thumbnail instead of "ID:x".
+async function resolveMissing(kind){
+  const sel = kind === "snipe" ? snipeSel : blackSel;
+  const cache = kind === "snipe" ? snipeCache : blackCache;
+  for(const id of sel){
+    if(cache[id] || _resolving.has(kind+":"+id)) continue;
+    _resolving.add(kind+":"+id);
+    try{
+      const r = await fetch("/api/catalog/search?q="+encodeURIComponent(id)+"&limit=1");
+      const data = await r.json();
+      const row = (data.rows || []).find(x=>String(x.id) === id);
+      if(row && sel.has(id)){
+        cache[id] = row;
+        renderPickerSlots(kind);
+      }
+    }catch(e){}
+    finally{ _resolving.delete(kind+":"+id); }
+  }
 }
 
 function loopRobux(){

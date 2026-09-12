@@ -49,6 +49,7 @@ _DEFAULTS = {
         "poll_interval": 2,
         "snipe_mode": True,
         "snipe_item_ids": [],
+        "blacklist_ids": [],
         "payment_toggles": {"stripe": True, "paypal": True, "card": True,
                             "applepay": True, "aduritepay": True},
         "cookies": {},

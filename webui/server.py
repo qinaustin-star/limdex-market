@@ -187,6 +187,34 @@ def create_app():
             row["image_url"] = thumbs.get(row["id"], "")
         return jsonify({"rows": rows, "migrated": migrated})
 
+    # ---- blacklist (Discord alert link lands here) ----
+    @app.get("/api/blacklist")
+    def blacklist_item():
+        """One-click blacklist from the Discord alert's link button. Returns
+        a tiny HTML page (it opens in the user's browser), not JSON."""
+        try:
+            item_id = int(request.args.get("item_id", ""))
+        except (TypeError, ValueError):
+            return "<h3>Missing or invalid item_id.</h3>", 400
+        name = str(request.args.get("name") or "").strip()
+        label = f"{name} ({item_id})" if name else f"item {item_id}"
+        cfg = core_config.ensure_ready()
+        bl = [int(i) for i in (cfg.get("adurite", {}) or {})
+              .get("blacklist_ids", []) or []]
+        was_new = item_id not in bl
+        if was_new:
+            bl.append(item_id)
+            cfg.setdefault("adurite", {})["blacklist_ids"] = bl
+            core_config.save_config(cfg)
+            from core import debug as _debug
+            _debug.dlog("server", f"blacklisted {label} via discord link")
+        msg = "Blacklisted." if was_new else "Already blacklisted."
+        return (f"<!doctype html><meta charset='utf-8'>"
+                f"<body style='background:#0e1116;color:#e6edf3;"
+                f"font:16px sans-serif;text-align:center;padding-top:80px'>"
+                f"✓ {msg} <b>{name or item_id}</b> — you can close this tab."
+                f"</body>")
+
     # ---- trade loops (poster) ----
     def _safe_name(name):
         return re.sub(r"[^\w\- ]+", "", str(name or "")).strip()[:60]

@@ -74,7 +74,8 @@ def search_catalog(query, catalog, limit=100):
             acronym = str(details[1] or "").strip().lower()
             if needle not in normalize_item_name(name) and \
                     not (acronym and (needle == acronym or
-                                      acronym.startswith(needle))):
+                                      acronym.startswith(needle))) and \
+                    needle != str(item_id):
                 continue
         rap = details[2] if isinstance(details[2], (int, float)) else 0
         value = details[3] if isinstance(details[3], (int, float)) else 0
