@@ -256,33 +256,23 @@
       </div>
     </div>
     <!-- Snipe split (mirrors the Trade Alerts Inventory|Wanted split). The
-         whole section only exists while Snipe mode is on. App Export shows
-         the set staged by the extension popup; nothing moves into the snipe
-         list until its button is pressed. -->
+         whole section only exists while Snipe mode is on. The Extension cell
+         shows the set staged by the extension popup; nothing moves into the
+         snipe list until its button is pressed. -->
     <div class="panel" id="snipePanel" style="display:none">
       <div class="offreq" style="margin-bottom:10px">
-        <div class="offcell"><h4>Snipe items</h4>
+        <div class="offcell"><h4>Item Selector</h4>
           <div class="slots" id="snipeCell" style="grid-template-columns:repeat(4,1fr)"><span class="hint">nothing selected</span></div>
           <div class="totals"><span>Value <b id="snipeTotV">0</b></span><span>RAP <b id="snipeTotR">0</b></span></div></div>
-        <div class="offcell"><h4>App Export</h4>
+        <div class="offcell"><h4>Extension</h4>
           <div class="statline" id="appExportInfo">nothing saved yet</div>
           <div class="slots" id="stagedCell" style="grid-template-columns:repeat(4,1fr)"><span class="hint">nothing staged</span></div>
           <div class="row" style="margin-top:8px">
             <button class="btn btn-ok" id="btn-load-app-export" onclick="loadAppExport()">Load into snipe list</button>
             <span class="hint" id="appExportHint"></span></div></div>
       </div>
-      <div class="tabs subtabs" style="margin:12px 0 10px">
-        <button data-subtab="all" class="on" onclick="showSubTab('tab-deals','all',this)">All items</button>
-        <button data-subtab="search" onclick="showSubTab('tab-deals','search',this)">Search</button>
-      </div>
-      <div class="subtab on" data-subpane="all">
-        <div class="invgrid" id="snipeAllGrid"><span class="hint">loading…</span></div>
-        <div class="row" style="margin-top:8px"><button class="btn" id="snipeMoreBtn" onclick="loadMoreSnipeBrowse()">Show more</button><span class="hint" id="snipeBrowseMsg"></span></div>
-      </div>
-      <div class="subtab" data-subpane="search">
-        <div class="row"><input type="text" id="snipeSearch" placeholder="Search the Rolimons catalog… (name, acronym or ID)" autocomplete="off" style="flex:1"><button class="btn" onclick="clearSearch('snipeSearch','snipeList')" title="Clear search">×</button><span class="hint" id="snipeSaved"></span></div>
-        <div class="invgrid" id="snipeList" style="margin-top:8px"><span class="hint">type to search</span></div>
-      </div>
+      <div class="row"><input type="text" id="snipeSearch" placeholder="Search the Rolimons catalog… (name, acronym or ID)" autocomplete="off" style="flex:1"><button class="btn" onclick="clearSearch('snipeSearch','snipeList')" title="Clear search">×</button><span class="hint" id="snipeSaved"></span></div>
+      <div class="invgrid" id="snipeList" style="margin-top:8px"><span class="hint">searching…</span></div>
     </div>
     <div class="panel">
       <div class="statline" id="dealsStat"></div>
@@ -546,7 +536,7 @@ async function loadCfg(){
   renderSnipeCell();
   renderStagedCell();
   resolveMissingCards();
-  loadSnipeBrowse(true);
+  pickerSearch();
   $("s_blacklist_ids").value = (A.blacklist_ids || []).join(", ");
   renderPayToggles(A.payment_toggles || {});
   // settings
@@ -872,7 +862,6 @@ function toggleWant(id, el){
 let snipeSel = new Set();
 let snipeCache = {};
 let snipeTimer = null, snipeSeq = 0;
-let browseOffset = 0, browseSeq = 0;
 let stagedInfo = { ids: [], saved_at: null };
 let _resolving = false;
 
@@ -901,11 +890,8 @@ function toggleSnipe(id, el){
   id = String(id);
   if(snipeSel.has(id)) snipeSel.delete(id);
   else snipeSel.add(id);
-  // sync every card view (search grid "sc_", browse grid "ic_")
-  for(const pfx of ["sc_","ic_"]){
-    const card = document.getElementById(pfx + id);
-    if(card && card !== el) card.classList.toggle("sel", snipeSel.has(id));
-  }
+  const card = document.getElementById("sc_" + id);
+  if(card && card !== el) card.classList.toggle("sel", snipeSel.has(id));
   if(el && el.classList) el.classList.toggle("sel", snipeSel.has(id));
   renderSnipeCell();
   persistSel();
@@ -958,40 +944,17 @@ async function resolveMissingCards(){
     for(const c of (data.rows || [])) snipeCache[String(c.id)] = c;
     renderSnipeCell();
     renderStagedCell();
-    // refresh sel state on any rendered grids now that cards exist
-    for(const id of snipeSel)
-      for(const pfx of ["sc_","ic_"]){
-        const card = document.getElementById(pfx + id);
-        if(card) card.classList.toggle("sel", snipeSel.has(id));
-      }
-  }catch(e){ $("snipeBrowseMsg").textContent = "thumbnail lookup failed: "+e; }
+    // refresh sel state on any rendered search cards now that cards exist
+    for(const id of snipeSel){
+      const card = document.getElementById("sc_" + id);
+      if(card) card.classList.toggle("sel", snipeSel.has(id));
+    }
+  }catch(e){ $("snipeSaved").textContent = "thumbnail lookup failed: "+e; }
   finally{ _resolving = false; }
 }
 
-// Browse grid: every catalog item, 100 at a time (bulk search + batched thumbs)
-async function loadSnipeBrowse(reset){
-  const seq = ++browseSeq;
-  if(reset){ browseOffset = 0; $("snipeAllGrid").innerHTML = '<span class="hint">loading…</span>'; }
-  let data;
-  try{
-    const r = await fetch("/api/catalog/search?q=&limit=100&offset="+browseOffset);
-    data = await r.json();
-    if(!r.ok) throw new Error(data.error || ("HTTP "+r.status));
-  }catch(e){ if(seq === browseSeq) $("snipeAllGrid").innerHTML = '<span class="hint">load failed: '+esc(String(e))+"</span>"; return; }
-  if(seq !== browseSeq) return;
-  const rows = data.rows || [];
-  for(const c of rows) snipeCache[String(c.id)] = c;
-  const html = rows.map(c=>searchCard(c, `toggleSnipe('${esc(c.id)}',this)`,
-                                      snipeSel.has(String(c.id)), 0, "ic_")).join("");
-  const grid = $("snipeAllGrid");
-  if(reset) grid.innerHTML = "";
-  grid.insertAdjacentHTML("beforeend", html || '<span class="hint">no items</span>');
-  browseOffset += rows.length;
-  $("snipeMoreBtn").style.display = rows.length < 100 ? "none" : "";
-}
-
-function loadMoreSnipeBrowse(){ loadSnipeBrowse(false); }
-
+// Search grid: 21 cards (7x3 cap like the Trade Alerts wanted search),
+// prefilled on load via browse mode, re-searches as you type.
 async function pickerSearch(){
   const seq = ++snipeSeq;
   const q = $("snipeSearch").value.trim(), list = $("snipeList");
