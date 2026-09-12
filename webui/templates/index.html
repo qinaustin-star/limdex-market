@@ -272,6 +272,7 @@
       </div>
       <div class="subtab" data-subpane="extension">
         <div class="statline" id="appExportInfo">nothing saved yet</div>
+        <div class="row"><input type="text" id="stagedSearch" placeholder="Filter staged items (name, acronym or ID)…" autocomplete="off" style="flex:1"><button class="btn" onclick="stagedFilterClear()" title="Clear filter">×</button></div>
         <div class="invgrid" id="stagedCell" style="margin-top:8px"><span class="hint">nothing staged</span></div>
         <div class="row" style="margin-top:8px">
           <button class="btn btn-ok" id="btn-load-app-export" onclick="loadAppExport()">Load into snipe list</button>
@@ -583,6 +584,14 @@ async function loadCfg(){
       snipeTimer = setTimeout(pickerSearch, 400);
     });
   }
+  const st = $("stagedSearch");
+  if(st && !st.dataset.wired){
+    st.dataset.wired = "1";
+    st.addEventListener("input", ()=>{
+      clearTimeout(stagedTimer);
+      stagedTimer = setTimeout(renderStagedPane, 400);
+    });
+  }
 }
 
 const PAY_KEYS = [["stripe","Stripe"],["paypal","PayPal"],["card","Card"],["applepay","Apple Pay"],["aduritepay","Adurite Pay"]];
@@ -870,8 +879,15 @@ let snipeSel = new Set();
 let snipeCache = {};
 let snipeTimer = null, snipeSeq = 0;
 let stagedInfo = { ids: [], saved_at: null };
+let stagedTimer = null;
 let _resolving = false;
 const SNIPE_CAP = 21;
+
+function stagedFilterClear(){
+  const inp = $("stagedSearch");
+  if(inp) inp.value = "";
+  renderStagedPane();
+}
 
 function snipeModeUI(){
   const p = $("snipePanel");
@@ -941,25 +957,40 @@ function stagedStatText(){
     : "nothing saved yet";
 }
 
-// Extension pane: staged cards, capped at SNIPE_CAP — the statline shows the
-// full count. Missing card data loads in ONE small bulk request (visible
-// ids only), so nothing here fires hundreds of lookups.
+// Extension pane: staged cards filtered by the pane's search box (name,
+// acronym or ID — the filter only ever matches ids that are IN the staged
+// export), capped at SNIPE_CAP visible. The statline always shows the full
+// count so the cap is never misleading.
+function stagedMatches(){
+  const q = ($("stagedSearch").value || "").trim().toLowerCase();
+  const ids = stagedInfo.ids || [];
+  if(!q) return ids;
+  return ids.filter(id=>{
+    const c = snipeCache[id];
+    return (c && c.name.toLowerCase().includes(q)) || String(id).includes(q);
+  });
+}
+
 function renderStagedPane(){
   const el = $("stagedCell");
   if(!el) return;
-  const ids = (stagedInfo.ids || []).slice(0, SNIPE_CAP);
-  el.innerHTML = ids.length
-    ? ids.map(id=>{
+  const shown = stagedMatches().slice(0, SNIPE_CAP);
+  el.innerHTML = shown.length
+    ? shown.map(id=>{
         const c = snipeCache[id] || {id, name:"ID:"+id, value:0, rap:0};
         return searchCard(c, "void(0)", false, 0, "st_");
       }).join("")
-    : '<span class="hint">nothing staged</span>';
+    : ((stagedInfo.ids || []).length
+        ? '<span class="hint">no matches in the staged set</span>'
+        : '<span class="hint">nothing staged</span>');
 }
 
+// Resolve card data for ALL staged ids in ONE bulk request (the search needs
+// names across the whole export; thumbnails only fetch for disk-cache
+// misses server-side). The visible grid is still capped at SNIPE_CAP.
 async function resolveStagedThumbs(){
   if(_resolving) return;
-  const need = (stagedInfo.ids || []).slice(0, SNIPE_CAP)
-    .map(String).filter(id=>!snipeCache[id]);
+  const need = (stagedInfo.ids || []).map(String).filter(id=>!snipeCache[id]);
   if(!need.length) return;
   _resolving = true;
   try{

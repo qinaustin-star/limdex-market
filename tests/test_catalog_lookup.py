@@ -64,7 +64,7 @@ class TestLookupAndOffset(unittest.TestCase):
 
 
 class TestBundleThumbs(unittest.TestCase):
-    def test_bundles_use_batch_endpoint(self):
+    def test_bundles_use_dedicated_endpoint(self):
         import core.thumbs as t
         calls = []
 
@@ -75,8 +75,8 @@ class TestBundleThumbs(unittest.TestCase):
                 return {"data": [{"state": "Completed", "targetId": 939596,
                                   "imageUrl": "http://x/b.png"}]}
 
-        def fake_get(url, params=None, json=None, headers=None, timeout=0):
-            calls.append((url, json))
+        def fake_get(url, params=None, headers=None, timeout=0):
+            calls.append((url, params))
             return _Resp()
 
         with mock.patch.object(t, "load_cache", return_value={}), \
@@ -84,10 +84,10 @@ class TestBundleThumbs(unittest.TestCase):
              mock.patch.object(t.requests, "get", side_effect=fake_get):
             out = t.fetch_thumbnails(["101", "939596"], bundle_ids=[939596])
         self.assertEqual(out.get("939596"), "http://x/b.png")
-        self.assertEqual(len(calls), 2)  # one assets call + one batch call
+        self.assertEqual(len(calls), 2)  # one assets call + one bundle call
         self.assertEqual(calls[0][0], t.THUMB_URL)  # asset id stayed on /assets
-        self.assertIn(t.BATCH_URL, calls[1][0])
-        self.assertEqual(calls[1][1]["requests"][0]["type"], t.BUNDLE_TYPE)
+        self.assertEqual(calls[1][0], t.BUNDLE_URL)  # bundle id on /bundles
+        self.assertIn(("bundleIds", "939596"), calls[1][1])
 
 
 if __name__ == "__main__":

@@ -12,10 +12,10 @@ import requests
 from core import state
 
 THUMB_URL = "https://thumbnails.roblox.com/v1/assets"
-BATCH_URL = "https://thumbnails.roblox.com/v1/batch"
-# bundles aren't assets: the /assets endpoint returns nothing for them, so
-# bundle icons go through the batch endpoint with type BundleThumbnail
-BUNDLE_TYPE = "BundleThumbnail"
+BUNDLE_URL = "https://thumbnails.roblox.com/v1/bundles/thumbnails"
+# bundles aren't assets: the /assets endpoint returns nothing for them and
+# the /batch endpoint rejects BundleThumbnail requests (verified: 400 code 4)
+# - bundles have their own dedicated thumbnails endpoint
 CACHE_FILE = os.path.join("item caches", "item_images_cache.json")
 # oldest entries are dropped past this: months of browsing must not grow the
 # file (rewritten in full on every save) without bound
@@ -89,11 +89,10 @@ def fetch_thumbnails(asset_ids, fetcher=None, bundle_ids=()):
                 continue
         for i in range(0, len(bundle_missing), 50):
             batch = bundle_missing[i:i + 50]
-            body = {"requests": [{"type": BUNDLE_TYPE, "targetId": int(b),
-                                  "format": "Png", "size": "420x420"}
-                                 for b in batch]}
+            params = [("bundleIds", b) for b in batch] + [
+                ("format", "Png"), ("size", "420x420")]
             try:
-                response = get(BATCH_URL, json=body, headers=headers,
+                response = get(BUNDLE_URL, params=params, headers=headers,
                                timeout=15)
                 if response.status_code == 200:
                     fetched.update(_parse_thumbs(response.json()))

@@ -200,7 +200,7 @@ def create_app():
         raw_ids = body.get("ids")
         if not isinstance(raw_ids, list) or not raw_ids:
             return jsonify({"error": "need {ids: [...]}", "rows": []}), 400
-        want = {str(i) for i in raw_ids[:2000]}
+        want = {str(i) for i in raw_ids[:5000]}
         cfg = core_config.ensure_ready()
         try:
             catalog = _catalog.get_catalog()
