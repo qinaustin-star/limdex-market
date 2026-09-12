@@ -50,6 +50,7 @@ _DEFAULTS = {
         "snipe_mode": True,
         "snipe_item_ids": [],
         "blacklist_ids": [],
+        "pending_app_export": {"ids": [], "saved_at": None},
         "payment_toggles": {"stripe": True, "paypal": True, "card": True,
                             "applepay": True, "aduritepay": True},
         "cookies": {},

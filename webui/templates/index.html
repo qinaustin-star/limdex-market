@@ -255,6 +255,27 @@
         <span class="hint" id="dealsSaved"></span>
       </div>
     </div>
+    <!-- App Export: staged set from the extension popup; nothing loads into
+         the snipe list until this button is pressed -->
+    <div class="panel">
+      <h3 style="margin:4px 0 10px">App Export <span class="hint">(IDs saved by the extension popup's App Export button)</span></h3>
+      <div class="statline" id="appExportInfo">nothing saved yet</div>
+      <div class="row" style="margin-top:6px">
+        <button class="btn btn-ok" id="btn-load-app-export" onclick="loadAppExport()">Load into snipe list</button>
+        <span class="hint" id="appExportHint"></span>
+      </div>
+    </div>
+    <!-- Snipe items: the only editor of the deals snipe list -->
+    <div class="panel">
+      <h3 style="margin:4px 0 10px">Snipe items <span class="hint">(watched by Deals when Snipe mode is on)</span></h3>
+      <div class="field"><label>Search the catalog (name, acronym or ID)</label>
+        <div class="row"><input type="text" id="snipeSearch" placeholder="name, acronym or ID" style="flex:1">
+        <button class="btn" onclick="clearSearch('snipeSearch','snipeList')">Clear</button>
+        <span class="hint" id="snipeSaved"></span></div></div>
+      <div class="invgrid" id="snipeList" style="margin-top:8px"><span class="hint">type to search</span></div>
+      <div class="field" style="margin-top:10px"><label>Selected (click a thumbnail to remove)</label>
+        <div class="slots" id="snipeSlots" style="grid-template-columns:repeat(8,1fr)"><span class="hint">nothing selected</span></div></div>
+    </div>
     <div class="panel">
       <div class="statline" id="dealsStat"></div>
       <div class="log" id="dealsLog">log idle</div>
@@ -287,22 +308,9 @@
       </div>
       <h3 style="margin:14px 0 10px">Adurite cookies (JSON)</h3>
       <div class="field"><textarea id="s_cookies" spellcheck="false" style="min-height:110px"></textarea></div>
-      <h3 style="margin:14px 0 10px">Adurite snipe items <span class="hint">(watched by Deals when Snipe mode is on — also filled by App Export from the extension)</span></h3>
-      <div class="field"><label>Search the catalog (name or ID)</label>
-        <div class="row"><input type="text" id="snipeSearch" placeholder="name, acronym or ID" style="flex:1">
-        <button class="btn" onclick="clearSearch('snipeSearch','snipeList')">Clear</button>
-        <span class="hint" id="snipeSaved"></span></div></div>
-      <div class="invgrid" id="snipeList" style="margin-top:8px"><span class="hint">type to search</span></div>
-      <div class="field" style="margin-top:10px"><label>Selected (click a thumbnail to remove)</label>
-        <div class="slots" id="snipeSlots" style="grid-template-columns:repeat(8,1fr)"><span class="hint">nothing selected</span></div></div>
-      <h3 style="margin:14px 0 10px">Adurite blacklist <span class="hint">(items here are never alerted — permanent until removed here)</span></h3>
-      <div class="field"><label>Search the catalog (name or ID)</label>
-        <div class="row"><input type="text" id="blackSearch" placeholder="name, acronym or ID" style="flex:1">
-        <button class="btn" onclick="clearSearch('blackSearch','blackList')">Clear</button>
-        <span class="hint" id="blackSaved"></span></div></div>
-      <div class="invgrid" id="blackList" style="margin-top:8px"><span class="hint">type to search</span></div>
-      <div class="field" style="margin-top:10px"><label>Blacklisted (click a thumbnail to remove)</label>
-        <div class="slots" id="blackSlots" style="grid-template-columns:repeat(8,1fr)"><span class="hint">nothing blacklisted</span></div></div>
+      <h3 style="margin:14px 0 10px">Adurite blacklist <span class="hint">(comma-separated item IDs — these are never alerted; the 🚫 link on a Discord alert appends here too)</span></h3>
+      <div class="field"><textarea id="s_blacklist_ids" spellcheck="false" placeholder="e.g. 1028606, 1031429"></textarea>
+        <span class="hint" id="blackSaved"></span></div>
       <div class="row"><button class="btn" onclick="saveCfg('settings')">Save settings</button>
         <button class="btn" onclick="loadCfg()">Reload</button>
         <span class="hint" id="settingsSaved"></span>
@@ -524,9 +532,14 @@ async function loadCfg(){
   $("a_poll_interval").value = A.poll_interval ?? 2;
   $("a_snipe_mode").checked = !!A.snipe_mode;
   snipeSel = new Set((A.snipe_item_ids || []).map(String));
-  blackSel = new Set((A.blacklist_ids || []).map(String));
   renderPickerSlots("snipe");
-  renderPickerSlots("black");
+  $("s_blacklist_ids").value = (A.blacklist_ids || []).join(", ");
+  const staged = A.pending_app_export || {};
+  const n = (staged.ids || []).length;
+  $("appExportInfo").textContent = n
+    ? `${n} item${n !== 1 ? "s" : ""} staged` +
+      (staged.saved_at ? ` — saved ${new Date(staged.saved_at * 1000).toLocaleTimeString()}` : "")
+    : "nothing saved yet — click App Export in the extension popup";
   renderPayToggles(A.payment_toggles || {});
   // settings
   $("s_player_id").value = P.player_id ?? "";
@@ -560,17 +573,13 @@ async function loadCfg(){
     ls.dataset.wired = "1";
     ls.addEventListener("input", searchCatalogLoop);
   }
-  for(const kind of ["snipe", "black"]){
-    const inp = $(kind+"Search");
-    if(inp && !inp.dataset.wired){
-      inp.dataset.wired = "1";
-      inp.addEventListener("input", ()=>{
-        const t = kind === "snipe" ? snipeTimer : blackTimer;
-        clearTimeout(t);
-        if(kind === "snipe") snipeTimer = setTimeout(()=>pickerSearch("snipe"), 400);
-        else blackTimer = setTimeout(()=>pickerSearch("black"), 400);
-      });
-    }
+  const ss = $("snipeSearch");
+  if(ss && !ss.dataset.wired){
+    ss.dataset.wired = "1";
+    ss.addEventListener("input", ()=>{
+      clearTimeout(snipeTimer);
+      snipeTimer = setTimeout(pickerSearch, 400);
+    });
   }
 }
 
@@ -646,6 +655,7 @@ async function saveCfg(section){
       max_rate: Number($("a_max_rate").value) || 10,
       poll_interval: Number($("a_poll_interval").value) || 2,
       snipe_mode: $("a_snipe_mode").checked,
+      blacklist_ids: $("s_blacklist_ids").value.split(",").map(s=>Number(s.trim())).filter(n=>Number.isFinite(n) && n > 0),
       payment_toggles: Object.fromEntries(PAY_KEYS.map(([k])=>[k, $("pay_"+k).checked])),
       cookies,
     }};
@@ -705,7 +715,13 @@ function wireAutosave(){
       const el = $(id);
       if(el) el.addEventListener("change", ()=>saveCfg(section));
     }
-  // snipe/blacklist pickers persist themselves on every toggle (persistSel)
+  // snipe picker persists itself on every toggle (persistSel); blacklist
+  // textarea autosaves like the old snipe textarea did
+  for(const [section, ids] of [["adurite", ["s_blacklist_ids"]]])
+    for(const id of ids){
+      const el = $(id);
+      if(el) el.addEventListener("input", ()=>autoSaveSoon(section));
+    }
 }
 
 function alertSlot(id, c, onToggle){
@@ -840,36 +856,35 @@ function toggleWant(id, el){
   renderPickCells();
 }
 
-// ---- Settings-tab pickers (Adurite snipe + blacklist) ----
-// Each picker persists its id list to the adurite config section on every
-// toggle, so the Deals service picks changes up live (ensure_ready re-reads
-// the config file every cycle).
-let snipeSel = new Set(), blackSel = new Set();
-let snipeCache = {}, blackCache = {};
-let snipeTimer = null, blackTimer = null, snipeSeq = 0, blackSeq = 0;
+// ---- Deals-tab snipe picker ----
+// Persists its id list to the adurite config section on every toggle, so the
+// Deals service picks changes up live (ensure_ready re-reads the config file
+// every cycle). The staged set from the extension's App Export button only
+// lands here when the "Load into snipe list" button is pressed.
+let snipeSel = new Set();
+let snipeCache = {};
+let snipeTimer = null, snipeSeq = 0;
 const _resolving = new Set();
 
-function flashPicker(kind, ok, text){
-  const el = $(kind === "snipe" ? "snipeSaved" : "blackSaved");
+function flashPicker(ok, text){
+  const el = $("snipeSaved");
   if(!el) return;
   el.textContent = ok ? (text || "Saved") : (text || "Save failed");
   setTimeout(()=>{ el.textContent = ""; }, 3000);
 }
 
-async function persistSel(kind){
-  const key = kind === "snipe" ? "snipe_item_ids" : "blacklist_ids";
-  const set = kind === "snipe" ? snipeSel : blackSel;
+async function persistSel(){
   try{
     const r = await fetch("/api/config",{method:"POST",headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({adurite:{[key]: [...set].map(Number)}})});
-    if(r.ok) flashPicker(kind, true);
-    else flashPicker(kind, false, "Save failed: HTTP "+r.status);
-  }catch(e){ flashPicker(kind, false, "Save failed: "+e); }
+      body:JSON.stringify({adurite:{snipe_item_ids: [...snipeSel].map(Number)}})});
+    if(r.ok) flashPicker(true);
+    else flashPicker(false, "Save failed: HTTP "+r.status);
+  }catch(e){ flashPicker(false, "Save failed: "+e); }
 }
 
-async function pickerSearch(kind){
-  const seq = kind === "snipe" ? ++snipeSeq : ++blackSeq;
-  const q = $(kind+"Search").value.trim(), list = $(kind+"List");
+async function pickerSearch(){
+  const seq = ++snipeSeq;
+  const q = $("snipeSearch").value.trim(), list = $("snipeList");
   list.innerHTML = '<span class="hint">searching…</span>';
   let data;
   try{
@@ -877,69 +892,87 @@ async function pickerSearch(kind){
     data = await r.json();
     if(!r.ok) throw new Error(data.error || ("HTTP "+r.status));
   }catch(e){ list.innerHTML = '<span class="hint">search failed: '+esc(String(e))+"</span>"; return; }
-  if(kind === "snipe" ? seq !== snipeSeq : seq !== blackSeq) return;
-  const cache = kind === "snipe" ? snipeCache : blackCache;
-  const sel = kind === "snipe" ? snipeSel : blackSel;
-  const fn = kind === "snipe" ? "toggleSnipe" : "toggleBlack";
+  if(seq !== snipeSeq) return;
+  for(const c of (data.rows||[])) snipeCache[String(c.id)] = c;
   const rows = data.rows || [];
-  for(const c of rows) cache[String(c.id)] = c;
-  list.innerHTML = rows.map(c=>searchCard(c, `${fn}('${esc(c.id)}',this)`,
-                                          sel.has(String(c.id)), 0,
-                                          "sc_"+kind+"_")).join("")
+  list.innerHTML = rows.map(c=>searchCard(c, `toggleSnipe('${esc(c.id)}',this)`,
+                                          snipeSel.has(String(c.id)), 0,
+                                          "sc_snipe_")).join("")
     || '<span class="hint">no matches</span>';
 }
 
-function pickerToggle(kind, id, el){
+function pickerToggle(id, el){
   id = String(id);
-  const sel = kind === "snipe" ? snipeSel : blackSel;
-  if(sel.has(id)) sel.delete(id);
-  else sel.add(id);
-  if(el && el.classList) el.classList.toggle("sel", sel.has(id));
-  const card = document.getElementById("sc_"+kind+"_"+id);
-  if(card && card !== el) card.classList.toggle("sel", sel.has(id));
-  renderPickerSlots(kind);
-  persistSel(kind);
+  if(snipeSel.has(id)) snipeSel.delete(id);
+  else snipeSel.add(id);
+  if(el && el.classList) el.classList.toggle("sel", snipeSel.has(id));
+  const card = document.getElementById("sc_snipe_"+id);
+  if(card && card !== el) card.classList.toggle("sel", snipeSel.has(id));
+  renderPickerSlots();
+  persistSel();
 }
 
-function toggleSnipe(id, el){ pickerToggle("snipe", id, el); }
-function toggleBlack(id, el){ pickerToggle("black", id, el); }
+function toggleSnipe(id, el){ pickerToggle(id, el); }
 
-function pickerSlot(kind, id){
-  const cache = kind === "snipe" ? snipeCache : blackCache;
-  const c = cache[id] || null;
-  const fn = kind === "snipe" ? "toggleSnipe" : "toggleBlack";
+function pickerSlot(id){
+  const c = snipeCache[id] || null;
   const title = c && c.name ? c.name : "ID:"+id;
-  return `<div class="slot" title="${esc(title)} — click to remove" onclick="${fn}('${esc(id)}')">${slotImg(c && c.image_url, title)}</div>`;
+  return `<div class="slot" title="${esc(title)} — click to remove" onclick="toggleSnipe('${esc(id)}')">${slotImg(c && c.image_url, title)}</div>`;
 }
 
-function renderPickerSlots(kind){
-  const el = $(kind+"Slots");
+function renderPickerSlots(){
+  const el = $("snipeSlots");
   if(!el) return;
-  const sel = kind === "snipe" ? snipeSel : blackSel;
-  el.innerHTML = sel.size ? [...sel].map(id=>pickerSlot(kind, id)).join("")
+  el.innerHTML = snipeSel.size ? [...snipeSel].map(id=>pickerSlot(id)).join("")
     : '<span class="hint">nothing selected</span>';
-  resolveMissing(kind);
+  resolveMissing();
 }
 
 // Selected ids loaded from config have no card data yet: resolve each once
 // via an id search so the slot shows name + thumbnail instead of "ID:x".
-async function resolveMissing(kind){
-  const sel = kind === "snipe" ? snipeSel : blackSel;
-  const cache = kind === "snipe" ? snipeCache : blackCache;
-  for(const id of sel){
-    if(cache[id] || _resolving.has(kind+":"+id)) continue;
-    _resolving.add(kind+":"+id);
+async function resolveMissing(){
+  for(const id of snipeSel){
+    if(snipeCache[id] || _resolving.has(id)) continue;
+    _resolving.add(id);
     try{
       const r = await fetch("/api/catalog/search?q="+encodeURIComponent(id)+"&limit=1");
       const data = await r.json();
       const row = (data.rows || []).find(x=>String(x.id) === id);
-      if(row && sel.has(id)){
-        cache[id] = row;
-        renderPickerSlots(kind);
+      if(row && snipeSel.has(id)){
+        snipeCache[id] = row;
+        renderPickerSlots();
       }
     }catch(e){}
-    finally{ _resolving.delete(kind+":"+id); }
+    finally{ _resolving.delete(id); }
   }
+}
+
+// Deals-tab "Load into snipe list": pulls the staged set the extension popup
+// saved via native messaging (adurite.pending_app_export) and copies it into
+// the live snipe_item_ids. Nothing touches the snipe list until this runs.
+async function loadAppExport(){
+  const hint = $("appExportHint");
+  let staged;
+  try{
+    cfg = await (await fetch("/api/config?full=1")).json();
+    staged = (cfg.adurite || {}).pending_app_export || {};
+  }catch(e){ hint.textContent = "Load failed: "+e; return; }
+  const ids = (staged.ids || []).map(Number).filter(n=>Number.isFinite(n) && n > 0);
+  if(!ids.length){
+    hint.textContent = "Nothing saved yet — click App Export in the extension popup.";
+    return;
+  }
+  const r = await fetch("/api/config",{method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({adurite:{snipe_item_ids: ids}})});
+  if(r.ok){
+    snipeSel = new Set(ids.map(String));
+    renderPickerSlots();
+    const n = ids.length;
+    $("appExportInfo").textContent = `${n} item${n !== 1 ? "s" : ""} staged` +
+      (staged.saved_at ? ` — saved ${new Date(staged.saved_at * 1000).toLocaleTimeString()}` : "");
+    hint.textContent = `Loaded ${n} item${n !== 1 ? "s" : ""} into the snipe list.`;
+    setTimeout(()=>{ hint.textContent = ""; }, 3000);
+  } else hint.textContent = "Load failed: HTTP "+r.status;
 }
 
 function loopRobux(){
