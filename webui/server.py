@@ -171,8 +171,9 @@ def create_app():
         q = request.args.get("q", "")
         try:
             limit = min(int(request.args.get("limit", 100) or 100), 100)
+            offset = max(int(request.args.get("offset", 0) or 0), 0)
         except (TypeError, ValueError):
-            limit = 100
+            limit, offset = 100, 0
         cfg = core_config.ensure_ready()
         migrated = _ensure_migrated(cfg)
         if migrated.get("error"):
@@ -181,11 +182,39 @@ def create_app():
             catalog = _catalog.get_catalog()
         except Exception as e:
             return jsonify({"error": f"catalog fetch failed: {e}"}), 502
-        rows = _catalog.search_catalog(q, catalog, limit)
+        rows = _catalog.search_catalog(q, catalog, limit, offset)
         thumbs = _thumbs.fetch_thumbnails([r["id"] for r in rows])
         for row in rows:
             row["image_url"] = thumbs.get(row["id"], "")
         return jsonify({"rows": rows, "migrated": migrated})
+
+    @app.post("/api/catalog/lookup")
+    def catalog_lookup():
+        """Bulk id -> card resolution (name/value/rap/thumb) for the deals
+        snipe picker + staged App Export set. One catalog read + one batched
+        thumbnail fetch, never per-id requests."""
+        from core import catalog as _catalog
+        from core import thumbs as _thumbs
+        body = request.get_json(silent=True) or {}
+        raw_ids = body.get("ids")
+        if not isinstance(raw_ids, list) or not raw_ids:
+            return jsonify({"error": "need {ids: [...]}", "rows": []}), 400
+        want = {str(i) for i in raw_ids[:2000]}
+        cfg = core_config.ensure_ready()
+        try:
+            catalog = _catalog.get_catalog()
+        except Exception as e:
+            return jsonify({"error": f"catalog fetch failed: {e}"}), 502
+        rows = []
+        for i in sorted(want):
+            entry = _catalog.catalog_entry(i, catalog)
+            if entry:
+                entry["id"] = i
+                rows.append(entry)
+        thumbs = _thumbs.fetch_thumbnails([r["id"] for r in rows])
+        for row in rows:
+            row["image_url"] = thumbs.get(row["id"], "")
+        return jsonify({"rows": rows})
 
     # ---- blacklist (Discord alert link lands here) ----
     @app.get("/api/blacklist")

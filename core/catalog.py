@@ -53,10 +53,11 @@ def _rare_flag(details):
         return False
 
 
-def search_catalog(query, catalog, limit=100):
+def search_catalog(query, catalog, limit=100, offset=0):
     """Name-substring or acronym search over the catalog; capped at limit.
 
-    Empty query returns the first `limit` valid rows (browse mode).
+    Empty query returns valid rows in catalog order (browse mode), which
+    combined with offset pages through the whole catalog.
     Acronym matches when the query equals or extends the acronym
     (case-insensitive), so "cdt"/"tj"/"emp" hit without "e" matching
     half the catalog.
@@ -66,6 +67,7 @@ def search_catalog(query, catalog, limit=100):
     from services.trade_alerter import normalize_item_name
     needle = normalize_item_name(query)
     out = []
+    skipped = 0
     for item_id, details in (catalog or {}).items():
         if not isinstance(details, list) or len(details) < 4:
             continue
@@ -77,6 +79,9 @@ def search_catalog(query, catalog, limit=100):
                                       acronym.startswith(needle))) and \
                     needle != str(item_id):
                 continue
+        if skipped < offset:
+            skipped += 1
+            continue
         rap = details[2] if isinstance(details[2], (int, float)) else 0
         value = details[3] if isinstance(details[3], (int, float)) else 0
         out.append({"id": str(item_id), "name": name,
