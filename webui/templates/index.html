@@ -900,7 +900,13 @@ function renderSnipeStats(){
   let v = 0, r = 0;
   for(const id of snipeSel){
     const c = snipeCache[id];
-    if(c){ v += Math.max(0, c.value || 0); r += Math.max(0, c.rap || 0); }
+    if(c){
+      // unvalued items count their RAP as the value basis (matches the
+      // deals service, which falls back to RAP when value is missing)
+      const base = (c.value || 0) > 0 ? c.value : (c.rap || 0);
+      v += Math.max(0, base);
+      r += Math.max(0, c.rap || 0);
+    }
   }
   if($("snipeCount")) $("snipeCount").textContent = snipeSel.size;
   if($("snipeTotV")) $("snipeTotV").textContent = fmtVal(v);

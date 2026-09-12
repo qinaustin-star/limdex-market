@@ -32,7 +32,7 @@ class TestValuedItems(unittest.TestCase):
     def setUp(self):
         # fetch_valued_items reads core.catalog's shared cache: clear it so
         # each test actually exercises its own payload.
-        catalog._CACHE = {"at": 0.0, "data": None}
+        catalog._CACHE = {"at": 0.0, "data": None, "bundles": None}
 
     tearDown = setUp
 

@@ -63,5 +63,32 @@ class TestLookupAndOffset(unittest.TestCase):
         self.assertEqual([r["id"] for r in rows], ["102"])
 
 
+class TestBundleThumbs(unittest.TestCase):
+    def test_bundles_use_batch_endpoint(self):
+        import core.thumbs as t
+        calls = []
+
+        class _Resp:
+            status_code = 200
+
+            def json(self):
+                return {"data": [{"state": "Completed", "targetId": 939596,
+                                  "imageUrl": "http://x/b.png"}]}
+
+        def fake_get(url, params=None, json=None, headers=None, timeout=0):
+            calls.append((url, json))
+            return _Resp()
+
+        with mock.patch.object(t, "load_cache", return_value={}), \
+             mock.patch.object(t, "save_cache", lambda c: None), \
+             mock.patch.object(t.requests, "get", side_effect=fake_get):
+            out = t.fetch_thumbnails(["101", "939596"], bundle_ids=[939596])
+        self.assertEqual(out.get("939596"), "http://x/b.png")
+        self.assertEqual(len(calls), 2)  # one assets call + one batch call
+        self.assertEqual(calls[0][0], t.THUMB_URL)  # asset id stayed on /assets
+        self.assertIn(t.BATCH_URL, calls[1][0])
+        self.assertEqual(calls[1][1]["requests"][0]["type"], t.BUNDLE_TYPE)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -183,7 +183,8 @@ def create_app():
         except Exception as e:
             return jsonify({"error": f"catalog fetch failed: {e}"}), 502
         rows = _catalog.search_catalog(q, catalog, limit, offset)
-        thumbs = _thumbs.fetch_thumbnails([r["id"] for r in rows])
+        thumbs = _thumbs.fetch_thumbnails([r["id"] for r in rows],
+                                          bundle_ids=_catalog.bundle_ids())
         for row in rows:
             row["image_url"] = thumbs.get(row["id"], "")
         return jsonify({"rows": rows, "migrated": migrated})
@@ -211,7 +212,8 @@ def create_app():
             if entry:
                 entry["id"] = i
                 rows.append(entry)
-        thumbs = _thumbs.fetch_thumbnails([r["id"] for r in rows])
+        thumbs = _thumbs.fetch_thumbnails([r["id"] for r in rows],
+                                          bundle_ids=_catalog.bundle_ids())
         for row in rows:
             row["image_url"] = thumbs.get(row["id"], "")
         return jsonify({"rows": rows})

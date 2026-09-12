@@ -11,7 +11,7 @@ import requests
 ITEMDETAILS_URL = "https://api.rolimons.com/items/v3/itemdetails"
 CATALOG_TTL = 1800
 
-_CACHE = {"at": 0.0, "data": None}
+_CACHE = {"at": 0.0, "data": None, "bundles": None}
 
 
 def fetch_itemdetails(fetcher=None):
@@ -20,7 +20,9 @@ def fetch_itemdetails(fetcher=None):
     response = get(ITEMDETAILS_URL, timeout=15)
     response.raise_for_status()
     data = response.json()
-    return {**data.get("assets", {}), **data.get("bundles", {})}
+    bundles = data.get("bundles", {})
+    _CACHE["bundles"] = {str(k) for k in bundles} if isinstance(bundles, dict) else set()
+    return {**data.get("assets", {}), **bundles}
 
 
 def get_catalog(fetcher=None, now=None):
@@ -30,6 +32,14 @@ def get_catalog(fetcher=None, now=None):
         _CACHE["data"] = fetch_itemdetails(fetcher)
         _CACHE["at"] = at
     return _CACHE["data"]
+
+
+def bundle_ids(fetcher=None, now=None):
+    """Set of bundle id strings from the catalog cache (refreshes with the
+    same TTL as get_catalog). Roblox serves bundle icons from a different
+    thumbnails endpoint, so callers need the split."""
+    get_catalog(fetcher, now)
+    return _CACHE["bundles"] or set()
 
 
 def build_name_index(itemdetails):
