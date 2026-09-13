@@ -7,12 +7,19 @@ import requests
 
 from core import state
 
+# numeric ids are internal identity keys only; the createad API takes
+# request_tags as STRINGS (ground truth: tradeadcatalog4.js) with exactly
+# these names: any, demand, rares, robux, upgrade, downgrade, rap,
+# wishlist, projecteds, adds
 TAG_MAP = {
     "upgrade": 0, "downgrade": 1, "any": 2, "demand": 3, "rap": 4,
     "wishlist": 5, "robux": 6, "adds": 7, "projecteds": 8, "projected": 8,
-    "rare items": 9, "rap items": 10,
+    "rare items": 9, "rares": 9,
 }
-TAG_NAMES = {v: k for k, v in TAG_MAP.items()}
+TAG_NAMES = {
+    0: "upgrade", 1: "downgrade", 2: "any", 3: "demand", 4: "rap",
+    5: "wishlist", 6: "robux", 7: "adds", 8: "projecteds", 9: "rares",
+}
 
 _NAMES_CACHE_PATH = ("item caches", "item_names_cache.json")
 _NAMES_CACHE = {}
