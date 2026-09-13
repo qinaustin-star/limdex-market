@@ -218,6 +218,24 @@ def create_app():
             row["image_url"] = thumbs.get(row["id"], "")
         return jsonify({"rows": rows})
 
+    @app.post("/api/export/run")
+    def export_run():
+        """Re-run the extension's staged export filters against fresh catalog
+        data (mirrors the Chrome extension's predicate server-side). Returns
+        the fresh id list; the UI applies it like the Load button."""
+        from core import filter_export as _fx
+        cfg = core_config.ensure_ready()
+        filters = ((cfg.get("adurite", {}) or {})
+                   .get("pending_app_export", {}) or {}).get("filters")
+        if not isinstance(filters, dict) or not filters:
+            return jsonify({"error": "no filters staged — click App Export in the extension popup first"}), 400
+        try:
+            blob = _fx.get_blob()
+        except Exception as e:
+            return jsonify({"error": f"catalog page fetch failed: {e}"}), 502
+        ids, skipped = _fx.evaluate_filters(filters, blob)
+        return jsonify({"ids": ids, "skipped": skipped})
+
     # ---- blacklist (Discord alert link lands here) ----
     @app.get("/api/blacklist")
     def blacklist_item():

@@ -272,11 +272,14 @@
       </div>
       <div class="subtab" data-subpane="extension">
         <div class="statline" id="appExportInfo">nothing saved yet</div>
+        <div class="statline" id="stagedFiltersInfo" style="display:none"></div>
         <div class="row"><input type="text" id="stagedSearch" placeholder="Filter staged items (name, acronym or ID)…" autocomplete="off" style="flex:1"><button class="btn" onclick="stagedFilterClear()" title="Clear filter">×</button></div>
         <div class="invgrid" id="stagedCell" style="margin-top:8px"><span class="hint">nothing staged</span></div>
         <div class="row" style="margin-top:8px">
-          <button class="btn btn-ok" id="btn-load-app-export" onclick="loadAppExport()">Load into snipe list</button>
-          <span class="hint" id="appExportHint"></span></div>
+          <button class="btn btn-ok" id="btn-load-app-export" onclick="loadAppExport()">Load</button>
+          <button class="btn btn-warn" id="btn-unload-app-export" onclick="unloadAppExport()" style="margin-left:8px">Unload</button>
+          <button class="btn btn-ok" id="btn-run-export-filters" onclick="runExportFilters()" style="margin-left:8px">Load filters</button>
+          <span class="hint" id="appExportHint" style="margin-left:8px"></span></div>
       </div>
     </div>
     <div class="panel">
@@ -536,8 +539,10 @@ async function loadCfg(){
   $("a_snipe_mode").checked = !!A.snipe_mode;
   snipeModeUI();
   snipeSel = new Set((A.snipe_item_ids || []).map(String));
+  extLoaded = new Set((A.ext_loaded_ids || []).map(String));
   stagedInfo = A.pending_app_export || { ids: [], saved_at: null };
   $("appExportInfo").textContent = stagedStatText();
+  renderStagedFilters();
   renderSnipeStats();
   renderStagedPane();
   resolveStagedThumbs();
@@ -876,6 +881,7 @@ function toggleWant(id, el){
 // pressed. Thumbnails resolve in ONE small bulk request for what is
 // visible, never hundreds at once.
 let snipeSel = new Set();
+let extLoaded = new Set();     // ids currently in the list because of Load/Load filters
 let snipeCache = {};
 let snipeTimer = null, snipeSeq = 0;
 let stagedInfo = { ids: [], saved_at: null };
@@ -904,10 +910,16 @@ function flashPicker(ok, text){
 async function persistSel(){
   try{
     const r = await fetch("/api/config",{method:"POST",headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({adurite:{snipe_item_ids: [...snipeSel].map(Number)}})});
+      body:JSON.stringify({adurite:{snipe_item_ids: [...snipeSel].map(Number),
+                                    ext_loaded_ids: [...extLoaded].map(Number)}})});
     if(r.ok) flashPicker(true);
     else flashPicker(false, "Save failed: HTTP "+r.status);
   }catch(e){ flashPicker(false, "Save failed: "+e); }
+}
+
+// Extension-loaded state ends the moment the list is emptied manually.
+function noteSelChange(){
+  if(snipeSel.size === 0 && extLoaded.size) extLoaded = new Set();
 }
 
 // Selection lives in the search grid's green highlight; this line above the
@@ -935,6 +947,7 @@ function clearSnipeSel(){
     if(card) card.classList.remove("sel");
   }
   snipeSel = new Set();
+  noteSelChange();
   renderSnipeStats();
   persistSel();
 }
@@ -942,10 +955,21 @@ function clearSnipeSel(){
 function toggleSnipe(id, el){
   id = String(id);
   if(snipeSel.has(id)) snipeSel.delete(id);
-  else snipeSel.add(id);
+  else {
+    // While an extension load is active, adding anything manually is blocked
+    // (Unload first). Unselecting stays allowed.
+    if(extLoaded.size){
+      const hint = $("snipeSaved");
+      if(hint){ hint.textContent = "Unload the extension load before selecting manually.";
+        setTimeout(()=>{ hint.textContent = ""; }, 3000); }
+      return;
+    }
+    snipeSel.add(id);
+  }
   const card = document.getElementById("sc_" + id);
   if(card && card !== el) card.classList.toggle("sel", snipeSel.has(id));
   if(el && el.classList) el.classList.toggle("sel", snipeSel.has(id));
+  noteSelChange();
   renderSnipeStats();
   persistSel();
 }
@@ -955,6 +979,54 @@ function stagedStatText(){
   return n ? `${n} item${n !== 1 ? "s" : ""} staged` +
     (stagedInfo.saved_at ? ` — saved ${new Date(stagedInfo.saved_at * 1000).toLocaleTimeString()}` : "")
     : "nothing saved yet";
+}
+
+// Human-readable one-liner of the staged export filters (the raw rcf_*
+// snapshot the extension popup sent along with the ids).
+function stagedFiltersText(){
+  const f = stagedInfo.filters;
+  if(!f || typeof f !== "object") return null;
+  const parts = [];
+  const range = (minKey, maxKey, fmt) => {
+    const lo = f[minKey], hi = f[maxKey];
+    if(lo || hi) parts.push(fmt(lo, hi));
+  };
+  range("rcf_native_txt_filter-value-min", "rcf_native_txt_filter-value-max",
+        (a,b)=>`value ${a?fmtVal(+a):"…"}–${b?fmtVal(+b):"…"}`);
+  range("rcf_native_txt_filter-rap-min", "rcf_native_txt_filter-rap-max",
+        (a,b)=>`RAP ${a?fmtVal(+a):"…"}–${b?fmtVal(+b):"…"}`);
+  range("rcf_native_txt_filter-best-price-min", "rcf_native_txt_filter-best-price-max",
+        (a,b)=>`best price ${a?fmtVal(+a):"…"}–${b?fmtVal(+b):"…"}`);
+  range("rcf_premium_min", "rcf_premium_max",
+        (a,b)=>`upmark ${a||"…"}–${b?b+"%":"…%"}`);
+  for(const [id,label] of [["copies","copies"],["hoarded","hoarded %"],["sellers","sellers"],["owners","owners"]]){
+    const k = "rcf_custom_"+id+"_";
+    const lo = f[k+"min"], hi = f[k+"max"];
+    if(lo || hi) parts.push(`${label} ${lo||"…"}–${hi??""}${hi?label==="hoarded %"?"%":"" :""}`.replace("–…","…").replace(/–$/,"+"));
+  }
+  let toggles = [];
+  for(const k of Object.keys(f)){
+    if(!k.startsWith("rcf_native_btn_") || f[k] !== "true") continue;
+    const s = k.slice("rcf_native_btn_filter-button-".length);
+    if(s.startsWith("demand-")) toggles.push("demand " + s.slice(7));
+    else if(s.startsWith("trend-")) toggles.push("trend " + s.slice(6));
+    else if(s === "category-only-rares") toggles.push("rares only");
+    else if(s === "category-only-projecteds") toggles.push("projecteds only");
+  }
+  if(toggles.length) parts.push(toggles.join(", "));
+  if(f.rcf_drop_enabled === "true") parts.push("drop on");
+  let deleted = 0;
+  try{ deleted = JSON.parse(f.rcf_deleted_items || "[]").length; }catch(e){}
+  if(deleted) parts.push(deleted + " deleted");
+  return parts.join(" · ") || "no filters";
+}
+
+function renderStagedFilters(){
+  const el = $("stagedFiltersInfo");
+  if(!el) return;
+  const text = stagedFiltersText();
+  el.style.display = text ? "" : "none";
+  if(text) el.textContent = "staged filters: " + text;
 }
 
 // Extension pane: staged cards filtered by the pane's search box (name,
@@ -1006,51 +1078,133 @@ async function resolveStagedThumbs(){
 }
 
 // Search grid: 21 cards (7x3 cap like the Trade Alerts wanted search),
-// prefilled on load via browse mode, re-searches as you type.
+// prefilled on load via browse mode, re-searches as you type. Selected
+// items are pinned to the top of the grid — always on an empty search,
+// and on top of matches when the search matches them (never on unrelated
+// searches).
 async function pickerSearch(){
   const seq = ++snipeSeq;
   const q = $("snipeSearch").value.trim(), list = $("snipeList");
   list.innerHTML = '<span class="hint">searching…</span>';
+  const selIds = [...snipeSel];
+  // resolve card data for selected items not seen yet (one bulk request)
+  const missing = selIds.filter(id=>!snipeCache[id]);
+  if(missing.length){
+    try{
+      const r = await fetch("/api/catalog/lookup",{method:"POST",
+        headers:{"Content-Type":"application/json"}, body:JSON.stringify({ids: missing})});
+      const data = await r.json();
+      if(r.ok) for(const c of (data.rows||[])) snipeCache[String(c.id)] = c;
+    }catch(e){}
+  }
   let data;
   try{
-    const r = await fetch("/api/catalog/search?q="+encodeURIComponent(q)+"&limit=21");
+    const r = await fetch("/api/catalog/search?q="+encodeURIComponent(q)
+      +"&limit="+(21 + selIds.length));
     data = await r.json();
     if(!r.ok) throw new Error(data.error || ("HTTP "+r.status));
-  }catch(e){ list.innerHTML = '<span class="hint">search failed: '+esc(String(e))+"</span>"; return; }
+  }catch(e){ if(seq === snipeSeq) list.innerHTML = '<span class="hint">search failed: '+esc(String(e))+"</span>"; return; }
   if(seq !== snipeSeq) return;
   for(const c of (data.rows||[])) snipeCache[String(c.id)] = c;
   const rows = data.rows || [];
-  list.innerHTML = rows.map(c=>searchCard(c, `toggleSnipe('${esc(c.id)}',this)`,
+  const selSet = new Set(selIds);
+  const rowIds = new Set(rows.map(c=>String(c.id)));
+  const qLow = q.toLowerCase();
+  const pinned = q
+    ? selIds.filter(id => rowIds.has(id) || (snipeCache[id] &&
+        snipeCache[id].name.toLowerCase().includes(qLow)) || id === q)
+    : selIds;
+  const seen = new Set(pinned);
+  const rest = rows.filter(c=>!seen.has(String(c.id)));
+  const shown = [...pinned.map(id=>snipeCache[id] || {id, name:"ID:"+id, value:0, rap:0}), ...rest].slice(0, 21);
+  list.innerHTML = shown.map(c=>searchCard(c, `toggleSnipe('${esc(c.id)}',this)`,
                                           snipeSel.has(String(c.id)), 0,
                                           "sc_")).join("")
     || '<span class="hint">no matches</span>';
 }
 
-// "Load into snipe list": pulls the staged set the extension popup saved via
-// native messaging (adurite.pending_app_export) and copies it into the live
-// snipe_item_ids. Nothing touches the snipe list until this runs.
+// "Load": replaces the whole snipe list with the staged set. Blocked while
+// manual selections exist (the Item Selector owns the list in that mode);
+// an active extension load may be re-Loaded (it replaces).
+function extBlockHint(){
+  if(snipeSel.size && !extLoaded.size)
+    return "You have manually selected items — Unload or Clear them first.";
+  return null;
+}
+
 async function loadAppExport(){
   const hint = $("appExportHint");
+  const blocked = extBlockHint();
+  if(blocked){ hint.textContent = blocked; return; }
   try{
     cfg = await (await fetch("/api/config?full=1")).json();
     stagedInfo = (cfg.adurite || {}).pending_app_export || { ids: [], saved_at: null };
   }catch(e){ hint.textContent = "Load failed: "+e; return; }
   const ids = (stagedInfo.ids || []).map(Number).filter(n=>Number.isFinite(n) && n > 0);
   $("appExportInfo").textContent = stagedStatText();
+  renderStagedFilters();
   if(!ids.length){
     renderStagedPane();
     hint.textContent = "Nothing saved yet — click App Export in the extension popup.";
     return;
   }
+  if(!await applyLoadedIds(ids)){ hint.textContent = "Load failed: HTTP error"; return; }
+  hint.textContent = `Loaded ${ids.length} item${ids.length !== 1 ? "s" : ""} into the snipe list.`;
+  setTimeout(()=>{ hint.textContent = ""; }, 3000);
+}
+
+async function applyLoadedIds(ids){
   const r = await fetch("/api/config",{method:"POST",headers:{"Content-Type":"application/json"},
-    body:JSON.stringify({adurite:{snipe_item_ids: ids}})});
-  if(r.ok){
-    snipeSel = new Set(ids.map(String));
-    renderStagedPane();
-    resolveStagedThumbs();
-    hint.textContent = `Loaded ${ids.length} item${ids.length !== 1 ? "s" : ""} into the snipe list.`;
-    setTimeout(()=>{ hint.textContent = ""; }, 3000);
-  } else hint.textContent = "Load failed: HTTP "+r.status;
+    body:JSON.stringify({adurite:{snipe_item_ids: ids, ext_loaded_ids: ids}})});
+  if(!r.ok) return false;
+  snipeSel = new Set(ids.map(String));
+  extLoaded = new Set(ids.map(String));
+  renderSnipeStats();
+  renderStagedPane();
+  resolveStagedThumbs();
+  pickerSearch();
+  return true;
+}
+
+// "Unload": removes the extension-loaded items from the snipe list only
+// (manual removals already gone stay gone); the staged set itself stays.
+async function unloadAppExport(){
+  const hint = $("appExportHint");
+  if(!extLoaded.size){ hint.textContent = "Nothing extension-loaded to unload."; return; }
+  const keep = [...snipeSel].filter(id => !extLoaded.has(id));
+  const r = await fetch("/api/config",{method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({adurite:{snipe_item_ids: keep.map(Number), ext_loaded_ids: []}})});
+  if(!r.ok){ hint.textContent = "Unload failed: HTTP "+r.status; return; }
+  for(const id of extLoaded){
+    const card = document.getElementById("sc_" + id);
+    if(card) card.classList.remove("sel");
+  }
+  snipeSel = new Set(keep);
+  extLoaded = new Set();
+  renderSnipeStats();
+  pickerSearch();
+  hint.textContent = "Extension items unloaded from the snipe list.";
+  setTimeout(()=>{ hint.textContent = ""; }, 3000);
+}
+
+// "Load filters": re-runs the staged export filters server-side against
+// fresh catalog data and applies the result like Load.
+async function runExportFilters(){
+  const hint = $("appExportHint");
+  const blocked = extBlockHint();
+  if(blocked){ hint.textContent = blocked; return; }
+  hint.textContent = "Running filters on fresh catalog data…";
+  let data;
+  try{
+    const r = await fetch("/api/export/run",{method:"POST",headers:{"Content-Type":"application/json"}, body:"{}"});
+    data = await r.json();
+    if(!r.ok) throw new Error(data.error || ("HTTP "+r.status));
+  }catch(e){ hint.textContent = "Load filters failed: "+e; return; }
+  const ids = (data.ids || []).map(Number).filter(n=>Number.isFinite(n) && n > 0);
+  if(!await applyLoadedIds(ids)){ hint.textContent = "Load filters failed: HTTP error"; return; }
+  const skipped = (data.skipped || []).length ? ` (ignored: ${data.skipped.length} toggle(s) without data)` : "";
+  hint.textContent = `Fresh result: ${ids.length} item${ids.length !== 1 ? "s" : ""}${skipped}.`;
+  setTimeout(()=>{ hint.textContent = ""; }, 5000);
 }
 
 function loopRobux(){

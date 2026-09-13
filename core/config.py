@@ -49,6 +49,7 @@ _DEFAULTS = {
         "poll_interval": 2,
         "snipe_mode": True,
         "snipe_item_ids": [],
+        "ext_loaded_ids": [],
         "blacklist_ids": [],
         "pending_app_export": {"ids": [], "saved_at": None},
         "payment_toggles": {"stripe": True, "paypal": True, "card": True,
