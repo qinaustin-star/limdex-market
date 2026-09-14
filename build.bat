@@ -4,4 +4,6 @@ cd /d "%~dp0"
 python -m PyInstaller --onefile --windowed --name RolimonsApp ^
   --add-data "webui\templates;webui\templates" ^
   --collect-all curl_cffi ^
+  --collect-all discord ^
+  --collect-all discord_protos ^
   main.py
