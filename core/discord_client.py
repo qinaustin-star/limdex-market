@@ -1,0 +1,274 @@
+"""Single shared Discord client (discord.py-self) for the Discord Sender tab.
+
+One background thread owns an asyncio event loop running a ``discord.Client``
+as the user's own account. The Flask routes and the sender service call the
+sync methods here; each marshals its coroutine onto that loop with
+``run_coroutine_threadsafe``. Only one account connection exists at a time.
+"""
+import asyncio
+import os
+import threading
+import uuid
+
+import discord
+
+
+class DiscordError(Exception):
+    """Connection / API problem with a UI-safe message."""
+
+
+# ---- attachment storage (shared by the routes and the service) ----
+
+def attachments_dir():
+    from core import config as core_config
+    path = os.path.join(core_config.data_dir(), "discord_sender", "attachments")
+    os.makedirs(path, exist_ok=True)
+    return path
+
+
+def attachment_path(name):
+    """Absolute path for a stored attachment (basename only: no traversal)."""
+    return os.path.join(attachments_dir(), os.path.basename(str(name)))
+
+
+def store_attachment(filename, stream):
+    """Save an uploaded stream under a unique name; return that name."""
+    from werkzeug.utils import secure_filename
+    safe = secure_filename(str(filename or "file")) or "file"
+    name = f"{uuid.uuid4().hex[:8]}_{safe}"
+    with open(attachment_path(name), "wb") as fh:
+        stream.save(fh)
+    return name
+
+
+def _icon_url(obj):
+    icon = getattr(obj, "icon", None)
+    if not icon:
+        return None
+    try:
+        return str(icon.with_size(64).url)
+    except Exception:
+        return str(getattr(icon, "url", "") or "") or None
+
+
+def _colour_str(colour):
+    if colour is None:
+        return None
+    value = getattr(colour, "value", colour)
+    try:
+        return "#%06x" % (int(value) & 0xFFFFFF)
+    except (TypeError, ValueError):
+        return None
+
+
+class DiscordManager:
+    def __init__(self):
+        self._lock = threading.RLock()
+        self._thread = None
+        self._loop = None
+        self._client = None
+        self._token = None
+        self._settled = threading.Event()  # login finished (ok or failed)
+        self._state = self._blank()
+
+    @staticmethod
+    def _blank():
+        return {"connected": False, "connecting": False, "user": None,
+                "user_id": None, "error": None}
+
+    # ---- lifecycle ----
+    def status(self):
+        with self._lock:
+            return dict(self._state)
+
+    def connect(self, token, timeout=45):
+        token = (token or "").strip()
+        if not token:
+            raise DiscordError("no Discord token configured")
+        with self._lock:
+            if self._state["connected"] and self._token == token:
+                return dict(self._state)
+        self.disconnect()
+        with self._lock:
+            self._token = token
+            self._settled.clear()
+            self._state = self._blank()
+            self._state["connecting"] = True
+            self._thread = threading.Thread(target=self._run, args=(token,),
+                                            daemon=True, name="discord")
+            self._thread.start()
+        if not self._settled.wait(timeout):
+            self._fail("timed out connecting to Discord")
+            self.disconnect()
+        with self._lock:
+            error = self._state.get("error")
+            out = dict(self._state)
+        if error:
+            raise DiscordError(error)
+        return out
+
+    def disconnect(self):
+        with self._lock:
+            client, loop, thread = self._client, self._loop, self._thread
+            self._token = None
+        if client is not None and loop is not None and loop.is_running():
+            try:
+                asyncio.run_coroutine_threadsafe(client.close(), loop).result(10)
+            except Exception:
+                pass
+        if thread is not None and thread.is_alive():
+            thread.join(10)
+        with self._lock:
+            self._thread = None
+            self._state.update(connected=False, connecting=False,
+                               user=None, user_id=None)
+            self._settled.set()
+
+    # ---- thread / loop ----
+    def _fail(self, message):
+        with self._lock:
+            self._state.update(connected=False, connecting=False,
+                               error=message)
+            self._settled.set()
+
+    def _ok(self, client):
+        with self._lock:
+            self._state.update(connected=True, connecting=False, error=None,
+                               user=str(client.user),
+                               user_id=str(client.user.id))
+            self._settled.set()
+
+    def _run(self, token):
+        loop = asyncio.new_event_loop()
+        asyncio.set_event_loop(loop)
+        with self._lock:
+            self._loop = loop
+        try:
+            loop.run_until_complete(self._serve(token))
+        except Exception as e:
+            self._fail(str(e))
+        finally:
+            try:
+                loop.close()
+            except Exception:
+                pass
+            with self._lock:
+                self._loop = None
+                self._client = None
+                if self._state.get("connecting"):
+                    self._fail("connection closed before login finished")
+                self._state.update(connected=False, connecting=False)
+            self._settled.set()
+
+    async def _serve(self, token):
+        client = discord.Client()
+        with self._lock:
+            self._client = client
+
+        @client.event
+        async def on_ready():
+            self._ok(client)
+
+        try:
+            await client.start(token)
+        except discord.LoginFailure:
+            self._fail("invalid token - Discord rejected the login")
+        except Exception as e:
+            if "Captcha" in type(e).__name__:
+                self._fail("Discord requires a captcha for this login")
+            else:
+                self._fail(f"connection error: {e}")
+
+    # ---- sync dispatch ----
+    def _client_now(self):
+        with self._lock:
+            return self._client
+
+    def _call(self, coro, timeout=30):
+        with self._lock:
+            loop, connected = self._loop, self._state["connected"]
+            error = self._state.get("error")
+        if not connected or loop is None:
+            raise DiscordError(error or "not connected to Discord")
+        fut = asyncio.run_coroutine_threadsafe(coro, loop)
+        try:
+            return fut.result(timeout)
+        except DiscordError:
+            raise
+        except Exception as e:
+            raise DiscordError(str(e))
+
+    # ---- read API ----
+    def guilds(self):
+        return self._call(self._guilds())
+
+    async def _guilds(self):
+        client = self._client_now()
+        out = [{"id": str(g.id), "name": g.name, "icon": _icon_url(g)}
+               for g in client.guilds]
+        out.sort(key=lambda d: d["name"].lower())
+        return out
+
+    def folders(self):
+        return self._call(self._folders())
+
+    async def _folders(self):
+        client = self._client_now()
+        settings = client.settings
+        if settings is None:
+            settings = await client.fetch_settings()
+        out = []
+        for folder in settings.guild_folders:
+            colour = getattr(folder, "color", None) or getattr(folder, "colour", None)
+            out.append({
+                "id": str(folder.id) if folder.id is not None else None,
+                "name": folder.name,
+                "color": _colour_str(colour),
+                "guild_ids": [str(getattr(g, "id", g))
+                              for g in folder.guilds],
+            })
+        return out
+
+    def channels(self, guild_id):
+        return self._call(self._channels(guild_id))
+
+    async def _channels(self, guild_id):
+        client = self._client_now()
+        guild = client.get_guild(int(guild_id))
+        if guild is None:
+            guild = await client.fetch_guild(int(guild_id))
+        sendable = (discord.ChannelType.text, discord.ChannelType.news)
+        groups = []
+        for category, chans in guild.by_category():
+            rows = [{"id": str(c.id), "name": c.name}
+                    for c in chans if getattr(c, "type", None) in sendable]
+            if not rows:
+                continue
+            groups.append({"id": str(category.id) if category else None,
+                           "name": category.name if category else None,
+                           "channels": rows})
+        return groups
+
+    # ---- write API ----
+    def send(self, channel_id, content, file_paths=None, timeout=120):
+        return self._call(self._send(channel_id, content, file_paths or []),
+                          timeout=timeout)
+
+    async def _send(self, channel_id, content, file_paths):
+        client = self._client_now()
+        channel = client.get_channel(int(channel_id))
+        if channel is None:
+            channel = await client.fetch_channel(int(channel_id))
+        files = [discord.File(p) for p in file_paths]
+        try:
+            msg = await channel.send(content=(content or None), files=files or None)
+        finally:
+            for f in files:
+                try:
+                    f.close()
+                except Exception:
+                    pass
+        return {"id": str(msg.id), "channel_id": str(msg.channel.id)}
+
+
+manager = DiscordManager()

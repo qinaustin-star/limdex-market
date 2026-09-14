@@ -1,0 +1,231 @@
+"""Tests for the Discord Sender service, client manager and routes (no network)."""
+import os
+import shutil
+import tempfile
+import unittest
+from unittest import mock
+
+from core import config as core_config
+from core import discord_client as dc
+from core import state
+from services.discord_sender import DiscordSenderService
+from webui import server as srv
+
+
+class _FakeManager:
+    def __init__(self, connected=False):
+        self.sent = []
+        self.connected = connected
+        self.user = "tester#0001"
+        self.fail_with = None
+
+    def status(self):
+        return {"connected": self.connected, "connecting": False,
+                "user": self.user if self.connected else None,
+                "user_id": "1" if self.connected else None, "error": None}
+
+    def connect(self, token):
+        if not token:
+            raise dc.DiscordError("no Discord token configured")
+        self.connected = True
+        return self.status()
+
+    def send(self, channel_id, content, files=None):
+        if self.fail_with:
+            raise dc.DiscordError(self.fail_with)
+        self.sent.append((channel_id, content, files))
+        return {"id": str(len(self.sent))}
+
+
+class _CfgFixture(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.mkdtemp(prefix="rolimons_dsender_")
+        p = mock.patch.object(state, "data_dir", lambda: self._tmp)
+        p.start()
+        self.addCleanup(p.stop)
+        self.addCleanup(shutil.rmtree, self._tmp, ignore_errors=True)
+        seed = mock.patch.object(core_config, "seed_from_originals", lambda: None)
+        seed.start()
+        self.addCleanup(seed.stop)
+        core_config.ensure_ready(force=True)
+
+    def _set(self, **values):
+        cfg = core_config.ensure_ready(force=True)
+        cfg["discord_sender"].update(values)
+        core_config.save_config(cfg)
+
+
+class TestIntervalMath(unittest.TestCase):
+    def setUp(self):
+        self.svc = DiscordSenderService()
+
+    def test_unset_is_zero(self):
+        self.assertEqual(self.svc._interval({}), (0.0, 0.0))
+
+    def test_fixed_point(self):
+        self.assertEqual(self.svc._interval({"min_interval": 25,
+                                             "max_interval": 25}), (25.0, 25.0))
+
+    def test_range_orders_and_blanks_fill(self):
+        self.assertEqual(self.svc._interval({"min_interval": 30,
+                                             "max_interval": 20}), (20.0, 30.0))
+        self.assertEqual(self.svc._interval({"min_interval": 15} ), (15.0, 15.0))
+        self.assertEqual(self.svc._interval({"max_interval": 15} ), (15.0, 15.0))
+
+    def test_bad_values_are_zero(self):
+        self.assertEqual(self.svc._interval({"min_interval": "x",
+                                             "max_interval": None}), (0.0, 0.0))
+
+    def test_auto_stop_parsing(self):
+        self.assertEqual(self.svc._auto_stop({}), 0)
+        self.assertEqual(self.svc._auto_stop({"auto_stop": "7"}), 7)
+        self.assertEqual(self.svc._auto_stop({"auto_stop": -3}), 0)
+        self.assertEqual(self.svc._auto_stop({"auto_stop": "no"}), 0)
+
+
+class TestServiceRun(_CfgFixture):
+    def test_no_token_stops_without_connecting(self):
+        self._set(channel_id="9", message="hi", min_interval=1, max_interval=1)
+        fake = _FakeManager()
+        with mock.patch.object(dc, "manager", fake):
+            DiscordSenderService().run()
+        self.assertEqual(fake.sent, [])
+
+    def test_no_channel_stops(self):
+        self._set(token="t", message="hi", min_interval=1, max_interval=1)
+        fake = _FakeManager()
+        with mock.patch.object(dc, "manager", fake):
+            DiscordSenderService().run()
+        self.assertEqual(fake.sent, [])
+
+    def test_no_interval_stops(self):
+        self._set(token="t", channel_id="9", message="hi",
+                  min_interval=0, max_interval=0)
+        fake = _FakeManager()
+        with mock.patch.object(dc, "manager", fake):
+            DiscordSenderService().run()
+        self.assertEqual(fake.sent, [])
+
+    def test_sends_until_auto_stop(self):
+        self._set(token="t", channel_id="9", message="hello",
+                  min_interval=0.001, max_interval=0.001, auto_stop=2)
+        svc = DiscordSenderService()
+        fake = _FakeManager()
+        with mock.patch.object(dc, "manager", fake):
+            svc.run()
+        self.assertEqual(len(fake.sent), 2)
+        self.assertEqual(fake.sent[0], ("9", "hello", []))
+        self.assertEqual(svc.status()["sent"], 2)
+
+    def test_send_error_stops_and_records(self):
+        self._set(token="t", channel_id="9", message="hi",
+                  min_interval=0.001, max_interval=0.001)
+        svc = DiscordSenderService()
+        fake = _FakeManager()
+        fake.fail_with = "channel not found"
+        with mock.patch.object(dc, "manager", fake):
+            svc.run()
+        self.assertEqual(svc.status()["errors"], 1)
+        self.assertEqual(svc.status()["last_error"], "channel not found")
+
+
+class TestAttachmentStorage(_CfgFixture):
+    def test_store_and_resolve(self):
+        with open(os.path.join(self._tmp, "in.bin"), "wb") as fh:
+            fh.write(b"data")
+
+        class _Up:
+            filename = r"..\evil\x.png"
+
+            def save(self, target):
+                target.write(b"payload")
+
+        name = dc.store_attachment(_Up.filename, _Up())
+        self.assertTrue(name.endswith("x.png"))
+        self.assertNotIn("..", name)
+        path = dc.attachment_path(name)
+        self.assertEqual(os.path.dirname(path), dc.attachments_dir())
+        self.assertEqual(os.path.basename(path), name)
+
+    def test_attachment_path_strips_dirs(self):
+        self.assertEqual(os.path.basename(dc.attachment_path("../../secret")),
+                         "secret")
+
+
+class TestManager(_CfgFixture):
+    def test_blank_status(self):
+        st = dc.DiscordManager().status()
+        self.assertFalse(st["connected"])
+        self.assertIsNone(st["error"])
+
+    def test_call_without_connection_raises(self):
+        async def coro():
+            return 1
+        with self.assertRaises(dc.DiscordError):
+            dc.DiscordManager()._call(coro())
+
+    def test_connect_requires_token(self):
+        with self.assertRaises(dc.DiscordError):
+            dc.DiscordManager().connect("  ")
+
+
+class TestDiscordRoutes(_CfgFixture):
+    def setUp(self):
+        super().setUp()
+        self.app = srv.create_app().test_client()
+        self.fake = _FakeManager()
+
+    def test_masked_config_hides_token(self):
+        self._set(token="SUPER-SECRET-TOKEN")
+        body = self.app.get("/api/config").get_json()
+        self.assertEqual(body["discord_sender"]["token"], srv.MASK)
+        full = self.app.get("/api/config?full=1").get_json()
+        self.assertEqual(full["discord_sender"]["token"], "SUPER-SECRET-TOKEN")
+
+    def test_state_is_public(self):
+        with mock.patch.object(dc, "manager", self.fake):
+            body = self.app.get("/api/discord/state").get_json()
+        self.assertFalse(body["connected"])
+
+    def test_connect_without_token_is_400(self):
+        with mock.patch.object(dc, "manager", self.fake):
+            r = self.app.post("/api/discord/connect", json={})
+        self.assertEqual(r.status_code, 400)
+
+    def test_connect_with_token_ok(self):
+        with mock.patch.object(dc, "manager", self.fake):
+            r = self.app.post("/api/discord/connect", json={"token": "abc"})
+        self.assertEqual(r.status_code, 200)
+        self.assertTrue(r.get_json()["connected"])
+
+    def test_guilds_and_folders(self):
+        self.fake.connected = True
+        self.fake.guilds = lambda: [{"id": "1", "name": "G", "icon": None}]
+        self.fake.folders = lambda: [{"id": "f", "name": "F", "color": None,
+                                      "guild_ids": ["1"]}]
+        with mock.patch.object(dc, "manager", self.fake):
+            body = self.app.get("/api/discord/guilds").get_json()
+        self.assertEqual(body["guilds"][0]["name"], "G")
+        self.assertEqual(body["folders"][0]["guild_ids"], ["1"])
+
+    def test_channels_requires_numeric_guild(self):
+        with mock.patch.object(dc, "manager", self.fake):
+            r = self.app.get("/api/discord/channels?guild_id=abc")
+        self.assertEqual(r.status_code, 400)
+
+    def test_send_test_uses_connected_client(self):
+        self._set(token="t", channel_id="9", message="yo")
+        with mock.patch.object(dc, "manager", self.fake):
+            r = self.app.post("/api/discord/send-test")
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(self.fake.sent[0][0], "9")
+
+    def test_send_test_without_channel_is_400(self):
+        self._set(token="t", channel_id=None)
+        with mock.patch.object(dc, "manager", self.fake):
+            r = self.app.post("/api/discord/send-test")
+        self.assertEqual(r.status_code, 400)
+
+
+if __name__ == "__main__":
+    unittest.main()

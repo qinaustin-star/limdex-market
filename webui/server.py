@@ -9,7 +9,7 @@ import os
 import re
 import time
 
-from flask import Flask, jsonify, request, render_template
+from flask import Flask, jsonify, request, render_template, send_file
 
 from core import config as core_config
 from core import state
@@ -22,6 +22,7 @@ SECRET_KEYS = {
     "poster": ("roblox_cookie", "roli_verification", "webhook_url"),
     "trade_alerts": ("webhook_url",),
     "adurite": ("webhook_url", "cookies"),
+    "discord_sender": ("token",),
     "app": ("webhook_url",),
 }
 
@@ -346,6 +347,94 @@ def create_app():
         except OSError:
             return jsonify({"error": "loop not found"}), 404
         return jsonify({"ok": True})
+
+    # ---- discord sender ----
+    def _discord():
+        from core import discord_client
+        return discord_client
+
+    def _discord_ready():
+        """Discord client + config, connecting first if the account is idle."""
+        dc = _discord()
+        cfg = core_config.ensure_ready().get("discord_sender", {}) or {}
+        if not dc.manager.status().get("connected"):
+            dc.manager.connect(cfg.get("token"))
+        return dc, cfg
+
+    @app.get("/api/discord/state")
+    def discord_state():
+        return jsonify(_discord().manager.status())
+
+    @app.post("/api/discord/connect")
+    def discord_connect():
+        dc = _discord()
+        body = request.get_json(silent=True) or {}
+        token = body.get("token")
+        if not isinstance(token, str) or not token.strip():
+            token = (core_config.ensure_ready().get("discord_sender", {}) or {}).get("token")
+        try:
+            out = dc.manager.connect(token)
+        except dc.DiscordError as e:
+            return jsonify({"error": str(e)}), 400
+        return jsonify(out)
+
+    @app.post("/api/discord/disconnect")
+    def discord_disconnect():
+        _discord().manager.disconnect()
+        return jsonify({"ok": True})
+
+    @app.get("/api/discord/guilds")
+    def discord_guilds():
+        dc = _discord()
+        try:
+            dc2, _ = _discord_ready()
+            return jsonify({"guilds": dc2.manager.guilds(),
+                            "folders": dc2.manager.folders()})
+        except dc.DiscordError as e:
+            return jsonify({"error": str(e)}), 502
+
+    @app.get("/api/discord/channels")
+    def discord_channels():
+        dc = _discord()
+        guild_id = request.args.get("guild_id", "")
+        if not guild_id.isdigit():
+            return jsonify({"error": "guild_id must be a number"}), 400
+        try:
+            dc2, _ = _discord_ready()
+            return jsonify({"groups": dc2.manager.channels(guild_id)})
+        except dc.DiscordError as e:
+            return jsonify({"error": str(e)}), 502
+
+    @app.post("/api/discord/attachment")
+    def discord_attachment_upload():
+        dc = _discord()
+        upload = request.files.get("file")
+        if upload is None or not upload.filename:
+            return jsonify({"error": "no file"}), 400
+        return jsonify({"name": dc.store_attachment(upload.filename, upload)})
+
+    @app.get("/api/discord/attachment/<name>")
+    def discord_attachment_get(name):
+        dc = _discord()
+        path = dc.attachment_path(name)
+        if not os.path.exists(path):
+            return jsonify({"error": "not found"}), 404
+        return send_file(path, max_age=0)
+
+    @app.post("/api/discord/send-test")
+    def discord_send_test():
+        dc = _discord()
+        cfg = core_config.ensure_ready().get("discord_sender", {}) or {}
+        if not cfg.get("channel_id"):
+            return jsonify({"error": "no channel selected"}), 400
+        try:
+            dc2, cfg = _discord_ready()
+            files = [dc2.attachment_path(n) for n in (cfg.get("attachments") or [])]
+            files = [p for p in files if os.path.exists(p)]
+            out = dc2.manager.send(cfg.get("channel_id"), cfg.get("message") or "", files)
+        except dc.DiscordError as e:
+            return jsonify({"error": str(e)}), 502
+        return jsonify({"ok": True, "id": out.get("id")})
 
     # ---- generic service control ----
     def _svc(name):

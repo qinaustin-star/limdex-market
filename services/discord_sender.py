@@ -1,0 +1,130 @@
+"""Discord Sender service: post one message (optionally with attachments) to a
+single channel on a repeating interval, while connected as the user account.
+
+Settings live-apply: the message, attachments and interval are re-read every
+cycle, so edits take effect without a restart. The account connection is shared
+with the webui (core.discord_client.manager) and stays up after Stop.
+"""
+import random
+import time
+
+from services.base import BaseService
+
+
+class DiscordSenderService(BaseService):
+    NAME = "dsender"
+
+    def _cfg(self):
+        from core import config as core_config
+        return core_config.ensure_ready().get("discord_sender", {})
+
+    def _interval(self, cfg):
+        """(lo, hi) minutes, ordered and floored at 0; (0, 0) when unset."""
+        def num(v):
+            try:
+                return max(0.0, float(v))
+            except (TypeError, ValueError):
+                return 0.0
+        lo, hi = num(cfg.get("min_interval")), num(cfg.get("max_interval"))
+        if hi <= 0:
+            hi = lo
+        if lo <= 0:
+            lo = hi
+        if lo > hi:
+            lo, hi = hi, lo
+        return lo, hi
+
+    @staticmethod
+    def _auto_stop(cfg):
+        try:
+            n = int(cfg.get("auto_stop") or 0)
+        except (TypeError, ValueError):
+            return 0
+        return n if n > 0 else 0
+
+    def _files(self, cfg):
+        import os
+        from core import discord_client
+        names = cfg.get("attachments") or []
+        paths = [discord_client.attachment_path(n) for n in names]
+        return [p for p in paths if os.path.exists(p)]
+
+    def _wait(self, seconds):
+        """Sleep in 1s slices so Stop lands instantly and the countdown
+        shown in the UI stays live."""
+        end = time.time() + seconds
+        while not self._stop_event.is_set():
+            remaining = end - time.time()
+            if remaining <= 0:
+                break
+            mm, ss = divmod(int(remaining), 60)
+            self._stats["activity"] = f"Next send in {mm}:{ss:02d}"
+            self.sleep(min(1.0, remaining))
+
+    def run(self):
+        from core import config as core_config
+        from core import discord_client
+
+        cfg = self._cfg()
+        self._debug_cfg = core_config.ensure_ready()
+        token = (cfg.get("token") or "").strip()
+        channel_id = cfg.get("channel_id")
+        if not token:
+            self.log("no Discord token configured - stopping")
+            self._stats["last_error"] = "no Discord token configured"
+            return
+        if not channel_id:
+            self.log("no channel selected - stopping")
+            self._stats["last_error"] = "no channel selected"
+            return
+        lo, hi = self._interval(cfg)
+        if hi <= 0:
+            self.log("no send interval set - stopping")
+            self._stats["last_error"] = "no send interval set"
+            return
+
+        try:
+            if not discord_client.manager.status().get("connected"):
+                discord_client.manager.connect(token)
+            self.log(f"connected as {discord_client.manager.status().get('user')}")
+        except discord_client.DiscordError as e:
+            self.log(f"Discord login failed: {e}")
+            self._stats["last_error"] = str(e)
+            return
+
+        auto_stop = self._auto_stop(cfg)
+        self._stats.update({"sent": 0, "errors": 0})
+        self.log(f"sending every {lo:g}-{hi:g} min"
+                 + (f", auto-stop after {auto_stop}" if auto_stop else ""))
+
+        while not self._stop_event.is_set():
+            # live-apply edits between sends
+            shared = core_config.ensure_ready()
+            self._debug_cfg = shared
+            cfg = self._cfg()
+            message = cfg.get("message") or ""
+            files = self._files(cfg)
+            lo, hi = self._interval(cfg)
+
+            self._stats["activity"] = "Sending message…"
+            try:
+                discord_client.manager.send(channel_id, message, files)
+                self._stats["sent"] += 1
+                self.log(f"sent #{self._stats['sent']}"
+                         + (f" with {len(files)} attachment(s)" if files else ""))
+            except discord_client.DiscordError as e:
+                self._stats["errors"] += 1
+                self._stats["last_error"] = str(e)
+                self.log(f"send failed: {e} - stopping")
+                return
+
+            if auto_stop and self._stats["sent"] >= auto_stop:
+                self.log(f"reached auto-stop limit ({auto_stop}) - stopping")
+                return
+            if hi <= 0:
+                self.log("interval cleared - stopping")
+                self._stats["last_error"] = "no send interval set"
+                return
+
+            self._wait(random.uniform(lo, hi) * 60)
+        self._stats.pop("activity", None)

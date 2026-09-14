@@ -123,6 +123,22 @@
   .miniprev img{width:34px;height:34px;border-radius:6px;background:#0a0d12;object-fit:contain}
   .miniprev .arr{color:var(--dim);font-size:13px}
   .presetind{display:inline-block;font-size:12px;color:#7ee787;background:#1a3d1f;border:1px solid #2ea043;border-radius:12px;padding:2px 10px;margin-left:8px}
+  .dcgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px}
+  .dcguild{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 6px;background:var(--panel2);border:1px solid var(--line);border-radius:10px;cursor:pointer;text-align:center}
+  .dcguild:hover{border-color:var(--accent)}
+  .dcguild img,.dcguild .dcph{width:48px;height:48px;border-radius:50%;object-fit:cover;background:#0a0d12;display:flex;align-items:center;justify-content:center;font-weight:700;color:var(--dim);font-size:18px}
+  .dcguild>span{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:96px}
+  .dcfolder{border:1px solid var(--line);border-radius:10px;margin-bottom:8px;background:var(--panel2)}
+  .dcfolder>summary{cursor:pointer;padding:8px 10px;font-size:13px;list-style:none}
+  .dcfolder>summary::before{content:"\25B8 ";color:var(--dim)}
+  .dcfolder[open]>summary::before{content:"\25BE "}
+  .dcfolder .dcbody{padding:0 10px 10px}
+  .dcchan{display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:8px;cursor:pointer;font-size:13px}
+  .dcchan:hover{background:var(--panel2)}
+  .dcchan .hash{color:var(--dim)}
+  .dcatt{display:inline-flex;align-items:center;gap:6px;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:3px 8px;font-size:12px;margin:0 6px 6px 0}
+  .dcatt img{width:28px;height:28px;object-fit:cover;border-radius:4px}
+  .dcatt button{background:none;border:none;color:var(--err);cursor:pointer;font-size:14px;padding:0}
 </style>
 </head>
 <body>
@@ -136,6 +152,7 @@
     <button data-tab="poster" class="on" onclick="showTab('poster',this)">Ad Poster</button>
     <button data-tab="alerts" onclick="showTab('alerts',this)">Trade Alerts</button>
     <button data-tab="deals" onclick="showTab('deals',this)">Adurite Deals</button>
+    <button data-tab="dsender" onclick="showTab('dsender',this)">Discord Sender</button>
     <button data-tab="settings" onclick="showTab('settings',this)">Settings</button>
   </div>
 
@@ -289,6 +306,75 @@
     </div>
   </section>
 
+  <!-- ============ DISCORD SENDER ============ -->
+  <section class="tab" id="tab-dsender">
+    <div class="panel">
+      <div class="row">
+        <button class="btn btn-ok" id="dcConnectBtn" onclick="dcConnect()">Connect</button>
+        <button class="btn btn-warn" id="dcDisconnectBtn" onclick="dcDisconnect()">Disconnect</button>
+        <span class="hint" id="dcState">not connected</span>
+        <span class="hint" id="dcMsg" style="margin-left:auto"></span>
+      </div>
+      <span class="hint">Token lives in Settings. The account stays connected after the service stops.</span>
+    </div>
+
+    <div class="panel">
+      <div class="row" style="margin-bottom:10px">
+        <button class="btn" id="dcBack" onclick="dcBack()" style="display:none">← Back</button>
+        <span class="statline" id="dcCrumb" style="margin:0">Pick a server</span>
+      </div>
+      <div id="dcServers"><span class="hint">connect to load your servers</span></div>
+      <div id="dcChannels" style="display:none"></div>
+      <div id="dcComposer" style="display:none">
+        <div class="tabs subtabs" style="margin:0 0 10px">
+          <button data-subtab="msg" class="on" onclick="showSubTab('tab-dsender','msg',this)">Message</button>
+          <button data-subtab="send" onclick="showSubTab('tab-dsender','send',this)">Sending</button>
+        </div>
+        <div class="subtab on" data-subpane="msg">
+          <div class="field"><label>Message</label>
+            <textarea id="dcMessage" spellcheck="false" style="min-height:120px" placeholder="Type the message to send…"></textarea>
+            <span class="hint" id="dcMsgCount"></span></div>
+          <div class="field"><label>Attachments</label>
+            <div class="row">
+              <input type="file" id="dcFiles" multiple style="display:none" onchange="dcUploadFiles(this.files)">
+              <button class="btn" onclick="$('dcFiles').click()">Add files</button>
+              <span class="hint" id="dcAttMsg"></span>
+            </div>
+            <div id="dcAttList" style="margin-top:8px"></div></div>
+          <div class="field"><label>Saved setups</label>
+            <div class="row">
+              <input type="text" id="dcProfileName" placeholder="name…" style="width:160px">
+              <button class="btn" onclick="dcSaveProfile()">Save</button>
+              <select id="dcProfileSel" style="min-width:150px"><option value="">load…</option></select>
+              <button class="btn" onclick="dcLoadProfile()">Load</button>
+              <button class="btn btn-warn" onclick="dcDeleteProfile()">Delete</button>
+              <span class="hint" id="dcProfileMsg"></span>
+            </div></div>
+        </div>
+        <div class="subtab" data-subpane="send">
+          <div class="grid2">
+            <div class="field"><label>Min interval (minutes)</label><input type="number" min="0" step="0.5" id="dcMinInterval"></div>
+            <div class="field"><label>Max interval (minutes)</label><input type="number" min="0" step="0.5" id="dcMaxInterval"></div>
+            <div class="field"><label>Auto-stop after (messages — blank = never)</label><input type="number" min="1" id="dcAutoStop"></div>
+          </div>
+          <span class="hint" id="dcRangeHint"></span>
+          <div class="row" style="margin-top:8px">
+            <button class="btn btn-ok" id="dsenderStart" onclick="svc('dsender','start')">Start sending</button>
+            <button class="btn btn-warn" id="dsenderStop" onclick="svc('dsender','stop')">Stop</button>
+            <button class="btn" onclick="dcSendTest()">Send once now</button>
+            <span class="hint" id="dsenderSaved"></span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="statline" id="dsenderStat"></div>
+      <div class="log" id="dsenderLog">log idle</div>
+      <div class="uicard" id="dsenderUI" style="display:none"></div>
+    </div>
+  </section>
+
   <!-- ============ SETTINGS ============ -->
   <section class="tab" id="tab-settings">
     <div class="panel">
@@ -299,6 +385,8 @@
         <button class="btn" onclick="clearWebhook()" title="Remove the stored webhook (blank keeps the current one)">Clear</button></div>
         <span class="hint">Blank keeps the current value — Clear actually removes it.</span></div>
       <div class="field"><label>Discord user ID (@mention on alerts)</label><input type="text" id="s_discord_user_id"></div>
+      <div class="field"><label>Discord user token (used by the Discord Sender tab)</label>
+        <input type="text" id="s_discord_token" placeholder="paste your account token…" spellcheck="false"></div>
       <div class="field"><label class="check"><input type="checkbox" id="s_use_webhook"><span>Log activity to the shared Discord webhook</span></label></div>
       <div class="field"><label class="check"><input type="checkbox" id="s_debug"><span>Debug mode — verbose logging to app.log (temporary)</span></label></div>
       <div class="field"><label class="check"><input type="checkbox" id="s_ui_mode"><span>UI mode — status cards instead of raw logs</span></label></div>
@@ -513,7 +601,7 @@ async function loadCfg(){
     cfg = await r.json();
   }catch(e){ $("seedStatus").textContent = "could not load config: " + e; return; }
   const P = cfg.poster || {}, T = cfg.trade_alerts || {},
-        A = cfg.adurite || {}, S = cfg.app || {};
+        A = cfg.adurite || {}, S = cfg.app || {}, D = cfg.discord_sender || {};
   // poster
   $("p_delay_minutes").value = P.delay_minutes ?? 24;
   // The builder always opens empty. poster.trade_loop is the service's input
@@ -549,6 +637,20 @@ async function loadCfg(){
   pickerSearch();
   $("s_blacklist_ids").value = (A.blacklist_ids || []).join(", ");
   renderPayToggles(A.payment_toggles || {});
+  // discord sender
+  $("s_discord_token").value = D.token || "";
+  $("dcMessage").value = D.message || "";
+  $("dcMsgCount").textContent = $("dcMessage").value.length + " chars";
+  $("dcMinInterval").value = D.min_interval ?? "";
+  $("dcMaxInterval").value = D.max_interval ?? "";
+  $("dcAutoStop").value = D.auto_stop ?? "";
+  dcAtts = (D.attachments || []).slice();
+  dcGuild = D.guild_id ? {id: String(D.guild_id), name: D.guild_name || ""} : null;
+  dcChannel = D.channel_id ? {id: String(D.channel_id), name: D.channel_name || ""} : null;
+  dcRenderAtts();
+  dcRenderProfiles();
+  dcRangeHint();
+  dcShowStage("servers");
   // settings
   $("s_player_id").value = P.player_id ?? "";
   $("s_webhook_url").value = S.webhook_url || "";
@@ -689,6 +791,7 @@ async function saveCfg(section){
            discord_user_id: $("s_discord_user_id").value.trim(),
            debug: $("s_debug").checked, ui_mode: $("s_ui_mode").checked},
       adurite:{cookies},
+      discord_sender:{token: $("s_discord_token").value.trim()},
     };
   }
   const r = await fetch("/api/config",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
@@ -703,7 +806,8 @@ async function saveCfg(section){
 const flashTimers = {};
 function flashSaved(section, ok, text){
   const el = $({poster:"posterSaved",trade_alerts:"alertsSaved",
-                adurite:"dealsSaved",settings:"settingsSaved"}[section]);
+                adurite:"dealsSaved",settings:"settingsSaved",
+                dsender:"dsenderSaved"}[section]);
   if(!el) return;
   if(ok){
     const d = new Date(), p = n => String(n).padStart(2,"0");
@@ -1602,7 +1706,7 @@ async function deleteLoop(){
   refreshLoopSel();
 }
 
-const SVC_SECTION = {poster:"poster", alerts:"trade_alerts", deals:"adurite"};
+const SVC_SECTION = {poster:"poster", alerts:"trade_alerts", deals:"adurite", dsender:"dsender"};
 
 async function svc(name, action){
   if(name === "poster" && action === "start"){
@@ -1698,7 +1802,289 @@ async function pollSvc(name){
   }catch(e){/* server gone - window is closing */}
 }
 
-setInterval(()=>{ ["poster","alerts","deals"].forEach(pollSvc); }, 1500);
+// ================= Discord Sender =================
+let dcGuilds = [], dcFolders = [], dcGuild = null, dcChannel = null;
+let dcAtts = [], dcChanMap = {}, dcStage = "servers", dcSaveTimer = null;
+
+const dcSection = () => (((cfg||{}).discord_sender) || {});
+function dcSetMsg(text, ok){
+  const el = $("dcMsg"); if(!el) return;
+  el.textContent = text || "";
+  el.style.color = ok === false ? "var(--err)" : "var(--dim)";
+}
+
+async function pollDiscordState(){
+  if(!$("dcState")) return;
+  try{
+    const st = await (await fetch("/api/discord/state")).json();
+    const el = $("dcState");
+    if(st.connected){
+      el.textContent = "connected as " + st.user;
+      el.style.color = "var(--ok)";
+      $("dcConnectBtn").disabled = true; $("dcDisconnectBtn").disabled = false;
+      if(!dcGuilds.length) dcLoadGuilds();
+    } else {
+      el.textContent = st.connecting ? "connecting…"
+        : (st.error ? ("not connected: " + st.error) : "not connected");
+      el.style.color = st.error ? "var(--err)" : "var(--dim)";
+      $("dcConnectBtn").disabled = false; $("dcDisconnectBtn").disabled = !st.connecting;
+    }
+  }catch(e){}
+}
+
+async function dcConnect(){
+  dcSetMsg("connecting…");
+  const r = await fetch("/api/discord/connect",{method:"POST",
+    headers:{"Content-Type":"application/json"}, body:"{}"});
+  const d = await r.json().catch(()=>({}));
+  if(!r.ok){ dcSetMsg(d.error || ("connect failed: HTTP " + r.status), false); return; }
+  dcSetMsg("connected as " + d.user, true);
+  dcLoadGuilds();
+}
+
+async function dcDisconnect(){
+  await fetch("/api/discord/disconnect",{method:"POST"});
+  dcGuilds = []; dcFolders = []; dcGuild = null; dcChannel = null;
+  $("dcServers").innerHTML = '<span class="hint">connect to load your servers</span>';
+  dcShowStage("servers");
+  pollDiscordState();
+}
+
+function dcShowStage(stage){
+  dcStage = stage;
+  $("dcBack").style.display = stage === "servers" ? "none" : "";
+  $("dcServers").style.display = stage === "servers" ? "" : "none";
+  $("dcChannels").style.display = stage === "channels" ? "" : "none";
+  $("dcComposer").style.display = stage === "composer" ? "" : "none";
+  $("dcCrumb").textContent = stage === "servers" ? "Pick a server"
+    : stage === "channels" ? (dcGuild ? dcGuild.name : "channels")
+    : `${dcGuild ? dcGuild.name : ""} › #${dcChannel ? dcChannel.name : ""}`;
+}
+
+function dcBack(){
+  if(dcStage === "composer") dcShowStage("channels");
+  else dcShowStage("servers");
+}
+
+async function dcLoadGuilds(){
+  $("dcServers").innerHTML = '<span class="hint">loading servers…</span>';
+  try{
+    const r = await fetch("/api/discord/guilds");
+    const d = await r.json();
+    if(!r.ok) throw new Error(d.error || ("HTTP " + r.status));
+    dcGuilds = d.guilds || []; dcFolders = d.folders || [];
+  }catch(e){
+    $("dcServers").innerHTML = '<span class="hint" style="color:var(--err)">' + esc(String(e)) + '</span>';
+    return;
+  }
+  dcRenderServers();
+  dcShowStage("servers");
+}
+
+function dcGuildCard(g){
+  const icon = g.icon ? `<img src="${esc(g.icon)}" alt="">`
+    : `<div class="dcph">${esc((g.name || "?").slice(0,1).toUpperCase())}</div>`;
+  return `<div class="dcguild" onclick="dcPickGuild('${esc(g.id)}')">${icon}`
+    + `<span title="${esc(g.name)}">${esc(g.name)}</span></div>`;
+}
+
+function dcRenderServers(){
+  const byId = {}; dcGuilds.forEach(g => byId[g.id] = g);
+  const used = new Set(); let html = "";
+  for(const f of dcFolders){
+    if(f.id === null) continue;  // ungrouped bucket: shown as plain servers
+    const ids = (f.guild_ids || []).filter(id => byId[id]);
+    if(!ids.length) continue;
+    ids.forEach(id => used.add(id));
+    html += `<details class="dcfolder">`
+      + `<summary><b>${esc(f.name || "Folder")}</b> <span class="hint">${ids.length}</span></summary>`
+      + `<div class="dcbody dcgrid">${ids.map(id => dcGuildCard(byId[id])).join("")}</div>`
+      + `</details>`;
+  }
+  const rest = dcGuilds.filter(g => !used.has(g.id));
+  if(rest.length)
+    html += `<div class="dcgrid" style="margin-top:8px">${rest.map(dcGuildCard).join("")}</div>`;
+  $("dcServers").innerHTML = html || '<span class="hint">no servers found</span>';
+}
+
+async function dcPickGuild(id){
+  dcGuild = dcGuilds.find(g => g.id === id) || {id: id, name: id};
+  dcShowStage("channels");
+  $("dcChannels").innerHTML = '<span class="hint">loading channels…</span>';
+  try{
+    const r = await fetch("/api/discord/channels?guild_id=" + encodeURIComponent(id));
+    const d = await r.json();
+    if(!r.ok) throw new Error(d.error || ("HTTP " + r.status));
+    dcRenderChannels(d.groups || []);
+  }catch(e){
+    $("dcChannels").innerHTML = '<span class="hint" style="color:var(--err)">' + esc(String(e)) + '</span>';
+  }
+}
+
+function dcRenderChannels(groups){
+  dcChanMap = {}; let html = "";
+  for(const g of groups){
+    for(const c of (g.channels || [])) dcChanMap[c.id] = c.name;
+    const chans = (g.channels || []).map(c =>
+      `<div class="dcchan" onclick="dcPickChannel('${esc(c.id)}')">`
+      + `<span class="hash">#</span><span>${esc(c.name)}</span></div>`).join("");
+    if(g.id === null) html += `<div style="margin-bottom:8px">${chans}</div>`;
+    else html += `<details class="dcfolder"><summary><b>${esc(g.name || "category")}</b>`
+      + ` <span class="hint">${(g.channels || []).length}</span></summary>`
+      + `<div class="dcbody">${chans}</div></details>`;
+  }
+  $("dcChannels").innerHTML = html || '<span class="hint">no channels you can post in</span>';
+}
+
+function dcPickChannel(id){
+  dcChannel = {id: id, name: dcChanMap[id] || id};
+  dcShowStage("composer");
+  dcSaveNow();
+}
+
+// ---- persistence ----
+function dcNumOrNull(id){
+  const v = $(id).value.trim();
+  return v === "" ? null : Number(v);
+}
+function dcSaveNow(){
+  const cur = dcSection();
+  const patch = {
+    guild_id: dcGuild ? dcGuild.id : (cur.guild_id ?? null),
+    guild_name: dcGuild ? dcGuild.name : (cur.guild_name || ""),
+    channel_id: dcChannel ? dcChannel.id : (cur.channel_id ?? null),
+    channel_name: dcChannel ? dcChannel.name : (cur.channel_name || ""),
+    message: $("dcMessage").value,
+    attachments: dcAtts.slice(),
+    min_interval: dcNumOrNull("dcMinInterval"),
+    max_interval: dcNumOrNull("dcMaxInterval"),
+    auto_stop: dcNumOrNull("dcAutoStop"),
+  };
+  if(cfg) cfg.discord_sender = Object.assign({}, cfg.discord_sender, patch);
+  return fetch("/api/config",{method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({discord_sender: patch})}).then(r => r.ok).catch(() => false);
+}
+function dcSaveSoon(){ clearTimeout(dcSaveTimer); dcSaveTimer = setTimeout(dcSaveNow, 600); }
+
+function dcRangeHint(){
+  const lo = Number($("dcMinInterval").value), hi = Number($("dcMaxInterval").value);
+  const el = $("dcRangeHint");
+  const a = $("dcMinInterval").value.trim() === "" ? NaN : lo;
+  const b = $("dcMaxInterval").value.trim() === "" ? NaN : hi;
+  if(isNaN(a) && isNaN(b)){ el.textContent = "set an interval in minutes"; return; }
+  const x = isNaN(a) ? b : a, y = isNaN(b) ? a : b;
+  el.textContent = x === y ? `sends every ${x} min`
+    : `sends every ${Math.min(x,y)}–${Math.max(x,y)} min`;
+}
+
+function dcWire(){
+  $("dcMessage").addEventListener("input", ()=>{
+    $("dcMsgCount").textContent = $("dcMessage").value.length + " chars";
+    dcSaveSoon();
+  });
+  ["dcMinInterval","dcMaxInterval"].forEach(id =>
+    $(id).addEventListener("change", ()=>{ dcRangeHint(); dcSaveNow(); }));
+  $("dcAutoStop").addEventListener("change", dcSaveNow);
+}
+
+// ---- attachments ----
+function dcRenderAtts(){
+  $("dcAttList").innerHTML = dcAtts.map(n =>
+    `<span class="dcatt"><img src="/api/discord/attachment/${encodeURIComponent(n)}" alt="">`
+    + `<span>${esc(n.replace(/^[0-9a-f]{8}_/, ""))}</span>`
+    + `<button onclick="dcRemoveAtt('${esc(n)}')" title="Remove">×</button></span>`
+  ).join("") || '<span class="hint">no attachments</span>';
+}
+function dcRemoveAtt(name){
+  dcAtts = dcAtts.filter(n => n !== name);
+  dcRenderAtts(); dcSaveNow();
+}
+async function dcUploadFiles(files){
+  if(!files || !files.length) return;
+  $("dcAttMsg").textContent = "uploading…";
+  for(const f of files){
+    try{
+      const fd = new FormData(); fd.append("file", f);
+      const r = await fetch("/api/discord/attachment",{method:"POST",body:fd});
+      const d = await r.json();
+      if(r.ok && d.name) dcAtts.push(d.name);
+    }catch(e){}
+  }
+  $("dcFiles").value = "";
+  $("dcAttMsg").textContent = dcAtts.length + " file(s)";
+  dcRenderAtts(); dcSaveNow();
+}
+
+// ---- saved setups ----
+function dcRenderProfiles(){
+  const list = dcSection().profiles || [];
+  $("dcProfileSel").innerHTML = '<option value="">load…</option>'
+    + list.map(p => `<option value="${esc(p.name)}">${esc(p.name)}</option>`).join("");
+}
+function dcProfileMsg(text){
+  $("dcProfileMsg").textContent = text || "";
+  setTimeout(()=>{ $("dcProfileMsg").textContent = ""; }, 3000);
+}
+async function dcSaveProfile(){
+  const name = $("dcProfileName").value.trim();
+  if(!name){ dcProfileMsg("name it first"); return; }
+  const list = (dcSection().profiles || []).filter(p => p.name !== name);
+  list.push({
+    name,
+    guild_id: dcGuild ? dcGuild.id : null, guild_name: dcGuild ? dcGuild.name : "",
+    channel_id: dcChannel ? dcChannel.id : null, channel_name: dcChannel ? dcChannel.name : "",
+    message: $("dcMessage").value, attachments: dcAtts.slice(),
+    min_interval: dcNumOrNull("dcMinInterval"),
+    max_interval: dcNumOrNull("dcMaxInterval"),
+    auto_stop: dcNumOrNull("dcAutoStop"),
+  });
+  const ok = await fetch("/api/config",{method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({discord_sender:{profiles:list}})}).then(r => r.ok).catch(() => false);
+  if(ok && cfg) cfg.discord_sender = Object.assign({}, cfg.discord_sender, {profiles: list});
+  dcRenderProfiles(); dcProfileMsg(ok ? "saved" : "save failed");
+}
+function dcLoadProfile(){
+  const name = $("dcProfileSel").value;
+  const p = (dcSection().profiles || []).find(x => x.name === name);
+  if(!p) return;
+  dcGuild = p.guild_id ? {id: String(p.guild_id), name: p.guild_name || ""} : null;
+  dcChannel = p.channel_id ? {id: String(p.channel_id), name: p.channel_name || ""} : null;
+  dcAtts = (p.attachments || []).slice();
+  $("dcMessage").value = p.message || "";
+  $("dcMsgCount").textContent = $("dcMessage").value.length + " chars";
+  $("dcMinInterval").value = p.min_interval ?? "";
+  $("dcMaxInterval").value = p.max_interval ?? "";
+  $("dcAutoStop").value = p.auto_stop ?? "";
+  $("dcProfileName").value = name;
+  dcRenderAtts(); dcRangeHint();
+  if(dcGuild && dcChannel) dcShowStage("composer");
+  else if(dcGuild) dcPickGuild(dcGuild.id);
+  dcSaveNow();
+  dcProfileMsg("loaded " + name);
+}
+async function dcDeleteProfile(){
+  const name = $("dcProfileSel").value;
+  if(!name) return;
+  const list = (dcSection().profiles || []).filter(p => p.name !== name);
+  const ok = await fetch("/api/config",{method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({discord_sender:{profiles:list}})}).then(r => r.ok).catch(() => false);
+  if(ok && cfg) cfg.discord_sender = Object.assign({}, cfg.discord_sender, {profiles: list});
+  dcRenderProfiles();
+}
+
+async function dcSendTest(){
+  dcSetMsg("sending…");
+  const r = await fetch("/api/discord/send-test",{method:"POST",
+    headers:{"Content-Type":"application/json"}, body:"{}"});
+  const d = await r.json().catch(()=>({}));
+  dcSetMsg(r.ok ? "sent once" : (d.error || ("failed: HTTP " + r.status)), r.ok);
+}
+
+setInterval(()=>{ ["poster","alerts","deals","dsender"].forEach(pollSvc); }, 1500);
+setInterval(pollDiscordState, 3000);
+dcWire();
+dcShowStage("servers");
+pollDiscordState();
 wireAutosave();
 loadCfg().catch(e=>console.error(e));
 </script>
