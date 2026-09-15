@@ -342,14 +342,16 @@
             </div>
             <div id="dcAttList" style="margin-top:8px"></div></div>
           <div class="field"><label>Saved setups</label>
-            <div class="row">
-              <input type="text" id="dcProfileName" placeholder="name…" style="width:160px">
+            <div class="row" style="flex-wrap:nowrap">
+              <input type="text" id="dcProfileName" placeholder="setup name…" style="flex:1">
               <button class="btn" onclick="dcSaveProfile()">Save</button>
-              <select id="dcProfileSel" style="min-width:150px"><option value="">load…</option></select>
+            </div>
+            <div class="row" style="flex-wrap:nowrap">
+              <select id="dcProfileSel" style="flex:1"><option value="">load…</option></select>
               <button class="btn" onclick="dcLoadProfile()">Load</button>
-              <button class="btn btn-warn" onclick="dcDeleteProfile()">Delete</button>
               <span class="hint" id="dcProfileMsg"></span>
-            </div></div>
+            </div>
+            <div class="row" id="dcProfileWarn" style="display:none"></div></div>
         </div>
         <div class="subtab" data-subpane="send">
           <div class="grid2">
@@ -1985,13 +1987,25 @@ function dcWire(){
   ["dcMinInterval","dcMaxInterval"].forEach(id =>
     $(id).addEventListener("change", ()=>{ dcRangeHint(); dcSaveNow(); }));
   $("dcAutoStop").addEventListener("change", dcSaveNow);
+  $("dcProfileSel").addEventListener("change", ()=>{
+    const v = $("dcProfileSel").value;
+    if(!v.startsWith("__del__:")){ dcProfileArmed = ""; return; }
+    const name = v.slice(7);
+    if(dcProfileArmed === name){ dcDeleteProfile(name); return; }
+    dcProfileArmed = name;       // armed: pick it again to remove
+    $("dcProfileSel").value = "";
+  });
   // paste an image straight into the message box, or drag files onto it
   const msg = $("dcMessage");
   msg.addEventListener("paste", e => {
-    const files = [...((e.clipboardData || {}).files || [])]
-      .filter(f => (f.type || "").startsWith("image/"));
-    if(!files.length) return;   // a plain text paste - leave it alone
+    const all = [...((e.clipboardData || {}).files || [])];
+    if(!all.length) return;   // a plain text paste - leave it alone
+    const files = all.filter(dcLooksImage);
     e.preventDefault();
+    if(!files.length){
+      $("dcAttMsg").textContent = "clipboard had no image — copy the image itself, not the file";
+      return;
+    }
     dcUploadFiles(files);
   });
   msg.addEventListener("dragover", e => {
@@ -2018,27 +2032,45 @@ function dcRemoveAtt(name){
   dcAtts = dcAtts.filter(n => n !== name);
   dcRenderAtts(); dcSaveNow();
 }
+// Chromium often reports an empty type for clipboard images, so only trust
+// the type when it is present; otherwise fall back to the file name.
+function dcLooksImage(f){
+  if((f.type || "").startsWith("image/")) return true;
+  if(f.type) return false;
+  return !f.name || /\.(png|jpe?g|gif|webp|bmp|avif)$/i.test(f.name);
+}
+
 async function dcUploadFiles(files){
   if(!files || !files.length) return;
   $("dcAttMsg").textContent = "uploading…";
+  let done = 0, bad = 0, why = "";
   for(const f of files){
     try{
       const fd = new FormData(); fd.append("file", f);
       const r = await fetch("/api/discord/attachment",{method:"POST",body:fd});
-      const d = await r.json();
-      if(r.ok && d.name) dcAtts.push(d.name);
-    }catch(e){}
+      const d = await r.json().catch(()=>({}));
+      if(r.ok && d.name){ dcAtts.push(d.name); done++; }
+      else { bad++; why = d.error || ("HTTP " + r.status); }
+    }catch(e){ bad++; why = String(e); }
   }
   $("dcFiles").value = "";
-  $("dcAttMsg").textContent = dcAtts.length + " file(s)";
+  $("dcAttMsg").textContent = bad
+    ? `${done} uploaded, ${bad} failed: ${why}` : dcAtts.length + " file(s)";
   dcRenderAtts(); dcSaveNow();
 }
 
 // ---- saved setups ----
+let dcProfileArmed = "";   // second pick of the same delete entry removes it
 function dcRenderProfiles(){
   const list = dcSection().profiles || [];
   $("dcProfileSel").innerHTML = '<option value="">load…</option>'
-    + list.map(p => `<option value="${esc(p.name)}">${esc(p.name)}</option>`).join("");
+    + list.map(p => `<option value="${esc(p.name)}">${esc(p.name)}</option>`).join("")
+    + (list.length
+        ? '<optgroup label="Delete a setup">'
+          + list.map(p => `<option value="__del__:${esc(p.name)}">Delete "${esc(p.name)}"</option>`).join("")
+          + "</optgroup>"
+        : "");
+  dcProfileArmed = "";
 }
 function dcProfileMsg(text){
   $("dcProfileMsg").textContent = text || "";
@@ -2062,32 +2094,71 @@ async function dcSaveProfile(){
   if(ok && cfg) cfg.discord_sender = Object.assign({}, cfg.discord_sender, {profiles: list});
   dcRenderProfiles(); dcProfileMsg(ok ? "saved" : "save failed");
 }
-function dcLoadProfile(){
-  const name = $("dcProfileSel").value;
-  const p = (dcSection().profiles || []).find(x => x.name === name);
+function dcWarn(html){
+  const el = $("dcProfileWarn");
+  el.innerHTML = html || "";
+  el.style.display = html ? "" : "none";
+}
+function dcKeepLoaded(){ dcWarn(""); dcSaveNow(); }
+
+async function dcLoadProfile(){
+  const sel = $("dcProfileSel").value;
+  if(sel.startsWith("__del__:")) return;     // the select listener owns that
+  const list = dcSection().profiles || [];
+  const name = sel || (list.length === 1 ? list[0].name : "");
+  if(!name){ dcProfileMsg("pick a setup"); return; }
+  const p = list.find(x => x.name === name);
   if(!p) return;
+  dcWarn("");
+  const apply = ()=>{
+    dcAtts = (p.attachments || []).slice();
+    $("dcMessage").value = p.message || "";
+    $("dcMsgCount").textContent = $("dcMessage").value.length + " chars";
+    $("dcMinInterval").value = p.min_interval ?? "";
+    $("dcMaxInterval").value = p.max_interval ?? "";
+    $("dcAutoStop").value = p.auto_stop ?? "";
+    $("dcProfileName").value = name;
+    $("dcProfileSel").value = name;
+    dcRenderAtts(); dcRangeHint();
+  };
   dcGuild = p.guild_id ? {id: String(p.guild_id), name: p.guild_name || ""} : null;
   dcChannel = p.channel_id ? {id: String(p.channel_id), name: p.channel_name || ""} : null;
-  dcAtts = (p.attachments || []).slice();
-  $("dcMessage").value = p.message || "";
-  $("dcMsgCount").textContent = $("dcMessage").value.length + " chars";
-  $("dcMinInterval").value = p.min_interval ?? "";
-  $("dcMaxInterval").value = p.max_interval ?? "";
-  $("dcAutoStop").value = p.auto_stop ?? "";
-  $("dcProfileName").value = name;
-  dcRenderAtts(); dcRangeHint();
-  if(dcGuild && dcChannel) dcShowStage("composer");
-  else if(dcGuild) dcPickGuild(dcGuild.id);
+  if(!dcGuild){ apply(); dcShowStage("composer"); dcSaveNow(); return; }
+  // the grid + channel map have to exist before we can select anything in them
+  if(!dcGuilds.length) await dcLoadGuilds();
+  if(!dcGuilds.some(g => g.id === dcGuild.id)){
+    apply();
+    dcWarn(`you are no longer in <b>${esc(dcGuild.name || dcGuild.id)}</b> — `
+      + `<button class="btn btn-warn" onclick="dcDeleteProfile('${esc(name)}')">Delete setup</button>`);
+    dcShowStage("composer");
+    return;
+  }
+  let groups = [];
+  try{
+    const r = await fetch("/api/discord/channels?guild_id=" + encodeURIComponent(dcGuild.id));
+    const d = await r.json();
+    if(!r.ok) throw new Error(d.error || ("HTTP " + r.status));
+    groups = d.groups || [];
+  }catch(e){ dcProfileMsg(String(e)); }
+  dcRenderChannels(groups);
+  apply();
+  if(dcChannel && !dcChanMap[dcChannel.id]){
+    dcChannel = {id: dcChannel.id, name: (dcChannel.name || dcChannel.id) + " (hidden)"};
+    dcWarn(`⚠ <b>#${esc(p.channel_name || p.channel_id)}</b> is hidden or gone — `
+      + `<button class="btn" onclick="dcKeepLoaded()">Continue anyway</button>`
+      + `<button class="btn btn-warn" onclick="dcDeleteProfile('${esc(name)}')">Delete setup</button>`);
+  }
+  dcShowStage("composer");
   dcSaveNow();
-  dcProfileMsg("loaded " + name);
 }
-async function dcDeleteProfile(){
-  const name = $("dcProfileSel").value;
+async function dcDeleteProfile(name){
+  name = (name || $("dcProfileSel").value || "").replace(/^__del__:/, "");
   if(!name) return;
   const list = (dcSection().profiles || []).filter(p => p.name !== name);
   const ok = await fetch("/api/config",{method:"POST",headers:{"Content-Type":"application/json"},
     body:JSON.stringify({discord_sender:{profiles:list}})}).then(r => r.ok).catch(() => false);
   if(ok && cfg) cfg.discord_sender = Object.assign({}, cfg.discord_sender, {profiles: list});
+  dcWarn("");
   dcRenderProfiles();
 }
 

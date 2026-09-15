@@ -229,6 +229,27 @@ class DiscordManager:
             })
         return out
 
+    async def _viewer(self, guild, client):
+        """The self Member, fetched when the gateway cache does not have it."""
+        me = guild.me
+        if me is None:
+            try:
+                me = await guild.fetch_member(client.user.id)
+            except Exception:
+                me = None
+        return me
+
+    @staticmethod
+    def _can_view(channel, me):
+        # The gateway hands us channels the account cannot view; Discord's own
+        # client hides them. Without a resolved member, do not over-filter.
+        if me is None:
+            return True
+        try:
+            return bool(channel.permissions_for(me).view_channel)
+        except Exception:
+            return True
+
     def channels(self, guild_id):
         return self._call(self._channels(guild_id))
 
@@ -237,11 +258,13 @@ class DiscordManager:
         guild = client.get_guild(int(guild_id))
         if guild is None:
             guild = await client.fetch_guild(int(guild_id))
+        me = await self._viewer(guild, client)
         sendable = (discord.ChannelType.text, discord.ChannelType.news)
         groups = []
         for category, chans in guild.by_category():
             rows = [{"id": str(c.id), "name": c.name}
-                    for c in chans if getattr(c, "type", None) in sendable]
+                    for c in chans if getattr(c, "type", None) in sendable
+                    and self._can_view(c, me)]
             if not rows:
                 continue
             groups.append({"id": str(category.id) if category else None,

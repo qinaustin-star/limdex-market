@@ -1,9 +1,12 @@
 """Tests for the Discord Sender service, client manager and routes (no network)."""
+import asyncio
 import os
 import shutil
 import tempfile
 import unittest
 from unittest import mock
+
+import discord
 
 from core import config as core_config
 from core import discord_client as dc
@@ -167,6 +170,81 @@ class TestManager(_CfgFixture):
     def test_connect_requires_token(self):
         with self.assertRaises(dc.DiscordError):
             dc.DiscordManager().connect("  ")
+
+
+class _Perms:
+    def __init__(self, view):
+        self.view_channel = view
+
+
+class _Chan:
+    def __init__(self, cid, name, ctype=discord.ChannelType.text, view=True):
+        self.id = cid
+        self.name = name
+        self.type = ctype
+        self._view = view
+
+    def permissions_for(self, member):
+        return _Perms(self._view)
+
+
+class _Category:
+    def __init__(self, cid, name):
+        self.id = cid
+        self.name = name
+        self.position = 0
+
+
+class _Guild:
+    def __init__(self, me, groups):
+        self._me = me
+        self._groups = groups
+
+    @property
+    def me(self):
+        return self._me
+
+    def by_category(self):
+        return self._groups
+
+
+class _Client:
+    def __init__(self, guild=None):
+        self._guild = guild
+        self.user = type("U", (), {"id": 42})()
+
+    def get_guild(self, guild_id):
+        return self._guild
+
+
+class TestChannelFilter(unittest.TestCase):
+    def setUp(self):
+        self.mgr = dc.DiscordManager()
+
+    def test_can_view_is_permissive_without_member(self):
+        self.assertTrue(self.mgr._can_view(_Chan(1, "x", view=False), None))
+
+    def test_can_view_follows_the_permission(self):
+        self.assertFalse(self.mgr._can_view(_Chan(1, "x", view=False), object()))
+        self.assertTrue(self.mgr._can_view(_Chan(2, "y", view=True), object()))
+
+    def test_channels_hides_unviewable_and_unsendable(self):
+        cat = _Category(10, "Info")
+        guild = _Guild(object(), [(cat, [_Chan(1, "general"),
+                                          _Chan(2, "secret", view=False),
+                                          _Chan(3, "vc",
+                                                ctype=discord.ChannelType.voice)])])
+        self.mgr._client = _Client(guild)
+        groups = asyncio.run(self.mgr._channels("10"))
+        self.assertEqual(groups[0]["name"], "Info")
+        self.assertEqual([c["name"] for c in groups[0]["channels"]], ["general"])
+
+    def test_channels_without_member_are_not_over_filtered(self):
+        guild = _Guild(None, [(None, [_Chan(1, "a", view=False)])])
+        self.mgr._client = _Client(guild)
+        groups = asyncio.run(self.mgr._channels("10"))
+        self.assertEqual([c["name"] for c in groups[0]["channels"]], ["a"])
+        self.assertIsNone(groups[0]["id"])
 
 
 class TestDiscordRoutes(_CfgFixture):
