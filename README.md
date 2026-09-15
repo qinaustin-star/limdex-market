@@ -1,5 +1,7 @@
 # Rolimons App
 
+![tests](https://github.com/[prior-owner]/rolimons-app/actions/workflows/tests.yml/badge.svg)
+
 Desktop app (Flask + pywebview) for Rolimons trading workflows — a GUI port of
 the Rolimons Ecosystem scripts, packaged as a single exe.
 
@@ -11,6 +13,18 @@ the Rolimons Ecosystem scripts, packaged as a single exe.
 - **Discord Sender** — post a message (optionally with attachments) to a chosen server
   channel on a fixed or random interval, using your own account
 - **Settings** — credentials, shared webhook, Adurite cookie jar, item selector, blacklist
+
+## Screenshots
+
+| Ad Poster | Adurite Deals |
+|---|---|
+| ![Ad Poster](docs/ad-poster.png) | ![Adurite Deals](docs/deals.png) |
+
+Discord Sender — pick a server, a channel, then send on an interval:
+
+![Discord Sender](docs/discord-sender.png)
+
+![demo](docs/demo.gif)
 
 ## Run from source
 
