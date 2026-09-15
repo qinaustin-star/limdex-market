@@ -57,7 +57,8 @@ class BaseService:
 
     # ---- helpers ----
     def log(self, msg):
-        self._log.append(time.strftime("%H:%M:%S ") + str(msg))
+        from core.debug import scrub
+        self._log.append(time.strftime("%H:%M:%S ") + scrub(msg))
 
     def dlog(self, msg):
         """Temporary debug line -> app.log only (gated by app.debug)."""

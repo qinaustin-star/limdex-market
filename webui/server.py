@@ -71,11 +71,62 @@ def _keep_secret(section, key, value):
     return _is_masked(value)
 
 
+_CALLBACK_HOSTS = ("127.0.0.1", "localhost", "[::1]")
+_MUTATING_METHODS = ("POST", "PUT", "PATCH", "DELETE")
+_FOREIGN_ORIGINS = ("null", "file://")
+
+
+def _host_only(host):
+    """Bare hostname out of a Host header / netloc value (drops any :port)."""
+    host = (host or "").strip().lower()
+    if host.startswith("["):                 # [::1]:5100
+        return host.split("]")[0] + "]"
+    return host.split(":")[0]
+
+
+def _host_allowed(host):
+    """This is a localhost service: a foreign Host means either a DNS
+    rebinding attempt or a direct hit from elsewhere."""
+    return _host_only(host) in _CALLBACK_HOSTS
+
+
+def _origin_allowed(origin):
+    """A mutating request must come from this same localhost app. Browsers
+    always attach Origin to cross-site writes; sandboxed iframes and data:
+    pages send the literal 'null' - both are rejected."""
+    origin = (origin or "").strip().lower()
+    if not origin or origin in _FOREIGN_ORIGINS:
+        return False
+    from urllib.parse import urlparse
+    parts = urlparse(origin)
+    if parts.scheme not in ("http", "https"):
+        return False
+    return _host_only(parts.netloc) in _CALLBACK_HOSTS
+
+
 def create_app():
     app = Flask(__name__)
+    # one request may carry a message plus attachments; Discord's own cap is
+    # 25 MB, so refuse anything larger before the handler ever sees it
+    app.config["MAX_CONTENT_LENGTH"] = 26 * 1024 * 1024
 
     import services  # registers service singletons into the registry
     services.register_all()
+
+    @app.before_request
+    def _local_only():
+        """Reject foreign hosts (DNS rebinding) and cross-site writes (CSRF).
+        The UI and the Discord blacklist link are both same-origin, so nothing
+        legitimate is affected; a visited web page can no longer drive the app."""
+        if not _host_allowed(request.host):
+            return jsonify({"error": "forbidden host"}), 403
+        if request.method in _MUTATING_METHODS:
+            if (request.headers.get("Sec-Fetch-Site") or "").lower() == "cross-site":
+                return jsonify({"error": "cross-site request blocked"}), 403
+            origin = request.headers.get("Origin")
+            if origin is not None and not _origin_allowed(origin):
+                return jsonify({"error": "cross-site request blocked"}), 403
+        return None
 
     @app.get("/")
     def index():
@@ -238,15 +289,39 @@ def create_app():
         return jsonify({"ids": ids, "skipped": skipped})
 
     # ---- blacklist (Discord alert link lands here) ----
+    _BL_PAGE = ("background:#0e1116;color:#e6edf3;font:16px sans-serif;"
+                "text-align:center;padding-top:80px")
+
     @app.get("/api/blacklist")
-    def blacklist_item():
-        """One-click blacklist from the Discord alert's link button. Returns
-        a tiny HTML page (it opens in the user's browser), not JSON."""
+    def blacklist_confirm():
+        """Discord's link button opens here. Read-only: it renders a confirm
+        form, so a link preview / unfurl can never blacklist anything."""
+        from html import escape as _esc
         try:
             item_id = int(request.args.get("item_id", ""))
         except (TypeError, ValueError):
             return "<h3>Missing or invalid item_id.</h3>", 400
         name = str(request.args.get("name") or "").strip()
+        label = f"{name} ({item_id})" if name else f"item {item_id}"
+        return (f"<!doctype html><meta charset='utf-8'>"
+                f"<body style='{_BL_PAGE}'>"
+                f"<form method='post' action='/api/blacklist'>"
+                f"<input type='hidden' name='item_id' value='{item_id}'>"
+                f"<input type='hidden' name='name' value='{_esc(name)}'>"
+                f"<p>Blacklist <b>{_esc(label)}</b>?</p>"
+                f"<button type='submit' style='padding:8px 16px;font:inherit'>"
+                f"Blacklist it</button></form></body>")
+
+    @app.post("/api/blacklist")
+    def blacklist_item():
+        """Applies the blacklist. POST only, so a plain link can never do it."""
+        from html import escape as _esc
+        form = request.form or {}
+        try:
+            item_id = int(form.get("item_id", ""))
+        except (TypeError, ValueError):
+            return "<h3>Missing or invalid item_id.</h3>", 400
+        name = str(form.get("name") or "").strip()
         label = f"{name} ({item_id})" if name else f"item {item_id}"
         cfg = core_config.ensure_ready()
         bl = [int(i) for i in (cfg.get("adurite", {}) or {})
@@ -260,9 +335,8 @@ def create_app():
             _debug.dlog("server", f"blacklisted {label} via discord link")
         msg = "Blacklisted." if was_new else "Already blacklisted."
         return (f"<!doctype html><meta charset='utf-8'>"
-                f"<body style='background:#0e1116;color:#e6edf3;"
-                f"font:16px sans-serif;text-align:center;padding-top:80px'>"
-                f"✓ {msg} <b>{name or item_id}</b> — you can close this tab."
+                f"<body style='{_BL_PAGE}'>"
+                f"✓ {msg} <b>{_esc(name or str(item_id))}</b> — you can close this tab."
                 f"</body>")
 
     # ---- trade loops (poster) ----
@@ -411,7 +485,18 @@ def create_app():
         upload = request.files.get("file")
         if upload is None or not upload.filename:
             return jsonify({"error": "no file"}), 400
-        return jsonify({"name": dc.store_attachment(upload.filename, upload)})
+        try:
+            name = dc.store_attachment(upload.filename, upload)
+        except ValueError as e:            # bad extension / over the size cap
+            return jsonify({"error": str(e)}), 400
+        return jsonify({"name": name})
+
+    @app.post("/api/discord/attachment/prune")
+    def discord_attachment_prune():
+        """Delete stored files nothing references any more: removing a chip
+        only edits the config list, so the bytes used to linger forever."""
+        cfg = core_config.ensure_ready()
+        return jsonify({"removed": _discord().prune_attachments(cfg)})
 
     @app.get("/api/discord/attachment/<name>")
     def discord_attachment_get(name):

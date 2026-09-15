@@ -1,5 +1,6 @@
 """Tests for the Discord Sender service, client manager and routes (no network)."""
 import asyncio
+import io
 import os
 import shutil
 import tempfile
@@ -132,18 +133,18 @@ class TestServiceRun(_CfgFixture):
         self.assertEqual(svc.status()["last_error"], "channel not found")
 
 
+class _Upload:
+    """Minimal stand-in for a werkzeug FileStorage."""
+
+    def __init__(self, filename, payload=b"payload"):
+        self.filename = filename
+        self.stream = io.BytesIO(payload)
+
+
 class TestAttachmentStorage(_CfgFixture):
     def test_store_and_resolve(self):
-        with open(os.path.join(self._tmp, "in.bin"), "wb") as fh:
-            fh.write(b"data")
-
-        class _Up:
-            filename = r"..\evil\x.png"
-
-            def save(self, target):
-                target.write(b"payload")
-
-        name = dc.store_attachment(_Up.filename, _Up())
+        up = _Upload(r"..\evil\x.png")
+        name = dc.store_attachment(up.filename, up)
         self.assertTrue(name.endswith("x.png"))
         self.assertNotIn("..", name)
         path = dc.attachment_path(name)
@@ -153,6 +154,29 @@ class TestAttachmentStorage(_CfgFixture):
     def test_attachment_path_strips_dirs(self):
         self.assertEqual(os.path.basename(dc.attachment_path("../../secret")),
                          "secret")
+
+    def test_rejects_other_extensions(self):
+        with self.assertRaises(ValueError):
+            dc.store_attachment("evil.exe", _Upload("evil.exe"))
+
+    def test_oversize_is_rejected_and_cleaned(self):
+        big = b"x" * (dc.ATTACHMENT_MAX_BYTES + 1)
+        with self.assertRaises(ValueError):
+            dc.store_attachment("big.png", _Upload("big.png", big))
+        self.assertEqual(os.listdir(dc.attachments_dir()), [])
+
+    def test_prune_drops_orphans_only(self):
+        living = dc.store_attachment("a.png", _Upload("a.png"))
+        dc.store_attachment("b.png", _Upload("b.png"))
+        cfg = {"discord_sender": {"attachments": [living], "profiles": []}}
+        self.assertEqual(dc.prune_attachments(cfg), 1)
+        self.assertEqual(os.listdir(dc.attachments_dir()), [living])
+
+    def test_prune_keeps_profile_attachments(self):
+        name = dc.store_attachment("a.png", _Upload("a.png"))
+        cfg = {"discord_sender": {"attachments": [],
+                                  "profiles": [{"attachments": [name]}]}}
+        self.assertEqual(dc.prune_attachments(cfg), 0)
 
 
 class TestManager(_CfgFixture):

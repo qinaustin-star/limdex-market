@@ -6,11 +6,16 @@ sync methods here; each marshals its coroutine onto that loop with
 ``run_coroutine_threadsafe``. Only one account connection exists at a time.
 """
 import asyncio
+import logging
 import os
 import threading
 import uuid
 
 import discord
+
+# discord.py logs gateway/HTTP chatter (request detail included) to stderr,
+# which main.py tees straight into app.log. Keep that file free of it.
+logging.getLogger("discord").disabled = True
 
 
 class DiscordError(Exception):
@@ -31,14 +36,72 @@ def attachment_path(name):
     return os.path.join(attachments_dir(), os.path.basename(str(name)))
 
 
+ATTACHMENT_EXTENSIONS = {
+    ".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".avif",
+    ".mp4", ".webm", ".mov", ".mp3", ".ogg", ".wav", ".m4a",
+    ".pdf", ".txt", ".zip",
+}
+ATTACHMENT_MAX_BYTES = 25 * 1024 * 1024
+ATTACHMENT_MAX_FILES = 20
+
+
 def store_attachment(filename, stream):
-    """Save an uploaded stream under a unique name; return that name."""
+    """Save an uploaded stream under a unique name; return that name.
+
+    Extension allowlist + size cap keep a stray upload from filling the disk,
+    and a partially written oversized file is removed again.
+    """
     from werkzeug.utils import secure_filename
     safe = secure_filename(str(filename or "file")) or "file"
+    ext = os.path.splitext(safe)[1].lower()
+    if ext not in ATTACHMENT_EXTENSIONS:
+        raise ValueError(f"unsupported file type: {ext or 'none'}")
     name = f"{uuid.uuid4().hex[:8]}_{safe}"
-    with open(attachment_path(name), "wb") as fh:
-        stream.save(fh)
+    target = attachment_path(name)
+    source = getattr(stream, "stream", stream)
+    written = 0
+    try:
+        with open(target, "wb") as fh:
+            while True:
+                chunk = source.read(64 * 1024)
+                if not chunk:
+                    break
+                written += len(chunk)
+                if written > ATTACHMENT_MAX_BYTES:
+                    raise ValueError("file too large (max 25 MB)")
+                fh.write(chunk)
+    except Exception:
+        try:
+            os.remove(target)
+        except OSError:
+            pass
+        raise
     return name
+
+
+def referenced_attachments(cfg):
+    """Every stored attachment still named by the live config or a saved
+    setup. Anything else is an orphan (removing a chip only edits the list)."""
+    section = (cfg or {}).get("discord_sender", {}) or {}
+    keep = set(section.get("attachments") or [])
+    for profile in section.get("profiles") or []:
+        if isinstance(profile, dict):
+            keep.update(profile.get("attachments") or [])
+    return {os.path.basename(str(n)) for n in keep}
+
+
+def prune_attachments(cfg):
+    """Delete stored attachment files nothing references any more."""
+    keep = referenced_attachments(cfg)
+    removed = 0
+    for entry in os.listdir(attachments_dir()):
+        if entry not in keep and os.path.isfile(attachment_path(entry)):
+            try:
+                os.remove(attachment_path(entry))
+                removed += 1
+            except OSError:
+                pass
+    return removed
 
 
 def _icon_url(obj):

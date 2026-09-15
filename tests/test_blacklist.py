@@ -28,17 +28,38 @@ class TestBlacklistEndpoint(unittest.TestCase):
         return core_config.ensure_ready()["adurite"]["blacklist_ids"]
 
     def test_adds_and_saves(self):
-        r = self.app.get("/api/blacklist?item_id=42&name=Dominus")
+        r = self.app.post("/api/blacklist",
+                          data={"item_id": "42", "name": "Dominus"})
         self.assertEqual(r.status_code, 200)
         self.assertEqual(self._stored(), [42])
         self.assertIn("Blacklisted", r.get_data(as_text=True))
         self.assertIn("Dominus", r.get_data(as_text=True))
 
     def test_idempotent(self):
-        self.app.get("/api/blacklist?item_id=42")
-        r = self.app.get("/api/blacklist?item_id=42&name=Dominus")
+        self.app.post("/api/blacklist", data={"item_id": "42"})
+        r = self.app.post("/api/blacklist",
+                          data={"item_id": "42", "name": "Dominus"})
         self.assertEqual(self._stored(), [42])
         self.assertIn("Already blacklisted", r.get_data(as_text=True))
+
+    def test_get_is_read_only(self):
+        # Discord unfurls links in messages: a GET must never mutate.
+        r = self.app.get("/api/blacklist?item_id=42&name=Dominus")
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(self._stored(), [])
+        self.assertIn("method='post'", r.get_data(as_text=True))
+
+    def test_cross_site_post_blocked(self):
+        r = self.app.post("/api/blacklist", data={"item_id": "42"},
+                          headers={"Origin": "https://evil.example"})
+        self.assertEqual(r.status_code, 403)
+        self.assertEqual(self._stored(), [])
+
+    def test_foreign_host_blocked(self):
+        r = self.app.post("/api/blacklist", data={"item_id": "42"},
+                          base_url="http://evil.example")
+        self.assertEqual(r.status_code, 403)
+        self.assertEqual(self._stored(), [])
 
     def test_bad_item_id_rejected(self):
         r = self.app.get("/api/blacklist?item_id=abc")

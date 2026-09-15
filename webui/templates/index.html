@@ -2080,6 +2080,7 @@ async function dcSaveProfile(){
   const name = $("dcProfileName").value.trim();
   if(!name){ dcProfileMsg("name it first"); return; }
   const list = (dcSection().profiles || []).filter(p => p.name !== name);
+  if(list.length >= 25){ dcProfileMsg("25 setups max"); return; }
   list.push({
     name,
     guild_id: dcGuild ? dcGuild.id : null, guild_name: dcGuild ? dcGuild.name : "",
@@ -2100,6 +2101,13 @@ function dcWarn(html){
   el.style.display = html ? "" : "none";
 }
 function dcKeepLoaded(){ dcWarn(""); dcSaveNow(); }
+
+// Removing a chip only rewrites the config list, so the bytes used to linger
+// on disk forever: sweep out every stored file nothing references any more.
+async function dcPruneAttachments(){
+  try{ await fetch("/api/discord/attachment/prune",{method:"POST",
+    headers:{"Content-Type":"application/json"}, body:"{}"}); }catch(e){}
+}
 
 async function dcLoadProfile(){
   const sel = $("dcProfileSel").value;
@@ -2160,6 +2168,7 @@ async function dcDeleteProfile(name){
   if(ok && cfg) cfg.discord_sender = Object.assign({}, cfg.discord_sender, {profiles: list});
   dcWarn("");
   dcRenderProfiles();
+  dcPruneAttachments();   // a deleted setup may have been the last owner
 }
 
 async function dcSendTest(){
@@ -2176,7 +2185,7 @@ dcWire();
 dcShowStage("servers");
 pollDiscordState();
 wireAutosave();
-loadCfg().catch(e=>console.error(e));
+loadCfg().then(dcPruneAttachments).catch(e=>console.error(e));
 </script>
 </body>
 </html>
