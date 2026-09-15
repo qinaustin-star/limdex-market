@@ -1,8 +1,16 @@
 # Rolimons App
 
-Desktop app (Flask + pywebview) that ports the Rolimons Ecosystem scripts:
-Ad Poster, Trade Alerts, and Adurite Deals. Runs on port 5100+ so it can run
-alongside the Trade Bot's Unified App (port 5000+).
+Desktop app (Flask + pywebview) for Rolimons trading workflows — a GUI port of
+the Rolimons Ecosystem scripts, packaged as a single exe.
+
+## Features
+
+- **Ad Poster** — build trade loops from the catalog, preview slots, post on a schedule
+- **Trade Alerts** — watch trade ads for wanted items / profit thresholds and alert via Discord
+- **Adurite Deals** — poll the Adurite market, snipe-mode watch list, upmark filters, Discord alerts
+- **Discord Sender** — post a message (optionally with attachments) to a chosen server
+  channel on a fixed or random interval, using your own account
+- **Settings** — credentials, shared webhook, Adurite cookie jar, item selector, blacklist
 
 ## Run from source
 
@@ -17,12 +25,30 @@ python main.py
 build.bat
 ```
 
-Output: `dist\RolimonsApp.exe`. Kill a running `RolimonsApp.exe` before
-rebuilding. First launch seeds `data\config.json` from the original sibling
-scripts (read-only; originals are never modified).
+Produces `dist\RolimonsApp.exe` (onefile, windowed). Close a running
+`RolimonsApp.exe` before rebuilding — it locks the output file.
 
-## Extension sync
+## Tests
 
-The Trade Bot extension host refreshes `poster.roli_verification` and
-`poster.player_id` in this app's `data\config.json` on every sync, so the
-ad-posting identity stays current without manual edits.
+```
+python -m unittest discover -s tests
+```
+
+## First run
+
+`data\config.json` is seeded from the original sibling scripts when they are
+present (read-only; the originals are never modified).
+
+## Notes
+
+- The UI is a **localhost-only** web service (`127.0.0.1`, port 5100). Requests
+  carrying a foreign `Host` header or a cross-site `Origin` are rejected, so a
+  web page you visit cannot drive the app.
+- Secrets (Roblox cookie, Discord token, webhook URLs) live in
+  `data\config.json`, which is git-ignored. Never commit or share that file.
+- Discord user-account automation is against Discord's Terms of Service; use it
+  on an account you accept the risk for.
+
+## License
+
+MIT — see [LICENSE](LICENSE).
