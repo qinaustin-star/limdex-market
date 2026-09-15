@@ -1985,6 +1985,25 @@ function dcWire(){
   ["dcMinInterval","dcMaxInterval"].forEach(id =>
     $(id).addEventListener("change", ()=>{ dcRangeHint(); dcSaveNow(); }));
   $("dcAutoStop").addEventListener("change", dcSaveNow);
+  // paste an image straight into the message box, or drag files onto it
+  const msg = $("dcMessage");
+  msg.addEventListener("paste", e => {
+    const files = [...((e.clipboardData || {}).files || [])]
+      .filter(f => (f.type || "").startsWith("image/"));
+    if(!files.length) return;   // a plain text paste - leave it alone
+    e.preventDefault();
+    dcUploadFiles(files);
+  });
+  msg.addEventListener("dragover", e => {
+    if([...(e.dataTransfer ? e.dataTransfer.types : [])].includes("Files"))
+      e.preventDefault();
+  });
+  msg.addEventListener("drop", e => {
+    const files = [...((e.dataTransfer || {}).files || [])];
+    if(!files.length) return;
+    e.preventDefault();
+    dcUploadFiles(files);
+  });
 }
 
 // ---- attachments ----
