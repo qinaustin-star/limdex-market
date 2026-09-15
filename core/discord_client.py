@@ -1,0 +1,360 @@
+"""Single shared Discord client (discord.py-self) for the Discord Sender tab.
+
+One background thread owns an asyncio event loop running a ``discord.Client``
+as the user's own account. The Flask routes and the sender service call the
+sync methods here; each marshals its coroutine onto that loop with
+``run_coroutine_threadsafe``. Only one account connection exists at a time.
+"""
+import asyncio
+import logging
+import os
+import threading
+import uuid
+
+import discord
+
+# discord.py logs gateway/HTTP chatter (request detail included) to stderr,
+# which main.py tees straight into app.log. Keep that file free of it.
+logging.getLogger("discord").disabled = True
+
+
+class DiscordError(Exception):
+    """Connection / API problem with a UI-safe message."""
+
+
+# ---- attachment storage (shared by the routes and the service) ----
+
+def attachments_dir():
+    from core import config as core_config
+    path = os.path.join(core_config.data_dir(), "discord_sender", "attachments")
+    os.makedirs(path, exist_ok=True)
+    return path
+
+
+def attachment_path(name):
+    """Absolute path for a stored attachment (basename only: no traversal)."""
+    return os.path.join(attachments_dir(), os.path.basename(str(name)))
+
+
+ATTACHMENT_EXTENSIONS = {
+    ".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".avif",
+    ".mp4", ".webm", ".mov", ".mp3", ".ogg", ".wav", ".m4a",
+    ".pdf", ".txt", ".zip",
+}
+ATTACHMENT_MAX_BYTES = 25 * 1024 * 1024
+ATTACHMENT_MAX_FILES = 20
+
+
+def store_attachment(filename, stream):
+    """Save an uploaded stream under a unique name; return that name.
+
+    Extension allowlist + size cap keep a stray upload from filling the disk,
+    and a partially written oversized file is removed again.
+    """
+    from werkzeug.utils import secure_filename
+    safe = secure_filename(str(filename or "file")) or "file"
+    ext = os.path.splitext(safe)[1].lower()
+    if ext not in ATTACHMENT_EXTENSIONS:
+        raise ValueError(f"unsupported file type: {ext or 'none'}")
+    name = f"{uuid.uuid4().hex[:8]}_{safe}"
+    target = attachment_path(name)
+    source = getattr(stream, "stream", stream)
+    written = 0
+    try:
+        with open(target, "wb") as fh:
+            while True:
+                chunk = source.read(64 * 1024)
+                if not chunk:
+                    break
+                written += len(chunk)
+                if written > ATTACHMENT_MAX_BYTES:
+                    raise ValueError("file too large (max 25 MB)")
+                fh.write(chunk)
+    except Exception:
+        try:
+            os.remove(target)
+        except OSError:
+            pass
+        raise
+    return name
+
+
+def referenced_attachments(cfg):
+    """Every stored attachment still named by the live config or a saved
+    setup. Anything else is an orphan (removing a chip only edits the list)."""
+    section = (cfg or {}).get("discord_sender", {}) or {}
+    keep = set(section.get("attachments") or [])
+    for profile in section.get("profiles") or []:
+        if isinstance(profile, dict):
+            keep.update(profile.get("attachments") or [])
+    return {os.path.basename(str(n)) for n in keep}
+
+
+def prune_attachments(cfg):
+    """Delete stored attachment files nothing references any more."""
+    keep = referenced_attachments(cfg)
+    removed = 0
+    for entry in os.listdir(attachments_dir()):
+        if entry not in keep and os.path.isfile(attachment_path(entry)):
+            try:
+                os.remove(attachment_path(entry))
+                removed += 1
+            except OSError:
+                pass
+    return removed
+
+
+def _icon_url(obj):
+    icon = getattr(obj, "icon", None)
+    if not icon:
+        return None
+    try:
+        return str(icon.with_size(64).url)
+    except Exception:
+        return str(getattr(icon, "url", "") or "") or None
+
+
+def _colour_str(colour):
+    if colour is None:
+        return None
+    value = getattr(colour, "value", colour)
+    try:
+        return "#%06x" % (int(value) & 0xFFFFFF)
+    except (TypeError, ValueError):
+        return None
+
+
+class DiscordManager:
+    def __init__(self):
+        self._lock = threading.RLock()
+        self._thread = None
+        self._loop = None
+        self._client = None
+        self._token = None
+        self._settled = threading.Event()  # login finished (ok or failed)
+        self._state = self._blank()
+
+    @staticmethod
+    def _blank():
+        return {"connected": False, "connecting": False, "user": None,
+                "user_id": None, "error": None}
+
+    # ---- lifecycle ----
+    def status(self):
+        with self._lock:
+            return dict(self._state)
+
+    def connect(self, token, timeout=45):
+        token = (token or "").strip()
+        if not token:
+            raise DiscordError("no Discord token configured")
+        with self._lock:
+            if self._state["connected"] and self._token == token:
+                return dict(self._state)
+        self.disconnect()
+        with self._lock:
+            self._token = token
+            self._settled.clear()
+            self._state = self._blank()
+            self._state["connecting"] = True
+            self._thread = threading.Thread(target=self._run, args=(token,),
+                                            daemon=True, name="discord")
+            self._thread.start()
+        if not self._settled.wait(timeout):
+            self._fail("timed out connecting to Discord")
+            self.disconnect()
+        with self._lock:
+            error = self._state.get("error")
+            out = dict(self._state)
+        if error:
+            raise DiscordError(error)
+        return out
+
+    def disconnect(self):
+        with self._lock:
+            client, loop, thread = self._client, self._loop, self._thread
+            self._token = None
+        if client is not None and loop is not None and loop.is_running():
+            try:
+                asyncio.run_coroutine_threadsafe(client.close(), loop).result(10)
+            except Exception:
+                pass
+        if thread is not None and thread.is_alive():
+            thread.join(10)
+        with self._lock:
+            self._thread = None
+            self._state.update(connected=False, connecting=False,
+                               user=None, user_id=None)
+            self._settled.set()
+
+    # ---- thread / loop ----
+    def _fail(self, message):
+        with self._lock:
+            self._state.update(connected=False, connecting=False,
+                               error=message)
+            self._settled.set()
+
+    def _ok(self, client):
+        with self._lock:
+            self._state.update(connected=True, connecting=False, error=None,
+                               user=str(client.user),
+                               user_id=str(client.user.id))
+            self._settled.set()
+
+    def _run(self, token):
+        loop = asyncio.new_event_loop()
+        asyncio.set_event_loop(loop)
+        with self._lock:
+            self._loop = loop
+        try:
+            loop.run_until_complete(self._serve(token))
+        except Exception as e:
+            self._fail(str(e))
+        finally:
+            try:
+                loop.close()
+            except Exception:
+                pass
+            with self._lock:
+                self._loop = None
+                self._client = None
+                if self._state.get("connecting"):
+                    self._fail("connection closed before login finished")
+                self._state.update(connected=False, connecting=False)
+            self._settled.set()
+
+    async def _serve(self, token):
+        client = discord.Client()
+        with self._lock:
+            self._client = client
+
+        @client.event
+        async def on_ready():
+            self._ok(client)
+
+        try:
+            await client.start(token)
+        except discord.LoginFailure:
+            self._fail("invalid token - Discord rejected the login")
+        except Exception as e:
+            if "Captcha" in type(e).__name__:
+                self._fail("Discord requires a captcha for this login")
+            else:
+                self._fail(f"connection error: {e}")
+
+    # ---- sync dispatch ----
+    def _client_now(self):
+        with self._lock:
+            return self._client
+
+    def _call(self, coro, timeout=30):
+        with self._lock:
+            loop, connected = self._loop, self._state["connected"]
+            error = self._state.get("error")
+        if not connected or loop is None:
+            raise DiscordError(error or "not connected to Discord")
+        fut = asyncio.run_coroutine_threadsafe(coro, loop)
+        try:
+            return fut.result(timeout)
+        except DiscordError:
+            raise
+        except Exception as e:
+            raise DiscordError(str(e))
+
+    # ---- read API ----
+    def guilds(self):
+        return self._call(self._guilds())
+
+    async def _guilds(self):
+        client = self._client_now()
+        out = [{"id": str(g.id), "name": g.name, "icon": _icon_url(g)}
+               for g in client.guilds]
+        out.sort(key=lambda d: d["name"].lower())
+        return out
+
+    def folders(self):
+        return self._call(self._folders())
+
+    async def _folders(self):
+        client = self._client_now()
+        settings = client.settings
+        if settings is None:
+            settings = await client.fetch_settings()
+        out = []
+        for folder in settings.guild_folders:
+            colour = getattr(folder, "color", None) or getattr(folder, "colour", None)
+            out.append({
+                "id": str(folder.id) if folder.id is not None else None,
+                "name": folder.name,
+                "color": _colour_str(colour),
+                "guild_ids": [str(getattr(g, "id", g))
+                              for g in folder.guilds],
+            })
+        return out
+
+    async def _viewer(self, guild, client):
+        """The self Member, fetched when the gateway cache does not have it."""
+        me = guild.me
+        if me is None:
+            try:
+                me = await guild.fetch_member(client.user.id)
+            except Exception:
+                me = None
+        return me
+
+    @staticmethod
+    def _can_view(channel, me):
+        # The gateway hands us channels the account cannot view; Discord's own
+        # client hides them. Without a resolved member, do not over-filter.
+        if me is None:
+            return True
+        try:
+            return bool(channel.permissions_for(me).view_channel)
+        except Exception:
+            return True
+
+    def channels(self, guild_id):
+        return self._call(self._channels(guild_id))
+
+    async def _channels(self, guild_id):
+        client = self._client_now()
+        guild = client.get_guild(int(guild_id))
+        if guild is None:
+            guild = await client.fetch_guild(int(guild_id))
+        me = await self._viewer(guild, client)
+        sendable = (discord.ChannelType.text, discord.ChannelType.news)
+        groups = []
+        for category, chans in guild.by_category():
+            rows = [{"id": str(c.id), "name": c.name}
+                    for c in chans if getattr(c, "type", None) in sendable
+                    and self._can_view(c, me)]
+            if not rows:
+                continue
+            groups.append({"id": str(category.id) if category else None,
+                           "name": category.name if category else None,
+                           "channels": rows})
+        return groups
+
+    # ---- write API ----
+    def send(self, channel_id, content, file_paths=None, timeout=120):
+        return self._call(self._send(channel_id, content, file_paths or []),
+                          timeout=timeout)
+
+    async def _send(self, channel_id, content, file_paths):
+        client = self._client_now()
+        channel = client.get_channel(int(channel_id))
+        if channel is None:
+            channel = await client.fetch_channel(int(channel_id))
+        files = [discord.File(p) for p in file_paths]
+        try:
+            msg = await channel.send(content=(content or None), files=files or None)
+        finally:
+            for f in files:
+                try:
+                    f.close()
+                except Exception:
+                    pass
+        return {"id": str(msg.id), "channel_id": str(msg.channel.id)}
+
+
+manager = DiscordManager()

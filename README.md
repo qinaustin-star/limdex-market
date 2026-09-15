@@ -1,0 +1,54 @@
+# Rolimons App
+
+Desktop app (Flask + pywebview) for Rolimons trading workflows — a GUI port of
+the Rolimons Ecosystem scripts, packaged as a single exe.
+
+## Features
+
+- **Ad Poster** — build trade loops from the catalog, preview slots, post on a schedule
+- **Trade Alerts** — watch trade ads for wanted items / profit thresholds and alert via Discord
+- **Adurite Deals** — poll the Adurite market, snipe-mode watch list, upmark filters, Discord alerts
+- **Discord Sender** — post a message (optionally with attachments) to a chosen server
+  channel on a fixed or random interval, using your own account
+- **Settings** — credentials, shared webhook, Adurite cookie jar, item selector, blacklist
+
+## Run from source
+
+```
+pip install -r requirements.txt
+python main.py
+```
+
+## Build the exe
+
+```
+build.bat
+```
+
+Produces `dist\RolimonsApp.exe` (onefile, windowed). Close a running
+`RolimonsApp.exe` before rebuilding — it locks the output file.
+
+## Tests
+
+```
+python -m unittest discover -s tests
+```
+
+## First run
+
+`data\config.json` is seeded from the original sibling scripts when they are
+present (read-only; the originals are never modified).
+
+## Notes
+
+- The UI is a **localhost-only** web service (`127.0.0.1`, port 5100). Requests
+  carrying a foreign `Host` header or a cross-site `Origin` are rejected, so a
+  web page you visit cannot drive the app.
+- Secrets (Roblox cookie, Discord token, webhook URLs) live in
+  `data\config.json`, which is git-ignored. Never commit or share that file.
+- Discord user-account automation is against Discord's Terms of Service; use it
+  on an account you accept the risk for.
+
+## License
+
+MIT — see [LICENSE](LICENSE).

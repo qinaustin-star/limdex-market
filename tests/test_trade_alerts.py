@@ -1,0 +1,129 @@
+"""Tests for services.trade_alerter (no network)."""
+import unittest
+
+from services import trade_alerter as ta
+
+
+def _item(name, value, rap, projected=False):
+    return {"name": name, "value": value, "rap": rap, "id": 1,
+            "is_tag": False, "is_projected": projected}
+
+
+def _trade():
+    return {"id": 7, "timestamp": 1, "player_id": 42, "player_name": "Trader",
+            "offer_items": [_item("Dominus", 1200, 1100)],
+            "offer_value": 1200, "offer_rap": 1100, "offer_robux": 0,
+            "request_items": [_item("Cool Hat", 1000, 900)],
+            "request_value": 1000, "request_rap": 900, "request_tags": []}
+
+
+class TestNames(unittest.TestCase):
+    def test_normalize_strips_parentheses_and_amounts(self):
+        self.assertEqual(ta.normalize_item_name("Dominus Empyreus (13k)"),
+                         "dominus empyreus")
+
+    def test_parse_item_list_skips_blanks_and_comments(self):
+        self.assertEqual(ta.parse_item_list("Cool Hat\n\n# comment\r\nCool Hat"),
+                         {"cool hat"})
+
+
+class TestExtraction(unittest.TestCase):
+    def test_extract_js_variable_tolerates_trailing_comma(self):
+        html = "var trade_ads = [{\"id\": 1,},];"
+        self.assertEqual(ta.extract_js_variable(html, "trade_ads"),
+                         [{"id": 1}])
+
+
+class TestAds(unittest.TestCase):
+    DETAILS = {"101": ["Dominus", "x", 1100, 1200, "y", False],
+               "102": ["Cool Hat", "x", 900, 1000, "y", False]}
+
+    def test_process_trade_ads_keeps_real_requests(self):
+        ad = [7, 1, 42, "Trader", {"items": [101]}, {"items": [102], "tags": [1]}]
+        (trade,) = ta.process_trade_ads([ad], self.DETAILS)
+        self.assertEqual(trade["offer_value"], 1200)
+        self.assertEqual(trade["request_value"], 1000)
+        self.assertEqual(trade["request_tags"], ["Demand"])
+
+    def test_process_trade_ads_skips_tag_only_requests(self):
+        ad = [7, 1, 42, "Trader", {"items": [101]}, {"items": [1]}]
+        self.assertEqual(ta.process_trade_ads([ad], self.DETAILS), [])
+
+    def test_signature_and_profit(self):
+        trade = _trade()
+        self.assertEqual(ta.get_trade_signature(trade)[0], "42")
+        analysis = ta.analyze_trade(trade, 10)
+        self.assertTrue(analysis["is_good_deal"])
+        self.assertAlmostEqual(analysis["profit_percentage"], 20.0)
+
+    def test_zero_request_value_is_infinite_profit_when_positive(self):
+        trade = _trade()
+        trade.update(request_value=0, request_rap=0)
+        analysis = ta.analyze_trade(trade, 10)
+        self.assertEqual(analysis["profit_percentage"], float("inf"))
+
+
+class TestProjectedIndex(unittest.TestCase):
+    # Live itemdetails v3 shapes: index 7 is Projected (1 = yes, -1 = no).
+    # Index 5 is Demand — must NOT drive the flag.
+    DETAILS = {
+        "20641998": ["Crimson Destiny Turban", "CDT", 222744, 60000, 60000,
+                      0, 2, 1, -1],
+        "15054210": ["Tentacles Junior", "TJ", 21834, 22000, 22000,
+                      2, 2, -1, -1],
+    }
+
+    def test_crimson_destiny_turban_is_projected(self):
+        entry = ta._item_entry(20641998, self.DETAILS)
+        self.assertTrue(entry["is_projected"])
+
+    def test_tentacles_junior_is_not_projected(self):
+        entry = ta._item_entry(15054210, self.DETAILS)
+        self.assertFalse(entry["is_projected"])
+
+    def test_avoid_projected_filters_live_shape(self):
+        trade = _trade()
+        trade["offer_items"] = [
+            {"name": "Crimson Destiny Turban", "value": 60000, "rap": 222744,
+             "id": 20641998, "is_tag": False, "is_projected": True}]
+        self.assertFalse(ta.should_alert_trade(trade, set(), {"x"},
+                                               False, True))
+
+
+class TestFilters(unittest.TestCase):
+    def test_require_all_needs_every_request_id(self):
+        trade = _trade()
+        trade["request_items"].append(_item("Rare", 1000, 900))
+        trade["request_items"][1]["id"] = 2
+        trade["request_value"] = 2000
+        self.assertTrue(ta.should_alert_trade(trade, {"1"}, set(), False, False))
+        self.assertFalse(ta.should_alert_trade(trade, {"1"}, set(), True, False))
+
+    def test_avoid_projected_and_wanted_match(self):
+        trade = _trade()
+        trade["offer_items"][0]["is_projected"] = True
+        self.assertFalse(ta.should_alert_trade(trade, set(), {"1"}, False, True))
+        trade["offer_items"][0]["is_projected"] = False
+        self.assertTrue(ta.should_alert_trade(trade, set(), {"1"}, False, True))
+
+    def test_embed_shows_inventory_match_type(self):
+        trade = _trade()
+        embed = ta.create_discord_embed(trade, ta.analyze_trade(trade, 0),
+                                        {"1"}, set(), False, 0, False)
+        match = next(field for field in embed["fields"] if field["name"] == "Match Type")
+        self.assertIn("Inventory Match", match["value"])
+
+
+class TestHandle(unittest.TestCase):
+    def test_no_webhook_logs_and_dedups(self):
+        svc = ta.TradeAlertsService()
+        trade = _trade()
+        ctx = {"webhook": "", "user_id": "", "min_profit": 0,
+               "avoid_projected": False, "require_all": False,
+               "inventory": {"1"}, "wanted": set()}
+        self.assertTrue(svc._handle_trade(trade, ctx))
+        self.assertFalse(svc._handle_trade(trade, ctx))
+
+
+if __name__ == "__main__":
+    unittest.main()

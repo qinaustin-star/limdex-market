@@ -1,0 +1,429 @@
+r"""Trade Alerts service: Rolimons trade scrape -> filtered Discord alerts.
+
+Port of Rolimons Trade Alerter/rolimon_bot.py as a service thread. The only
+behavior change is list input: inventory/wanted come from config id sets
+(inventory_ids / wanted_ids, picked by clicking in the UI) instead of
+my_inventory.txt / wanted_items.txt. Name helpers stay for catalog search
+and the one-time txt -> id migration.
+"""
+import json
+import re
+import time
+from datetime import datetime
+
+import requests
+
+from services.base import BaseService
+
+TRADES_URL = "https://www.rolimons.com/trades"
+ALERT_INTERVAL = 30
+# Cloudflare 403s the bare two-header request this used to send. It gates the
+# HTML page (the JSON API is open), so the page fetch needs a real browser
+# fingerprint - curl_cffi impersonation, same as adurite_api.
+IMPERSONATE = "chrome120"
+HEADERS = {
+    "User-Agent": ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+                   "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"),
+    "Accept": ("text/html,application/xhtml+xml,application/xml;q=0.9,"
+               "image/avif,image/webp,*/*;q=0.8"),
+    "Accept-Language": "en-US,en;q=0.9",
+    "Upgrade-Insecure-Requests": "1",
+    "Sec-Fetch-Dest": "document",
+    "Sec-Fetch-Mode": "navigate",
+    "Sec-Fetch-Site": "none",
+    "Sec-Fetch-User": "?1",
+    "Connection": "keep-alive",
+}
+SPECIAL_TAGS = {
+    1: "Demand", 2: "Rares", 3: "Robux", 4: "Any",
+    5: "Upgrade", 6: "Downgrade", 7: "Rap", 8: "Wishlist",
+    9: "Projecteds", 10: "Adds",
+}
+
+
+def normalize_item_name(item_name):
+    """Normalize item name for comparison."""
+    item_name = re.sub(r"[\(\[].*?[\)\]]", "", item_name)
+    item_name = re.sub(r"\d+\.?\d*\s*[kmKM]", "", item_name)
+    item_name = re.sub(r"\d{1,3}(,\d{3})*", "", item_name)
+    item_name = item_name.strip()
+    item_name = " ".join(item_name.split())
+    return item_name.lower()
+
+
+def parse_item_list(text):
+    """Config textarea -> normalized item set (skips blanks/comments)."""
+    items = set()
+    for line in str(text or "").replace("\r\n", "\n").replace("\r", "\n").split("\n"):
+        name = line.strip()
+        if not name or name.startswith("#"):
+            continue
+        normalized = normalize_item_name(name)
+        if normalized:
+            items.add(normalized)
+    return items
+
+
+def item_in_list(item_name, item_list):
+    if not item_list:
+        return False
+    normalized = normalize_item_name(item_name)
+    return bool(normalized) and normalized in item_list
+
+
+def extract_js_variable(html, variable_name):
+    """Extract a JS array/object variable; tolerates trailing commas."""
+    try:
+        pattern = rf"var {variable_name}\s*=\s*(\[.*?\]|\{{.*?\}});"
+        match = re.search(pattern, html, re.DOTALL)
+        if match:
+            cleaned = re.sub(r",\s*([}\]])", r"\1", match.group(1))
+            return json.loads(cleaned)
+    except Exception:
+        return None
+    return None
+
+
+def _item_entry(item_id, item_details):
+    if item_id in SPECIAL_TAGS:
+        name = SPECIAL_TAGS.get(item_id, f"Tag_{item_id}")
+        return {"name": name, "value": 0, "rap": 0, "id": item_id,
+                "is_tag": True, "is_projected": False}
+    info = item_details.get(str(item_id), [])
+    if len(info) < 4:
+        return None
+    return {"name": info[0], "value": info[3] or info[2] or 0,
+            "rap": info[2] or 0, "id": item_id, "is_tag": False,
+            "is_projected": len(info) > 7 and info[7] == 1}
+
+
+def process_trade_ads(trade_ads, item_details):
+    """Raw Rolimons JS arrays -> trade dicts with real requested items only."""
+    processed = []
+    for ad_data in trade_ads or []:
+        try:
+            if len(ad_data) < 6:
+                continue
+            offer_items, offer_value, offer_rap = [], 0, 0
+            offer_data, request_data = ad_data[4], ad_data[5]
+            if offer_data and "items" in offer_data:
+                for item_id in offer_data["items"][:4]:
+                    entry = _item_entry(item_id, item_details or {})
+                    if entry:
+                        offer_items.append(entry)
+                        offer_value += entry["value"]
+                        offer_rap += entry["rap"]
+            request_items, request_value, request_rap, request_tags = [], 0, 0, []
+            if request_data:
+                if "items" in request_data:
+                    for item_id in request_data["items"][:4]:
+                        entry = _item_entry(item_id, item_details or {})
+                        if entry:
+                            request_items.append(entry)
+                            request_value += entry["value"]
+                            request_rap += entry["rap"]
+                for tag_id in request_data.get("tags", []):
+                    if tag_id in SPECIAL_TAGS:
+                        request_tags.append(SPECIAL_TAGS[tag_id])
+            trade = {"id": ad_data[0], "timestamp": ad_data[1],
+                     "player_id": ad_data[2], "player_name": ad_data[3],
+                     "offer_items": offer_items, "offer_value": offer_value,
+                     "offer_rap": offer_rap,
+                     "offer_robux": offer_data.get("robux") if offer_data else None,
+                     "request_items": request_items, "request_value": request_value,
+                     "request_rap": request_rap, "request_tags": request_tags,
+                     "scraped_at": datetime.now().isoformat()}
+            if any(not item["is_tag"] for item in request_items):
+                processed.append(trade)
+        except Exception:
+            continue
+    return processed
+
+
+def get_trade_signature(trade):
+    return (str(trade["player_id"]),
+            tuple(sorted(item["id"] for item in trade["offer_items"])),
+            tuple(sorted(item["id"] for item in trade["request_items"])),
+            trade.get("offer_robux", 0) or 0)
+
+
+def analyze_trade(trade, min_profit_percent):
+    try:
+        value_difference = trade["offer_value"] - trade["request_value"]
+        rap_difference = trade["offer_rap"] - trade["request_rap"]
+        robux_value = (trade["offer_robux"] or 0) * 0.7 if trade["offer_robux"] else 0
+        value_difference += robux_value
+        if trade["request_value"] > 0:
+            profit_percentage = (value_difference / trade["request_value"]) * 100
+        else:
+            profit_percentage = float("inf") if value_difference > 0 else 0
+        return {"value_difference": value_difference, "rap_difference": rap_difference,
+                "profit_percentage": profit_percentage, "robux_value": robux_value,
+                "profit": value_difference,
+                "is_good_deal": profit_percentage >= min_profit_percent}
+    except Exception:
+        return None
+
+
+def format_value(value):
+    if value == 0:
+        return "0"
+    if value >= 1000000:
+        return f"{value/1000000:.1f}m"
+    if value >= 1000:
+        return f"{value/1000:.1f}k"
+    return str(value)
+
+
+def _inventory_match(trade, inventory, require_all):
+    """inventory = set of id strings (trade item ids are Rolimons ids)."""
+    owned = [item for item in trade["request_items"] if not item["is_tag"]
+             and str(item["id"]) in inventory]
+    if require_all:
+        real = [item for item in trade["request_items"] if not item["is_tag"]]
+        return bool(inventory) and len(owned) == len(real) and bool(real)
+    return bool(owned)
+
+
+def should_alert_trade(trade, inventory, wanted, require_all, avoid_projected):
+    if avoid_projected and any(item.get("is_projected") for item in trade["offer_items"]):
+        return False
+    if not inventory and not wanted:
+        return True
+    return _inventory_match(trade, inventory, require_all) or any(
+        not item["is_tag"] and str(item["id"]) in wanted
+        for item in trade["offer_items"])
+
+
+def create_discord_embed(trade, analysis, inventory, wanted, require_all,
+                         min_profit_percent, avoid_projected):
+    value_diff = analysis["value_difference"]
+    rap_diff = analysis["rap_difference"]
+    profit_str = f"+{analysis['profit_percentage']:.1f}%"
+    main_item = next((i["name"] for i in trade["offer_items"] if not i["is_tag"]),
+                     trade["offer_items"][0]["name"] if trade["offer_items"] else "No items")
+    inventory_match = bool(inventory) and _inventory_match(trade, inventory, require_all)
+    wanted_match = bool(wanted) and any(
+        not i["is_tag"] and str(i["id"]) in wanted for i in trade["offer_items"])
+    if inventory_match and wanted_match:
+        title = f"🎯💰 Good Deal {profit_str} with {main_item} by {trade['player_name']}"
+    elif inventory_match:
+        title = f"💰 Good Deal {profit_str} with {main_item} by {trade['player_name']}"
+    elif wanted_match:
+        title = f"🎯 Good Deal {profit_str} with {main_item} by {trade['player_name']}"
+    else:
+        title = f"Good Deal {profit_str} with {main_item} by {trade['player_name']}"
+    offered = ""
+    for item in trade["offer_items"][:4]:
+        if item["is_tag"]:
+            offered += f"{item['name']}\n"
+        else:
+            prefix = ("🎯 " if str(item["id"]) in wanted
+                      else "⚠️ " if item.get("is_projected") else "")
+            offered += f"{prefix}{item['name']} ({format_value(item['value'])})\n"
+    if trade["offer_robux"]:
+        offered += f"Robux ({format_value(int(trade['offer_robux'] * 0.7))} after tax)\n"
+    requested = ""
+    for item in trade["request_items"][:4]:
+        if item["is_tag"]:
+            requested += f"{item['name']}\n"
+        else:
+            mark = "✅ " if str(item["id"]) in inventory else ""
+            requested += f"{mark}{item['name']} ({format_value(item['value'])})\n"
+    if trade["request_tags"]:
+        requested += f"\nTags: {', '.join(trade['request_tags'])}"
+    projected = any(item.get("is_projected") for item in trade["offer_items"])
+    fields = [
+        {"name": "Item", "value": main_item, "inline": True},
+        {"name": "Value Difference",
+         "value": f"+{format_value(value_diff)}" if value_diff >= 0 else format_value(value_diff),
+         "inline": True},
+        {"name": "RAP Difference",
+         "value": f"+{format_value(rap_diff)}" if rap_diff >= 0 else format_value(rap_diff),
+         "inline": True},
+        {"name": "Profit %", "value": profit_str, "inline": True},
+        {"name": "Match Type",
+         "value": " | ".join(([("✅ Inventory Match" if inventory_match else "")] +
+                              [("🎯 Wanted Item Offered" if wanted_match else "")] +
+                              [("📋 No Filters (showing all)" if not inventory_match and not wanted_match and not inventory and not wanted else "")]) or ["None"]),
+         "inline": False},
+        {"name": "Rolimon's Profile",
+         "value": f"[View Profile](https://www.rolimons.com/player/{trade['player_id']})",
+         "inline": True},
+        {"name": "Roblox Trade Link",
+         "value": f"[Send Trade](https://www.roblox.com/users/{trade['player_id']}/trade)",
+         "inline": True},
+        {"name": "Min Profit %", "value": f"{min_profit_percent}%", "inline": True},
+        {"name": "Offered", "value": offered or "Nothing", "inline": True},
+        {"name": "Requested", "value": requested or "Nothing", "inline": True},
+        {"name": "Trade* Total Value",
+         "value": (f"Offered: {format_value(trade['offer_value'] + (trade['offer_robux'] * 0.7 if trade['offer_robux'] else 0))}\n"
+                   f"Requested: {format_value(trade['request_value'])}"),
+         "inline": False},
+    ]
+    if projected and not avoid_projected:
+        fields.append({"name": "⚠️ Warning",
+                       "value": "This trade contains projected items in the offer (value may drop)",
+                       "inline": False})
+    return {"title": title, "color": 16753920 if projected and not avoid_projected else 65280,
+            "fields": fields,
+            "footer": {"text": f"Rolimon Trade Bot • {datetime.now():%Y-%m-%d %H:%M:%S}"},
+            "thumbnail": {"url": "https://www.rolimons.com/favicon.ico"}}
+
+
+def send_trade_alert(webhook_url, discord_user_id, trade, analysis, inventory, wanted,
+                     require_all, min_profit_percent, avoid_projected):
+    payload = {
+        "content": f"<@{discord_user_id}>" if discord_user_id else "",
+        "embeds": [create_discord_embed(trade, analysis, inventory, wanted, require_all,
+                                        min_profit_percent, avoid_projected)],
+        "username": "Rolimon Trade Alerts",
+        "avatar_url": "https://www.rolimons.com/favicon.ico",
+    }
+    response = requests.post(webhook_url, json=payload, timeout=10)
+    if response.status_code == 429:
+        try:
+            wait = float(response.json().get("retry_after", 1.0))
+        except (ValueError, TypeError, AttributeError):
+            # non-JSON 429 (Cloudflare fronting Discord): fixed backoff
+            wait = 2.0
+        time.sleep(min(wait, 30))
+        response = requests.post(webhook_url, json=payload, timeout=10)
+    response.raise_for_status()
+    return True
+
+
+class TradeAlertsService(BaseService):
+    NAME = "alerts"
+
+    def __init__(self):
+        super().__init__()
+        self.processed_ads = set()
+        self._session = None
+
+    def _cfg(self):
+        from core import config as core_config
+        return core_config.ensure_ready().get("trade_alerts", {})
+
+    def _http(self):
+        """curl_cffi session when available, plain requests as a fallback."""
+        if self._session is None:
+            try:
+                from curl_cffi import requests as cf
+                self._session = cf.Session(impersonate=IMPERSONATE)
+            except Exception:
+                self._session = requests.Session()
+            self._session.headers.update(HEADERS)
+        return self._session
+
+    def scrape(self):
+        response = self._http().get(TRADES_URL, timeout=15)
+        self.dlog(f"scrape HTTP {response.status_code}, {len(response.text)} chars")
+        if response.status_code == 403:
+            self.log("Rolimons blocked the request (Cloudflare 403) - retrying next scan")
+            return []
+        response.raise_for_status()
+        html = response.text
+        ads = extract_js_variable(html, "trade_ads") or \
+            extract_js_variable(html, "trade_ads_full")
+        details = extract_js_variable(html, "item_details")
+        self.dlog(f"scrape extracted: {len(ads) if ads else 0} ad(s), "
+                  f"{len(details) if details else 0} item detail(s)")
+        if not ads or not details:
+            self.log("could not extract trades/item details from page")
+            return []
+        trades = process_trade_ads(ads, details)
+        self.dlog(f"scrape parsed: {len(trades)} trade(s) with real requests")
+        self.log(f"found {len(trades)} trade ad(s)")
+        return trades
+
+    def _handle_trade(self, trade, ctx):
+        signature = get_trade_signature(trade)
+        if signature in self.processed_ads:
+            self.dlog(f"trade {trade['id']} by {trade['player_name']}: "
+                      f"skip (already processed)")
+            return False
+        if not should_alert_trade(trade, ctx["inventory"], ctx["wanted"],
+                                  ctx["require_all"], ctx["avoid_projected"]):
+            self.dlog(f"trade {trade['id']} by {trade['player_name']}: "
+                      f"skip (filters: offer_value={trade['offer_value']} "
+                      f"request_value={trade['request_value']})")
+            return False
+        analysis = analyze_trade(trade, ctx["min_profit"])
+        if not analysis or not analysis["is_good_deal"]:
+            profit = (analysis or {}).get("profit_percentage", "n/a")
+            self.dlog(f"trade {trade['id']} by {trade['player_name']}: "
+                      f"skip (profit {profit}% < min {ctx['min_profit']}%)")
+            return False
+        if not ctx["webhook"]:
+            self.log(f"no webhook - match from {trade['player_name']} "
+                     f"(+{analysis['profit_percentage']:.1f}%)")
+            self.processed_ads.add(signature)
+            return True
+        self.dlog(f"trade {trade['id']} by {trade['player_name']}: posting "
+                  f"webhook (+{analysis['profit_percentage']:.1f}%)")
+        send_trade_alert(ctx["webhook"], ctx["user_id"], trade, analysis,
+                         ctx["inventory"], ctx["wanted"], ctx["require_all"],
+                         ctx["min_profit"], ctx["avoid_projected"])
+        self.log(f"alerted {trade['player_name']} (+{analysis['profit_percentage']:.1f}%)")
+        self.processed_ads.add(signature)
+        return True
+
+    def _build_ctx(self, cfg, shared):
+        from core import config as core_config
+        return {"webhook": core_config.shared_webhook(shared, "trade_alerts"),
+                "user_id": core_config.shared_mention(shared, "trade_alerts"),
+                "min_profit": float(cfg.get("min_profit_percent", 10)),
+                "avoid_projected": bool(cfg.get("avoid_projected_offers", True)),
+                "require_all": bool(cfg.get("require_all_requested", False)),
+                "inventory": {str(i) for i in cfg.get("inventory_ids", []) or []},
+                "wanted": {str(i) for i in cfg.get("wanted_ids", []) or []}}
+
+    def run(self):
+        cfg = self._cfg()
+        from core import config as core_config
+        shared = core_config.ensure_ready()
+        self._debug_cfg = shared
+        ctx = self._build_ctx(cfg, shared)
+        self.log(f"inventory: {len(ctx['inventory'])} item(s), "
+                 f"wanted: {len(ctx['wanted'])} item(s), "
+                 f"min profit: {ctx['min_profit']}%")
+        if ctx["webhook"]:
+            try:
+                requests.post(ctx["webhook"], json={
+                    "content": f"<@{ctx['user_id']}>" if ctx["user_id"] else "",
+                    "embeds": [{"title": "🤖 Rolimon Trade Bot Started!",
+                                "description": "I'll ping you for every good trade deal I find!",
+                                "color": 65280}],
+                    "username": "Rolimon Trade Alerts",
+                    "avatar_url": "https://www.rolimons.com/favicon.ico"}, timeout=10)
+            except Exception as e:
+                self.log(f"startup message failed: {e}")
+        else:
+            self.log("no webhook_url - matches will only be logged")
+        self._stats.update({"scans": 0, "alerts": 0, "errors": 0})
+        while not self._stop_event.is_set():
+            try:
+                # settings truly apply live: rebuild the whole context every
+                # scan (threshold, filters, lists, webhook) — no restart needed
+                shared = core_config.ensure_ready()
+                self._debug_cfg = shared
+                ctx = self._build_ctx(self._cfg(), shared)
+                self._stats["scans"] += 1
+                self._stats["activity"] = (f"Scanning Rolimons trades "
+                                           f"(scan #{self._stats['scans']})")
+                self.dlog(f"scan #{self._stats['scans']}: min_profit={ctx['min_profit']}% "
+                          f"inventory={len(ctx['inventory'])} wanted={len(ctx['wanted'])}")
+                found = 0
+                for trade in self.scrape():
+                    if self._handle_trade(trade, ctx):
+                        found += 1
+                        self._stats["alerts"] += 1
+                self.log(f"scan complete - {found} new good deal(s)" if found else
+                         "scan complete - no matching good deals")
+                self._stats["activity"] = (f"Waiting {ALERT_INTERVAL}s until next scan "
+                                           f"({self._stats['alerts']} alert(s) so far)")
+            except Exception as e:
+                self._stats["errors"] += 1
+                self.log(f"scan failed: {e}")
+            self.sleep(ALERT_INTERVAL)

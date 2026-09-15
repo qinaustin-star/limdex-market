@@ -1,0 +1,579 @@
+"""WebUI server for the Rolimons App - Flask routes behind the pywebview window.
+
+Tabs: Ad Poster | Trade Alerts | Adurite Deals | Settings.
+Service threads register themselves in services.registry by name
+("poster" | "alerts" | "deals"); start/stop/status/log routes are generic.
+"""
+import json
+import os
+import re
+import time
+
+from flask import Flask, jsonify, request, render_template, send_file
+
+from core import config as core_config
+from core import state
+
+
+MASK = "\u2022" * 8
+# section -> keys never sent to the UI in the clear. "cookies" is a dict of
+# name -> value; every value inside it is masked.
+SECRET_KEYS = {
+    "poster": ("roblox_cookie", "roli_verification", "webhook_url"),
+    "trade_alerts": ("webhook_url",),
+    "adurite": ("webhook_url", "cookies"),
+    "discord_sender": ("token",),
+    "app": ("webhook_url",),
+}
+
+
+def _masked_config(cfg):
+    """Copy of cfg with secret values replaced by MASK (empty stays empty)."""
+    out = dict(cfg)
+    for section, keys in SECRET_KEYS.items():
+        values = cfg.get(section)
+        if not isinstance(values, dict):
+            continue
+        clone = dict(values)
+        for key in keys:
+            current = clone.get(key)
+            if isinstance(current, dict):
+                clone[key] = {k: (MASK if v else v) for k, v in current.items()}
+            elif current:
+                clone[key] = MASK
+        out[section] = clone
+    return out
+
+
+def _is_masked(value):
+    """True when the UI echoed a masked value back instead of a real one."""
+    if isinstance(value, str):
+        return value == MASK or (bool(value) and set(value) == {"\u2022"})
+    if isinstance(value, dict):
+        return bool(value) and all(_is_masked(v) for v in value.values())
+    return False
+
+
+def _keep_secret(section, key, value):
+    """True when an incoming value must NOT overwrite what is stored: blank or
+    a mask echo. Prevents a settings save from wiping a cookie or token.
+    Explicit JSON null clears the shared Discord webhook only (its Clear
+    button sends null); every other secret keeps blank-means-unchanged."""
+    if key not in SECRET_KEYS.get(section, ()):
+        return False
+    if value is None:
+        return not (section == "app" and key == "webhook_url")
+    if isinstance(value, str) and not value.strip():
+        return True
+    # empty dict = the cookie jar field was blank; keep what is stored
+    if isinstance(value, dict) and not value:
+        return True
+    return _is_masked(value)
+
+
+_CALLBACK_HOSTS = ("127.0.0.1", "localhost", "[::1]")
+_MUTATING_METHODS = ("POST", "PUT", "PATCH", "DELETE")
+_FOREIGN_ORIGINS = ("null", "file://")
+
+
+def _host_only(host):
+    """Bare hostname out of a Host header / netloc value (drops any :port)."""
+    host = (host or "").strip().lower()
+    if host.startswith("["):                 # [::1]:5100
+        return host.split("]")[0] + "]"
+    return host.split(":")[0]
+
+
+def _host_allowed(host):
+    """This is a localhost service: a foreign Host means either a DNS
+    rebinding attempt or a direct hit from elsewhere."""
+    return _host_only(host) in _CALLBACK_HOSTS
+
+
+def _origin_allowed(origin):
+    """A mutating request must come from this same localhost app. Browsers
+    always attach Origin to cross-site writes; sandboxed iframes and data:
+    pages send the literal 'null' - both are rejected."""
+    origin = (origin or "").strip().lower()
+    if not origin or origin in _FOREIGN_ORIGINS:
+        return False
+    from urllib.parse import urlparse
+    parts = urlparse(origin)
+    if parts.scheme not in ("http", "https"):
+        return False
+    return _host_only(parts.netloc) in _CALLBACK_HOSTS
+
+
+def create_app():
+    app = Flask(__name__)
+    # one request may carry a message plus attachments; Discord's own cap is
+    # 25 MB, so refuse anything larger before the handler ever sees it
+    app.config["MAX_CONTENT_LENGTH"] = 26 * 1024 * 1024
+
+    import services  # registers service singletons into the registry
+    services.register_all()
+
+    @app.before_request
+    def _local_only():
+        """Reject foreign hosts (DNS rebinding) and cross-site writes (CSRF).
+        The UI and the Discord blacklist link are both same-origin, so nothing
+        legitimate is affected; a visited web page can no longer drive the app."""
+        if not _host_allowed(request.host):
+            return jsonify({"error": "forbidden host"}), 403
+        if request.method in _MUTATING_METHODS:
+            if (request.headers.get("Sec-Fetch-Site") or "").lower() == "cross-site":
+                return jsonify({"error": "cross-site request blocked"}), 403
+            origin = request.headers.get("Origin")
+            if origin is not None and not _origin_allowed(origin):
+                return jsonify({"error": "cross-site request blocked"}), 403
+        return None
+
+    @app.get("/")
+    def index():
+        return render_template("index.html")
+
+    # ---- config ----
+    @app.get("/api/config")
+    def get_config():
+        cfg = core_config.ensure_ready()
+        if request.args.get("full") == "1":
+            return jsonify(cfg)  # settings page: real values
+        return jsonify(_masked_config(cfg))
+
+    @app.get("/api/config/path")
+    def get_config_path():
+        return jsonify({"path": core_config.config_path()})
+
+    @app.post("/api/config")
+    def post_config():
+        # no force=True: only real JSON posts are parsed, so a cross-site
+        # text/plain POST can no longer smuggle a config write past CORS
+        body = request.get_json(silent=True) or {}
+        if not isinstance(body, dict) or not body:
+            return jsonify({"error": "body must be a JSON object"}), 400
+        cfg = core_config.ensure_ready()
+        for section, values in body.items():
+            if section in ("schema_version",):
+                continue
+            if section not in cfg or not isinstance(values, dict):
+                continue
+            cfg[section].update({k: v for k, v in values.items()
+                                 if not _keep_secret(section, k, v)})
+        core_config.save_config(cfg)
+        from core import debug as _debug
+        _debug.dlog("server", f"config saved: sections={sorted(body.keys())}")
+        return jsonify({"ok": True})
+
+    # ---- inventory + catalog (trade-alert list pickers) ----
+    def _ensure_migrated(cfg):
+        """One-time txt -> id migration; returns {id_key: (matched, missed)}.
+        Only blanks a txt key that was actually migrated. A paste made while
+        id lists already exist is left in place and reported as pending_txt
+        instead of being silently discarded."""
+        from core import catalog as _catalog
+        section = cfg.get("trade_alerts", {})
+        if not (section.get("inventory_txt") or section.get("wanted_txt")):
+            return {}
+        try:
+            data = _catalog.get_catalog()
+        except Exception as e:
+            return {"error": f"catalog fetch failed: {e}"}
+        done = _catalog.migrate_lists(cfg, _catalog.build_name_index(data))
+        pending = []
+        for txt_key, id_key in (("inventory_txt", "inventory_ids"),
+                                ("wanted_txt", "wanted_ids")):
+            if id_key in done:
+                section[txt_key] = ""
+            elif (section.get(txt_key) or "").strip():
+                pending.append(txt_key)
+        if pending:
+            done["pending_txt"] = pending
+        core_config.save_config(cfg)
+        return done
+
+    @app.get("/api/inventory")
+    def get_inventory():
+        from core import catalog as _catalog
+        from core import inventory as _inv
+        from core import thumbs as _thumbs
+        cfg = core_config.ensure_ready()
+        player_id = (cfg.get("poster", {}) or {}).get("player_id")
+        if not player_id:
+            return jsonify({"error": "player ID not set (Settings)"}), 400
+        migrated = _ensure_migrated(cfg)
+        if migrated.get("error"):
+            return jsonify({"error": migrated["error"]}), 502
+        try:
+            catalog = _catalog.get_catalog()
+        except Exception as e:
+            return jsonify({"error": f"catalog fetch failed: {e}"}), 502
+        cookie = (cfg.get("poster", {}) or {}).get("roblox_cookie") or ""
+        try:
+            copies = _inv.fetch_collectibles(player_id, cookie)
+        except _inv.InventoryError as e:
+            return jsonify({"error": str(e)}), 502
+        thumbs = _thumbs.fetch_thumbnails([c["asset_id"] for c in copies])
+        cards = _inv.enrich_inventory(copies, catalog, thumbs)
+        return jsonify({"cards": cards, "migrated": migrated})
+
+    @app.get("/api/catalog/search")
+    def catalog_search():
+        from core import catalog as _catalog
+        from core import thumbs as _thumbs
+        q = request.args.get("q", "")
+        try:
+            limit = min(int(request.args.get("limit", 100) or 100), 100)
+            offset = max(int(request.args.get("offset", 0) or 0), 0)
+        except (TypeError, ValueError):
+            limit, offset = 100, 0
+        cfg = core_config.ensure_ready()
+        migrated = _ensure_migrated(cfg)
+        if migrated.get("error"):
+            return jsonify({"error": migrated["error"]}), 502
+        try:
+            catalog = _catalog.get_catalog()
+        except Exception as e:
+            return jsonify({"error": f"catalog fetch failed: {e}"}), 502
+        rows = _catalog.search_catalog(q, catalog, limit, offset)
+        thumbs = _thumbs.fetch_thumbnails([r["id"] for r in rows],
+                                          bundle_ids=_catalog.bundle_ids())
+        for row in rows:
+            row["image_url"] = thumbs.get(row["id"], "")
+        return jsonify({"rows": rows, "migrated": migrated})
+
+    @app.post("/api/catalog/lookup")
+    def catalog_lookup():
+        """Bulk id -> card resolution (name/value/rap/thumb) for the deals
+        snipe picker + staged App Export set. One catalog read + one batched
+        thumbnail fetch, never per-id requests."""
+        from core import catalog as _catalog
+        from core import thumbs as _thumbs
+        body = request.get_json(silent=True) or {}
+        raw_ids = body.get("ids")
+        if not isinstance(raw_ids, list) or not raw_ids:
+            return jsonify({"error": "need {ids: [...]}", "rows": []}), 400
+        want = {str(i) for i in raw_ids[:5000]}
+        cfg = core_config.ensure_ready()
+        try:
+            catalog = _catalog.get_catalog()
+        except Exception as e:
+            return jsonify({"error": f"catalog fetch failed: {e}"}), 502
+        rows = []
+        for i in sorted(want):
+            entry = _catalog.catalog_entry(i, catalog)
+            if entry:
+                entry["id"] = i
+                rows.append(entry)
+        thumbs = _thumbs.fetch_thumbnails([r["id"] for r in rows],
+                                          bundle_ids=_catalog.bundle_ids())
+        for row in rows:
+            row["image_url"] = thumbs.get(row["id"], "")
+        return jsonify({"rows": rows})
+
+    @app.post("/api/export/run")
+    def export_run():
+        """Re-run the extension's staged export filters against fresh catalog
+        data (mirrors the Chrome extension's predicate server-side). Returns
+        the fresh id list; the UI applies it like the Load button."""
+        from core import filter_export as _fx
+        cfg = core_config.ensure_ready()
+        filters = ((cfg.get("adurite", {}) or {})
+                   .get("pending_app_export", {}) or {}).get("filters")
+        if not isinstance(filters, dict) or not filters:
+            return jsonify({"error": "no filters staged — click App Export in the extension popup first"}), 400
+        try:
+            blob = _fx.get_blob()
+        except Exception as e:
+            return jsonify({"error": f"catalog page fetch failed: {e}"}), 502
+        ids, skipped = _fx.evaluate_filters(filters, blob)
+        return jsonify({"ids": ids, "skipped": skipped})
+
+    # ---- blacklist (Discord alert link lands here) ----
+    _BL_PAGE = ("background:#0e1116;color:#e6edf3;font:16px sans-serif;"
+                "text-align:center;padding-top:80px")
+
+    @app.get("/api/blacklist")
+    def blacklist_confirm():
+        """Discord's link button opens here. Read-only: it renders a confirm
+        form, so a link preview / unfurl can never blacklist anything."""
+        from html import escape as _esc
+        try:
+            item_id = int(request.args.get("item_id", ""))
+        except (TypeError, ValueError):
+            return "<h3>Missing or invalid item_id.</h3>", 400
+        name = str(request.args.get("name") or "").strip()
+        label = f"{name} ({item_id})" if name else f"item {item_id}"
+        return (f"<!doctype html><meta charset='utf-8'>"
+                f"<body style='{_BL_PAGE}'>"
+                f"<form method='post' action='/api/blacklist'>"
+                f"<input type='hidden' name='item_id' value='{item_id}'>"
+                f"<input type='hidden' name='name' value='{_esc(name)}'>"
+                f"<p>Blacklist <b>{_esc(label)}</b>?</p>"
+                f"<button type='submit' style='padding:8px 16px;font:inherit'>"
+                f"Blacklist it</button></form></body>")
+
+    @app.post("/api/blacklist")
+    def blacklist_item():
+        """Applies the blacklist. POST only, so a plain link can never do it."""
+        from html import escape as _esc
+        form = request.form or {}
+        try:
+            item_id = int(form.get("item_id", ""))
+        except (TypeError, ValueError):
+            return "<h3>Missing or invalid item_id.</h3>", 400
+        name = str(form.get("name") or "").strip()
+        label = f"{name} ({item_id})" if name else f"item {item_id}"
+        cfg = core_config.ensure_ready()
+        bl = [int(i) for i in (cfg.get("adurite", {}) or {})
+              .get("blacklist_ids", []) or []]
+        was_new = item_id not in bl
+        if was_new:
+            bl.append(item_id)
+            cfg.setdefault("adurite", {})["blacklist_ids"] = bl
+            core_config.save_config(cfg)
+            from core import debug as _debug
+            _debug.dlog("server", f"blacklisted {label} via discord link")
+        msg = "Blacklisted." if was_new else "Already blacklisted."
+        return (f"<!doctype html><meta charset='utf-8'>"
+                f"<body style='{_BL_PAGE}'>"
+                f"✓ {msg} <b>{_esc(name or str(item_id))}</b> — you can close this tab."
+                f"</body>")
+
+    # ---- trade loops (poster) ----
+    def _safe_name(name):
+        return re.sub(r"[^\w\- ]+", "", str(name or "")).strip()[:60]
+
+    def _loops_dir():
+        path = state.store_path("trade loops")
+        os.makedirs(path, exist_ok=True)
+        return path
+
+    @app.get("/api/tags")
+    def get_tags():
+        from rolimons_api import TAG_MAP
+        icons = {"upgrade": "tradetagupgrade-420.png",
+                 "downgrade": "tradetagdowngrade-420.png",
+                 "any": "tradetagany-420.png",
+                 "demand": "tradetagdemand-420.png",
+                 "rap": "tradetagrap-420.png",
+                 "wishlist": "tradetagwishlist-420.png",
+                 "robux": "tradetagrobux-420.png",
+                 "adds": "tradetagadds-420.png",
+                 "projecteds": "tradetagprojecteds-420.png",
+                 "rare items": "tradetagrares-420.png"}
+        base = "https://www.rolimons.com/images/"
+        seen, out = set(), []
+        for label, tag_id in sorted(TAG_MAP.items(), key=lambda kv: kv[1]):
+            if tag_id in seen or label not in icons:
+                continue  # dupes + "rap items"/aliases have no icon
+            seen.add(tag_id)
+            out.append({"id": tag_id, "label": label,
+                        "icon": base + icons[label]})
+        return jsonify(out)
+
+    @app.get("/api/loops")
+    def list_loops():
+        out = []
+        for fname in sorted(os.listdir(_loops_dir())):
+            if not fname.endswith(".json"):
+                continue
+            try:
+                with open(os.path.join(_loops_dir(), fname), "r",
+                          encoding="utf-8") as f:
+                    data = json.load(f)
+                trades = data.get("trades", [])
+                out.append({"name": fname[:-5],
+                            "count": len(trades) if isinstance(trades, list) else 0,
+                            "created": data.get("created", 0)})
+            except (OSError, ValueError):
+                continue
+        return jsonify({"loops": out})
+
+    @app.get("/api/loops/<name>")
+    def get_loop(name):
+        path = os.path.join(_loops_dir(), _safe_name(name) + ".json")
+        try:
+            with open(path, "r", encoding="utf-8") as f:
+                return jsonify(json.load(f))
+        except (OSError, ValueError):
+            return jsonify({"error": "loop not found"}), 404
+
+    @app.post("/api/loops")
+    def save_loop():
+        body = request.get_json(silent=True) or {}
+        name = _safe_name(body.get("name"))
+        trades = body.get("trades")
+        if not name or not isinstance(trades, list):
+            return jsonify({"error": "need {name, trades[]}"}), 400
+        path = os.path.join(_loops_dir(), name + ".json")
+        tmp = f"{path}.{os.getpid()}.tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump({"name": name, "created": body.get("created", 0),
+                       "trades": trades}, f, indent=2)
+        os.replace(tmp, path)
+        return jsonify({"ok": True})
+
+    @app.delete("/api/loops/<name>")
+    def delete_loop(name):
+        path = os.path.join(_loops_dir(), _safe_name(name) + ".json")
+        try:
+            os.remove(path)
+        except OSError:
+            return jsonify({"error": "loop not found"}), 404
+        return jsonify({"ok": True})
+
+    # ---- discord sender ----
+    def _discord():
+        from core import discord_client
+        return discord_client
+
+    def _discord_ready():
+        """Discord client + config, connecting first if the account is idle."""
+        dc = _discord()
+        cfg = core_config.ensure_ready().get("discord_sender", {}) or {}
+        if not dc.manager.status().get("connected"):
+            dc.manager.connect(cfg.get("token"))
+        return dc, cfg
+
+    @app.get("/api/discord/state")
+    def discord_state():
+        return jsonify(_discord().manager.status())
+
+    @app.post("/api/discord/connect")
+    def discord_connect():
+        dc = _discord()
+        body = request.get_json(silent=True) or {}
+        token = body.get("token")
+        if not isinstance(token, str) or not token.strip():
+            token = (core_config.ensure_ready().get("discord_sender", {}) or {}).get("token")
+        try:
+            out = dc.manager.connect(token)
+        except dc.DiscordError as e:
+            return jsonify({"error": str(e)}), 400
+        return jsonify(out)
+
+    @app.post("/api/discord/disconnect")
+    def discord_disconnect():
+        _discord().manager.disconnect()
+        return jsonify({"ok": True})
+
+    @app.get("/api/discord/guilds")
+    def discord_guilds():
+        dc = _discord()
+        try:
+            dc2, _ = _discord_ready()
+            return jsonify({"guilds": dc2.manager.guilds(),
+                            "folders": dc2.manager.folders()})
+        except dc.DiscordError as e:
+            return jsonify({"error": str(e)}), 502
+
+    @app.get("/api/discord/channels")
+    def discord_channels():
+        dc = _discord()
+        guild_id = request.args.get("guild_id", "")
+        if not guild_id.isdigit():
+            return jsonify({"error": "guild_id must be a number"}), 400
+        try:
+            dc2, _ = _discord_ready()
+            return jsonify({"groups": dc2.manager.channels(guild_id)})
+        except dc.DiscordError as e:
+            return jsonify({"error": str(e)}), 502
+
+    @app.post("/api/discord/attachment")
+    def discord_attachment_upload():
+        dc = _discord()
+        upload = request.files.get("file")
+        if upload is None or not upload.filename:
+            return jsonify({"error": "no file"}), 400
+        try:
+            name = dc.store_attachment(upload.filename, upload)
+        except ValueError as e:            # bad extension / over the size cap
+            return jsonify({"error": str(e)}), 400
+        return jsonify({"name": name})
+
+    @app.post("/api/discord/attachment/prune")
+    def discord_attachment_prune():
+        """Delete stored files nothing references any more: removing a chip
+        only edits the config list, so the bytes used to linger forever."""
+        cfg = core_config.ensure_ready()
+        return jsonify({"removed": _discord().prune_attachments(cfg)})
+
+    @app.get("/api/discord/attachment/<name>")
+    def discord_attachment_get(name):
+        dc = _discord()
+        path = dc.attachment_path(name)
+        if not os.path.exists(path):
+            return jsonify({"error": "not found"}), 404
+        return send_file(path, max_age=0)
+
+    @app.post("/api/discord/send-test")
+    def discord_send_test():
+        dc = _discord()
+        cfg = core_config.ensure_ready().get("discord_sender", {}) or {}
+        if not cfg.get("channel_id"):
+            return jsonify({"error": "no channel selected"}), 400
+        try:
+            dc2, cfg = _discord_ready()
+            files = [dc2.attachment_path(n) for n in (cfg.get("attachments") or [])]
+            files = [p for p in files if os.path.exists(p)]
+            out = dc2.manager.send(cfg.get("channel_id"), cfg.get("message") or "", files)
+        except dc.DiscordError as e:
+            return jsonify({"error": str(e)}), 502
+        return jsonify({"ok": True, "id": out.get("id")})
+
+    # ---- generic service control ----
+    def _svc(name):
+        from services.registry import registry
+        return registry.get(name)
+
+    @app.post("/api/<name>/start")
+    def svc_start(name):
+        svc = _svc(name)
+        if svc is None:
+            return jsonify({"error": f"unknown service '{name}'"}), 404
+        try:
+            started = svc.start()
+        except Exception as e:
+            return jsonify({"error": str(e)}), 500
+        if not started:
+            # start() returns False while the old thread is still alive: the
+            # old thread either keeps running (stop was a no-op mid-post) or
+            # is exiting. Say which instead of a silent fake success.
+            if svc.is_running():
+                return jsonify({"error": "already running"}), 409
+            return jsonify({"error": "previous run still stopping - "
+                                     "try again in a few seconds"}), 409
+        from core import debug as _debug
+        _debug.dlog("server", f"service '{name}' start requested")
+        return jsonify({"ok": True})
+
+    @app.post("/api/<name>/stop")
+    def svc_stop(name):
+        svc = _svc(name)
+        if svc is None:
+            return jsonify({"error": f"unknown service '{name}'"}), 404
+        svc.stop()
+        from core import debug as _debug
+        _debug.dlog("server", f"service '{name}' stop requested")
+        return jsonify({"ok": True})
+
+    @app.get("/api/<name>/status")
+    def svc_status(name):
+        svc = _svc(name)
+        if svc is None:
+            return jsonify({"running": False, "phase": "unavailable"})
+        return jsonify(svc.status())
+
+    @app.get("/api/<name>/log")
+    def svc_log(name):
+        svc = _svc(name)
+        if svc is None:
+            return jsonify({"lines": []})
+        return jsonify({"lines": svc.log_tail()})
+
+    @app.after_request
+    def _no_store(resp):
+        resp.headers.setdefault("Cache-Control", "no-store")
+        return resp
+
+    return app

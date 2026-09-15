@@ -1,0 +1,6 @@
+flask
+pywebview
+requests
+curl_cffi
+discord.py-self
+pyinstaller
