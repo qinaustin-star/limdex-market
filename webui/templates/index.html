@@ -307,7 +307,7 @@
       </div>
       <h3 style="margin:14px 0 8px">Trade loop (<span id="loopCount">0</span>)
         <span class="hint" id="loopLive" style="font-weight:400"></span></h3>
-      <div id="loopList"><span class="hint">no trades yet</span></div>
+      <div id="loopList"><div class="state"><div class="state-title">No Trades Yet</div><div class="state-msg">Generate a trade to see it here.</div></div></div>
     </div>
     <div class="panel">
       <div class="statline" id="posterStat"></div>
@@ -320,9 +320,9 @@
   <section class="tab" id="tab-alerts">
     <div class="panel">
       <div class="offreq" style="margin-bottom:10px">
-        <div class="offcell"><h4>Inventory</h4><div class="slots" id="invCell" style="grid-template-columns:repeat(4,1fr)"><span class="hint">nothing tracked yet</span></div>
+        <div class="offcell"><h4>Inventory</h4><div class="slots" id="invCell" style="grid-template-columns:repeat(4,1fr)"><div class="state"><div class="state-title">Nothing Tracked</div><div class="state-msg">Search the catalog to add items.</div></div></div>
           <div class="totals"><span>Value <b id="invTotV">0</b></span><span>RAP <b id="invTotR">0</b></span></div></div>
-        <div class="offcell"><h4>Wanted</h4><div class="slots" id="wantCell" style="grid-template-columns:repeat(4,1fr)"><span class="hint">nothing tracked yet</span></div>
+        <div class="offcell"><h4>Wanted</h4><div class="slots" id="wantCell" style="grid-template-columns:repeat(4,1fr)"><div class="state"><div class="state-title">Nothing Tracked</div><div class="state-msg">Search the catalog to add items.</div></div></div>
           <div class="totals"><span>Value <b id="wantTotV">0</b></span><span>RAP <b id="wantTotR">0</b></span></div></div>
       </div>
       <div class="tabs subtabs" role="tablist" style="margin:12px 0 10px">
@@ -373,7 +373,7 @@
         <div class="statline" id="appExportInfo">nothing saved yet</div>
         <div class="statline" id="stagedFiltersInfo" style="display:none"></div>
         <div class="row"><input type="text" id="stagedSearch" placeholder="Filter staged items (name, acronym or ID)…" autocomplete="off" style="flex:1"><button class="btn" onclick="stagedFilterClear()" title="Clear filter">×</button></div>
-        <div class="invgrid" id="stagedCell" style="margin-top:8px"><span class="hint">nothing staged</span></div>
+        <div class="invgrid" id="stagedCell" style="margin-top:8px"><div class="state"><div class="state-title">Nothing Staged</div><div class="state-msg">Use the extension's App Export, then press Load.</div></div></div>
         <div class="row" style="margin-top:8px">
           <button class="btn btn-primary" id="btn-load-app-export" onclick="loadAppExport()">Load</button>
           <button class="btn btn-primary" id="btn-run-export-filters" onclick="runExportFilters()" style="margin-left:8px">Load filters</button>
@@ -1056,25 +1056,25 @@ function searchCard(c, onclick, sel, qty, prefix){
 
 function clearSearch(inputId, listId){
   $(inputId).value = "";
-  $(listId).innerHTML = '<span class="hint">type to search</span>';
+  $(listId).innerHTML = emptyState("Search", "Type a name, acronym or ID to find items.");
 }
 
 async function searchCatalog(){
   const my = ++wantSeq;
   const q = $("wantSearch").value.trim(), list = $("wantList");
-  list.innerHTML = '<span class="hint">searching…</span>';
+  list.innerHTML = skeletonGrid(6);
   let data;
   try{
     const r = await fetch("/api/catalog/search?q="+encodeURIComponent(q)+"&limit=21");
     data = await r.json();
     if(!r.ok) throw new Error(data.error || ("HTTP "+r.status));
-  }catch(e){ list.innerHTML = '<span class="hint">search failed: '+esc(String(e))+"</span>"; return; }
+  }catch(e){ list.innerHTML = emptyState("Search failed", String(e), '<button class="btn" onclick="searchCatalog()">Retry</button>'); return; }
   if(my !== wantSeq) return;  // a newer keystroke owns the grid now
   const rows = data.rows || [];
   for(const c of rows) wantCache[String(c.id)] = c;
   list.innerHTML = rows.map(c=>searchCard(c, `toggleWant('${esc(c.id)}',this)`,
                                           wantSel.has(c.id), 0)).join("")
-    || '<span class="hint">no matches</span>';
+    || emptyState("No matches", `Nothing matched "${q}".`, '<button class="btn" onclick="clearSearch(\'wantSearch\',\'wantList\')">Clear search</button>');
 }
 
 function toggleWant(id, el){
@@ -1267,8 +1267,8 @@ function renderStagedPane(){
         return searchCard(c, "void(0)", false, 0, "st_");
       }).join("")
     : ((stagedInfo.ids || []).length
-        ? '<span class="hint">no matches in the staged set</span>'
-        : '<span class="hint">nothing staged</span>');
+        ? emptyState("No Matches in the Staged Set", "Clear the filter to see everything staged.", '<button class="btn" onclick="stagedFilterClear()">Clear Filter</button>')
+        : emptyState("Nothing Staged", "Use the extension's App Export, then press Load."));
 }
 
 // Resolve card data for ALL staged ids in ONE bulk request (the search needs
@@ -1299,7 +1299,7 @@ async function resolveStagedThumbs(){
 async function pickerSearch(){
   const seq = ++snipeSeq;
   const q = $("snipeSearch").value.trim(), list = $("snipeList");
-  list.innerHTML = '<span class="hint">searching…</span>';
+  list.innerHTML = skeletonGrid(6);
   const selIds = [...snipeSel];
   // resolve card data for selected items not seen yet (one bulk request)
   const missing = selIds.filter(id=>!snipeCache[id]);
@@ -1317,7 +1317,7 @@ async function pickerSearch(){
       +"&limit="+(21 + selIds.length));
     data = await r.json();
     if(!r.ok) throw new Error(data.error || ("HTTP "+r.status));
-  }catch(e){ if(seq === snipeSeq) list.innerHTML = '<span class="hint">search failed: '+esc(String(e))+"</span>"; return; }
+  }catch(e){ if(seq === snipeSeq) list.innerHTML = emptyState("Search failed", String(e), '<button class="btn" onclick="pickerSearch()">Retry</button>'); return; }
   if(seq !== snipeSeq) return;
   for(const c of (data.rows||[])) snipeCache[String(c.id)] = c;
   const rows = data.rows || [];
@@ -1334,7 +1334,7 @@ async function pickerSearch(){
   list.innerHTML = shown.map(c=>searchCard(c, `toggleSnipe('${esc(c.id)}',this)`,
                                           snipeSel.has(String(c.id)), 0,
                                           "sc_")).join("")
-    || '<span class="hint">no matches</span>';
+    || emptyState("No matches", q ? ('Nothing matched "' + q + '".') : "No items to show.", '<button class="btn" onclick="clearSearch(\'snipeSearch\',\'snipeList\')">Clear search</button>');
 }
 
 // "Load": replaces the whole snipe list with the staged set. Blocked while
@@ -1655,7 +1655,7 @@ function renderLoop(){
       <button class="btn" onclick="moveTrade(${i},1)">↓</button>
       <button class="btn" onclick="editTrade(${i})">Edit</button>
       <button class="btn btn-warn" onclick="removeTrade(${i})">✕</button>
-    </div>`).join("") || '<span class="hint">no trades yet</span>';
+    </div>`).join("") || emptyState("No Trades Yet", "Add trades from the stations above.");
 }
 
 function moveTrade(i, d){
@@ -1697,19 +1697,19 @@ function searchCatalogLoop(){
   loopSearchTimer = setTimeout(async ()=>{
     const my = ++loopSeq;
     const q = $("loopSearch").value.trim(), list = $("loopWantList");
-    list.innerHTML = '<span class="hint">searching…</span>';
+    list.innerHTML = skeletonGrid(6);
     let data;
     try{
     const r = await fetch("/api/catalog/search?q="+encodeURIComponent(q)+"&limit=21");
     data = await r.json();
     if(!r.ok) throw new Error(data.error || ("HTTP "+r.status));
-  }catch(e){ list.innerHTML = '<span class="hint">search failed: '+esc(String(e))+"</span>"; return; }
+  }catch(e){ list.innerHTML = emptyState("Search failed", String(e), '<button class="btn" onclick="searchCatalogLoop()">Retry</button>'); return; }
   if(my !== loopSeq) return;  // a newer keystroke owns the grid now
   const rows = data.rows || [];
   for(const c of rows) outCache[String(c.id)] = c;
     list.innerHTML = rows.map(c=>searchCard(c, `addOut('${esc(c.id)}',this)`,
                                             outQty(c.id) > 0, outQty(c.id))).join("")
-      || '<span class="hint">no matches</span>';
+      || emptyState("No matches", q ? ('Nothing matched "' + q + '".') : "Type a name to search the catalog.", '<button class="btn" onclick="clearSearch(\'loopSearch\',\'loopWantList\')">Clear search</button>');
     renderBuilder();
   }, 400);
 }
@@ -1982,7 +1982,7 @@ function dcBack(){
 }
 
 async function dcLoadGuilds(){
-  $("dcServers").innerHTML = '<span class="hint">loading servers…</span>';
+  $("dcServers").innerHTML = skeletonGrid(6);
   try{
     const r = await fetch("/api/discord/guilds");
     const d = await r.json();
@@ -2019,13 +2019,13 @@ function dcRenderServers(){
   const rest = dcGuilds.filter(g => !used.has(g.id));
   if(rest.length)
     html += `<div class="dcgrid" style="margin-top:8px">${rest.map(dcGuildCard).join("")}</div>`;
-  $("dcServers").innerHTML = html || '<span class="hint">no servers found</span>';
+  $("dcServers").innerHTML = html || emptyState("No Servers", "Reconnect to load your Discord servers.", '<button class="btn" onclick="dcConnect()">Reconnect</button>');
 }
 
 async function dcPickGuild(id){
   dcGuild = dcGuilds.find(g => g.id === id) || {id: id, name: id};
   dcShowStage("channels");
-  $("dcChannels").innerHTML = '<span class="hint">loading channels…</span>';
+  $("dcChannels").innerHTML = skeletonGrid(6);
   try{
     const r = await fetch("/api/discord/channels?guild_id=" + encodeURIComponent(id));
     const d = await r.json();
@@ -2048,7 +2048,7 @@ function dcRenderChannels(groups){
       + ` <span class="hint">${(g.channels || []).length}</span></summary>`
       + `<div class="dcbody">${chans}</div></details>`;
   }
-  $("dcChannels").innerHTML = html || '<span class="hint">no channels you can post in</span>';
+  $("dcChannels").innerHTML = html || emptyState("No Channels", "This account cannot post in any channel here.");
 }
 
 function dcPickChannel(id){
@@ -2139,7 +2139,7 @@ function dcRenderAtts(){
     `<span class="dcatt"><img src="/api/discord/attachment/${encodeURIComponent(n)}" alt="">`
     + `<span>${esc(n.replace(/^[0-9a-f]{8}_/, ""))}</span>`
     + `<button onclick="dcRemoveAtt('${esc(n)}')" title="Remove">×</button></span>`
-  ).join("") || '<span class="hint">no attachments</span>';
+  ).join("") || emptyState("No Attachments", "Add files to send with the message.");
 }
 function dcRemoveAtt(name){
   dcAtts = dcAtts.filter(n => n !== name);
@@ -2317,6 +2317,13 @@ function cycleTheme(){
 }
 function openSettings(){ $("settingsOverlay").classList.add("open"); }
 function closeSettings(){ $("settingsOverlay").classList.remove("open"); }
+(function(){
+  var b = $("settingsOverlay");
+  if(b) b.addEventListener("mousedown", function(e){ if(e.target === b) closeSettings(); });
+  document.addEventListener("keydown", function(e){
+    if(e.key === "Escape" && b && b.classList.contains("open")) closeSettings();
+  });
+})();
 function winApi(){ return (window.pywebview && window.pywebview.api) || null; }
 function winMin(){ var a = winApi(); if(a) a.minimize(); }
 function winMax(){ var a = winApi(); if(!a) return; var r = a.toggle_maximize();
