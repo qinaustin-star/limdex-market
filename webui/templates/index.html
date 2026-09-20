@@ -1023,9 +1023,9 @@ function renderInvGrid(){
       <div class="invimg">
         ${c.image_url?`<img alt="" src="${esc(c.image_url)}" onload="this.classList.add('on');const p=this.parentElement.querySelector('.ph');if(p)p.style.display='none';">`:""}
         <div class="ph">🎲</div>
-        ${c.rare?`<div class="cbadge rare" title="Rare">◆</div>`:""}
-        ${c.copies>1?`<div class="invcopies">${c.copies}x</div>`:""}
       </div>
+      ${c.rare?`<div class="cbadge rare" title="Rare">◆</div>`:""}
+      ${c.copies>1?`<div class="invcopies">${c.copies}x</div>`:""}
       <div class="invname" title="${esc(c.name)}">${esc(c.name)}</div>
       <div class="invmeta">${valRap(c)}</div>
     </div>`).join("") || emptyState("No collectibles yet", "Connect the extension so it can sync your inventory, then reload.", '<button class="btn" onclick="loadInvGrid()">Reload inventory</button>');
@@ -1046,9 +1046,9 @@ function searchCard(c, onclick, sel, qty, prefix){
     <div class="invimg">
       ${c.image_url?`<img alt="" src="${esc(c.image_url)}" onload="this.classList.add('on');const p=this.parentElement.querySelector('.ph');if(p)p.style.display='none';">`:""}
       <div class="ph">🎲</div>
-      ${c.rare?`<div class="cbadge rare" title="Rare">◆</div>`:""}
-      ${qty?`<div class="qbadge">x${qty}</div>`:""}
     </div>
+    ${c.rare?`<div class="cbadge rare" title="Rare">◆</div>`:""}
+    ${qty?`<div class="qbadge">x${qty}</div>`:""}
     <div class="invname" title="${esc(c.name)}">${esc(c.name)}</div>
     <div class="invmeta">${valRap(c)}</div>
   </div>`;
@@ -1507,9 +1507,9 @@ function renderCustomGrid(){
       <div class="invimg">
         ${c.image_url?`<img alt="" src="${esc(c.image_url)}" onload="this.classList.add('on');const p=this.parentElement.querySelector('.ph');if(p)p.style.display='none';">`:""}
         <div class="ph">🎲</div>
-        ${c.rare?`<div class="cbadge rare" title="Rare">◆</div>`:""}
-        ${c.copies>1?`<div class="invcopies">${c.copies}x</div>`:""}
       </div>
+      ${c.rare?`<div class="cbadge rare" title="Rare">◆</div>`:""}
+      ${c.copies>1?`<div class="invcopies">${c.copies}x</div>`:""}
       <div class="invname" title="${esc(c.name)}">${esc(c.name)}</div>
       <div class="invmeta">${valRap(c)}</div>
     </div>`).join("") + `
@@ -1722,10 +1722,9 @@ function addOut(id, el){
   clearArmed();
   if(el && el.classList && el.classList.contains("invcard")){
     el.classList.add("sel");
-    const img = el.querySelector(".invimg");
     let q = el.querySelector(".qbadge");
     if(q) q.textContent = "x"+outQty(id);
-    else if(img){ q = document.createElement("div"); q.className = "qbadge"; q.textContent = "x"+outQty(id); img.appendChild(q); }
+    else { q = document.createElement("div"); q.className = "qbadge"; q.textContent = "x"+outQty(id); el.appendChild(q); }
   }
   $("outCount").textContent = outCount();
   renderBuilder();
