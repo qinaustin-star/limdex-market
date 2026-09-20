@@ -601,7 +601,7 @@ function renderBuilder(){
     const s = offer[i];
     if(presetKind === "top4")
       return `<div class="slot" title="Top 4 rank #${i+1} (live ranking)">${rankSVG(i+1)}</div>`;
-    if(!s) return emptySlotHTML(`onclick="armSlot('off',${i})"`, armedOff===i?"select":"＋");
+    if(!s) return emptySlotHTML(`onclick="armSlot('off',${i})"`, armedOff===i?"SELECT":"＋");
     if(s.rnd) return presetKind
       ? `<div class="slot" title="Random (re-rolled every post)"><span>🎲</span></div>`
       : `<div class="slot" title="Random (re-rolled every post) — click to remove" onclick="removeBuilderSlot(${i})"><span>🎲</span></div>`;
@@ -623,7 +623,7 @@ function renderBuilder(){
     }
     const tg = tagQ.shift();
     if(tg === undefined)
-      return emptySlotHTML(`onclick="armSlot('req',${i})"`, armedReq===i?"select":"＋");
+      return emptySlotHTML(`onclick="armSlot('req',${i})"`, armedReq===i?"SELECT":"＋");
     const t = tagList.find(t=>t.id === tg) || {};
     return `<div class="slot" title="#${esc(t.label || tg)} — click to remove" onclick="toggleTag(${tg})">${slotImg(t.icon, t.label)}</div>`;
   }).join("");
