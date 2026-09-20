@@ -6,50 +6,108 @@
 <title>Rolimons App</title>
 <style>
   :root{
-    --bg:#0e1116; --panel:#161b22; --panel2:#1c222b; --line:#2a313c;
-    --text:#e6edf3; --dim:#8b949e; --accent:#58a6ff; --ok:#3fb950; --warn:#d29922; --err:#f85149;
+    /* palette (graphite) */
+    --bg:#1a1a1c; --panel:#242426; --panel2:#2a2a2d; --sunken:#151517; --line:#38383a;
+    --line-soft:#2c2c30; --line-strong:#52525a;
+    --text:#f5f5f7; --dim:#9a9aa0; --accent:#2997ff; --ok:#2aa64d; --warn:#e07830; --err:#ff8a8a;
+    --fill:#1470c9; --on-fill:#fff;
+    --ok-bg:#1e3d24; --ok-line:#2ea043; --ok-text:#7fd6a4;
+    --warn-bg:#3a2f1e; --warn-line:#a3701f; --warn-text:#f1c232;
+    --danger-bg:#3d1f22; --danger-line:#a3323a; --danger-text:#ff9a92;
+    /* spacing */
+    --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-5:20px; --space-6:24px; --space-8:32px;
+    /* radius */
+    --radius-xs:4px; --radius-sm:6px; --radius-md:8px; --radius-lg:10px; --radius-full:999px;
+    /* type */
+    --fs-xs:11px; --fs-sm:12px; --fs-base:13px; --fs-md:14px; --fs-lg:16px; --fs-xl:20px;
+    --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    --fw-medium:500; --fw-semibold:600;
+    /* elevation */
+    --shadow-1:0 1px 2px rgba(0,0,0,.35); --shadow-2:0 6px 18px rgba(0,0,0,.45);
+    --edge-hi:inset 0 1px 0 rgba(255,255,255,.03);
+    /* motion */
+    --dur-fast:120ms; --dur-base:200ms; --dur-slow:300ms; --ease-out:cubic-bezier(0,0,.2,1);
+  }
+  [data-theme="light"]{
+    --bg:#f5f5f7; --panel:#ffffff; --panel2:#f2f2f4; --sunken:#ffffff; --line:#e8e8ed;
+    --line-soft:#e8e8ed; --line-strong:#98989d;
+    --text:#1d1d1f; --dim:#6e6e73; --accent:#0071e3; --ok:#1f7a37; --warn:#c2410c; --err:#d70015;
+    --fill:#0071e3; --on-fill:#fff;
+    --ok-bg:#e7f5ea; --ok-line:#1f7a37; --ok-text:#146b2e;
+    --warn-bg:#fdf3d9; --warn-line:#c2410c; --warn-text:#8a3a10;
+    --danger-bg:#fdecec; --danger-line:#d70015; --danger-text:#a30012;
+    --shadow-1:0 1px 2px rgba(0,0,0,.08); --shadow-2:0 6px 18px rgba(0,0,0,.12);
+    --edge-hi:none;
   }
   *{box-sizing:border-box}
-  body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 "Segoe UI",system-ui,sans-serif}
-  header{display:flex;align-items:center;gap:12px;padding:10px 16px;border-bottom:1px solid var(--line)}
+  body{margin:0;background:var(--bg);color:var(--text);font:var(--fs-md)/1.45 "Segoe UI",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+  header{display:flex;align-items:center;gap:12px;padding:10px 16px;border-bottom:1px solid var(--line-strong)}
   header h1{font-size:16px;margin:0}
   .hint{color:var(--dim);font-size:12px}
+  .state{display:flex;flex-direction:column;align-items:center;gap:6px;padding:18px;text-align:center;color:var(--dim);border:1px dashed var(--line-strong);border-radius:var(--radius-lg);grid-column:1/-1}
+  .state-title{color:var(--text);font-weight:var(--fw-semibold)}
+  .state-msg{font-size:12px;max-width:420px}
+  .sk-card{border:1px solid var(--line-soft);border-radius:var(--radius-md);padding:8px;background:var(--panel2)}
+  .sk-img{aspect-ratio:1/1;border-radius:var(--radius-sm);background:linear-gradient(90deg,var(--panel2),var(--panel),var(--panel2));background-size:200% 100%;animation:shimmer 1.5s linear infinite}
+  .sk-line{height:10px;border-radius:4px;margin-top:8px;background:linear-gradient(90deg,var(--panel2),var(--panel),var(--panel2));background-size:200% 100%;animation:shimmer 1.5s linear infinite}
+  .sk-line.w80{width:80%} .sk-line.w60{width:60%}
+  @keyframes shimmer{from{background-position:200% 0}to{background-position:-200% 0}}
   main{padding:14px 16px;max-width:1100px;margin:0 auto}
-  .tabs{display:flex;gap:6px;margin-bottom:14px}
-  .tabs button{background:var(--panel);border:1px solid var(--line);color:var(--dim);
-    padding:8px 16px;border-radius:8px 8px 0 0;cursor:pointer;font:inherit}
-  .tabs button.on{color:var(--text);border-bottom-color:var(--bg);font-weight:600}
+  .tabs{display:flex;gap:2px;margin-bottom:14px;flex-wrap:wrap;border-bottom:1px solid var(--line-soft);position:sticky;top:0;z-index:30;background:var(--bg);padding-top:6px}
+  .tabs button{background:none;border:none;border-bottom:2px solid transparent;color:var(--dim);
+    padding:8px 14px;margin-bottom:-1px;border-radius:0;cursor:pointer;font:inherit;
+    transition:color var(--dur-fast) var(--ease-out),border-color var(--dur-fast) var(--ease-out)}
+  .tabs button:hover{color:var(--text)}
+  .tabs button.on{color:var(--text);border-bottom-color:var(--accent);font-weight:600}
   .tab{display:none}
-  .tab.on{display:block}
+  .tab.on{display:block;animation:fadeIn var(--dur-base) var(--ease-out)}
   .subtab{display:none}
-  .subtab.on{display:block}
-  .panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:12px}
+  .subtab.on{display:block;animation:fadeIn var(--dur-base) var(--ease-out)}
+  .panel{background:var(--panel);border:1px solid var(--line-strong);border-radius:var(--radius-lg);padding:var(--space-4);margin-bottom:var(--space-3);box-shadow:var(--shadow-1),var(--edge-hi)}
+  .setgroup{background:var(--panel2);border:1px solid var(--line-strong);border-radius:var(--radius-lg);padding:var(--space-4);margin-bottom:var(--space-3)}
+  .setgroup h3{margin:0 0 10px;font-size:14px}
+  .setgroup h3 .hint{font-weight:400}
   .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
   label{color:var(--dim);font-size:13px}
   input[type=text],input[type=number],select,textarea{
-    background:var(--panel2);border:1px solid var(--line);color:var(--text);
-    border-radius:6px;padding:6px 8px;font:inherit}
+    background:var(--panel2);border:1px solid var(--line-strong);color:var(--text);
+    border-radius:var(--radius-sm);padding:6px 8px;font:inherit;
+    transition:border-color var(--dur-fast) var(--ease-out)}
+  input[type=text]:focus,input[type=number]:focus,select:focus,textarea:focus{border-color:var(--accent);outline:none}
   textarea{width:100%;min-height:110px;font-family:Consolas,monospace;font-size:12px}
   .check{display:flex;gap:8px;align-items:center;cursor:pointer;color:var(--text)!important;font-size:13px!important}
   .check input[type=checkbox]{appearance:none;width:16px;height:16px;margin:0;flex:none;cursor:pointer;
-    background:var(--panel2);border:1px solid var(--line);border-radius:4px;position:relative}
+    background:var(--panel2);border:1px solid var(--line-strong);border-radius:4px;position:relative}
   .check input[type=checkbox]:checked{background:var(--accent);border-color:var(--accent)}
   .check input[type=checkbox]:checked::after{content:"";position:absolute;left:5px;top:2px;width:4px;height:8px;
     border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg)}
-  .btn{background:var(--panel2);border:1px solid var(--line);color:var(--text);
-    padding:8px 14px;border-radius:8px;cursor:pointer;font:inherit}
+  .btn{background:var(--panel2);border:1px solid var(--line-strong);color:var(--text);
+    padding:8px 14px;border-radius:var(--radius-md);cursor:pointer;font:inherit;
+    transition:background var(--dur-fast) var(--ease-out),border-color var(--dur-fast) var(--ease-out),transform 80ms var(--ease-out)}
   .btn:hover{border-color:var(--accent)}
-  .btn-ok{background:#1a3d1f;border-color:#2ea043;color:#7ee787}
-  .btn-warn{background:#3d2e1a;border-color:#9e6a03;color:#f1c232}
+  .btn:active:not(:disabled){transform:scale(.98)}
+  .btn-primary{background:var(--fill);border-color:var(--fill);color:var(--on-fill);font-weight:600}
+  .btn-primary:hover{background:#0f6fd6;border-color:#0f6fd6}
+  .btn-ok{background:var(--ok-bg);border-color:var(--ok-line);color:var(--ok-text)}
+  .btn-ok:hover{border-color:var(--ok-text)}
+  .btn-warn{background:var(--warn-bg);border-color:var(--warn-line);color:var(--warn-text)}
+  .btn-warn:hover{border-color:var(--warn-text)}
+  .btn-danger{background:var(--danger-bg);border-color:var(--danger-line);color:var(--danger-text)}
+  .btn-danger:hover{border-color:var(--danger-text)}
   .btn:disabled{opacity:.45;cursor:not-allowed}
-  .log{background:#0a0d12;border:1px solid var(--line);border-radius:8px;padding:8px 10px;
+  .log{background:var(--sunken);border:1px solid var(--line-strong);border-radius:8px;padding:8px 10px;
     font:12px/1.5 Consolas,monospace;white-space:pre-wrap;max-height:320px;overflow-y:auto}
+  .log .ln{display:block}
+  .log .ln.err{color:var(--err)}
+  .log .ln.warn{color:var(--warn)}
+  .log .ln.ok{color:var(--ok)}
+  .log .ln.dim{color:var(--dim)}
   .statline{font-size:13px;margin-bottom:8px}
   .statline b.ok{color:var(--ok)} .statline b.err{color:var(--err)}
-  .uicard{background:#0a0d12;border:1px solid var(--line);border-radius:8px;padding:14px}
+  .uicard{background:var(--sunken);border:1px solid var(--line-strong);border-radius:8px;padding:14px}
   .uibadge{display:inline-block;font-weight:700;font-size:15px;padding:4px 14px;border-radius:20px;margin-bottom:10px}
-  .uibadge.on{background:#1a3d1f;color:#7ee787;border:1px solid #2ea043}
-  .uibadge.off{background:#2a2e35;color:var(--dim);border:1px solid var(--line)}
+  .uibadge.on{background:var(--ok-bg);color:var(--ok-text);border:1px solid var(--ok-line)}
+  .uibadge.off{background:var(--panel2);color:var(--dim);border:1px solid var(--line-strong)}
   .uiact{font-size:14px;margin-bottom:12px}
   .uirow{display:flex;gap:16px;flex-wrap:wrap}
   .uistat{display:flex;flex-direction:column}
@@ -60,7 +118,7 @@
   .field{display:flex;flex-direction:column;gap:4px;margin-bottom:10px}
   .field input,.field select{width:100%}
   .invgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:10px;max-height:420px;overflow-y:auto;padding:2px}
-  .invcard{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:8px;cursor:pointer;text-align:center;position:relative}
+  .invcard{background:var(--panel2);border:1px solid var(--line-strong);border-radius:8px;padding:8px;cursor:pointer;text-align:center;position:relative}
   .invcard:hover{border-color:var(--accent)}
   .invcard.sel{border-color:var(--ok);box-shadow:0 0 0 1px var(--ok)}
   .invimg{width:72px;height:72px;margin:0 auto 6px;position:relative;background:transparent;border-radius:6px;overflow:hidden;display:flex;align-items:center;justify-content:center}
@@ -79,14 +137,14 @@
   .invname{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .invmeta{font-size:11px;color:var(--dim)}
   .wantlist{max-height:420px;overflow-y:auto;padding:2px}
-  .wantrow{display:flex;gap:10px;align-items:center;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:6px 10px;margin-bottom:6px}
+  .wantrow{display:flex;gap:10px;align-items:center;background:var(--panel2);border:1px solid var(--line-strong);border-radius:8px;padding:6px 10px;margin-bottom:6px}
   .wantrow img{width:40px;height:40px;border-radius:6px;background:transparent;object-fit:contain;flex:none}
   .wantrow .wn{flex:1;min-width:0}
   .wantrow .wn b{display:block;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .wantrow .wn span{font-size:11px;color:var(--dim)}
   .offreq{display:grid;grid-template-columns:1fr 1fr;gap:12px}
   @media(max-width:900px){.offreq{grid-template-columns:1fr}}
-  .offcell{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:12px}
+  .offcell{background:var(--panel2);border:1px solid var(--line-strong);border-radius:10px;padding:12px}
   .offcell h4{margin:0 0 8px;text-align:center;font-size:14px}
   .offcell.singleline{display:flex;align-items:center;justify-content:center;font-size:14px}
   .trade3col{display:grid;grid-template-columns:1fr auto 1fr;gap:12px;align-items:start}
@@ -100,14 +158,13 @@
   .subtabs button{flex:1;border-radius:8px}
   /* .tabs button.on only recolors text and hides the bottom border - invisible
      here, where subtab buttons don't sit flush against their pane. */
-  .subtabs button.on{background:rgba(88,166,255,.14);border-color:var(--accent);
-    color:var(--accent);font-weight:600}
+  .subtabs button.on{color:var(--text);font-weight:600}
   .catgrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px;padding:2px}
   @media(max-width:900px){.catgrid{grid-template-columns:repeat(4,1fr)}}
   #loopTags{flex-wrap:nowrap}
   #loopTags .tagtile{flex:1 1 0;min-width:0;width:auto;height:auto;aspect-ratio:1/1}
   .slots{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
-  .slot{position:relative;aspect-ratio:1/1;background:#0a0d12;border:1px solid var(--line);border-radius:8px;overflow:hidden;display:flex;align-items:center;justify-content:center;cursor:pointer}
+  .slot{position:relative;aspect-ratio:1/1;background:var(--sunken);border:1px solid var(--line-strong);border-radius:8px;overflow:hidden;display:flex;align-items:center;justify-content:center;cursor:pointer}
   .slot img{width:90%;height:90%;object-fit:contain}
   .slot.empty{border-style:dashed;cursor:default}
   .slot:not(.empty){cursor:pointer}
@@ -120,15 +177,15 @@
   .tagtile img{width:100%;height:100%;object-fit:contain}
   .tagtile.sel{border-color:var(--ok)}
   .miniprev{display:flex;gap:4px;align-items:center;flex-wrap:wrap}
-  .miniprev img{width:34px;height:34px;border-radius:6px;background:#0a0d12;object-fit:contain}
+  .miniprev img{width:34px;height:34px;border-radius:6px;background:var(--sunken);object-fit:contain}
   .miniprev .arr{color:var(--dim);font-size:13px}
-  .presetind{display:inline-block;font-size:12px;color:#7ee787;background:#1a3d1f;border:1px solid #2ea043;border-radius:12px;padding:2px 10px;margin-left:8px}
+  .presetind{display:inline-block;font-size:12px;color:var(--ok-text);background:var(--ok-bg);border:1px solid var(--ok-line);border-radius:12px;padding:2px 10px;margin-left:8px}
   .dcgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px}
-  .dcguild{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 6px;background:var(--panel2);border:1px solid var(--line);border-radius:10px;cursor:pointer;text-align:center}
+  .dcguild{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 6px;background:var(--panel2);border:1px solid var(--line-strong);border-radius:10px;cursor:pointer;text-align:center}
   .dcguild:hover{border-color:var(--accent)}
-  .dcguild img,.dcguild .dcph{width:48px;height:48px;border-radius:50%;object-fit:cover;background:#0a0d12;display:flex;align-items:center;justify-content:center;font-weight:700;color:var(--dim);font-size:18px}
+  .dcguild img,.dcguild .dcph{width:48px;height:48px;border-radius:50%;object-fit:cover;background:var(--sunken);display:flex;align-items:center;justify-content:center;font-weight:700;color:var(--dim);font-size:18px}
   .dcguild>span{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:96px}
-  .dcfolder{border:1px solid var(--line);border-radius:10px;margin-bottom:8px;background:var(--panel2)}
+  .dcfolder{border:1px solid var(--line-strong);border-radius:10px;margin-bottom:8px;background:var(--panel2)}
   .dcfolder>summary{cursor:pointer;padding:8px 10px;font-size:13px;list-style:none}
   .dcfolder>summary::before{content:"\25B8 ";color:var(--dim)}
   .dcfolder[open]>summary::before{content:"\25BE "}
@@ -136,24 +193,67 @@
   .dcchan{display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:8px;cursor:pointer;font-size:13px}
   .dcchan:hover{background:var(--panel2)}
   .dcchan .hash{color:var(--dim)}
-  .dcatt{display:inline-flex;align-items:center;gap:6px;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:3px 8px;font-size:12px;margin:0 6px 6px 0}
+  .dcatt{display:inline-flex;align-items:center;gap:6px;background:var(--panel2);border:1px solid var(--line-strong);border-radius:8px;padding:3px 8px;font-size:12px;margin:0 6px 6px 0}
   .dcatt img{width:28px;height:28px;object-fit:cover;border-radius:4px}
   .dcatt button{background:none;border:none;color:var(--err);cursor:pointer;font-size:14px;padding:0}
+  /* focus ring */
+  :focus-visible{outline:2px solid var(--accent);outline-offset:1px;border-radius:var(--radius-sm)}
+  /* numeric alignment */
+  .statline,.totals,.uistat b,.uibadge,.invcopies,.qbadge,.slot .qx,#adsUsed,#loopCount,#outCount{font-variant-numeric:tabular-nums}
+  /* tab/pane entrance */
+  @keyframes fadeIn{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:none}}
+  /* scrollbars */
+  .log::-webkit-scrollbar,.invgrid::-webkit-scrollbar,.wantlist::-webkit-scrollbar{width:10px;height:10px}
+  .log::-webkit-scrollbar-thumb,.invgrid::-webkit-scrollbar-thumb,.wantlist::-webkit-scrollbar-thumb{background:var(--line-strong);border-radius:var(--radius-full)}
+  .log::-webkit-scrollbar-thumb:hover,.invgrid::-webkit-scrollbar-thumb:hover,.wantlist::-webkit-scrollbar-thumb:hover{background:var(--dim)}
+  .log::-webkit-scrollbar-track,.invgrid::-webkit-scrollbar-track,.wantlist::-webkit-scrollbar-track{background:transparent}
+  /* reduced motion */
+  @media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+  /* header actions (.btn-ghost) + icon */
+  .btn-ghost{background:transparent;color:var(--dim);border:1px solid var(--line-strong)}
+  .btn-ghost:hover:not(:disabled){color:var(--text);border-color:var(--dim)}
+  .ico{width:1em;height:1em;display:inline-block;vertical-align:-.125em;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  /* frameless window controls */
+  header{position:relative;padding-right:152px;cursor:default;user-select:none}
+  .winbtns{position:absolute;top:50%;transform:translateY(-50%);right:8px;display:flex;gap:4px}
+  .winbtn{width:42px;height:32px;display:inline-flex;align-items:center;justify-content:center;background:transparent;border:0;border-radius:6px;color:var(--dim);padding:0;font-family:"Segoe MDL2 Assets","Segoe Fluent Icons",var(--sans);font-size:13px;line-height:1;cursor:pointer}
+  .winbtn:hover{background:var(--panel2);color:var(--text)}
+  .winbtn.close:hover{background:var(--danger-line);color:#fff}
+  /* modal overlay (settings) */
+  .modal-back{display:none;position:fixed;inset:0;z-index:200;background:rgba(0,0,0,.55);align-items:flex-start;justify-content:center;padding:40px 16px;overflow-y:auto}
+  [data-theme="light"] .modal-back{background:rgba(0,0,0,.3)}
+  .modal-back.open{display:flex}
+  .modal{background:var(--panel);border:1px solid var(--line-strong);border-radius:var(--radius-lg);padding:var(--space-4);width:min(900px,94vw);box-shadow:var(--shadow-2)}
+  .modal-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+  .modal-top h2{margin:0;font-size:16px}
+  .subtab{padding-top:10px}
+  #snipePanel:not(:has(.subtab.on)){padding-top:var(--space-2);padding-bottom:var(--space-2)}
+  #snipePanel .subtabs{margin-bottom:0}
+  .setgroup>summary{cursor:pointer;font-weight:600;font-size:14px;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:8px}
+  .setgroup>summary::-webkit-details-marker{display:none}
+  .setgroup>summary::after{content:"\25BE";color:var(--dim);font-size:12px;transition:transform var(--dur-fast) var(--ease-out)}
+  .setgroup[open]>summary::after{transform:rotate(180deg)}
+  .setgroup[open]>summary{margin-bottom:10px}
+  .setgroup>summary .hint{font-weight:400}
 </style>
 </head>
 <body>
 <header>
   <h1>Rolimons App</h1>
-  <span class="hint" id="seedStatus"></span>
-  <span class="hint" style="margin-left:auto"></span>
+  <button class="btn btn-ghost" id="settingsBtn" onclick="openSettings()" title="Edit config" style="margin-left:auto"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg> Settings</button>
+  <button class="btn btn-ghost" id="themeBtn" onclick="cycleTheme()" title="Toggle light / dark theme"><span id="themeLbl">Dark</span></button>
+  <span class="winbtns">
+    <button class="winbtn" onclick="winMin()" title="Minimize">&#xE921;</button>
+    <button class="winbtn" id="winMaxBtn" onclick="winMax()" title="Maximize">&#xE922;</button>
+    <button class="winbtn close" onclick="winClose()" title="Close">&#xE8BB;</button>
+  </span>
 </header>
 <main>
-  <div class="tabs">
-    <button data-tab="poster" class="on" onclick="showTab('poster',this)">Ad Poster</button>
-    <button data-tab="alerts" onclick="showTab('alerts',this)">Trade Alerts</button>
-    <button data-tab="deals" onclick="showTab('deals',this)">Adurite Deals</button>
-    <button data-tab="dsender" onclick="showTab('dsender',this)">Discord Sender</button>
-    <button data-tab="settings" onclick="showTab('settings',this)">Settings</button>
+  <div class="tabs" role="tablist">
+    <button role="tab" aria-selected="true" data-tab="poster" class="on" onclick="showTab('poster',this)">Ad Poster</button>
+    <button role="tab" data-tab="alerts" onclick="showTab('alerts',this)">Trade Alerts</button>
+    <button role="tab" data-tab="deals" onclick="showTab('deals',this)">Adurite Deals</button>
+    <button role="tab" data-tab="dsender" onclick="showTab('dsender',this)">Discord Sender</button>
   </div>
 
   <!-- ============ AD POSTER ============ -->
@@ -170,10 +270,10 @@
         <div class="offcell"><h4>Request</h4><div class="slots" id="reqSlots"></div>
           <div class="totals"><span>Value <b id="reqVal">0</b></span><span>RAP <b id="reqRap">0</b></span></div></div>
       </div>
-      <div class="row" style="justify-content:center;align-items:center;margin:8px 0"><label>Robux <input type="number" id="loopRobux" value="0" style="width:90px" oninput="renderBuilder()"></label><button class="btn btn-ok" id="genTradeBtn" onclick="generateTrade()">Generate trade</button><span class="hint" id="genMsg"></span><span class="hint" id="robuxNote" style="color:var(--err)"></span></div>
-      <div class="tabs subtabs" style="margin:12px 0 10px">
-        <button data-subtab="input" class="on" onclick="showSubTab('tab-poster','input',this)">Add to Offer</button>
-        <button data-subtab="output" onclick="showSubTab('tab-poster','output',this)">Add to Request</button>
+      <div class="row" style="justify-content:center;align-items:center;margin:8px 0"><label>Robux <input type="number" id="loopRobux" value="0" style="width:90px" oninput="renderBuilder()"></label><button class="btn btn-primary" id="genTradeBtn" onclick="generateTrade()">Generate trade</button><span class="hint" id="genMsg"></span><span class="hint" id="robuxNote" style="color:var(--err)"></span></div>
+      <div class="tabs subtabs" role="tablist" style="margin:12px 0 10px">
+        <button role="tab" data-subtab="input" class="on" onclick="showSubTab('tab-poster','input',this)">Add to Offer</button>
+        <button role="tab" data-subtab="output" onclick="showSubTab('tab-poster','output',this)">Add to Request</button>
       </div>
       <div class="subtab on" id="subtab-input" data-subpane="input">
       <h3 style="margin:12px 0 8px">Input station</h3>
@@ -196,14 +296,12 @@
     <div class="panel">
       <div class="row">
         <input type="text" id="loopName" placeholder="Loop name…" style="width:170px">
-        <button class="btn" onclick="saveLoop()">Save loop</button>
+        <button class="btn btn-primary" onclick="saveLoop()">Save loop</button>
         <select id="loopSel" style="min-width:150px"><option value="">load…</option></select>
         <button class="btn" onclick="loadLoop()">Load</button>
-        <button class="btn btn-warn" onclick="deleteLoop()">Delete</button>
+        <button class="btn btn-danger" onclick="deleteLoop()">Delete</button>
         <span class="hint" id="loopMsg"></span>
-      </div>
-      <div class="row" style="margin-top:6px">
-        <button class="btn btn-ok" id="posterStart" onclick="svc('poster','start')">Start poster</button>
+        <button class="btn btn-ok" id="posterStart" onclick="svc('poster','start')" style="margin-left:auto">Start poster</button>
         <button class="btn btn-warn" id="posterStop" onclick="svc('poster','stop')">Stop</button>
         <span class="hint" id="posterSaved"></span>
       </div>
@@ -227,9 +325,9 @@
         <div class="offcell"><h4>Wanted</h4><div class="slots" id="wantCell" style="grid-template-columns:repeat(4,1fr)"><span class="hint">nothing tracked yet</span></div>
           <div class="totals"><span>Value <b id="wantTotV">0</b></span><span>RAP <b id="wantTotR">0</b></span></div></div>
       </div>
-      <div class="tabs subtabs" style="margin:12px 0 10px">
-        <button data-subtab="inv" class="on" onclick="showSubTab('tab-alerts','inv',this)">Inventory</button>
-        <button data-subtab="want" onclick="showSubTab('tab-alerts','want',this)">Wanted</button>
+      <div class="tabs subtabs" role="tablist" style="margin:12px 0 10px">
+        <button role="tab" data-subtab="inv" class="on" onclick="showSubTab('tab-alerts','inv',this)">Inventory</button>
+        <button role="tab" data-subtab="want" onclick="showSubTab('tab-alerts','want',this)">Wanted</button>
       </div>
       <div class="subtab on" data-subpane="inv">
         <div class="row" style="margin-bottom:8px"><button class="btn" onclick="loadInvGrid()">Refresh inventory</button><label>Min profit % <input type="number" id="t_min_profit_percent" style="width:80px;padding:8px"></label><span class="hint" id="invMsg"></span></div>
@@ -239,7 +337,6 @@
         <div class="row"><input type="text" id="wantSearch" placeholder="Search the Rolimons catalog…" autocomplete="off" style="flex:1"><button class="btn" id="wantClearBtn" onclick="clearSearch('wantSearch','wantList')" title="Clear search">×</button></div>
         <div class="invgrid" id="wantList" style="margin-top:8px"><span class="hint">type to search</span></div>
       </div>
-    </div>
     </div>
     <div class="panel">
       <div class="row" style="margin-top:6px">
@@ -257,34 +354,19 @@
 
   <!-- ============ ADURITE DEALS ============ -->
   <section class="tab" id="tab-deals">
-    <div class="panel">
-      <div class="grid2">
-        <div class="field"><label>Min value</label><input type="number" id="a_min_value"></div>
-        <div class="field"><label>Max value (blank = no cap)</label><input type="number" id="a_max_value"></div>
-        <div class="field"><label>Max rate ($ per 1k value)</label><input type="number" step="0.1" id="a_max_rate"></div>
-        <div class="field"><label>Poll interval (seconds)</label><input type="number" id="a_poll_interval"></div>
-        <div class="field"><label class="check"><input type="checkbox" id="a_snipe_mode" onchange="snipeModeUI()"><span>Snipe mode — only watch the items below</span></label></div>
+    <!-- Snipe section: collapsible panes, closed by default. Every grid is
+         capped at 21 cards/tiles so everything visible is loaded; search is
+         how you reach anything else. The Extension pane's Load button is the
+         only thing that applies the staged set. -->
+    <div class="panel" id="snipePanel">
+      <div class="tabs subtabs" role="tablist" style="margin:0 0 10px">
+        <button role="tab" data-subtab="selector" onclick="showSubTab('tab-deals','selector',this)">Item Selector</button>
+        <button role="tab" data-subtab="extension" onclick="showSubTab('tab-deals','extension',this)">Extension</button>
       </div>
-      <div class="field"><label>Payment methods</label><div class="row" id="a_payRow"></div></div>
-      <div class="row" style="margin-top:6px">
-        <button class="btn btn-ok" id="dealsStart" onclick="svc('deals','start')">Start deals</button>
-        <button class="btn btn-warn" id="dealsStop" onclick="svc('deals','stop')">Stop</button>
-        <span class="hint" id="dealsSaved"></span>
-      </div>
-    </div>
-    <!-- Snipe section (Trade Alerts subtab pattern): one pane at a time.
-         Every grid is capped at 21 cards/tiles so everything visible is
-         loaded; search is how you reach anything else. The Extension pane's
-         Load button is the only thing that applies the staged set. -->
-    <div class="panel" id="snipePanel" style="display:none">
-      <div class="tabs subtabs" style="margin:0 0 10px">
-        <button data-subtab="selector" class="on" onclick="showSubTab('tab-deals','selector',this)">Item Selector</button>
-        <button data-subtab="extension" onclick="showSubTab('tab-deals','extension',this)">Extension</button>
-      </div>
-      <div class="subtab on" data-subpane="selector">
+      <div class="subtab" data-subpane="selector">
         <div class="row"><input type="text" id="snipeSearch" placeholder="Search the Rolimons catalog… (name, acronym or ID)" autocomplete="off" style="flex:1"><button class="btn" onclick="clearSearch('snipeSearch','snipeList')" title="Clear search">×</button><span class="hint" id="snipeSaved"></span></div>
         <div class="statline" style="margin-top:8px">Selected: <b id="snipeCount">0</b> item(s) — Value <b id="snipeTotV">0</b> · RAP <b id="snipeTotR">0</b>
-          <button class="btn btn-warn" style="margin-left:10px;padding:2px 10px" onclick="clearSnipeSel()">Clear</button></div>
+          <button class="btn btn-danger" style="margin-left:10px;padding:2px 10px" onclick="clearSnipeSel()">Clear</button></div>
         <div class="invgrid" id="snipeList" style="margin-top:8px"><span class="hint">searching…</span></div>
       </div>
       <div class="subtab" data-subpane="extension">
@@ -293,10 +375,24 @@
         <div class="row"><input type="text" id="stagedSearch" placeholder="Filter staged items (name, acronym or ID)…" autocomplete="off" style="flex:1"><button class="btn" onclick="stagedFilterClear()" title="Clear filter">×</button></div>
         <div class="invgrid" id="stagedCell" style="margin-top:8px"><span class="hint">nothing staged</span></div>
         <div class="row" style="margin-top:8px">
-          <button class="btn btn-ok" id="btn-load-app-export" onclick="loadAppExport()">Load</button>
-          <button class="btn btn-warn" id="btn-unload-app-export" onclick="unloadAppExport()" style="margin-left:8px">Unload</button>
-          <button class="btn btn-ok" id="btn-run-export-filters" onclick="runExportFilters()" style="margin-left:8px">Load filters</button>
+          <button class="btn btn-primary" id="btn-load-app-export" onclick="loadAppExport()">Load</button>
+          <button class="btn btn-primary" id="btn-run-export-filters" onclick="runExportFilters()" style="margin-left:8px">Load filters</button>
+          <button class="btn btn-danger" id="btn-clear-app-export" onclick="clearDealsExtension()" style="margin-left:8px">Clear</button>
           <span class="hint" id="appExportHint" style="margin-left:8px"></span></div>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="grid2">
+        <div class="field"><label>Min value</label><input type="number" id="a_min_value"></div>
+        <div class="field"><label>Max value (blank = no cap)</label><input type="number" id="a_max_value"></div>
+        <div class="field"><label>Max rate ($ per 1k value)</label><input type="number" step="0.1" id="a_max_rate"></div>
+        <div class="field"><label>Poll interval (seconds)</label><input type="number" id="a_poll_interval"></div>
+      </div>
+      <div class="field"><label>Payment methods</label><div class="row" id="a_payRow"></div></div>
+      <div class="row" style="margin-top:6px">
+        <button class="btn btn-ok" id="dealsStart" onclick="svc('deals','start')">Start deals</button>
+        <button class="btn btn-warn" id="dealsStop" onclick="svc('deals','stop')">Stop</button>
+        <span class="hint" id="dealsSaved"></span>
       </div>
     </div>
     <div class="panel">
@@ -311,7 +407,7 @@
     <div class="panel">
       <div class="row">
         <button class="btn btn-ok" id="dcConnectBtn" onclick="dcConnect()">Connect</button>
-        <button class="btn btn-warn" id="dcDisconnectBtn" onclick="dcDisconnect()">Disconnect</button>
+        <button class="btn btn-danger" id="dcDisconnectBtn" onclick="dcDisconnect()">Disconnect</button>
         <span class="hint" id="dcState">not connected</span>
         <span class="hint" id="dcMsg" style="margin-left:auto"></span>
       </div>
@@ -326,9 +422,9 @@
       <div id="dcServers"><span class="hint">connect to load your servers</span></div>
       <div id="dcChannels" style="display:none"></div>
       <div id="dcComposer" style="display:none">
-        <div class="tabs subtabs" style="margin:0 0 10px">
-          <button data-subtab="msg" class="on" onclick="showSubTab('tab-dsender','msg',this)">Message</button>
-          <button data-subtab="send" onclick="showSubTab('tab-dsender','send',this)">Sending</button>
+        <div class="tabs subtabs" role="tablist" style="margin:0 0 10px">
+          <button role="tab" data-subtab="msg" class="on" onclick="showSubTab('tab-dsender','msg',this)">Message</button>
+          <button role="tab" data-subtab="send" onclick="showSubTab('tab-dsender','send',this)">Sending</button>
         </div>
         <div class="subtab on" data-subpane="msg">
           <div class="field"><label>Message</label>
@@ -344,7 +440,7 @@
           <div class="field"><label>Saved setups</label>
             <div class="row" style="flex-wrap:nowrap">
               <input type="text" id="dcProfileName" placeholder="setup name…" style="flex:1">
-              <button class="btn" onclick="dcSaveProfile()">Save</button>
+              <button class="btn btn-primary" onclick="dcSaveProfile()">Save</button>
             </div>
             <div class="row" style="flex-wrap:nowrap">
               <select id="dcProfileSel" style="flex:1"><option value="">load…</option></select>
@@ -377,42 +473,55 @@
     </div>
   </section>
 
-  <!-- ============ SETTINGS ============ -->
-  <section class="tab" id="tab-settings">
-    <div class="panel">
-      <h3 style="margin:4px 0 10px">Identity (player ID + Rolimons login kept fresh by the extension)</h3>
+  <!-- ============ SETTINGS (header overlay) ============ -->
+  <div class="modal-back" id="settingsOverlay">
+    <div class="modal">
+      <div class="modal-top"><h2>Settings</h2><button class="btn btn-ghost" onclick="closeSettings()">Close</button></div>
+      <div id="tab-settings">
+    <details class="setgroup">
+      <summary>Shared / Identity <span class="hint">— webhook, mentions and identity are shared by all services</span></summary>
       <div class="field"><label>Roblox player ID</label><input type="number" id="s_player_id"></div>
       <div class="field"><label>Shared Discord webhook (used by all 3 services)</label>
         <div class="row"><input type="text" id="s_webhook_url" placeholder="https://discord.com/api/webhooks/..." style="flex:1">
-        <button class="btn" onclick="clearWebhook()" title="Remove the stored webhook (blank keeps the current one)">Clear</button></div>
+        <button class="btn btn-danger" onclick="clearWebhook()" title="Remove the stored webhook (blank keeps the current one)">Clear</button></div>
         <span class="hint">Blank keeps the current value — Clear actually removes it.</span></div>
       <div class="field"><label>Discord user ID (@mention on alerts)</label><input type="text" id="s_discord_user_id"></div>
       <div class="field"><label>Discord user token (used by the Discord Sender tab)</label>
-        <input type="text" id="s_discord_token" placeholder="paste your account token…" spellcheck="false"></div>
+        <input type="password" id="s_discord_token" placeholder="paste your account token…" spellcheck="false" autocomplete="off"></div>
       <div class="field"><label class="check"><input type="checkbox" id="s_use_webhook"><span>Log activity to the shared Discord webhook</span></label></div>
       <div class="field"><label class="check"><input type="checkbox" id="s_debug"><span>Debug mode — verbose logging to app.log (temporary)</span></label></div>
       <div class="field"><label class="check"><input type="checkbox" id="s_ui_mode"><span>UI mode — status cards instead of raw logs</span></label></div>
-      <h3 style="margin:14px 0 10px">Ad Poster</h3>
+    </details>
+    <details class="setgroup">
+      <summary>Ad Poster</summary>
       <div class="field"><label class="check"><input type="checkbox" id="s_exclude_hold"><span>Exclude on-hold items from presets + random slots</span></label></div>
-      <h3 style="margin:14px 0 10px">Trade Alerts</h3>
+    </details>
+    <details class="setgroup">
+      <summary>Trade Alerts</summary>
       <div class="field"><label class="check"><input type="checkbox" id="s_avoid_projected_offers"><span>Avoid projected offers</span></label></div>
       <div class="field"><label class="check"><input type="checkbox" id="s_require_all_requested"><span>Require ALL requested items owned</span></label></div>
-      <h3 style="margin:14px 0 10px">Rolimons credentials</h3>
+    </details>
+    <details class="setgroup">
+      <summary>Rolimons credentials</summary>
       <div class="field"><label>_RoliVerification (JWT - used for posting trade ads)</label>
         <textarea id="s_roli_verification" spellcheck="false" style="min-height:70px"></textarea>
         <span class="hint" id="roliExpiry"></span>
       </div>
-      <h3 style="margin:14px 0 10px">Adurite cookies (JSON)</h3>
-      <div class="field"><textarea id="s_cookies" spellcheck="false" style="min-height:110px"></textarea></div>
-      <h3 style="margin:14px 0 10px">Adurite blacklist <span class="hint">(comma-separated item IDs — these are never alerted; the 🚫 link on a Discord alert appends here too)</span></h3>
-      <div class="field"><textarea id="s_blacklist_ids" spellcheck="false" placeholder="e.g. 1028606, 1031429"></textarea>
+    </details>
+    <details class="setgroup">
+      <summary>Adurite <span class="hint">— cookies + blacklist for the Adurite Deals tab</span></summary>
+      <div class="field"><label>Cookies (JSON)</label><textarea id="s_cookies" spellcheck="false" style="min-height:110px"></textarea></div>
+      <div class="field"><label>Blacklist <span class="hint">(comma-separated item IDs — these are never alerted; the block link on a Discord alert appends here too)</span></label>
+        <textarea id="s_blacklist_ids" spellcheck="false" placeholder="e.g. 1028606, 1031429"></textarea>
         <span class="hint" id="blackSaved"></span></div>
-      <div class="row"><button class="btn" onclick="saveCfg('settings')">Save settings</button>
-        <button class="btn" onclick="loadCfg()">Reload</button>
-        <span class="hint" id="settingsSaved"></span>
-        <span class="hint" id="cfgPath"></span></div>
+    </details>
+    <div class="row" style="margin-top:12px"><button class="btn btn-primary" onclick="saveCfg('settings')">Save settings</button>
+      <button class="btn" onclick="loadCfg()">Reload</button>
+      <span class="hint" id="settingsSaved"></span>
+      <span class="hint" id="cfgPath"></span></div>
+      </div>
     </div>
-  </section>
+  </div>
 </main>
 
 <script>
@@ -581,8 +690,9 @@ function showTab(name, btn){
   $("tab-"+name).classList.add("on");
   // .subtabs rows are also .tabs: only clear the top row, or switching tabs
   // silently unmarks the open subtab while its pane stays visible.
-  document.querySelectorAll(".tabs:not(.subtabs) button").forEach(b=>b.classList.remove("on"));
+  document.querySelectorAll(".tabs:not(.subtabs) button").forEach(b=>{b.classList.remove("on");b.setAttribute("aria-selected","false");});
   btn.classList.add("on");
+  btn.setAttribute("aria-selected","true");
 }
 
 function showSubTab(tab, name, btn){
@@ -590,10 +700,11 @@ function showSubTab(tab, name, btn){
   const pane = scope.querySelector(`[data-subpane="${name}"]`);
   const wasOn = pane.classList.contains("on");
   scope.querySelectorAll(".subtab").forEach(t=>t.classList.remove("on"));
-  scope.querySelectorAll(".subtabs button").forEach(b=>b.classList.remove("on"));
+  scope.querySelectorAll(".subtabs button").forEach(b=>{b.classList.remove("on");b.setAttribute("aria-selected","false");});
   if(!wasOn){
     pane.classList.add("on");
     btn.classList.add("on");
+    btn.setAttribute("aria-selected","true");
   }
 }
 
@@ -601,7 +712,7 @@ async function loadCfg(){
   try{
     const r = await fetch("/api/config?full=1");
     cfg = await r.json();
-  }catch(e){ $("seedStatus").textContent = "could not load config: " + e; return; }
+  }catch(e){ console.error("could not load config: " + e); return; }
   const P = cfg.poster || {}, T = cfg.trade_alerts || {},
         A = cfg.adurite || {}, S = cfg.app || {}, D = cfg.discord_sender || {};
   // poster
@@ -626,8 +737,6 @@ async function loadCfg(){
   $("a_max_value").value = A.max_value ?? "";
   $("a_max_rate").value = A.max_rate ?? "";
   $("a_poll_interval").value = A.poll_interval ?? 2;
-  $("a_snipe_mode").checked = !!A.snipe_mode;
-  snipeModeUI();
   snipeSel = new Set((A.snipe_item_ids || []).map(String));
   extLoaded = new Set((A.ext_loaded_ids || []).map(String));
   stagedInfo = A.pending_app_export || { ids: [], saved_at: null };
@@ -668,7 +777,6 @@ async function loadCfg(){
     const pr = await (await fetch("/api/config/path")).json();
     $("cfgPath").textContent = pr.path || "";
   }catch(e){}
-  renderSeedStatus();
   renderRoliExpiry();
   loadInvGrid();
   cfgLoaded = true;
@@ -709,9 +817,7 @@ function renderPayToggles(toggles){
     `<label class="check"><input type="checkbox" id="pay_${k}" ${toggles[k]?"checked":""} onchange="saveCfg('adurite')"><span>${label}</span></label>`).join("");
 }
 
-function renderSeedStatus(){
-  if(cfg.app && cfg.app.seeded) $("seedStatus").textContent = "settings seeded from original scripts";
-}
+function renderSeedStatus(){ /* header seed notice removed */ }
 function renderRoliExpiry(){
   const jwt = ($("s_roli_verification").value||"").split(".");
   $("roliExpiry").textContent = "";
@@ -774,7 +880,7 @@ async function saveCfg(section){
       max_value: Number($("a_max_value").value) || null,
       max_rate: Number($("a_max_rate").value) || 10,
       poll_interval: Number($("a_poll_interval").value) || 2,
-      snipe_mode: $("a_snipe_mode").checked,
+      snipe_mode: snipeSel.size > 0,
       blacklist_ids: $("s_blacklist_ids").value.split(",").map(s=>Number(s.trim())).filter(n=>Number.isFinite(n) && n > 0),
       payment_toggles: Object.fromEntries(PAY_KEYS.map(([k])=>[k, $("pay_"+k).checked])),
       cookies,
@@ -829,8 +935,7 @@ function wireAutosave(){
   const immediate = [
     ["poster", ["p_delay_minutes"]],
     ["trade_alerts", ["t_min_profit_percent"]],
-    ["adurite", ["a_min_value","a_max_value","a_max_rate","a_poll_interval",
-                 "a_snipe_mode"]],
+    ["adurite", ["a_min_value","a_max_value","a_max_rate","a_poll_interval"]],
   ];
   for(const [section, ids] of immediate)
     for(const id of ids){
@@ -886,14 +991,22 @@ function fmtVal(v){
   return String(v);
 }
 
+function emptyState(title, msg, action){
+  return `<div class="state"><div class="state-title">${esc(title)}</div>`
+    + `<div class="state-msg">${esc(msg)}</div>${action||""}</div>`;
+}
+function skeletonGrid(n){
+  return Array.from({length:n},()=>`<div class="sk-card"><div class="sk-img"></div>`
+    + `<div class="sk-line w80"></div><div class="sk-line w60"></div></div>`).join("");
+}
 async function loadInvGrid(){
   const grid = $("invGrid"), msg = $("invMsg");
-  grid.innerHTML = '<span class="hint">loading…</span>';
+  grid.innerHTML = skeletonGrid(12);
   msg.textContent = "";
   let data;
   try{
     data = await getInventory();
-  }catch(e){ grid.innerHTML = ""; msg.textContent = "inventory failed: "+e; return; }
+  }catch(e){ grid.innerHTML = emptyState("Inventory failed", ""+e, '<button class="btn" onclick="loadInvGrid()">Retry</button>'); return; }
   invCards = data.cards || [];
   const mig = Object.entries(data.migrated || {}).filter(([,v])=>Array.isArray(v));
   const parts = mig.map(([k,v])=>`${v[0]} item(s)` +
@@ -918,7 +1031,7 @@ function renderInvGrid(){
       </div>
       <div class="invname" title="${esc(c.name)}">${esc(c.name)}</div>
       <div class="invmeta">${valRap(c)}</div>
-    </div>`).join("") || '<span class="hint">no collectibles found</span>';
+    </div>`).join("") || emptyState("No collectibles yet", "Connect the extension so it can sync your inventory, then reload.", '<button class="btn" onclick="loadInvGrid()">Reload inventory</button>');
 }
 
 function toggleInv(id, el){
@@ -1001,10 +1114,8 @@ function stagedFilterClear(){
   renderStagedPane();
 }
 
-function snipeModeUI(){
-  const p = $("snipePanel");
-  if(p) p.style.display = $("a_snipe_mode").checked ? "" : "none";
-}
+/* snipeModeUI removed - the snipe section auto-detects: any selected/staged
+   items mean snipe mode; an empty set means run the filters over everything. */
 
 function flashPicker(ok, text){
   const el = $("snipeSaved");
@@ -1017,7 +1128,8 @@ async function persistSel(){
   try{
     const r = await fetch("/api/config",{method:"POST",headers:{"Content-Type":"application/json"},
       body:JSON.stringify({adurite:{snipe_item_ids: [...snipeSel].map(Number),
-                                    ext_loaded_ids: [...extLoaded].map(Number)}})});
+                                    ext_loaded_ids: [...extLoaded].map(Number),
+                                    snipe_mode: snipeSel.size > 0}})});
     if(r.ok) flashPicker(true);
     else flashPicker(false, "Save failed: HTTP "+r.status);
   }catch(e){ flashPicker(false, "Save failed: "+e); }
@@ -1048,13 +1160,12 @@ function renderSnipeStats(){
 }
 
 function clearSnipeSel(){
-  for(const id of snipeSel){
-    const card = document.getElementById("sc_" + id);
-    if(card) card.classList.remove("sel");
-  }
   snipeSel = new Set();
-  noteSelChange();
+  extLoaded = new Set();
+  const s = $("snipeSearch"); if(s) s.value = "";
   renderSnipeStats();
+  pickerSearch();
+  renderStagedPane();
   persistSel();
 }
 
@@ -1234,7 +1345,7 @@ async function pickerSearch(){
 // an active extension load may be re-Loaded (it replaces).
 function extBlockHint(){
   if(snipeSel.size && !extLoaded.size)
-    return "You have manually selected items — Unload or Clear them first.";
+    return "You have manually selected items — Clear them first.";
   return null;
 }
 
@@ -1272,25 +1383,25 @@ async function applyLoadedIds(ids){
   return true;
 }
 
-// "Unload": removes the extension-loaded items from the snipe list only
-// (manual removals already gone stay gone); the staged set itself stays.
-async function unloadAppExport(){
+// "Clear": wipes everything this section owns (selected items, the staged
+// set, staged filter text) and persists the emptied lists so a reload stays
+// clear. The extension's own pending_app_export is left untouched.
+async function clearDealsExtension(){
   const hint = $("appExportHint");
-  if(!extLoaded.size){ hint.textContent = "Nothing extension-loaded to unload."; return; }
-  const keep = [...snipeSel].filter(id => !extLoaded.has(id));
-  const r = await fetch("/api/config",{method:"POST",headers:{"Content-Type":"application/json"},
-    body:JSON.stringify({adurite:{snipe_item_ids: keep.map(Number), ext_loaded_ids: []}})});
-  if(!r.ok){ hint.textContent = "Unload failed: HTTP "+r.status; return; }
-  for(const id of extLoaded){
-    const card = document.getElementById("sc_" + id);
-    if(card) card.classList.remove("sel");
-  }
-  snipeSel = new Set(keep);
+  snipeSel = new Set();
   extLoaded = new Set();
+  stagedInfo = { ids: [], saved_at: null };
+  const ss = $("stagedSearch"); if(ss) ss.value = "";
+  try{
+    await fetch("/api/config",{method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({adurite:{snipe_item_ids: [], ext_loaded_ids: [], snipe_mode: false}})});
+  }catch(e){}
+  if($("appExportInfo")) $("appExportInfo").textContent = stagedStatText();
+  renderStagedFilters();
   renderSnipeStats();
+  renderStagedPane();
   pickerSearch();
-  hint.textContent = "Extension items unloaded from the snipe list.";
-  setTimeout(()=>{ hint.textContent = ""; }, 3000);
+  if(hint){ hint.textContent = "Cleared this section."; setTimeout(()=>{ hint.textContent = ""; }, 3000); }
 }
 
 // "Load filters": re-runs the staged export filters server-side against
@@ -1375,12 +1486,12 @@ function cappedOutput(){
 
 async function loadCustomGrid(){
   const grid = $("customGrid"), msg = $("customMsg");
-  grid.innerHTML = '<span class="hint">loading…</span>';
+  grid.innerHTML = skeletonGrid(12);
   msg.textContent = "";
   let data;
   try{
     data = await getInventory();
-  }catch(e){ grid.innerHTML = ""; msg.textContent = "inventory failed: "+e; return; }
+  }catch(e){ grid.innerHTML = emptyState("Inventory failed", ""+e, '<button class="btn" onclick="loadCustomGrid()">Retry</button>'); return; }
   customCards = data.cards || [];
   renderCustomGrid();
 }
@@ -1411,7 +1522,7 @@ function renderCustomGrid(){
       </div>
       <div class="invname">+ Random</div>
       <div class="invmeta">click to add, re-rolls every post</div>
-    </div>` || '<span class="hint">no collectibles found</span>';
+    </div>` || emptyState("No collectibles yet", "Connect the extension so it can sync your inventory, then reload.", '<button class="btn" onclick="loadCustomGrid()">Reload inventory</button>');
   renderCustomSlots();
 }
 
@@ -1796,8 +1907,13 @@ async function pollSvc(name){
     if(stat) stat.style.display = uiMode ? "none" : "";
     if(uiMode && card) renderSvcUI(name, st);
     else{
-      const text = (lg.lines||[]).join("\n") || "log idle";
-      if(box.textContent !== text){ box.textContent = text; box.scrollTop = box.scrollHeight; }
+      const lines = lg.lines || [];
+      const text = lines.join("\n") || "log idle";
+      if(box.dataset.raw !== text){
+        box.dataset.raw = text;
+        box.innerHTML = lines.length ? lines.slice(-500).map(logLine).join("") : '<span class="ln dim">log idle</span>';
+        box.scrollTop = box.scrollHeight;
+      }
     }
     $(name+"Start").disabled = !!st.running;
     $(name+"Stop").disabled = !st.running;
@@ -2179,6 +2295,72 @@ async function dcSendTest(){
   dcSetMsg(r.ok ? "sent once" : (d.error || ("failed: HTTP " + r.status)), r.ok);
 }
 
+function logLine(s){
+  const t = String(s);
+  let cls = "";
+  if(/\b(error|failed|fail|exception|traceback)\b/i.test(t)) cls = " err";
+  else if(/\bwarn(ing)?\b/i.test(t)) cls = " warn";
+  else if(/\b(sent|posted|ok|done|success)\b/i.test(t)) cls = " ok";
+  else if(/^\s*(\[?[0-9]{1,2}:[0-9]{2}|\d{4}-\d{2}-\d{2})/.test(t)) cls = " dim";
+  return '<span class="ln'+cls+'">'+esc(t)+'</span>';
+}
+const SUN_ICO = '<svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
+const MOON_ICO = '<svg class="ico" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>';
+function applyTheme(){
+  const t = document.documentElement.getAttribute("data-theme") === "light" ? "light" : "dark";
+  document.documentElement.setAttribute("data-theme", t);
+  const l = $("themeLbl");
+  if(l) l.innerHTML = (t === "light" ? SUN_ICO : MOON_ICO) + (t === "light" ? " Light" : " Dark");
+}
+function cycleTheme(){
+  const next = document.documentElement.getAttribute("data-theme") === "light" ? "dark" : "light";
+  document.documentElement.setAttribute("data-theme", next);
+  try{ localStorage.setItem("theme", next); }catch(e){}
+  applyTheme();
+}
+function openSettings(){ $("settingsOverlay").classList.add("open"); }
+function closeSettings(){ $("settingsOverlay").classList.remove("open"); }
+function winApi(){ return (window.pywebview && window.pywebview.api) || null; }
+function winMin(){ var a = winApi(); if(a) a.minimize(); }
+function winMax(){ var a = winApi(); if(!a) return; var r = a.toggle_maximize();
+  if(r && r.then) r.then(function(m){ var b = document.getElementById("winMaxBtn");
+    if(b) b.innerHTML = m ? "&#xE923;" : "&#xE922;"; }); }
+function winClose(){ var a = winApi(); if(a) a.close(); }
+(function(){
+  var hdr = document.querySelector("header");
+  if(!hdr) return;
+  function chrome(e){ return e.target.closest("button, input, select, textarea, a"); }
+  hdr.addEventListener("mousedown", function(e){
+    if(e.button !== 0 || chrome(e)) return;
+    var a = winApi(); if(a) a.drag();
+  });
+  hdr.addEventListener("dblclick", function(e){
+    if(chrome(e)) return;
+    winMax();
+  });
+  var edges = {
+    top:"left:0;right:0;top:0;height:5px;cursor:ns-resize",
+    bottom:"left:0;right:0;bottom:0;height:5px;cursor:ns-resize",
+    left:"left:0;top:0;bottom:0;width:5px;cursor:ew-resize",
+    right:"right:0;top:0;bottom:0;width:5px;cursor:ew-resize",
+    topleft:"left:0;top:0;width:12px;height:12px;cursor:nwse-resize",
+    topright:"right:0;top:0;width:12px;height:12px;cursor:nesw-resize",
+    bottomleft:"left:0;bottom:0;width:12px;height:12px;cursor:nesw-resize",
+    bottomright:"right:0;bottom:0;width:12px;height:12px;cursor:nwse-resize"
+  };
+  Object.keys(edges).forEach(function(k){
+    var d = document.createElement("div");
+    d.style.cssText = "position:fixed;z-index:5000;background:transparent;" + edges[k];
+    d.addEventListener("mousedown", function(e){
+      if(e.button !== 0) return;
+      e.preventDefault();
+      var a = winApi(); if(a) a.resize(k);
+    });
+    document.body.appendChild(d);
+  });
+})();
+(function(){ let t = "dark"; try{ t = localStorage.getItem("theme") || "dark"; }catch(e){}
+  document.documentElement.setAttribute("data-theme", t === "light" ? "light" : "dark"); })();
 setInterval(()=>{ ["poster","alerts","deals","dsender"].forEach(pollSvc); }, 1500);
 setInterval(pollDiscordState, 3000);
 dcWire();
@@ -2186,6 +2368,7 @@ dcShowStage("servers");
 pollDiscordState();
 wireAutosave();
 loadCfg().then(dcPruneAttachments).catch(e=>console.error(e));
+applyTheme();
 </script>
 </body>
 </html>

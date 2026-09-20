@@ -22,12 +22,16 @@ class DealsService(BaseService):
 
     def _build_ctx(self, cfg, shared):
         from core import config as core_config
+        snipe_ids = cfg.get("snipe_item_ids", []) or []
+        # An empty target list means "no snipe": run the value/rate filters over
+        # every valued item rather than watching nothing.
+        snipe_mode = bool(cfg.get("snipe_mode", True)) and bool(snipe_ids)
         return {"webhook": core_config.shared_webhook(shared, "adurite"),
                 "user_id": core_config.shared_mention(shared, "adurite"),
                 "max_rate": float(cfg.get("max_rate", 10.0) or 0),
                 "toggles": cfg.get("payment_toggles", {}),
-                "snipe_mode": bool(cfg.get("snipe_mode", True)),
-                "snipe_ids": cfg.get("snipe_item_ids", []),
+                "snipe_mode": snipe_mode,
+                "snipe_ids": snipe_ids,
                 "blacklist": cfg.get("blacklist_ids", []),
                 "interval": float(cfg.get("poll_interval", 2) or 0)}
 
