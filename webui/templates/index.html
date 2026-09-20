@@ -53,7 +53,7 @@
   .sk-line.w80{width:80%} .sk-line.w60{width:60%}
   @keyframes shimmer{from{background-position:200% 0}to{background-position:-200% 0}}
   main{padding:14px 16px;max-width:1100px;margin:0 auto}
-  .tabs{display:flex;gap:2px;margin-bottom:14px;flex-wrap:wrap;border-bottom:1px solid var(--line-soft);position:sticky;top:0;z-index:30;background:var(--bg);padding-top:6px}
+  .tabs{display:flex;gap:2px;margin-bottom:14px;flex-wrap:wrap;border-bottom:1px solid var(--line-soft);position:sticky;top:var(--hdr,52px);z-index:30;background:var(--bg);padding-top:6px}
   .tabs button{background:none;border:none;border-bottom:2px solid transparent;color:var(--dim);
     padding:8px 14px;margin-bottom:-1px;border-radius:0;cursor:pointer;font:inherit;
     transition:color var(--dur-fast) var(--ease-out),border-color var(--dur-fast) var(--ease-out)}
@@ -69,11 +69,11 @@
   .setgroup h3 .hint{font-weight:400}
   .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
   label{color:var(--dim);font-size:13px}
-  input[type=text],input[type=number],select,textarea{
+  input[type=text],input[type=number],input[type=password],select,textarea{
     background:var(--panel2);border:1px solid var(--line-strong);color:var(--text);
     border-radius:var(--radius-sm);padding:6px 8px;font:inherit;
     transition:border-color var(--dur-fast) var(--ease-out)}
-  input[type=text]:focus,input[type=number]:focus,select:focus,textarea:focus{border-color:var(--accent);outline:none}
+  input[type=text]:focus,input[type=number]:focus,input[type=password]:focus,select:focus,textarea:focus{border-color:var(--accent);outline:none}
   textarea{width:100%;min-height:110px;font-family:Consolas,monospace;font-size:12px}
   .check{display:flex;gap:8px;align-items:center;cursor:pointer;color:var(--text)!important;font-size:13px!important}
   .check input[type=checkbox]{appearance:none;width:16px;height:16px;margin:0;flex:none;cursor:pointer;
@@ -214,7 +214,7 @@
   .btn-ghost:hover:not(:disabled){color:var(--text);border-color:var(--dim)}
   .ico{width:1em;height:1em;display:inline-block;vertical-align:-.125em;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
   /* frameless window controls */
-  header{position:relative;padding-right:152px;cursor:default;user-select:none}
+  header{position:sticky;top:0;z-index:100;background:var(--panel);padding-right:152px;cursor:default;user-select:none}
   .winbtns{position:absolute;top:50%;transform:translateY(-50%);right:8px;display:flex;gap:4px}
   .winbtn{width:42px;height:32px;display:inline-flex;align-items:center;justify-content:center;background:transparent;border:0;border-radius:6px;color:var(--dim);padding:0;font-family:"Segoe MDL2 Assets","Segoe Fluent Icons",var(--sans);font-size:13px;line-height:1;cursor:pointer}
   .winbtn:hover{background:var(--panel2);color:var(--text)}
@@ -228,7 +228,7 @@
   .modal-top h2{margin:0;font-size:16px}
   .subtab{padding-top:10px}
   #snipePanel:not(:has(.subtab.on)){padding-top:var(--space-2);padding-bottom:var(--space-2)}
-  #snipePanel .subtabs{margin-bottom:0}
+  #snipePanel .subtabs{padding-top:0;margin-bottom:0}
   .setgroup>summary{cursor:pointer;font-weight:600;font-size:14px;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:8px}
   .setgroup>summary::-webkit-details-marker{display:none}
   .setgroup>summary::after{content:"\25BE";color:var(--dim);font-size:12px;transition:transform var(--dur-fast) var(--ease-out)}
@@ -422,7 +422,7 @@
       <div id="dcServers"><span class="hint">connect to load your servers</span></div>
       <div id="dcChannels" style="display:none"></div>
       <div id="dcComposer" style="display:none">
-        <div class="tabs subtabs" role="tablist" style="margin:0 0 10px">
+      <div class="tabs subtabs" role="tablist" style="margin:0">
           <button role="tab" data-subtab="msg" class="on" onclick="showSubTab('tab-dsender','msg',this)">Message</button>
           <button role="tab" data-subtab="send" onclick="showSubTab('tab-dsender','send',this)">Sending</button>
         </div>
@@ -476,49 +476,50 @@
   <!-- ============ SETTINGS (header overlay) ============ -->
   <div class="modal-back" id="settingsOverlay">
     <div class="modal">
-      <div class="modal-top"><h2>Settings</h2><button class="btn btn-ghost" onclick="closeSettings()">Close</button></div>
+      <div class="modal-top"><h2>Settings</h2></div>
       <div id="tab-settings">
     <details class="setgroup">
-      <summary>Shared / Identity <span class="hint">— webhook, mentions and identity are shared by all services</span></summary>
-      <div class="field"><label>Roblox player ID</label><input type="number" id="s_player_id"></div>
-      <div class="field"><label>Shared Discord webhook (used by all 3 services)</label>
+      <summary>Shared / Identity</summary>
+      <div class="field"><label>Roblox Player ID</label><input type="number" id="s_player_id"></div>
+      <div class="field"><label>Shared Discord Webhook</label>
         <div class="row"><input type="text" id="s_webhook_url" placeholder="https://discord.com/api/webhooks/..." style="flex:1">
         <button class="btn btn-danger" onclick="clearWebhook()" title="Remove the stored webhook (blank keeps the current one)">Clear</button></div>
-        <span class="hint">Blank keeps the current value — Clear actually removes it.</span></div>
-      <div class="field"><label>Discord user ID (@mention on alerts)</label><input type="text" id="s_discord_user_id"></div>
-      <div class="field"><label>Discord user token (used by the Discord Sender tab)</label>
+      </div>
+      <div class="field"><label>Discord User ID</label><input type="text" id="s_discord_user_id"></div>
+      <div class="field"><label>Discord User Token</label>
         <input type="password" id="s_discord_token" placeholder="paste your account token…" spellcheck="false" autocomplete="off"></div>
-      <div class="field"><label class="check"><input type="checkbox" id="s_use_webhook"><span>Log activity to the shared Discord webhook</span></label></div>
-      <div class="field"><label class="check"><input type="checkbox" id="s_debug"><span>Debug mode — verbose logging to app.log (temporary)</span></label></div>
-      <div class="field"><label class="check"><input type="checkbox" id="s_ui_mode"><span>UI mode — status cards instead of raw logs</span></label></div>
+      <div class="field"><label class="check"><input type="checkbox" id="s_use_webhook"><span>Log Activity to the Shared Discord Webhook</span></label></div>
+      <div class="field"><label class="check"><input type="checkbox" id="s_debug"><span>Debug Mode — Verbose Logging to app.log</span></label></div>
+      <div class="field"><label class="check"><input type="checkbox" id="s_ui_mode"><span>UI Mode — Status Cards Instead of Raw Logs</span></label></div>
     </details>
     <details class="setgroup">
       <summary>Ad Poster</summary>
-      <div class="field"><label class="check"><input type="checkbox" id="s_exclude_hold"><span>Exclude on-hold items from presets + random slots</span></label></div>
+      <div class="field"><label class="check"><input type="checkbox" id="s_exclude_hold"><span>Exclude On-Hold Items From Presets + Random Slots</span></label></div>
     </details>
     <details class="setgroup">
       <summary>Trade Alerts</summary>
-      <div class="field"><label class="check"><input type="checkbox" id="s_avoid_projected_offers"><span>Avoid projected offers</span></label></div>
-      <div class="field"><label class="check"><input type="checkbox" id="s_require_all_requested"><span>Require ALL requested items owned</span></label></div>
+      <div class="field"><label class="check"><input type="checkbox" id="s_avoid_projected_offers"><span>Avoid Projected Offers</span></label></div>
+      <div class="field"><label class="check"><input type="checkbox" id="s_require_all_requested"><span>Require All Requested Items Owned</span></label></div>
     </details>
     <details class="setgroup">
-      <summary>Rolimons credentials</summary>
-      <div class="field"><label>_RoliVerification (JWT - used for posting trade ads)</label>
+      <summary>Rolimons Credentials</summary>
+      <div class="field"><label>_RoliVerification (JWT)</label>
         <textarea id="s_roli_verification" spellcheck="false" style="min-height:70px"></textarea>
         <span class="hint" id="roliExpiry"></span>
       </div>
     </details>
     <details class="setgroup">
-      <summary>Adurite <span class="hint">— cookies + blacklist for the Adurite Deals tab</span></summary>
+      <summary>Adurite</summary>
       <div class="field"><label>Cookies (JSON)</label><textarea id="s_cookies" spellcheck="false" style="min-height:110px"></textarea></div>
-      <div class="field"><label>Blacklist <span class="hint">(comma-separated item IDs — these are never alerted; the block link on a Discord alert appends here too)</span></label>
+      <div class="field"><label>Blacklist</label>
         <textarea id="s_blacklist_ids" spellcheck="false" placeholder="e.g. 1028606, 1031429"></textarea>
         <span class="hint" id="blackSaved"></span></div>
     </details>
-    <div class="row" style="margin-top:12px"><button class="btn btn-primary" onclick="saveCfg('settings')">Save settings</button>
-      <button class="btn" onclick="loadCfg()">Reload</button>
+    <div class="row" style="margin-top:12px;justify-content:space-between">
+      <button class="btn btn-ghost" onclick="closeSettings()">Close</button>
       <span class="hint" id="settingsSaved"></span>
-      <span class="hint" id="cfgPath"></span></div>
+      <button class="btn btn-primary" onclick="saveCfg('settings')">Save settings</button>
+    </div>
       </div>
     </div>
   </div>
@@ -773,10 +774,6 @@ async function loadCfg(){
   uiMode = !!S.ui_mode;
   $("s_roli_verification").value = P.roli_verification || "";
   $("s_cookies").value = JSON.stringify(A.cookies || {}, null, 2);
-  try{
-    const pr = await (await fetch("/api/config/path")).json();
-    $("cfgPath").textContent = pr.path || "";
-  }catch(e){}
   renderRoliExpiry();
   loadInvGrid();
   cfgLoaded = true;
@@ -2361,6 +2358,12 @@ function winClose(){ var a = winApi(); if(a) a.close(); }
 })();
 (function(){ let t = "dark"; try{ t = localStorage.getItem("theme") || "dark"; }catch(e){}
   document.documentElement.setAttribute("data-theme", t === "light" ? "light" : "dark"); })();
+function syncHeaderH(){
+  const h = document.querySelector("header");
+  if(h) document.documentElement.style.setProperty("--hdr", h.offsetHeight + "px");
+}
+addEventListener("resize", syncHeaderH);
+syncHeaderH();
 setInterval(()=>{ ["poster","alerts","deals","dsender"].forEach(pollSvc); }, 1500);
 setInterval(pollDiscordState, 3000);
 dcWire();
