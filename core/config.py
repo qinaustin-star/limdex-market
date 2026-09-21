@@ -228,6 +228,7 @@ def ensure_ready(force=False):
     on old installs (missing keys filled in, saved values never clobbered).
     Corrupt existing JSON raises ConfigError without writing anything.
     """
+    state.migrate_from_source()
     path = config_path()
     if os.path.isfile(path) and not force:
         try:
