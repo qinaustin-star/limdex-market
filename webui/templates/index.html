@@ -1062,19 +1062,20 @@ function clearSearch(inputId, listId){
 async function searchCatalog(){
   const my = ++wantSeq;
   const q = $("wantSearch").value.trim(), list = $("wantList");
-  list.innerHTML = skeletonGrid(6);
+  list.style.opacity = "0.6";
   let data;
   try{
     const r = await fetch("/api/catalog/search?q="+encodeURIComponent(q)+"&limit=21");
     data = await r.json();
     if(!r.ok) throw new Error(data.error || ("HTTP "+r.status));
-  }catch(e){ list.innerHTML = emptyState("Search failed", String(e), '<button class="btn" onclick="searchCatalog()">Retry</button>'); return; }
+  }catch(e){ list.innerHTML = emptyState("Search failed", String(e), '<button class="btn" onclick="searchCatalog()">Retry</button>'); list.style.opacity = "1"; return; }
   if(my !== wantSeq) return;  // a newer keystroke owns the grid now
   const rows = data.rows || [];
   for(const c of rows) wantCache[String(c.id)] = c;
   list.innerHTML = rows.map(c=>searchCard(c, `toggleWant('${esc(c.id)}',this)`,
                                           wantSel.has(c.id), 0)).join("")
     || emptyState("No matches", `Nothing matched "${q}".`, '<button class="btn" onclick="clearSearch(\'wantSearch\',\'wantList\')">Clear search</button>');
+  list.style.opacity = "1";
 }
 
 function toggleWant(id, el){
@@ -1299,7 +1300,7 @@ async function resolveStagedThumbs(){
 async function pickerSearch(){
   const seq = ++snipeSeq;
   const q = $("snipeSearch").value.trim(), list = $("snipeList");
-  list.innerHTML = skeletonGrid(6);
+  list.style.opacity = "0.6";
   const selIds = [...snipeSel];
   // resolve card data for selected items not seen yet (one bulk request)
   const missing = selIds.filter(id=>!snipeCache[id]);
@@ -1317,7 +1318,7 @@ async function pickerSearch(){
       +"&limit="+(21 + selIds.length));
     data = await r.json();
     if(!r.ok) throw new Error(data.error || ("HTTP "+r.status));
-  }catch(e){ if(seq === snipeSeq) list.innerHTML = emptyState("Search failed", String(e), '<button class="btn" onclick="pickerSearch()">Retry</button>'); return; }
+  }catch(e){ if(seq === snipeSeq){ list.innerHTML = emptyState("Search failed", String(e), '<button class="btn" onclick="pickerSearch()">Retry</button>'); list.style.opacity = "1"; } return; }
   if(seq !== snipeSeq) return;
   for(const c of (data.rows||[])) snipeCache[String(c.id)] = c;
   const rows = data.rows || [];
@@ -1335,6 +1336,7 @@ async function pickerSearch(){
                                           snipeSel.has(String(c.id)), 0,
                                           "sc_")).join("")
     || emptyState("No matches", q ? ('Nothing matched "' + q + '".') : "No items to show.", '<button class="btn" onclick="clearSearch(\'snipeSearch\',\'snipeList\')">Clear search</button>');
+  list.style.opacity = "1";
 }
 
 // "Load": replaces the whole snipe list with the staged set. Blocked while
@@ -1697,19 +1699,20 @@ function searchCatalogLoop(){
   loopSearchTimer = setTimeout(async ()=>{
     const my = ++loopSeq;
     const q = $("loopSearch").value.trim(), list = $("loopWantList");
-    list.innerHTML = skeletonGrid(6);
+    list.style.opacity = "0.6";
     let data;
     try{
     const r = await fetch("/api/catalog/search?q="+encodeURIComponent(q)+"&limit=21");
     data = await r.json();
     if(!r.ok) throw new Error(data.error || ("HTTP "+r.status));
-  }catch(e){ list.innerHTML = emptyState("Search failed", String(e), '<button class="btn" onclick="searchCatalogLoop()">Retry</button>'); return; }
+  }catch(e){ list.innerHTML = emptyState("Search failed", String(e), '<button class="btn" onclick="searchCatalogLoop()">Retry</button>'); list.style.opacity = "1"; return; }
   if(my !== loopSeq) return;  // a newer keystroke owns the grid now
   const rows = data.rows || [];
   for(const c of rows) outCache[String(c.id)] = c;
     list.innerHTML = rows.map(c=>searchCard(c, `addOut('${esc(c.id)}',this)`,
                                             outQty(c.id) > 0, outQty(c.id))).join("")
       || emptyState("No matches", q ? ('Nothing matched "' + q + '".') : "Type a name to search the catalog.", '<button class="btn" onclick="clearSearch(\'loopSearch\',\'loopWantList\')">Clear search</button>');
+    list.style.opacity = "1";
     renderBuilder();
   }, 400);
 }
