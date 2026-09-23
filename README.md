@@ -24,7 +24,9 @@ Discord Sender — pick a server, a channel, then send on an interval:
 
 ![Discord Sender](docs/discord-sender.png)
 
-![demo](docs/demo.gif)
+Trade Alerts — watch live trade ads and get pinged when a match shows up:
+
+![Trade Alerts](docs/trade-alerts.png)
 
 ## Run from source
 
