@@ -68,5 +68,27 @@ class ReservedColourTest(unittest.TestCase):
             )
 
 
+class DestructiveActionGuardTest(unittest.TestCase):
+    """Clears that destroy persisted data or a credential must confirm first."""
+
+    def test_guarded_clears_call_the_shared_helper(self):
+        for name in ("clearSnipeSel", "clearDealsExtension", "clearWebhook"):
+            self.assertIn(
+                "confirmDestructive",
+                _function_body(name),
+                "%s destroys data but never asks" % name,
+            )
+
+    def test_guard_actually_stops_the_action(self):
+        """The confirm must gate the work, not merely appear in the source."""
+        for name in ("clearSnipeSel", "clearDealsExtension", "clearWebhook"):
+            body = _function_body(name)
+            self.assertIn(
+                "return",
+                body.split("confirmDestructive", 1)[1][:200],
+                "%s calls the guard but does not bail when it is declined" % name,
+            )
+
+
 if __name__ == "__main__":
     unittest.main()

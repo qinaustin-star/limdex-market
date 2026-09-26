@@ -1070,6 +1070,7 @@ function parseCookies(section){
 // Blank means "keep stored" for secrets, so clearing the shared webhook gets
 // its own call: explicit null, which the server honors for this one key.
 async function clearWebhook(){
+  if(!confirmDestructive("Remove the stored webhook? Trades will stop being announced.")) return;
   const r = await fetch("/api/config",{method:"POST",headers:{"Content-Type":"application/json"},
     body:JSON.stringify({app:{webhook_url: null}})});
   if(r.ok){
@@ -1388,7 +1389,19 @@ function renderSnipeStats(){
   if($("snipeTotR")) $("snipeTotR").textContent = fmtVal(r);
 }
 
+// One guard for every Clear that destroys data the user cannot retype: the
+// snipe selection and the staged export are persisted config, and a webhook is
+// a credential. (deleteLoop already arms itself with a two-click confirm.)
+// Native confirm keeps this to zero UI code; swap the body for a styled modal
+// if the design system grows one.
+function confirmDestructive(message){
+  return window.confirm(message);
+}
+
 function clearSnipeSel(){
+  const n = snipeSel.size;
+  if(n && !confirmDestructive(
+    "Clear " + n + " selected item" + (n === 1 ? "" : "s") + "? This cannot be undone.")) return;
   snipeSel = new Set();
   extLoaded = new Set();
   const s = $("snipeSearch"); if(s) s.value = "";
@@ -1623,6 +1636,10 @@ async function applyLoadedIds(ids){
 // clear. The extension's own pending_app_export is left untouched.
 async function clearDealsExtension(){
   const hint = $("appExportHint");
+  const n = (stagedInfo.ids || []).length;
+  if(n && !confirmDestructive(
+    "Clear the " + n + " staged item" + (n === 1 ? "" : "s") +
+    " and turn off snipe mode? This cannot be undone.")) return;
   snipeSel = new Set();
   extLoaded = new Set();
   stagedInfo = { ids: [], saved_at: null };
