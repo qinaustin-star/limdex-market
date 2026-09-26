@@ -1,0 +1,72 @@
+"""Guards for two bugs found while reviewing the beta UI.
+
+Both were invisible to the unit suite: the first is a missing call in inline
+JavaScript, the second a token used for the wrong meaning. Both are cheap to
+assert on the template, so they are asserted here rather than rediscovered.
+"""
+
+import os
+import re
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+TEMPLATE = os.path.join(HERE, "..", "webui", "templates", "index.html")
+
+
+def _html():
+    with open(TEMPLATE, encoding="utf-8") as fh:
+        return fh.read()
+
+
+def _function_body(name):
+    """Crude but sufficient: the source of one top-level function."""
+    html = _html()
+    start = html.index("function %s(" % name)
+    end = html.index("\n}", start)
+    return html[start:end]
+
+
+class SnipeTotalsTest(unittest.TestCase):
+    def test_picker_refreshes_totals_after_async_cache_fill(self):
+        """Extension-loaded ids land in snipeCache asynchronously.
+
+        renderSnipeStats() sums from that cache, so if the totals are not
+        recomputed once it resolves, a 490-item load reports "Value 0 /
+        RAP 0" next to cards showing real values.
+        """
+        body = _function_body("pickerSearch")
+        self.assertIn(
+            "snipeCache", body, "pickerSearch no longer hydrates the cache"
+        )
+        self.assertIn(
+            "renderSnipeStats",
+            body,
+            "pickerSearch fills snipeCache but never recomputes the totals",
+        )
+
+    def test_staged_thumb_hydration_refreshes_totals(self):
+        html = _html()
+        start = html.index("async function resolveStagedThumbs(")
+        body = html[start:html.index("\n}", start)]
+        self.assertIn(
+            "renderSnipeStats",
+            body,
+            "resolveStagedThumbs fills snipeCache but never recomputes totals",
+        )
+
+
+class ReservedColourTest(unittest.TestCase):
+    def test_danger_does_not_use_the_reserved_filter_magenta(self):
+        """Magenta means "a human deliberately filtered a copy"."""
+        html = _html()
+        for match in re.finditer(r"\.btn-danger[^{]*\{[^}]*\}", html):
+            self.assertNotIn(
+                "--filtration",
+                match.group(0),
+                "danger buttons use the reserved filtration magenta: %s"
+                % " ".join(match.group(0).split()),
+            )
+
+
+if __name__ == "__main__":
+    unittest.main()

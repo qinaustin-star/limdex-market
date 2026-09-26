@@ -370,8 +370,8 @@
     .btn-primary:hover{ filter:brightness(1.12); }
     .btn-ok{ background:var(--ok-bg); border-color:var(--ok-line); color:var(--ok-text); }
     .btn-warn{ background:var(--warn-bg); border-color:var(--warn-line); color:var(--warn-text); }
-    .btn-danger{ background:transparent; border-color:var(--filtration); color:var(--filtration); }
-    .btn-danger:hover{ background:var(--danger-bg); }
+    /* Danger keeps the danger tokens. Magenta is reserved for "a human
+       deliberately filtered a copy" and must not mean destructive. */
     .btn:disabled{ opacity:.4; cursor:not-allowed; }
     input[type=text],input[type=number],input[type=password],select,textarea{
       background:var(--sunken); border:1px solid var(--line-strong); color:var(--text);
@@ -1519,6 +1519,7 @@ async function resolveStagedThumbs(){
     if(!r.ok) throw new Error(data.error || ("HTTP "+r.status));
     for(const c of (data.rows || [])) snipeCache[String(c.id)] = c;
     renderStagedPane();
+    renderSnipeStats();
   }catch(e){ $("appExportInfo").textContent = "thumbnail lookup failed: "+e; }
   finally{ _resolving = false; }
 }
@@ -1568,6 +1569,10 @@ async function pickerSearch(){
                                           "sc_")).join("")
     || emptyState("No matches", q ? ('Nothing matched "' + q + '".') : "No items to show.", '<button class="btn" onclick="clearSearch(\'snipeSearch\',\'snipeList\')">Clear search</button>');
   list.style.opacity = "1";
+  // snipeCache is filled asynchronously above, so the totals computed before
+  // it resolved are stale. Without this a 490-item extension load reports
+  // "Value 0 / RAP 0" while the cards beside it show real values.
+  renderSnipeStats();
 }
 
 // "Load": replaces the whole snipe list with the staged set. Blocked while
