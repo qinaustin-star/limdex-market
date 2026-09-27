@@ -169,6 +169,11 @@
   .slots{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
   .slot{position:relative;aspect-ratio:1/1;background:var(--sunken);border:1px solid var(--line-strong);border-radius:8px;overflow:hidden;display:flex;align-items:center;justify-content:center;cursor:pointer}
   .slot img{width:90%;height:90%;object-fit:contain}
+  /* A Roblox thumbnail url that has expired fails to load. The item grid hides
+     its <img> until onload, so it already degrades to the .ph placeholder; the
+     slots and loop previews did not, and showed a broken-image box instead. */
+  .slot img.imgfail{display:none}
+  .slot:has(> img.imgfail)::after{content:"?";color:var(--dim);font-size:22px}
   .slot.empty{border-style:dashed;cursor:default}
   .slot:not(.empty){cursor:pointer}
   .slot.empty span{color:var(--dim);font-size:20px}
@@ -572,7 +577,7 @@ function previewTop4(){
 }
 
 function slotImg(url, title){
-  return url ? `<img alt="" src="${esc(url)}">`
+  return url ? `<img alt="" src="${esc(url)}" onerror="this.classList.add('imgfail')">`
              : `<span title="${esc(title || "")}">🎲</span>`;
 }
 
@@ -1625,8 +1630,10 @@ function generateTrade(){
 }
 
 function miniIcon(url, title){
-  return url ? `<img alt="" title="${esc(title || "")}" src="${esc(url)}">`
-             : `<img alt="" title="${esc(title || "")}">`;
+  // A src-less <img> renders as a broken-image artifact, so return nothing
+  // rather than an empty tag when there is no thumbnail.
+  if(!url) return "";
+  return `<img alt="" title="${esc(title || "")}" src="${esc(url)}" onerror="this.remove()">`;
 }
 
 function loopPreview(t){
@@ -1634,7 +1641,7 @@ function loopPreview(t){
   if(t.kind === "top4") off = `<span class="hint">TOP 4 (live)</span>`;
   else if(t.kind === "random4") off = `<span class="hint">RANDOM 4 (live)</span>`;
   else off = (t.offering || []).map(x=>{
-    if(x === "__RANDOM__") return `<img alt="Random" title="Random">`;
+    if(x === "__RANDOM__") return `<span class="hint" title="Random">🎲</span>`;
     const c = cardById(x);
     return miniIcon(c && c.image_url, c ? c.name : "ID:"+x);
   }).join("");
