@@ -531,6 +531,23 @@
       </div>
     </div>
   </div>
+
+  <!-- ============ UNAVAILABLE ITEMS (load-time guard) ============ -->
+  <div class="modal-back" id="unavailableOverlay">
+    <div class="modal" style="width:min(620px,94vw)">
+      <div class="modal-top">
+        <h2 id="unavailTitle">Some items are no longer yours</h2>
+        <button class="btn" onclick="closeUnavailable()" title="Close" aria-label="Close">&#x2715;</button>
+      </div>
+      <div id="unavailBody"></div>
+      <div class="row" style="margin-top:14px;justify-content:flex-end;flex-wrap:wrap;gap:8px">
+        <button class="btn" onclick="closeUnavailable()">Cancel</button>
+        <button class="btn" onclick="unavailLoadAnyway()">Load anyway</button>
+        <button class="btn btn-warn" id="unavailRemoveBtn" onclick="unavailRemoveBad()">Remove bad trades and load</button>
+        <button class="btn btn-danger" id="unavailDeleteBtn" onclick="unavailDeleteSave()">Delete this save</button>
+      </div>
+    </div>
+  </div>
 </main>
 
 <script>
@@ -1682,9 +1699,21 @@ function removeTrade(i){
   renderLoop();
 }
 
-function editTrade(i){
+async function editTrade(i){
   const t = loopTrades[i];
+  if(!t) return;
+  // Check before the splice, so cancelling leaves the loop exactly as it was.
+  const check = await verifyOfferables([t]);
+  if(check.state === "unknown" || check.problems.length){
+    showUnavailable($("loopSel").value, [t], check.problems || [],
+                    check.state === "unknown" ? check.note : null, "single");
+    return;
+  }
   loopTrades.splice(i, 1);
+  applyEditTrade(t);
+}
+
+function applyEditTrade(t){
   clearArmed();
   if(t.kind === "custom"){
     customSel = (t.offering || []).map(String);
@@ -1778,13 +1807,79 @@ async function saveLoop(){
   refreshLoopSel();
 }
 
-async function loadLoop(){
-  const name = $("loopSel").value;
-  if(!name) return;
-  const r = await fetch("/api/loops/"+encodeURIComponent(name));
-  if(!r.ok){ $("loopMsg").textContent = "load failed: HTTP "+r.status; return; }
-  const data = await r.json();
-  loopTrades = Array.isArray(data.trades) ? data.trades : [];
+// ---- load-time availability guard -----------------------------------------
+// A saved trade can name items that were sold since it was written. The ad
+// still posts, but a buyer cannot trade for what you no longer have, so the
+// load is held back and the problem is shown properly rather than as a status
+// line. Copies that are on hold are deliberately NOT flagged: the Ad Poster
+// only publishes an advertisement, it never hands anything over.
+
+function unavailableOfferings(trades, cards){
+  const owned = new Set((cards || []).map(c => String(c.id)));
+  const out = [];
+  (trades || []).forEach((t, i) => {
+    if(t.kind !== "custom") return;
+    for(const raw of (t.offering || [])){
+      const id = String(raw);
+      // __RANDOM__ is re-rolled every post; null/undefined are empty holes
+      if(id === "__RANDOM__" || id === "null" || id === "undefined") continue;
+      if(!owned.has(id)) out.push({trade: i, id, name: cardName(id)});
+    }
+  });
+  return out;
+}
+
+// Distinguishes "checked, fine" from "could not check" - reporting every item
+// as missing when the inventory call failed was actively misleading.
+async function verifyOfferables(trades){
+  let r;
+  try{ r = await fetch("/api/inventory"); }
+  catch(e){ return {state: "unknown", note: "could not reach the inventory service"}; }
+  if(!r.ok){
+    let note = "HTTP " + r.status;
+    try{ const d = await r.json(); if(d && d.error) note = d.error; }catch(e){}
+    return {state: "unknown", note};
+  }
+  let d;
+  try{ d = await r.json(); }
+  catch(e){ return {state: "unknown", note: "unreadable inventory response"}; }
+  return {state: "ok", problems: unavailableOfferings(trades, d.cards || [])};
+}
+
+let unavailCtx = null;
+
+function showUnavailable(name, trades, problems, note, mode){
+  unavailCtx = {name, trades, problems, note, mode: mode || "loop"};
+  const body = $("unavailBody");
+  if(note){
+    body.innerHTML = `<p class="hint" style="margin:0">Could not check this save: ${esc(note)}</p>`;
+  } else {
+    const n = problems.length;
+    const rows = problems.map(p =>
+      `<div class="row" style="justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px solid var(--line-soft)">` +
+      `<span>${n > 1 || unavailCtx.mode !== "single" ? `<b>Trade ${p.trade + 1}</b> &middot; ` : ""}${esc(p.name)}</span>` +
+      `<span class="hint">no longer in your inventory</span></div>`).join("");
+    body.innerHTML =
+      `<p class="hint" style="margin:0 0 8px">${n} item${n === 1 ? "" : "s"} ` +
+      `${n === 1 ? "is" : "are"} no longer in your inventory, so a buyer cannot trade for ` +
+      `${n === 1 ? "it" : "them"}.</p>` + rows;
+  }
+  $("unavailTitle").textContent = note ? "Could not verify this save"
+                                       : "Some items are no longer yours";
+  // "remove the bad trades" only means something for a whole save
+  $("unavailRemoveBtn").style.display = (!note && problems.length && unavailCtx.mode !== "single") ? "" : "none";
+  $("unavailDeleteBtn").style.display = note ? "none" : "";
+  $("unavailableOverlay").classList.add("open");
+}
+
+// Cancel: nothing is loaded and nothing is deleted.
+function closeUnavailable(){
+  $("unavailableOverlay").classList.remove("open");
+  unavailCtx = null;
+}
+
+async function commitLoop(name, trades){
+  loopTrades = trades;
   renderLoop();
   const pub = await setActiveLoop();
   if(!pub.ok){
@@ -1792,25 +1887,53 @@ async function loadLoop(){
     return;
   }
   $("loopMsg").textContent = `loaded "${name}" — ${loopTrades.length} trade(s)`;
-  // load-time stale check: OFFERED fixed ids must still be owned. Requested
-  // ids are deliberately skipped (things you ask for are normally not owned).
-  // load-time stale check: fixed ids must still be owned
-  try{
-    const inv = await (await fetch("/api/inventory")).json();
-    const owned = new Set((inv.cards || []).map(c=>c.id));
-    const missing = [];
-    loopTrades.forEach((t, i)=>{
-      if(t.kind !== "custom"){
-        return;
-      }
-      for(const id of (t.offering || []).filter(x=>x !== "__RANDOM__")){
-        if(!owned.has(String(id))) missing.push(`#${i+1} ${cardName(id)}`);
-      }
-    });
-    if(missing.length) $("loopMsg").textContent =
-      `loaded "${name}" — WARNING, no longer in inventory: ${[...new Set(missing)].slice(0, 8).join(", ")}${missing.length > 8 ? "…" : ""}`;
-    else $("loopMsg").textContent = `loaded "${name}" — ${loopTrades.length} trade(s)`;
-  }catch(e){}
+}
+
+function unavailLoadAnyway(){
+  if(!unavailCtx) return;
+  const c = unavailCtx;
+  closeUnavailable();
+  if(c.mode === "single") applyEditTrade(c.trades[0]);
+  else commitLoop(c.name, c.trades);
+}
+
+function unavailRemoveBad(){
+  if(!unavailCtx) return;
+  const c = unavailCtx;
+  const bad = new Set(c.problems.map(p => p.trade));
+  const kept = c.trades.filter((_, i) => !bad.has(i));
+  closeUnavailable();
+  commitLoop(c.name, kept);
+  $("loopMsg").textContent += ` — removed ${bad.size} trade(s) with missing items`;
+}
+
+async function unavailDeleteSave(){
+  if(!unavailCtx) return;
+  const name = unavailCtx.name || $("loopSel").value;
+  closeUnavailable();
+  if(!name) return;
+  const r = await fetch("/api/loops/"+encodeURIComponent(name), {method:"DELETE"});
+  if(r.ok){
+    $("loopMsg").textContent = `deleted "${name}"`;
+    loopTrades = [];
+    renderLoop();
+    refreshLoopSel();
+  } else {
+    $("loopMsg").textContent = `delete failed: HTTP ${r.status}`;
+  }
+}
+
+async function loadLoop(){
+  const name = $("loopSel").value;
+  if(!name) return;
+  const r = await fetch("/api/loops/"+encodeURIComponent(name));
+  if(!r.ok){ $("loopMsg").textContent = "load failed: HTTP "+r.status; return; }
+  const data = await r.json();
+  const trades = Array.isArray(data.trades) ? data.trades : [];
+  const check = await verifyOfferables(trades);
+  if(check.state === "unknown"){ showUnavailable(name, trades, [], check.note); return; }
+  if(check.problems.length){ showUnavailable(name, trades, check.problems); return; }
+  await commitLoop(name, trades);
 }
 
 async function deleteLoop(){
@@ -2329,11 +2452,21 @@ function cycleTheme(){
 }
 function openSettings(){ $("settingsOverlay").classList.add("open"); }
 function closeSettings(){ $("settingsOverlay").classList.remove("open"); }
+// Click-outside and Escape close whichever overlay is on top, so a second
+// popup behaves like Settings instead of needing its own wiring.
 (function(){
-  var b = $("settingsOverlay");
-  if(b) b.addEventListener("mousedown", function(e){ if(e.target === b) closeSettings(); });
+  function closeTop(){
+    var open = document.querySelectorAll(".modal-back.open");
+    if(!open.length) return;
+    var el = open[open.length - 1];
+    if(el.id === "unavailableOverlay") closeUnavailable();
+    else closeSettings();
+  }
+  document.querySelectorAll(".modal-back").forEach(function(b){
+    b.addEventListener("mousedown", function(e){ if(e.target === b) closeTop(); });
+  });
   document.addEventListener("keydown", function(e){
-    if(e.key === "Escape" && b && b.classList.contains("open")) closeSettings();
+    if(e.key === "Escape") closeTop();
   });
 })();
 function winApi(){ return (window.pywebview && window.pywebview.api) || null; }
