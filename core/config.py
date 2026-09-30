@@ -9,14 +9,19 @@ the ORIGINAL sibling scripts READ-ONLY to pull in their hard-coded values:
 Originals are never mutated. When the sources are absent (frozen exe moved
 away from them, or already seeded) defaults are written instead.
 """
+import contextlib
 import json
 import os
 import re
 import sys
+import threading
 
 from core import state
 
 _SCHEMA_VERSION = 1
+
+# Guards read-modify-write of the config file. See config_edit().
+_EDIT_LOCK = threading.RLock()
 
 _DEFAULTS = {
     "poster": {
@@ -221,6 +226,34 @@ def seed_from_originals():
     return cfg
 
 
+@contextlib.contextmanager
+def config_edit():
+    """Read, change and write back the config as one indivisible unit.
+
+    A change is two separate calls: read the file, then write the whole file
+    back. So two requests that each save a different setting can both read
+    the same starting file, each change only their own part of it, and both
+    then write it back. Whichever finishes last silently erases the other's
+    change. Nothing reports an error - a setting just stops being saved, and
+    the cause is invisible from the request that lost.
+
+    Not theoretical: saving a setting and adding a Discord blacklist item in
+    the same moment is enough, because the app is a threaded HTTP server.
+
+    A lock inside save_config() would not help - by then the edit is already
+    lost. The lock has to be held from the read through to the write, so the
+    whole read-modify-write runs here:
+
+        with core_config.config_edit() as cfg:
+            cfg["poster"]["ad_delay"] = 45
+            core_config.save_config(cfg)
+
+    Re-entrant, because work inside the block may call back into here.
+    """
+    with _EDIT_LOCK:
+        yield ensure_ready()
+
+
 def ensure_ready(force=False):
     """Create data\\config.json on first run (seeding originals); return cfg.
 
@@ -314,22 +347,28 @@ def save_config(cfg):
     """Persist edits back to data\\config.json atomically.
 
     Retries transient Windows file locks (AV/indexer vs rapid autosaves).
+
+    Fine on its own for a whole-file write, but if this cfg was read by
+    ensure_ready() and then changed, use config_edit() instead - see the
+    lost-update note there. The lock taken here is re-entrant and only stops
+    two saves from interleaving part-way through a write.
     """
     import time
     cfg["schema_version"] = _SCHEMA_VERSION
     path = config_path()
     payload = json.dumps(cfg, indent=2)
-    for attempt in range(5):
-        try:
-            tmp = _unique_tmp(path)
-            with open(tmp, "w", encoding="utf-8") as f:
-                f.write(payload)
-            os.replace(tmp, path)
-            return
-        except PermissionError:
-            if attempt == 4:
-                raise
-            time.sleep(0.3)
+    with _EDIT_LOCK:
+        for attempt in range(5):
+            try:
+                tmp = _unique_tmp(path)
+                with open(tmp, "w", encoding="utf-8") as f:
+                    f.write(payload)
+                os.replace(tmp, path)
+                return
+            except PermissionError:
+                if attempt == 4:
+                    raise
+                time.sleep(0.3)
 
 
 class ConfigError(Exception):

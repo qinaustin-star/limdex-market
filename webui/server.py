@@ -151,45 +151,53 @@ def create_app():
         body = request.get_json(silent=True) or {}
         if not isinstance(body, dict) or not body:
             return jsonify({"error": "body must be a JSON object"}), 400
-        cfg = core_config.ensure_ready()
-        for section, values in body.items():
-            if section in ("schema_version",):
-                continue
-            if section not in cfg or not isinstance(values, dict):
-                continue
-            cfg[section].update({k: v for k, v in values.items()
-                                 if not _keep_secret(section, k, v)})
-        core_config.save_config(cfg)
+        # One read-modify-write, held as a unit: saving settings while
+        # something else writes another section would otherwise drop one of
+        # them without any error. See core.config.config_edit.
+        with core_config.config_edit() as cfg:
+            for section, values in body.items():
+                if section in ("schema_version",):
+                    continue
+                if section not in cfg or not isinstance(values, dict):
+                    continue
+                cfg[section].update({k: v for k, v in values.items()
+                                     if not _keep_secret(section, k, v)})
+            core_config.save_config(cfg)
         from core import debug as _debug
         _debug.dlog("server", f"config saved: sections={sorted(body.keys())}")
         return jsonify({"ok": True})
 
     # ---- inventory + catalog (trade-alert list pickers) ----
-    def _ensure_migrated(cfg):
+    def _ensure_migrated():
         """One-time txt -> id migration; returns {id_key: (matched, missed)}.
         Only blanks a txt key that was actually migrated. A paste made while
         id lists already exist is left in place and reported as pending_txt
         instead of being silently discarded."""
         from core import catalog as _catalog
-        section = cfg.get("trade_alerts", {})
-        if not (section.get("inventory_txt") or section.get("wanted_txt")):
-            return {}
-        try:
-            data = _catalog.get_catalog()
-        except Exception as e:
-            return {"error": f"catalog fetch failed: {e}"}
-        done = _catalog.migrate_lists(cfg, _catalog.build_name_index(data))
-        pending = []
-        for txt_key, id_key in (("inventory_txt", "inventory_ids"),
-                                ("wanted_txt", "wanted_ids")):
-            if id_key in done:
-                section[txt_key] = ""
-            elif (section.get(txt_key) or "").strip():
-                pending.append(txt_key)
-        if pending:
-            done["pending_txt"] = pending
-        core_config.save_config(cfg)
-        return done
+        # Reads its own config inside the lock rather than being handed one.
+        # Taking cfg as an argument split the read and the write across a
+        # function boundary, which is exactly the window where a concurrent
+        # save gets lost.
+        with core_config.config_edit() as cfg:
+            section = cfg.get("trade_alerts", {})
+            if not (section.get("inventory_txt") or section.get("wanted_txt")):
+                return {}
+            try:
+                data = _catalog.get_catalog()
+            except Exception as e:
+                return {"error": f"catalog fetch failed: {e}"}
+            done = _catalog.migrate_lists(cfg, _catalog.build_name_index(data))
+            pending = []
+            for txt_key, id_key in (("inventory_txt", "inventory_ids"),
+                                    ("wanted_txt", "wanted_ids")):
+                if id_key in done:
+                    section[txt_key] = ""
+                elif (section.get(txt_key) or "").strip():
+                    pending.append(txt_key)
+            if pending:
+                done["pending_txt"] = pending
+            core_config.save_config(cfg)
+            return done
 
     @app.get("/api/inventory")
     def get_inventory():
@@ -200,7 +208,7 @@ def create_app():
         player_id = (cfg.get("poster", {}) or {}).get("player_id")
         if not player_id:
             return jsonify({"error": "player ID not set (Settings)"}), 400
-        migrated = _ensure_migrated(cfg)
+        migrated = _ensure_migrated()
         if migrated.get("error"):
             return jsonify({"error": migrated["error"]}), 502
         try:
@@ -227,7 +235,7 @@ def create_app():
         except (TypeError, ValueError):
             limit, offset = 100, 0
         cfg = core_config.ensure_ready()
-        migrated = _ensure_migrated(cfg)
+        migrated = _ensure_migrated()
         if migrated.get("error"):
             return jsonify({"error": migrated["error"]}), 502
         try:
@@ -323,14 +331,14 @@ def create_app():
             return "<h3>Missing or invalid item_id.</h3>", 400
         name = str(form.get("name") or "").strip()
         label = f"{name} ({item_id})" if name else f"item {item_id}"
-        cfg = core_config.ensure_ready()
-        bl = [int(i) for i in (cfg.get("adurite", {}) or {})
-              .get("blacklist_ids", []) or []]
-        was_new = item_id not in bl
-        if was_new:
-            bl.append(item_id)
-            cfg.setdefault("adurite", {})["blacklist_ids"] = bl
-            core_config.save_config(cfg)
+        with core_config.config_edit() as cfg:
+            bl = [int(i) for i in (cfg.get("adurite", {}) or {})
+                  .get("blacklist_ids", []) or []]
+            was_new = item_id not in bl
+            if was_new:
+                bl.append(item_id)
+                cfg.setdefault("adurite", {})["blacklist_ids"] = bl
+                core_config.save_config(cfg)
             from core import debug as _debug
             _debug.dlog("server", f"blacklisted {label} via discord link")
         msg = "Blacklisted." if was_new else "Already blacklisted."
@@ -540,12 +548,12 @@ def create_app():
         Migration only runs while the config holds profiles and the folder
         holds no files, so it cannot fire twice and cannot clobber work."""
         dc = _discord()
-        cfg = core_config.ensure_ready()
-        moved = dc.migrate_setups_from_config(cfg)
-        if moved:
-            # files confirmed written, so the config copy is now redundant
-            cfg.setdefault("discord_sender", {})["profiles"] = []
-            core_config.save_config(cfg)
+        with core_config.config_edit() as cfg:
+            moved = dc.migrate_setups_from_config(cfg)
+            if moved:
+                # files confirmed written, so the config copy is now redundant
+                cfg.setdefault("discord_sender", {})["profiles"] = []
+                core_config.save_config(cfg)
             from core import debug as _debug
             _debug.dlog("server", f"discord setups: migrated {moved} from config")
         return jsonify({"setups": dc.list_setups(), "migrated": moved})
