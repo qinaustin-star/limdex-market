@@ -307,6 +307,7 @@
         <button class="btn btn-primary" onclick="saveLoop()">Save loop</button>
         <select id="loopSel" style="min-width:150px"><option value="">load…</option></select>
         <button class="btn" onclick="loadLoop()">Load</button>
+        <button class="btn" onclick="renameLoop()" title="Rename the selected loop to the name in the box">Rename</button>
         <button class="btn btn-danger" onclick="deleteLoop()">Delete</button>
         <span class="hint" id="loopMsg"></span>
         <button class="btn btn-ok" id="posterStart" onclick="svc('poster','start')" style="margin-left:auto">Start poster</button>
@@ -1830,10 +1831,41 @@ async function refreshLoopSel(){
 async function saveLoop(){
   const name = $("loopName").value.trim();
   if(!name){ $("loopMsg").textContent = "name the loop first"; return; }
-  const r = await fetch("/api/loops",{method:"POST",headers:{"Content-Type":"application/json"},
-    body:JSON.stringify({name, created: Date.now(), trades: loopTrades})});
-  $("loopMsg").textContent = r.ok ? "loop saved" : "save failed: HTTP "+r.status;
-  refreshLoopSel();
+  const post = overwrite => fetch("/api/loops",{method:"POST",
+    headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({name, created: Date.now(), trades: loopTrades, overwrite})});
+  let r = await post(false);
+  if(r.status === 409){
+    // Reusing a name used to destroy the old loop with no word. Ask first.
+    if(!await askOk('A loop named "'+name+'" already exists. Replace it?', "Replace"))
+      return;
+    r = await post(true);
+  }
+  let msg = r.ok ? "loop saved" : "save failed: HTTP "+r.status;
+  if(!r.ok){ try{ const d = await r.json(); if(d && d.error) msg = d.error; }catch(e){} }
+  $("loopMsg").textContent = msg;
+  if(r.ok) refreshLoopSel();
+}
+
+// Rename the loop selected in the dropdown to whatever is in the name box.
+// Reuses the existing field so no new dialog is needed.
+async function renameLoop(){
+  const src = $("loopSel").value;
+  const dst = $("loopName").value.trim();
+  if(!src){ $("loopMsg").textContent = "pick a loop to rename first"; return; }
+  if(!dst){ $("loopMsg").textContent = "type the new name first"; return; }
+  if(src === dst){ $("loopMsg").textContent = "same name - nothing to do"; return; }
+  const r = await fetch("/api/loops/rename",{method:"POST",
+    headers:{"Content-Type":"application/json"}, body:JSON.stringify({from: src, to: dst})});
+  if(r.ok){
+    $("loopMsg").textContent = `renamed to "${dst}"`;
+    $("loopName").value = dst;
+    refreshLoopSel();
+  }else{
+    let msg = "rename failed: HTTP "+r.status;
+    try{ const d = await r.json(); if(d && d.error) msg = d.error; }catch(e){}
+    $("loopMsg").textContent = msg;
+  }
 }
 
 // ---- load-time availability guard -----------------------------------------
@@ -1968,15 +2000,18 @@ async function loadLoop(){
 async function deleteLoop(){
   const name = ($("loopSel").value || $("loopName").value).trim();
   if(!name){ $("loopMsg").textContent = "pick a loop first"; return; }
-  if($("loopMsg").dataset.armed !== name){
-    $("loopMsg").dataset.armed = name;
-    $("loopMsg").textContent = `click Delete again to remove "${name}"`;
-    setTimeout(()=>{ if($("loopMsg").dataset.armed === name){ $("loopMsg").dataset.armed = ""; $("loopMsg").textContent = ""; } }, 4000);
+  // Was a two-click arm whose state was never shown on screen, so it looked
+  // like the button was broken. A visible confirm says what will happen.
+  if(!await askOk('Delete the loop "'+name+'"? This cannot be undone.', "Delete")) return;
+  const r = await fetch("/api/loops/"+encodeURIComponent(name),{method:"DELETE"});
+  if(!r.ok){
+    let msg = "delete failed: HTTP "+r.status;
+    try{ const d = await r.json(); if(d && d.error) msg = d.error; }catch(e){}
+    $("loopMsg").textContent = msg;
     return;
   }
-  $("loopMsg").dataset.armed = "";
-  const r = await fetch("/api/loops/"+encodeURIComponent(name),{method:"DELETE"});
-  $("loopMsg").textContent = r.ok ? "loop deleted" : "delete failed: HTTP "+r.status;
+  $("loopMsg").textContent = "loop deleted";
+  if($("loopSel").value === name) $("loopSel").value = "";
   refreshLoopSel();
 }
 

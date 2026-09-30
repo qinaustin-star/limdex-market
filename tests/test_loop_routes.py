@@ -1,0 +1,167 @@
+"""Saved trade loops: /api/loops routes.
+
+These routes had no coverage at all before, which is part of why saving a loop
+felt unreliable. Two faults are pinned here:
+
+- saving under a name that already existed silently replaced the old loop, with
+  no warning and no way back
+- there was no rename at all, so correcting a name meant delete and rebuild
+"""
+import os
+import shutil
+import tempfile
+import unittest
+from unittest import mock
+
+from core import config as core_config
+from core import state
+from webui import server as srv
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+
+
+class LoopRoutesTest(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.mkdtemp(prefix="rolimons_loops_")
+        p = mock.patch.object(state, "data_dir", lambda: self._tmp)
+        p.start()
+        self.addCleanup(p.stop)
+        self.addCleanup(shutil.rmtree, self._tmp, ignore_errors=True)
+        seed = mock.patch.object(core_config, "seed_from_originals", lambda: None)
+        seed.start()
+        self.addCleanup(seed.stop)
+        core_config.ensure_ready(force=True)
+        self.app = srv.create_app().test_client()
+
+    def _save(self, name, trades=None):
+        return self.app.post("/api/loops", json={
+            "name": name, "created": 1,
+            "trades": trades if trades is not None else [{"kind": "custom"}],
+        })
+
+    # ---- saving ----
+
+    def test_save_then_list(self):
+        self.assertEqual(200, self._save("alpha").status_code)
+        names = [l["name"] for l in self.app.get("/api/loops").get_json()["loops"]]
+        self.assertEqual(["alpha"], names)
+
+    def test_overwrite_without_consent_is_refused(self):
+        """The silent replacement of a saved loop."""
+        self._save("alpha", [{"kind": "custom", "offering": [1]}])
+        r = self._save("alpha", [{"kind": "custom", "offering": [2]}])
+        self.assertEqual(409, r.status_code)
+        self.assertTrue(r.get_json()["exists"])
+        # the original survived
+        loop = self.app.get("/api/loops/alpha").get_json()
+        self.assertEqual([{"kind": "custom", "offering": [1]}], loop["trades"])
+
+    def test_overwrite_when_consented(self):
+        self._save("alpha", [{"kind": "custom", "offering": [1]}])
+        r = self.app.post("/api/loops", json={
+            "name": "alpha", "created": 2, "overwrite": True,
+            "trades": [{"kind": "custom", "offering": [2]}]})
+        self.assertEqual(200, r.status_code)
+        loop = self.app.get("/api/loops/alpha").get_json()
+        self.assertEqual([{"kind": "custom", "offering": [2]}], loop["trades"])
+
+    def test_bad_save_is_rejected(self):
+        self.assertEqual(400, self.app.post(
+            "/api/loops", json={"name": "x", "trades": "nope"}).status_code)
+        self.assertEqual(400, self.app.post(
+            "/api/loops", json={"trades": []}).status_code)
+
+    def test_name_is_sanitised(self):
+        self.assertEqual(200, self._save("../../escape").status_code)
+        names = [l["name"] for l in self.app.get("/api/loops").get_json()["loops"]]
+        self.assertEqual(["escape"], names)
+        # and nothing escaped the folder
+        self.assertFalse(os.path.exists(os.path.join(
+            os.path.dirname(self._tmp), "escape.json")))
+
+    # ---- rename ----
+
+    def test_rename(self):
+        self._save("alpha")
+        r = self.app.post("/api/loops/rename", json={"from": "alpha", "to": "beta"})
+        self.assertEqual(200, r.status_code)
+        self.assertEqual(404, self.app.get("/api/loops/alpha").status_code)
+        self.assertEqual(200, self.app.get("/api/loops/beta").status_code)
+
+    def test_rename_refuses_to_clobber(self):
+        self._save("alpha")
+        self._save("beta")
+        r = self.app.post("/api/loops/rename", json={"from": "alpha", "to": "beta"})
+        self.assertEqual(409, r.status_code)
+        self.assertIn("already exists", r.get_json()["error"])
+        # both survived
+        self.assertEqual(200, self.app.get("/api/loops/alpha").status_code)
+        self.assertEqual(200, self.app.get("/api/loops/beta").status_code)
+
+    def test_rename_to_same_name_is_allowed(self):
+        self._save("alpha")
+        r = self.app.post("/api/loops/rename", json={"from": "alpha", "to": "alpha"})
+        self.assertEqual(200, r.status_code)
+
+    def test_rename_missing_source_is_404(self):
+        r = self.app.post("/api/loops/rename", json={"from": "ghost", "to": "x"})
+        self.assertEqual(404, r.status_code)
+
+    def test_rename_bad_args_rejected(self):
+        self.assertEqual(400, self.app.post(
+            "/api/loops/rename", json={"from": "a"}).status_code)
+
+    # ---- delete ----
+
+    def test_delete(self):
+        self._save("alpha")
+        self.assertEqual(200, self.app.delete("/api/loops/alpha").status_code)
+        self.assertEqual(404, self.app.get("/api/loops/alpha").status_code)
+
+    def test_delete_missing_reports_404(self):
+        r = self.app.delete("/api/loops/ghost")
+        self.assertEqual(404, r.status_code)
+        self.assertTrue(r.get_json()["error"])
+
+
+class LoopUiWiringTest(unittest.TestCase):
+    """The page half. Behaviour lives in inline script, so this asserts the
+    handlers exist, are wired, and no longer use the old arming."""
+
+    def setUp(self):
+        with open(os.path.join(HERE, "..", "webui", "templates", "index.html"),
+                  encoding="utf-8") as fh:
+            self.html = fh.read()
+
+    def _fn(self, name):
+        start = self.html.index("function %s(" % name)
+        return self.html[start:self.html.index("\n}", start)]
+
+    def test_rename_is_wired_to_a_button(self):
+        self.assertIn('onclick="renameLoop()"', self.html)
+
+    def test_save_asks_before_replacing(self):
+        body = self._fn("saveLoop")
+        self.assertIn("r.status === 409", body)
+        self.assertIn("askOk(", body)
+        self.assertIn("overwrite", body)
+
+    def test_delete_uses_a_visible_confirm(self):
+        body = self._fn("deleteLoop")
+        self.assertIn("await askOk(", body)
+        self.assertNotIn("dataset.armed", body,
+                         "the two-click arming was invisible on screen")
+
+    def test_delete_reports_failure(self):
+        body = self._fn("deleteLoop")
+        self.assertIn("if(!r.ok)", body)
+
+    def test_rename_uses_the_existing_name_field(self):
+        """No new dialog, and no window.prompt - it never resolves in pywebview."""
+        body = self._fn("renameLoop")
+        self.assertIn('$("loopName")', body)
+        self.assertNotIn("window.prompt", body)
+
+
+if __name__ == "__main__":
+    unittest.main()
