@@ -89,6 +89,27 @@ class DestructiveActionGuardTest(unittest.TestCase):
                 "%s calls the guard but does not bail when it is declined" % name,
             )
 
+    def test_guard_is_awaited(self):
+        """A promise is always truthy, so an un-awaited guard never blocks and
+        the Clear silently does nothing."""
+        for name in ("clearSnipeSel", "clearDealsExtension", "clearWebhook"):
+            self.assertIn(
+                "await confirmDestructive", _function_body(name),
+                "%s does not await the confirm, so it can never cancel" % name,
+            )
+
+    def test_does_not_use_native_confirm(self):
+        """window.confirm never resolves in the pywebview embedded browser, so
+        every guarded action was silently cancelled. The Trade Bot hit this and
+        built its own in-app dialog; same here."""
+        code = re.sub(r"/\*.*?\*/", "", _html(), flags=re.S)
+        code = re.sub(r"^\s*//.*$", "", code, flags=re.M)
+        self.assertNotIn(
+            "window.confirm", code,
+            "native confirm is dead in the embedded browser - use appConfirm",
+        )
+        self.assertIn("function appConfirm", code)
+
 
 if __name__ == "__main__":
     unittest.main()

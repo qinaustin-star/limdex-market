@@ -1095,7 +1095,7 @@ function parseCookies(section){
 // Blank means "keep stored" for secrets, so clearing the shared webhook gets
 // its own call: explicit null, which the server honors for this one key.
 async function clearWebhook(){
-  if(!confirmDestructive("Remove the stored webhook? Trades will stop being announced.")) return;
+  if(!await confirmDestructive("Remove the stored webhook? Trades will stop being announced.")) return;
   const r = await fetch("/api/config",{method:"POST",headers:{"Content-Type":"application/json"},
     body:JSON.stringify({app:{webhook_url: null}})});
   if(r.ok){
@@ -1414,18 +1414,46 @@ function renderSnipeStats(){
   if($("snipeTotR")) $("snipeTotR").textContent = fmtVal(r);
 }
 
-// One guard for every Clear that destroys data the user cannot retype: the
-// snipe selection and the staged export are persisted config, and a webhook is
-// a credential. (deleteLoop already arms itself with a two-click confirm.)
-// Native confirm keeps this to zero UI code; swap the body for a styled modal
-// if the design system grows one.
-function confirmDestructive(message){
-  return window.confirm(message);
-}
+  // In-app confirm dialog. window.confirm is dead in the pywebview embedded
+  // browser - it never resolves, so a native confirm silently cancels
+  // everything. The Trade Bot hit this and built its own; same approach here.
+  // Ported from Trade Bot Ecosystem's appConfirm.
+  function appConfirm(msg, buttons){
+    return new Promise(resolve=>{
+      const back = document.createElement("div");
+      back.className = "modal-back open";
+      back.innerHTML =
+        `<div class="modal" style="width:auto;max-width:420px">
+           <p style="white-space:pre-line;margin:0">${esc(msg)}</p>
+           <div class="row" style="justify-content:flex-end;margin-top:14px"></div>
+         </div>`;
+      const row = back.querySelector(".row");
+      let done = false;
+      const finish = v => { if(done) return; done = true; back.remove(); resolve(v); };
+      for(const b of buttons){
+        const el = document.createElement("button");
+        el.className = "btn " + (b.cls || "");
+        el.textContent = b.label;
+        el.onclick = () => finish(b.value);
+        row.appendChild(el);
+      }
+      back.onclick = e => { if(e.target === back) finish(false); };
+      document.body.appendChild(back);
+    });
+  }
+  const askOk = (msg, okLabel="OK") =>
+    appConfirm(msg, [{label:"Cancel", value:false}, {label:okLabel, value:true, cls:"btn-warn"}]);
 
-function clearSnipeSel(){
+  // One guard for every Clear that destroys data the user cannot retype: the
+  // snipe selection and the staged export are persisted config, and a webhook is
+  // a credential. (deleteLoop already arms itself with a two-click confirm.)
+  function confirmDestructive(message){
+    return askOk(message, "Clear");
+  }
+
+async function clearSnipeSel(){
   const n = snipeSel.size;
-  if(n && !confirmDestructive(
+  if(n && !await confirmDestructive(
     "Clear " + n + " selected item" + (n === 1 ? "" : "s") + "? This cannot be undone.")) return;
   snipeSel = new Set();
   extLoaded = new Set();
@@ -1662,7 +1690,7 @@ async function applyLoadedIds(ids){
 async function clearDealsExtension(){
   const hint = $("appExportHint");
   const n = (stagedInfo.ids || []).length;
-  if(n && !confirmDestructive(
+  if(n && !await confirmDestructive(
     "Clear the " + n + " staged item" + (n === 1 ? "" : "s") +
     " and turn off snipe mode? This cannot be undone.")) return;
   snipeSel = new Set();
