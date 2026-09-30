@@ -506,6 +506,81 @@ def create_app():
             return jsonify({"error": "not found"}), 404
         return send_file(path, max_age=0)
 
+    # ---- saved setups, one file each (data\discord setups) ----
+    @app.get("/api/discord/saves")
+    def discord_saves_list():
+        """Migrate any setups still in the config, then list what is on disk.
+
+        Migration only runs while the config holds profiles and the folder
+        holds no files, so it cannot fire twice and cannot clobber work."""
+        dc = _discord()
+        cfg = core_config.ensure_ready()
+        moved = dc.migrate_setups_from_config(cfg)
+        if moved:
+            # files confirmed written, so the config copy is now redundant
+            cfg.setdefault("discord_sender", {})["profiles"] = []
+            core_config.save_config(cfg)
+            from core import debug as _debug
+            _debug.dlog("server", f"discord setups: migrated {moved} from config")
+        return jsonify({"setups": dc.list_setups(), "migrated": moved})
+
+    @app.get("/api/discord/saves/<name>")
+    def discord_saves_get(name):
+        data = _discord().read_setup(name)
+        if data is None:
+            return jsonify({"error": "setup not found"}), 404
+        return jsonify(data)
+
+    @app.post("/api/discord/saves")
+    def discord_saves_write():
+        """Save or overwrite a setup. overwrite=True is only recorded so the
+        UI can say what it replaced; the write itself is the same either way."""
+        body = request.get_json(silent=True) or {}
+        name = _safe_name(body.get("name"))
+        data = body.get("data")
+        if not name or not isinstance(data, dict):
+            return jsonify({"error": "need {name, data}"}), 400
+        dc = _discord()
+        if not body.get("overwrite") and os.path.exists(
+                os.path.join(dc.setups_dir(), name + ".json")):
+            return jsonify({"error": "a setup with that name already exists",
+                            "exists": True}), 409
+        if len(dc.list_setups()) >= dc.SETUP_MAX and not os.path.exists(
+                os.path.join(dc.setups_dir(), name + ".json")):
+            return jsonify({"error": "%d setups max" % dc.SETUP_MAX}), 400
+        data.setdefault("name", name)
+        data.setdefault("created", 0)
+        try:
+            dc.write_setup(name, data)
+        except (OSError, ValueError) as e:
+            return jsonify({"error": str(e)}), 400
+        from core import debug as _debug
+        _debug.dlog("server", f"discord setup saved: {name}")
+        return jsonify({"ok": True, "name": name})
+
+    @app.post("/api/discord/saves/rename")
+    def discord_saves_rename():
+        body = request.get_json(silent=True) or {}
+        src, dst = _safe_name(body.get("from")), _safe_name(body.get("to"))
+        if not src or not dst:
+            return jsonify({"error": "need {from, to}"}), 400
+        ok, msg = _discord().rename_setup(src, dst)
+        if not ok:
+            # 409 when the destination is taken, so the UI can say so plainly
+            return jsonify({"error": msg}), (409 if "already exists" in msg else 400)
+        return jsonify({"ok": True, "name": msg})
+
+    @app.delete("/api/discord/saves/<name>")
+    def discord_saves_delete(name):
+        cfg = core_config.ensure_ready()
+        ok, msg = _discord().delete_setup(name)
+        if not ok:
+            return jsonify({"error": msg}), 404
+        _discord().prune_attachments(cfg)
+        from core import debug as _debug
+        _debug.dlog("server", f"discord setup deleted: {name}")
+        return jsonify({"ok": True})
+
     @app.post("/api/discord/send-test")
     def discord_send_test():
         dc = _discord()

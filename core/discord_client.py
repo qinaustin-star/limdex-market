@@ -6,8 +6,10 @@ sync methods here; each marshals its coroutine onto that loop with
 ``run_coroutine_threadsafe``. Only one account connection exists at a time.
 """
 import asyncio
+import json
 import logging
 import os
+import re
 import threading
 import uuid
 
@@ -87,6 +89,12 @@ def referenced_attachments(cfg):
     for profile in section.get("profiles") or []:
         if isinstance(profile, dict):
             keep.update(profile.get("attachments") or [])
+    for entry in list_setups():
+        # Setups live in their own files now, so the prune has to read them
+        # from disk - without this, deleting one setup would silently delete
+        # image files another saved setup still points at.
+        data = read_setup(entry["name"]) or {}
+        keep.update(data.get("attachments") or [])
     return {os.path.basename(str(n)) for n in keep}
 
 
@@ -102,6 +110,135 @@ def prune_attachments(cfg):
             except OSError:
                 pass
     return removed
+
+
+# ---- saved setups (one file per setup under data\discord setups) ----
+#
+# Setups used to live inside config.json under discord_sender.profiles, so the
+# whole list was one blob: every save rewrote the config, a failed delete left
+# no trace, and one bad entry cost you all of them. Each setup is its own file
+# now, matching the Trade Bot's save files. Anything already in a config is
+# migrated out on first read.
+
+SETUPS_SUBDIR = "discord setups"
+SETUP_MAX = 25
+
+
+def setups_dir():
+    from core import config as core_config
+    path = os.path.join(core_config.data_dir(), SETUPS_SUBDIR)
+    os.makedirs(path, exist_ok=True)
+    return path
+
+
+def safe_setup_name(name):
+    """Sanitise a user-typed name into a safe file stem (no path traversal)."""
+    return re.sub(r"[^\w\- ]+", "", str(name or "")).strip()[:60]
+
+
+def _setup_path(name):
+    return os.path.join(setups_dir(), safe_setup_name(name) + ".json")
+
+
+def read_setup(name):
+    """Saved setup dict, or None when missing or unreadable."""
+    try:
+        with open(_setup_path(name), "r", encoding="utf-8") as fh:
+            data = json.load(fh)
+    except (OSError, ValueError):
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def list_setups():
+    """[{name, created, attachments, channel_name}] for the load picker."""
+    out = []
+    try:
+        names = sorted(os.listdir(setups_dir()))
+    except OSError:
+        return out
+    for fname in names:
+        if not fname.endswith(".json"):
+            continue
+        data = read_setup(fname[:-5])
+        if data is None:
+            continue
+        out.append({
+            "name": fname[:-5],
+            "created": data.get("created", 0),
+            "attachments": len(data.get("attachments") or []),
+            "channel_name": data.get("channel_name", ""),
+        })
+    return out
+
+
+def write_setup(name, data):
+    name = safe_setup_name(name)
+    if not name:
+        raise ValueError("name is empty after sanitising")
+    os.makedirs(setups_dir(), exist_ok=True)
+    path = _setup_path(name)
+    tmp = "%s.%d.tmp" % (path, os.getpid())
+    with open(tmp, "w", encoding="utf-8") as fh:
+        json.dump(data, fh, indent=2)
+    os.replace(tmp, path)
+    return name
+
+
+def rename_setup(src, dst):
+    """(ok, message). Refuses to clobber an existing setup."""
+    src_name, dst_name = safe_setup_name(src), safe_setup_name(dst)
+    if not src_name or not dst_name:
+        return False, "name is empty after sanitising"
+    if src_name != dst_name and os.path.exists(_setup_path(dst_name)):
+        return False, 'a setup named "%s" already exists' % dst_name
+    try:
+        os.replace(_setup_path(src_name), _setup_path(dst_name))
+    except OSError as e:
+        return False, str(e)
+    return True, dst_name
+
+
+def delete_setup(name):
+    """(ok, message)."""
+    try:
+        os.remove(_setup_path(name))
+    except OSError as e:
+        return False, str(e)
+    return True, name
+
+
+def migrate_setups_from_config(cfg):
+    """Move discord_sender.profiles out of the config into their own files.
+
+    Idempotent: only runs while profiles exist AND no setup files do, so two
+    apps sharing one data folder cannot clobber each other. Returns how many
+    were written. The originals stay in the config - the route clears them only
+    once the files are confirmed written."""
+    section = (cfg or {}).get("discord_sender", {}) or {}
+    profiles = section.get("profiles") or []
+    if not profiles:
+        return 0
+    try:
+        already = [f for f in os.listdir(setups_dir()) if f.endswith(".json")]
+    except OSError:
+        already = []
+    if already:
+        return 0
+    written = 0
+    for i, p in enumerate(profiles):
+        if not isinstance(p, dict):
+            continue
+        name = safe_setup_name(p.get("name") or ("setup %d" % (i + 1)))
+        data = dict(p)
+        data["name"] = name
+        data.setdefault("created", 0)
+        try:
+            write_setup(name, data)
+            written += 1
+        except (OSError, ValueError):
+            continue
+    return written
 
 
 def _icon_url(obj):
