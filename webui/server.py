@@ -400,18 +400,44 @@ def create_app():
 
     @app.post("/api/loops")
     def save_loop():
+        """Save a loop. Overwriting one that already exists has to be asked
+        for: without this, reusing a name silently destroyed the old loop."""
         body = request.get_json(silent=True) or {}
         name = _safe_name(body.get("name"))
         trades = body.get("trades")
         if not name or not isinstance(trades, list):
             return jsonify({"error": "need {name, trades[]}"}), 400
         path = os.path.join(_loops_dir(), name + ".json")
+        if os.path.exists(path) and not body.get("overwrite"):
+            return jsonify({"error": "a loop with that name already exists",
+                            "exists": True}), 409
         tmp = f"{path}.{os.getpid()}.tmp"
         with open(tmp, "w", encoding="utf-8") as f:
             json.dump({"name": name, "created": body.get("created", 0),
                        "trades": trades}, f, indent=2)
         os.replace(tmp, path)
-        return jsonify({"ok": True})
+        return jsonify({"ok": True, "name": name})
+
+    @app.post("/api/loops/rename")
+    def rename_loop():
+        """Rename a saved loop. Refuses to clobber an existing one."""
+        body = request.get_json(silent=True) or {}
+        src, dst = _safe_name(body.get("from")), _safe_name(body.get("to"))
+        if not src or not dst:
+            return jsonify({"error": "need {from, to}"}), 400
+        d = _loops_dir()
+        src_p, dst_p = os.path.join(d, src + ".json"), os.path.join(d, dst + ".json")
+        if not os.path.exists(src_p):
+            return jsonify({"error": "loop not found"}), 404
+        if src != dst and os.path.exists(dst_p):
+            return jsonify({"error": f'a loop named "{dst}" already exists'}), 409
+        try:
+            os.replace(src_p, dst_p)
+        except OSError as e:
+            return jsonify({"error": str(e)}), 400
+        from core import debug as _debug
+        _debug.dlog("server", f"loop renamed: {src} -> {dst}")
+        return jsonify({"ok": True, "name": dst})
 
     @app.delete("/api/loops/<name>")
     def delete_loop(name):
