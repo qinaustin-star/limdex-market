@@ -112,6 +112,41 @@ def prune_attachments(cfg):
     return removed
 
 
+def drop_dead_attachment_refs(cfg):
+    """Remove attachment names whose files no longer exist (deleted by hand,
+    lost to a moved data dir, ...) from the live config and every saved
+    setup. Returns the dropped names so the UI can strip them too."""
+    def live(names):
+        return [n for n in names
+                if os.path.isfile(attachment_path(n))]
+    dropped = []
+    section = (cfg or {}).get("discord_sender", {}) or {}
+    cur = section.get("attachments") or []
+    kept = live(cur)
+    dropped += [n for n in cur if n not in kept]
+    section["attachments"] = kept
+    for profile in section.get("profiles") or []:
+        if isinstance(profile, dict):
+            cur = profile.get("attachments") or []
+            kept = live(cur)
+            dropped += [n for n in cur if n not in kept]
+            profile["attachments"] = kept
+    for entry in list_setups():
+        data = read_setup(entry["name"])
+        if not data:
+            continue
+        cur = data.get("attachments") or []
+        kept = live(cur)
+        dropped += [n for n in cur if n not in kept]
+        if len(kept) != len(cur):
+            data["attachments"] = kept
+            try:
+                write_setup(entry["name"], data)
+            except (OSError, ValueError):
+                pass
+    return dropped
+
+
 # ---- saved setups (one file per setup under data\discord setups) ----
 #
 # Setups used to live inside config.json under discord_sender.profiles, so the

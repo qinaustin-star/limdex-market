@@ -527,10 +527,16 @@ def create_app():
 
     @app.post("/api/discord/attachment/prune")
     def discord_attachment_prune():
-        """Delete stored files nothing references any more: removing a chip
-        only edits the config list, so the bytes used to linger forever."""
-        cfg = core_config.ensure_ready()
-        return jsonify({"removed": _discord().prune_attachments(cfg)})
+        """Delete stored files nothing references any more, and drop config
+        references to files that no longer exist: removing a chip only
+        edits the config list, so both directions used to linger forever."""
+        dc = _discord()
+        with core_config.config_edit() as cfg:
+            dropped = dc.drop_dead_attachment_refs(cfg)
+            if dropped:
+                core_config.save_config(cfg)
+            removed = dc.prune_attachments(cfg)
+        return jsonify({"removed": removed, "dropped": dropped})
 
     @app.get("/api/discord/attachment/<name>")
     def discord_attachment_get(name):
