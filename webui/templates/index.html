@@ -2355,9 +2355,17 @@ function dcWire(){
 
 // Sweep image files nothing points at any more. Runs at startup to clear
 // orphans left by earlier versions; deleting a setup prunes on its own.
+// The reply also lists config names whose files vanished (deleted by hand,
+// etc.) - drop those chips so they stop 404ing every load.
 function dcPruneOrphans(){
   return fetch("/api/discord/attachment/prune",{method:"POST",
-    headers:{"Content-Type":"application/json"}, body:"{}"}).catch(() => {});
+    headers:{"Content-Type":"application/json"}, body:"{}"})
+    .then(r => r.json()).then(d => {
+      if(d && Array.isArray(d.dropped) && d.dropped.length){
+        dcAtts = dcAtts.filter(n => !d.dropped.includes(n));
+        dcRenderAtts();
+      }
+    }).catch(() => {});
 }
 
 // ---- attachments ----
