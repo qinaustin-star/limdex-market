@@ -894,6 +894,7 @@ function parseCookies(section){
 // Blank means "keep stored" for secrets, so clearing the shared webhook gets
 // its own call: explicit null, which the server honors for this one key.
 async function clearWebhook(){
+  if(!await confirmDestructive("Remove the stored webhook? Trades will stop being announced.")) return;
   const r = await fetch("/api/config",{method:"POST",headers:{"Content-Type":"application/json"},
     body:JSON.stringify({app:{webhook_url: null}})});
   if(r.ok){
@@ -1212,7 +1213,17 @@ function renderSnipeStats(){
   if($("snipeTotR")) $("snipeTotR").textContent = fmtVal(r);
 }
 
-function clearSnipeSel(){
+  // One guard for every Clear that destroys data the user cannot retype: the
+  // snipe selection and the staged export are persisted config, and a webhook is
+  // a credential. (deleteLoop already arms itself with a two-click confirm.)
+  function confirmDestructive(message){
+    return askOk(message, "Clear");
+  }
+
+async function clearSnipeSel(){
+  const n = snipeSel.size;
+  if(n && !await confirmDestructive(
+    "Clear " + n + " selected item" + (n === 1 ? "" : "s") + "? This cannot be undone.")) return;
   snipeSel = new Set();
   extLoaded = new Set();
   const s = $("snipeSearch"); if(s) s.value = "";
@@ -1343,6 +1354,7 @@ async function resolveStagedThumbs(){
     if(!r.ok) throw new Error(data.error || ("HTTP "+r.status));
     for(const c of (data.rows || [])) snipeCache[String(c.id)] = c;
     renderStagedPane();
+    renderSnipeStats();
   }catch(e){ $("appExportInfo").textContent = "thumbnail lookup failed: "+e; }
   finally{ _resolving = false; }
 }
@@ -1392,6 +1404,10 @@ async function pickerSearch(){
                                           "sc_")).join("")
     || emptyState("No matches", q ? ('Nothing matched "' + q + '".') : "No items to show.", '<button class="btn" onclick="clearSearch(\'snipeSearch\',\'snipeList\')">Clear search</button>');
   list.style.opacity = "1";
+  // snipeCache is filled asynchronously above, so the totals computed before
+  // it resolved are stale. Without this a 490-item extension load reports
+  // "Value 0 / RAP 0" while the cards beside it show real values.
+  renderSnipeStats();
 }
 
 // "Load": replaces the whole snipe list with the staged set. Blocked while
@@ -1442,6 +1458,10 @@ async function applyLoadedIds(ids){
 // clear. The extension's own pending_app_export is left untouched.
 async function clearDealsExtension(){
   const hint = $("appExportHint");
+  const n = (stagedInfo.ids || []).length;
+  if(n && !await confirmDestructive(
+    "Clear the " + n + " staged item" + (n === 1 ? "" : "s") +
+    " and turn off snipe mode? This cannot be undone.")) return;
   snipeSel = new Set();
   extLoaded = new Set();
   stagedInfo = { ids: [], saved_at: null };
