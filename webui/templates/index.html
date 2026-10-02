@@ -95,19 +95,19 @@
   .check input[type=checkbox]:checked{background:var(--accent);border-color:var(--accent)}
   .check input[type=checkbox]:checked::after{content:"";position:absolute;left:5px;top:2px;width:4px;height:8px;
     border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg)}
-  .btn{background:var(--panel2);border:1px solid var(--line-strong);color:var(--text);
+  .btn{background:var(--line);border:1px solid var(--line-strong);color:var(--text);
     padding:8px 14px;border-radius:var(--radius-md);cursor:pointer;font:inherit;
     transition:background var(--dur-fast) var(--ease-out),border-color var(--dur-fast) var(--ease-out),transform 80ms var(--ease-out)}
   .btn:hover{border-color:var(--accent)}
   .btn:active:not(:disabled){transform:scale(.98)}
   .btn-primary{background:var(--fill);border-color:var(--fill);color:var(--on-fill);font-weight:600}
   .btn-primary:hover{background:#0f6fd6;border-color:#0f6fd6}
-  .btn-ok{background:var(--ok-bg);border-color:var(--ok-line);color:var(--ok-text)}
-  .btn-ok:hover{border-color:var(--ok-text)}
-  .btn-warn{background:var(--warn-bg);border-color:var(--warn-line);color:var(--warn-text)}
-  .btn-warn:hover{border-color:var(--warn-text)}
-  .btn-danger{background:var(--danger-bg);border-color:var(--danger-line);color:var(--danger-text)}
-  .btn-danger:hover{border-color:var(--danger-text)}
+  .btn-ok{background:var(--ok-line);border-color:var(--ok-line);color:#fff}
+  .btn-ok:hover{filter:brightness(1.15)}
+  .btn-warn{background:var(--warn-line);border-color:var(--warn-line);color:#fff}
+  .btn-warn:hover{filter:brightness(1.15)}
+  .btn-danger{background:var(--danger-line);border-color:var(--danger-line);color:#fff}
+  .btn-danger:hover{filter:brightness(1.15)}
   .btn:disabled{opacity:.45;cursor:not-allowed}
   .log{background:var(--sunken);border:1px solid var(--line-strong);border-radius:8px;padding:8px 10px;
     font:12px/1.5 Consolas,monospace;white-space:pre-wrap;max-height:320px;overflow-y:auto}
@@ -120,8 +120,8 @@
   .statline b.ok{color:var(--ok)} .statline b.err{color:var(--err)}
   .uicard{background:var(--sunken);border:1px solid var(--line-strong);border-radius:8px;padding:14px}
   .uibadge{display:inline-block;font-weight:700;font-size:15px;padding:4px 14px;border-radius:20px;margin-bottom:10px}
-  .uibadge.on{background:var(--ok-bg);color:var(--ok-text);border:1px solid var(--ok-line)}
-  .uibadge.off{background:var(--panel2);color:var(--dim);border:1px solid var(--line-strong)}
+  .uibadge.on{background:var(--ok-line);color:#fff;border:1px solid var(--ok-line)}
+  .uibadge.off{background:var(--line);color:var(--dim);border:1px solid var(--line-strong)}
   .uiact{font-size:14px;margin-bottom:12px}
   .uirow{display:flex;gap:16px;flex-wrap:wrap}
   .uistat{display:flex;flex-direction:column}
@@ -235,7 +235,7 @@
   /* reduced motion */
   @media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
   /* header actions (.btn-ghost) + icon */
-  .btn-ghost{background:transparent;color:var(--dim);border:1px solid var(--line-strong)}
+  .btn-ghost{background:var(--line);color:var(--dim);border:1px solid var(--line-strong)}
   .btn-ghost:hover:not(:disabled){color:var(--text);border-color:var(--dim)}
   .ico{width:1em;height:1em;display:inline-block;vertical-align:-.125em;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
   /* frameless window controls */
@@ -305,7 +305,7 @@
       <div class="row" style="margin-bottom:8px">
         <button class="btn" onclick="addPreset('top4')">+ Top 4</button>
         <button class="btn" onclick="addPreset('random4')">+ Random 4</button>
-        <button class="btn" onclick="loadCustomGrid()">Refresh cards</button><input type="text" id="customFilter" placeholder="Filter your items by name or id…" autocomplete="off" oninput="customFilterQ=this.value;renderCustomGrid()" style="flex:1;min-width:140px;padding:8px"><select id="customSort" onchange="customSortK=this.value;renderCustomGrid()" title="Sort inventory"><option value="">Order</option><option value="name">Name</option><option value="value">Value</option><option value="rap">RAP</option></select><span class="hint" id="customMsg"></span>
+        <button class="btn" onclick="loadCustomGrid()">Refresh cards</button><input type="text" id="customFilter" placeholder="Filter your items by name or id…" autocomplete="off" oninput="customFilterQ=this.value;renderCustomGrid()" style="flex:1;min-width:140px;padding:8px"><select id="customSort" onchange="customSortK=this.value;renderCustomGrid()" title="Sort inventory" style="padding:8px"><option value="">Order</option><option value="name">Name</option><option value="value">Value</option><option value="rap">RAP</option></select><span class="hint" id="customMsg"></span>
       </div>
       <div class="field">
         <div class="invgrid" id="customGrid"><span class="hint">loading…</span></div>
@@ -356,7 +356,7 @@
         <button role="tab" data-subtab="want" onclick="showSubTab('tab-alerts','want',this)">Wanted</button>
       </div>
       <div class="subtab on" data-subpane="inv">
-        <div class="row" style="margin-bottom:8px"><button class="btn" onclick="loadInvGrid()">Refresh inventory</button><input type="text" id="invFilter" placeholder="Filter your items by name or id…" autocomplete="off" oninput="invFilterQ=this.value;renderInvGrid()" style="flex:1;min-width:140px;padding:8px"><select id="invSort" onchange="invSortK=this.value;renderInvGrid()" title="Sort inventory"><option value="">Order</option><option value="name">Name</option><option value="value">Value</option><option value="rap">RAP</option></select><label for="t_min_profit_percent">Min profit %</label><input type="number" id="t_min_profit_percent" style="width:80px;padding:8px"><span class="hint" id="invMsg"></span></div>
+        <div class="row" style="margin-bottom:8px"><button class="btn" onclick="loadInvGrid()">Refresh inventory</button><input type="text" id="invFilter" placeholder="Filter your items by name or id…" autocomplete="off" oninput="invFilterQ=this.value;renderInvGrid()" style="flex:1;min-width:140px;padding:8px"><select id="invSort" onchange="invSortK=this.value;renderInvGrid()" title="Sort inventory" style="padding:8px"><option value="">Order</option><option value="name">Name</option><option value="value">Value</option><option value="rap">RAP</option></select><label for="t_min_profit_percent">Min profit %</label><input type="number" id="t_min_profit_percent" style="width:80px;padding:8px"><span class="hint" id="invMsg"></span></div>
         <div class="invgrid" id="invGrid"><span class="hint">loading…</span></div>
       </div>
       <div class="subtab" data-subpane="want">

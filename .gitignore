@@ -6,3 +6,4 @@ dist/
 app.log
 data/
 caches/
+.playwright-cli/
