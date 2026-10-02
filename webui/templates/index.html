@@ -290,9 +290,9 @@
       </div>
       <h3 style="margin:12px 0 8px">Current trade</h3>
       <div class="offreq">
-        <div class="offcell"><h4>Offer</h4><div class="slots" id="offSlots"></div>
+        <div class="offcell"><h3>Offer</h3><div class="slots" id="offSlots"></div>
           <div class="totals"><span>Value <b id="offVal">0</b></span><span>RAP <b id="offRap">0</b></span></div></div>
-        <div class="offcell"><h4>Request</h4><div class="slots" id="reqSlots"></div>
+        <div class="offcell"><h3>Request</h3><div class="slots" id="reqSlots"></div>
           <div class="totals"><span>Value <b id="reqVal">0</b></span><span>RAP <b id="reqRap">0</b></span></div></div>
       </div>
       <div class="row" style="justify-content:center;align-items:center;margin:8px 0"><label>Robux <input type="number" id="loopRobux" value="0" style="width:90px" oninput="renderBuilder()"></label><button class="btn btn-primary" id="genTradeBtn" onclick="generateTrade()">Generate trade</button><span class="hint" id="genMsg"></span><span class="hint" id="robuxNote" style="color:var(--err)"></span></div>
@@ -1685,12 +1685,11 @@ function renderCustomGrid(){
       <div class="invname" title="${esc(c.name)}">${esc(c.name)}</div>
       <div class="invmeta">${valRap(c)}${cardMarks(c)}</div>
     </div>`).join("") + (customFilterQ ? "" : `
-    <div class="invcard" id="cc___RANDOM__" onclick="addCustomSlot('__RANDOM__',this)">
+    <div class="invcard" id="cc___RANDOM__" title="Click to add — re-rolls every post" onclick="addCustomSlot('__RANDOM__',this)">
       <div class="invimg">
         <div class="ph">🎲</div>
       </div>
       <div class="invname">+ Random</div>
-      <div class="invmeta">click to add, re-rolls every post</div>
     </div>`) || (customCards.length
       ? emptyState("No items match", "Clear the filter to see your whole inventory.")
       : emptyState("No collectibles yet", "Connect the extension so it can sync your inventory, then reload.", '<button class="btn" onclick="loadCustomGrid()">Reload inventory</button>'));
