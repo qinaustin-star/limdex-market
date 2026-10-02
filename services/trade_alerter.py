@@ -9,6 +9,7 @@ and the one-time txt -> id migration.
 import json
 import re
 import time
+from collections import Counter
 from datetime import datetime
 
 import requests
@@ -79,7 +80,9 @@ def extract_js_variable(html, variable_name):
         if match:
             cleaned = re.sub(r",\s*([}\]])", r"\1", match.group(1))
             return json.loads(cleaned)
-    except Exception:
+    except Exception as e:
+        from core import debug as _debug
+        _debug.dlog("alerts", f"extract_js_variable({variable_name}) parse failed: {e}")
         return None
     return None
 
@@ -97,12 +100,18 @@ def _item_entry(item_id, item_details):
             "is_projected": len(info) > 7 and info[7] == 1}
 
 
-def process_trade_ads(trade_ads, item_details):
-    """Raw Rolimons JS arrays -> trade dicts with real requested items only."""
+def process_trade_ads(trade_ads, item_details, stats=None):
+    """Raw Rolimons JS arrays -> trade dicts with real requested items only.
+
+    stats: optional dict receiving {"malformed": n} - the count of ads that
+    threw during parsing, so a Rolimons schema change is visible instead of
+    a silent empty list."""
     processed = []
+    malformed = 0
     for ad_data in trade_ads or []:
         try:
             if len(ad_data) < 6:
+                malformed += 1
                 continue
             offer_items, offer_value, offer_rap = [], 0, 0
             offer_data, request_data = ad_data[4], ad_data[5]
@@ -135,8 +144,13 @@ def process_trade_ads(trade_ads, item_details):
                      "scraped_at": datetime.now().isoformat()}
             if any(not item["is_tag"] for item in request_items):
                 processed.append(trade)
+            elif stats is not None:
+                stats["tag_only"] = stats.get("tag_only", 0) + 1
         except Exception:
+            malformed += 1
             continue
+    if stats is not None:
+        stats["malformed"] = malformed
     return processed
 
 
@@ -332,29 +346,45 @@ class TradeAlertsService(BaseService):
         if not ads or not details:
             self.log("could not extract trades/item details from page")
             return []
-        trades = process_trade_ads(ads, details)
-        self.dlog(f"scrape parsed: {len(trades)} trade(s) with real requests")
-        self.log(f"found {len(trades)} trade ad(s)")
+        stats = {}
+        trades = process_trade_ads(ads, details, stats)
+        if stats.get("malformed"):
+            self.log(f"warning: {stats['malformed']} ad(s) failed to parse "
+                     f"- Rolimons may have changed the page schema")
+        self.dlog(f"scrape parsed: {len(trades)} trade(s) with real requests"
+                  + (f", {stats['tag_only']} tag-only ad(s) skipped"
+                     if stats.get("tag_only") else ""))
+        self.dlog(f"found {len(trades)} trade ad(s)")
         return trades
 
-    def _handle_trade(self, trade, ctx):
+    def _handle_trade(self, trade, ctx, skips=None):
+        """skips: optional Counter - the skip reason is counted so run() can
+        log a per-scan breakdown (debug keeps the per-trade detail lines)."""
+        def _skip(reason):
+            if skips is not None:
+                skips[reason] += 1
+            return False
+
         signature = get_trade_signature(trade)
         if signature in self.processed_ads:
             self.dlog(f"trade {trade['id']} by {trade['player_name']}: "
                       f"skip (already processed)")
-            return False
+            return _skip("already seen")
         if not should_alert_trade(trade, ctx["inventory"], ctx["wanted"],
                                   ctx["require_all"], ctx["avoid_projected"]):
             self.dlog(f"trade {trade['id']} by {trade['player_name']}: "
                       f"skip (filters: offer_value={trade['offer_value']} "
                       f"request_value={trade['request_value']})")
-            return False
+            return _skip("filtered")
         analysis = analyze_trade(trade, ctx["min_profit"])
-        if not analysis or not analysis["is_good_deal"]:
-            profit = (analysis or {}).get("profit_percentage", "n/a")
+        if analysis is None:
             self.dlog(f"trade {trade['id']} by {trade['player_name']}: "
-                      f"skip (profit {profit}% < min {ctx['min_profit']}%)")
-            return False
+                      f"skip (analysis failed)")
+            return _skip("analysis error")
+        if not analysis["is_good_deal"]:
+            self.dlog(f"trade {trade['id']} by {trade['player_name']}: "
+                      f"skip (profit {analysis['profit_percentage']:.1f}% < min {ctx['min_profit']}%)")
+            return _skip("below min profit")
         if not ctx["webhook"]:
             self.log(f"no webhook - match from {trade['player_name']} "
                      f"(+{analysis['profit_percentage']:.1f}%)")
@@ -362,9 +392,18 @@ class TradeAlertsService(BaseService):
             return True
         self.dlog(f"trade {trade['id']} by {trade['player_name']}: posting "
                   f"webhook (+{analysis['profit_percentage']:.1f}%)")
-        send_trade_alert(ctx["webhook"], ctx["user_id"], trade, analysis,
-                         ctx["inventory"], ctx["wanted"], ctx["require_all"],
-                         ctx["min_profit"], ctx["avoid_projected"])
+        try:
+            send_trade_alert(ctx["webhook"], ctx["user_id"], trade, analysis,
+                             ctx["inventory"], ctx["wanted"], ctx["require_all"],
+                             ctx["min_profit"], ctx["avoid_projected"])
+        except Exception as e:
+            # one dead webhook used to abort the whole scan batch (and the
+            # trade stayed unprocessed, so it blocked every later ad each
+            # scan). Log it, count it, keep going - retried next scan.
+            self._stats["errors"] = self._stats.get("errors", 0) + 1
+            self.log(f"alert send FAILED for {trade['player_name']} "
+                     f"(+{analysis['profit_percentage']:.1f}%): {e}")
+            return _skip("send failed")
         self.log(f"alerted {trade['player_name']} (+{analysis['profit_percentage']:.1f}%)")
         self.processed_ads.add(signature)
         return True
@@ -415,12 +454,19 @@ class TradeAlertsService(BaseService):
                 self.dlog(f"scan #{self._stats['scans']}: min_profit={ctx['min_profit']}% "
                           f"inventory={len(ctx['inventory'])} wanted={len(ctx['wanted'])}")
                 found = 0
+                skips = Counter()
                 for trade in self.scrape():
-                    if self._handle_trade(trade, ctx):
+                    if self._handle_trade(trade, ctx, skips):
                         found += 1
                         self._stats["alerts"] += 1
-                self.log(f"scan complete - {found} new good deal(s)" if found else
-                         "scan complete - no matching good deals")
+                # one summary line per scan carries the skip breakdown the
+                # per-trade dlog lines used to hide behind debug mode
+                msg = (f"scan complete - {found} new good deal(s)" if found else
+                       "scan complete - no matching good deals")
+                if skips:
+                    msg += " | skipped: " + ", ".join(
+                        f"{label} x{n}" for label, n in skips.most_common())
+                self.log(msg)
                 self._stats["activity"] = (f"Waiting {ALERT_INTERVAL}s until next scan "
                                            f"({self._stats['alerts']} alert(s) so far)")
             except Exception as e:
