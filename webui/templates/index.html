@@ -417,7 +417,6 @@
     .invcard{ position:relative; background:var(--panel); border:1px solid var(--line);
       border-radius:var(--radius-md); overflow:hidden; }
     .invcard.sel{ border-color:var(--fill); background:var(--panel2); box-shadow:inset 0 0 0 2px var(--fill); }
-    .invcard img{ width:100%; aspect-ratio:1/1; object-fit:cover; display:block; background:var(--panel2); }
     .invcard .nm{ padding:5px 7px 0; font-family:var(--sans); font-weight:600; font-size:var(--fs-sm);
       text-transform:uppercase; letter-spacing:.05em; white-space:nowrap; overflow:hidden;
       text-overflow:ellipsis; }
@@ -1949,12 +1948,11 @@ function renderCustomGrid(){
       <div class="invname" title="${esc(c.name)}">${esc(c.name)}</div>
       <div class="invmeta">${valRap(c)}${cardMarks(c)}</div>
     </div>`).join("") + (customFilterQ ? "" : `
-    <div class="invcard" id="cc___RANDOM__" onclick="addCustomSlot('__RANDOM__',this)">
+    <div class="invcard" id="cc___RANDOM__" title="Click to add — re-rolls every post" onclick="addCustomSlot('__RANDOM__',this)">
       <div class="invimg">
         <div class="ph">🎲</div>
       </div>
       <div class="invname">+ Random</div>
-      <div class="invmeta">click to add, re-rolls every post</div>
     </div>`) || (customCards.length
       ? emptyState("No items match", "Clear the filter to see your whole inventory.")
       : emptyState("No collectibles yet", "Connect the extension so it can sync your inventory, then reload.", '<button class="btn" onclick="loadCustomGrid()">Reload inventory</button>'));

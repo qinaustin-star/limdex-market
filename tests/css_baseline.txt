@@ -61,7 +61,6 @@
 .invcard .nm
 .invcard .vv
 .invcard .vv b
-.invcard img
 .invcard.allheld
 .invcard.sel
 .invcard:focus-visible
