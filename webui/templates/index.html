@@ -131,7 +131,13 @@
   @media(max-width:900px){.grid2{grid-template-columns:1fr}}
   .field{display:flex;flex-direction:column;gap:4px;margin-bottom:10px}
   .field input,.field select{width:100%}
-  .invgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:10px;max-height:420px;overflow-y:auto;padding:2px}
+  .invgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:10px;max-height:420px;overflow-y:auto;padding:2px;scrollbar-gutter:stable}
+  /* Control row uses the same track template as .invgrid so each control
+     lands on the same column edges as the cards beneath it. */
+  .invctl{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:10px;align-items:center;padding:0 12px 0 2px}
+  .invctl .tail{grid-column:6/-1;display:flex;gap:8px;align-items:center;min-width:0}
+  .invctl .tail label{white-space:nowrap;color:var(--dim);font-size:13px}
+  @media(max-width:900px){.invctl{display:flex;flex-wrap:wrap}.invctl>.tail{flex:1 1 100%}}
   .invcard{background:var(--panel2);border:1px solid var(--line-strong);border-radius:8px;padding:8px;cursor:pointer;text-align:center;position:relative}
   .invcard.static{cursor:default}
   .invcard.static:hover{border-color:var(--line-strong)}
@@ -305,7 +311,7 @@
       <div class="row" style="margin-bottom:8px">
         <button class="btn" onclick="addPreset('top4')">+ Top 4</button>
         <button class="btn" onclick="addPreset('random4')">+ Random 4</button>
-        <button class="btn" onclick="loadCustomGrid()">Refresh cards</button><input type="text" id="customFilter" placeholder="Filter your items by name or id…" autocomplete="off" oninput="customFilterQ=this.value;renderCustomGrid()" style="flex:1;min-width:140px;padding:8px"><select id="customSort" onchange="customSortK=this.value;renderCustomGrid()" title="Sort inventory" style="padding:8px"><option value="">Order</option><option value="name">Name</option><option value="value">Value</option><option value="rap">RAP</option></select><span class="hint" id="customMsg"></span>
+        <button class="btn" onclick="loadCustomGrid()">Refresh cards</button><input type="text" id="customFilter" placeholder="Filter your items by name or id…" autocomplete="off" oninput="customFilterQ=this.value;renderCustomGrid()" style="flex:1;min-width:140px;padding:8px"><select id="customSort" onchange="customSortK=this.value;renderCustomGrid()" title="Sort inventory" style="padding:8px"><option value="">Date</option><option value="name">Name</option><option value="value">Value</option><option value="rap">RAP</option><option value="demand">Demand</option></select><span class="hint" id="customMsg"></span>
       </div>
       <div class="field">
         <div class="invgrid" id="customGrid"><span class="hint">loading…</span></div>
@@ -356,7 +362,7 @@
         <button role="tab" data-subtab="want" onclick="showSubTab('tab-alerts','want',this)">Wanted</button>
       </div>
       <div class="subtab on" data-subpane="inv">
-        <div class="row" style="margin-bottom:8px"><button class="btn" onclick="loadInvGrid()">Refresh inventory</button><input type="text" id="invFilter" placeholder="Filter your items by name or id…" autocomplete="off" oninput="invFilterQ=this.value;renderInvGrid()" style="flex:1;min-width:140px;padding:8px"><select id="invSort" onchange="invSortK=this.value;renderInvGrid()" title="Sort inventory" style="padding:8px"><option value="">Order</option><option value="name">Name</option><option value="value">Value</option><option value="rap">RAP</option></select><label for="t_min_profit_percent">Min profit %</label><input type="number" id="t_min_profit_percent" style="width:80px;padding:8px"><span class="hint" id="invMsg"></span></div>
+        <div class="invctl" style="margin-bottom:8px"><button class="btn" onclick="loadInvGrid()">Refresh</button><input type="text" id="invFilter" placeholder="Filter your items by name or id…" autocomplete="off" oninput="invFilterQ=this.value;renderInvGrid()" style="grid-column:2/6;min-width:0;padding:8px"><div class="tail"><select id="invSort" onchange="invSortK=this.value;renderInvGrid()" title="Sort inventory" style="padding:8px;flex:1;min-width:0"><option value="">Date</option><option value="name">Name</option><option value="value">Value</option><option value="rap">RAP</option><option value="demand">Demand</option></select><label for="t_min_profit_percent">Min profit %</label><input type="number" id="t_min_profit_percent" style="flex:1;min-width:56px;padding:8px"><span class="hint" id="invMsg"></span></div></div>
         <div class="invgrid" id="invGrid"><span class="hint">loading…</span></div>
       </div>
       <div class="subtab" data-subpane="want">
@@ -1085,12 +1091,16 @@ function valRap(c){
 }
 
 const DEMAND_NAMES = ["terrible","low","normal","high","amazing"];
-function demandMark(c){
+function demLvl(c){
   let lvl = c.demand;
   if(typeof lvl === "string") lvl = DEMAND_NAMES.indexOf(lvl.toLowerCase());
-  if(typeof lvl !== "number" || lvl < 0 || lvl > 4) return "";
+  return (typeof lvl === "number" && lvl >= 0 && lvl <= 4) ? lvl : -1;
+}
+function demandMark(c){
+  const lvl = demLvl(c);
+  if(lvl < 0) return "";
   const cells = [1,2,3,4].map(i=>`<i class="${i<=lvl?"f":""}"></i>`).join("");
-  return `<span class="demand" title="Demand: ${DEMAND_NAMES[lvl]||"unassigned"}">${cells}</span>`;
+  return `<span class="demand" title="Demand: ${DEMAND_NAMES[lvl]}">${cells}</span>`;
 }
 function projMark(c){
   return c.projected ? `<span class="proj" title="Projected — value may be inflated">proj</span>` : "";
@@ -1105,6 +1115,7 @@ function invMatch(c, q){
 function invSortFn(k){
   return (a,b)=> k === "value" ? (b.value||0)-(a.value||0)
     : k === "rap" ? (b.rap||0)-(a.rap||0)
+    : k === "demand" ? demLvl(b)-demLvl(a)
     : k === "name" ? (a.name||"").localeCompare(b.name||"") : 0;
 }
 function invSlice(cards, q, k){
