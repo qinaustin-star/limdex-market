@@ -196,8 +196,9 @@ def send_to_discord(webhook_url, trade, success=True):
     }
     try:
         requests.post(webhook_url, json={"embeds": [embed]}, timeout=5)
-    except Exception:
-        pass
+    except Exception as e:
+        from core import debug as _debug
+        _debug.dlog("poster", f"result webhook failed: {e}")
 
 
 class AdPosterService(BaseService):
