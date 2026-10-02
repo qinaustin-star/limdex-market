@@ -169,6 +169,11 @@
   .slots{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
   .slot{position:relative;aspect-ratio:1/1;background:var(--sunken);border:1px solid var(--line-strong);border-radius:8px;overflow:hidden;display:flex;align-items:center;justify-content:center;cursor:pointer}
   .slot img{width:90%;height:90%;object-fit:contain}
+  /* A Roblox thumbnail url that has expired fails to load. The item grid hides
+     its <img> until onload, so it already degrades to the .ph placeholder; the
+     slots and loop previews did not, and showed a broken-image box instead. */
+  .slot img.imgfail{display:none}
+  .slot:has(> img.imgfail)::after{content:"?";color:var(--dim);font-size:22px}
   .slot.empty{border-style:dashed;cursor:default}
   .slot:not(.empty){cursor:pointer}
   .slot.empty span{color:var(--dim);font-size:20px}
@@ -302,6 +307,7 @@
         <button class="btn btn-primary" onclick="saveLoop()">Save loop</button>
         <select id="loopSel" style="min-width:150px"><option value="">load…</option></select>
         <button class="btn" onclick="loadLoop()">Load</button>
+        <button class="btn" onclick="renameLoop()" title="Rename the selected loop to the name in the box">Rename</button>
         <button class="btn btn-danger" onclick="deleteLoop()">Delete</button>
         <span class="hint" id="loopMsg"></span>
         <button class="btn btn-ok" id="posterStart" onclick="svc('poster','start')" style="margin-left:auto">Start poster</button>
@@ -441,16 +447,14 @@
             </div>
             <div id="dcAttList" style="margin-top:8px"></div></div>
           <div class="field"><label>Saved setups</label>
-            <div class="row" style="flex-wrap:nowrap">
-              <input type="text" id="dcProfileName" placeholder="setup name…" style="flex:1">
-              <button class="btn btn-primary" onclick="dcSaveProfile()">Save</button>
-            </div>
-            <div class="row" style="flex-wrap:nowrap">
-              <select id="dcProfileSel" style="flex:1"><option value="">load…</option></select>
-              <button class="btn" onclick="dcLoadProfile()">Load</button>
+            <div class="row">
+              <button class="btn btn-primary" onclick="dcOpenSaveModal('save', null)">Save current setup</button>
+              <button class="btn" onclick="dcRefreshSetups()">Refresh</button>
               <span class="hint" id="dcProfileMsg"></span>
             </div>
-            <div class="row" id="dcProfileWarn" style="display:none"></div></div>
+            <div id="dcSetupList" style="margin-top:8px"></div>
+            <div class="row" id="dcProfileWarn" style="display:none"></div>
+          </div>
         </div>
         <div class="subtab" data-subpane="send">
           <div class="grid2">
@@ -526,6 +530,54 @@
       </div>
     </div>
   </div>
+
+  <!-- ============ UNAVAILABLE ITEMS (load-time guard) ============ -->
+  <div class="modal-back" id="unavailableOverlay">
+    <div class="modal" style="width:min(620px,94vw)">
+      <div class="modal-top">
+        <h2 id="unavailTitle">Some items are no longer yours</h2>
+        <button class="btn" onclick="closeUnavailable()" title="Close" aria-label="Close">&#x2715;</button>
+      </div>
+      <div id="unavailBody"></div>
+      <div class="row" style="margin-top:14px;justify-content:flex-end;flex-wrap:wrap;gap:8px">
+        <button class="btn" onclick="closeUnavailable()">Cancel</button>
+        <button class="btn" onclick="unavailLoadAnyway()">Load anyway</button>
+        <button class="btn btn-warn" id="unavailRemoveBtn" onclick="unavailRemoveBad()">Remove bad trades and load</button>
+        <button class="btn btn-danger" id="unavailDeleteBtn" onclick="unavailDeleteSave()">Delete this save</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ ATTACHMENT VIEWER ============ -->
+  <div class="modal-back" id="attViewer">
+    <div class="modal" style="width:auto;max-width:min(1000px,94vw)">
+      <div class="modal-top">
+        <h2 id="attViewerName">Attachment</h2>
+        <button class="btn" onclick="dcCloseViewer()" title="Close" aria-label="Close">&#x2715;</button>
+      </div>
+      <div class="row" style="align-items:center;justify-content:center;gap:8px;flex-wrap:nowrap">
+        <button class="btn" id="attPrev" onclick="dcStepViewer(-1)" title="Previous" aria-label="Previous">&#x2039;</button>
+        <img id="attViewerImg" alt="" style="max-width:100%;max-height:70vh;object-fit:contain;border-radius:6px;background:var(--sunken)">
+        <button class="btn" id="attNext" onclick="dcStepViewer(1)" title="Next" aria-label="Next">&#x203A;</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ SAVE / RENAME SETUP ============ -->
+  <div class="modal-back" id="dcSaveOverlay">
+    <div class="modal" style="width:min(480px,94vw)">
+      <div class="modal-top"><h2 id="dcSaveModalTitle">Save setup</h2></div>
+      <div class="field"><span>Name</span>
+        <input type="text" id="dcSaveName" placeholder="setup name"></div>
+      <div class="field" id="dcReplaceWrap"><span>Replace an existing save</span>
+        <select id="dcReplaceSel" onchange="dcPickReplace(this)"><option value="">(new setup)</option></select></div>
+      <div class="hint" id="dcSaveMsg"></div>
+      <div class="row" style="justify-content:flex-end;margin-top:12px">
+        <button class="btn" onclick="dcCloseSaveModal()">Cancel</button>
+        <button class="btn btn-ok" id="dcSaveOk" onclick="dcConfirmSaveModal()">Save</button>
+      </div>
+    </div>
+  </div>
 </main>
 
 <script>
@@ -572,7 +624,7 @@ function previewTop4(){
 }
 
 function slotImg(url, title){
-  return url ? `<img alt="" src="${esc(url)}">`
+  return url ? `<img alt="" src="${esc(url)}" onerror="this.classList.add('imgfail')">`
              : `<span title="${esc(title || "")}">🎲</span>`;
 }
 
@@ -763,7 +815,7 @@ async function loadCfg(){
   dcGuild = D.guild_id ? {id: String(D.guild_id), name: D.guild_name || ""} : null;
   dcChannel = D.channel_id ? {id: String(D.channel_id), name: D.channel_name || ""} : null;
   dcRenderAtts();
-  dcRenderProfiles();
+  dcRefreshSetups();
   dcRangeHint();
   dcShowStage("servers");
   // settings
@@ -1625,8 +1677,10 @@ function generateTrade(){
 }
 
 function miniIcon(url, title){
-  return url ? `<img alt="" title="${esc(title || "")}" src="${esc(url)}">`
-             : `<img alt="" title="${esc(title || "")}">`;
+  // A src-less <img> renders as a broken-image artifact, so return nothing
+  // rather than an empty tag when there is no thumbnail.
+  if(!url) return "";
+  return `<img alt="" title="${esc(title || "")}" src="${esc(url)}" onerror="this.remove()">`;
 }
 
 function loopPreview(t){
@@ -1634,7 +1688,7 @@ function loopPreview(t){
   if(t.kind === "top4") off = `<span class="hint">TOP 4 (live)</span>`;
   else if(t.kind === "random4") off = `<span class="hint">RANDOM 4 (live)</span>`;
   else off = (t.offering || []).map(x=>{
-    if(x === "__RANDOM__") return `<img alt="Random" title="Random">`;
+    if(x === "__RANDOM__") return `<span class="hint" title="Random">🎲</span>`;
     const c = cardById(x);
     return miniIcon(c && c.image_url, c ? c.name : "ID:"+x);
   }).join("");
@@ -1675,9 +1729,21 @@ function removeTrade(i){
   renderLoop();
 }
 
-function editTrade(i){
+async function editTrade(i){
   const t = loopTrades[i];
+  if(!t) return;
+  // Check before the splice, so cancelling leaves the loop exactly as it was.
+  const check = await verifyOfferables([t]);
+  if(check.state === "unknown" || check.problems.length){
+    showUnavailable($("loopSel").value, [t], check.problems || [],
+                    check.state === "unknown" ? check.note : null, "single");
+    return;
+  }
   loopTrades.splice(i, 1);
+  applyEditTrade(t);
+}
+
+function applyEditTrade(t){
   clearArmed();
   if(t.kind === "custom"){
     customSel = (t.offering || []).map(String);
@@ -1765,10 +1831,157 @@ async function refreshLoopSel(){
 async function saveLoop(){
   const name = $("loopName").value.trim();
   if(!name){ $("loopMsg").textContent = "name the loop first"; return; }
-  const r = await fetch("/api/loops",{method:"POST",headers:{"Content-Type":"application/json"},
-    body:JSON.stringify({name, created: Date.now(), trades: loopTrades})});
-  $("loopMsg").textContent = r.ok ? "loop saved" : "save failed: HTTP "+r.status;
-  refreshLoopSel();
+  const post = overwrite => fetch("/api/loops",{method:"POST",
+    headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({name, created: Date.now(), trades: loopTrades, overwrite})});
+  let r = await post(false);
+  if(r.status === 409){
+    // Reusing a name used to destroy the old loop with no word. Ask first.
+    if(!await askOk('A loop named "'+name+'" already exists. Replace it?', "Replace"))
+      return;
+    r = await post(true);
+  }
+  let msg = r.ok ? "loop saved" : "save failed: HTTP "+r.status;
+  if(!r.ok){ try{ const d = await r.json(); if(d && d.error) msg = d.error; }catch(e){} }
+  $("loopMsg").textContent = msg;
+  if(r.ok) refreshLoopSel();
+}
+
+// Rename the loop selected in the dropdown to whatever is in the name box.
+// Reuses the existing field so no new dialog is needed.
+async function renameLoop(){
+  const src = $("loopSel").value;
+  const dst = $("loopName").value.trim();
+  if(!src){ $("loopMsg").textContent = "pick a loop to rename first"; return; }
+  if(!dst){ $("loopMsg").textContent = "type the new name first"; return; }
+  if(src === dst){ $("loopMsg").textContent = "same name - nothing to do"; return; }
+  const r = await fetch("/api/loops/rename",{method:"POST",
+    headers:{"Content-Type":"application/json"}, body:JSON.stringify({from: src, to: dst})});
+  if(r.ok){
+    $("loopMsg").textContent = `renamed to "${dst}"`;
+    $("loopName").value = dst;
+    refreshLoopSel();
+  }else{
+    let msg = "rename failed: HTTP "+r.status;
+    try{ const d = await r.json(); if(d && d.error) msg = d.error; }catch(e){}
+    $("loopMsg").textContent = msg;
+  }
+}
+
+// ---- load-time availability guard -----------------------------------------
+// A saved trade can name items that were sold since it was written. The ad
+// still posts, but a buyer cannot trade for what you no longer have, so the
+// load is held back and the problem is shown properly rather than as a status
+// line. Copies that are on hold are deliberately NOT flagged: the Ad Poster
+// only publishes an advertisement, it never hands anything over.
+
+function unavailableOfferings(trades, cards){
+  const owned = new Set((cards || []).map(c => String(c.id)));
+  const out = [];
+  (trades || []).forEach((t, i) => {
+    if(t.kind !== "custom") return;
+    for(const raw of (t.offering || [])){
+      const id = String(raw);
+      // __RANDOM__ is re-rolled every post; null/undefined are empty holes
+      if(id === "__RANDOM__" || id === "null" || id === "undefined") continue;
+      if(!owned.has(id)) out.push({trade: i, id, name: cardName(id)});
+    }
+  });
+  return out;
+}
+
+// Distinguishes "checked, fine" from "could not check" - reporting every item
+// as missing when the inventory call failed was actively misleading.
+async function verifyOfferables(trades){
+  let r;
+  try{ r = await fetch("/api/inventory"); }
+  catch(e){ return {state: "unknown", note: "could not reach the inventory service"}; }
+  if(!r.ok){
+    let note = "HTTP " + r.status;
+    try{ const d = await r.json(); if(d && d.error) note = d.error; }catch(e){}
+    return {state: "unknown", note};
+  }
+  let d;
+  try{ d = await r.json(); }
+  catch(e){ return {state: "unknown", note: "unreadable inventory response"}; }
+  return {state: "ok", problems: unavailableOfferings(trades, d.cards || [])};
+}
+
+let unavailCtx = null;
+
+function showUnavailable(name, trades, problems, note, mode){
+  unavailCtx = {name, trades, problems, note, mode: mode || "loop"};
+  const body = $("unavailBody");
+  if(note){
+    body.innerHTML = `<p class="hint" style="margin:0">Could not check this save: ${esc(note)}</p>`;
+  } else {
+    const n = problems.length;
+    const rows = problems.map(p =>
+      `<div class="row" style="justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px solid var(--line-soft)">` +
+      `<span>${n > 1 || unavailCtx.mode !== "single" ? `<b>Trade ${p.trade + 1}</b> &middot; ` : ""}${esc(p.name)}</span>` +
+      `<span class="hint">no longer in your inventory</span></div>`).join("");
+    body.innerHTML =
+      `<p class="hint" style="margin:0 0 8px">${n} item${n === 1 ? "" : "s"} ` +
+      `${n === 1 ? "is" : "are"} no longer in your inventory, so a buyer cannot trade for ` +
+      `${n === 1 ? "it" : "them"}.</p>` + rows;
+  }
+  $("unavailTitle").textContent = note ? "Could not verify this save"
+                                       : "Some items are no longer yours";
+  // "remove the bad trades" only means something for a whole save
+  $("unavailRemoveBtn").style.display = (!note && problems.length && unavailCtx.mode !== "single") ? "" : "none";
+  $("unavailDeleteBtn").style.display = note ? "none" : "";
+  $("unavailableOverlay").classList.add("open");
+}
+
+// Cancel: nothing is loaded and nothing is deleted.
+function closeUnavailable(){
+  $("unavailableOverlay").classList.remove("open");
+  unavailCtx = null;
+}
+
+async function commitLoop(name, trades){
+  loopTrades = trades;
+  renderLoop();
+  const pub = await setActiveLoop();
+  if(!pub.ok){
+    $("loopMsg").textContent = `loaded "${name}" locally - publish failed: HTTP ${pub.status}`;
+    return;
+  }
+  $("loopMsg").textContent = `loaded "${name}" — ${loopTrades.length} trade(s)`;
+}
+
+function unavailLoadAnyway(){
+  if(!unavailCtx) return;
+  const c = unavailCtx;
+  closeUnavailable();
+  if(c.mode === "single") applyEditTrade(c.trades[0]);
+  else commitLoop(c.name, c.trades);
+}
+
+function unavailRemoveBad(){
+  if(!unavailCtx) return;
+  const c = unavailCtx;
+  const bad = new Set(c.problems.map(p => p.trade));
+  const kept = c.trades.filter((_, i) => !bad.has(i));
+  closeUnavailable();
+  commitLoop(c.name, kept);
+  $("loopMsg").textContent += ` — removed ${bad.size} trade(s) with missing items`;
+}
+
+async function unavailDeleteSave(){
+  if(!unavailCtx) return;
+  const name = unavailCtx.name || $("loopSel").value;
+  closeUnavailable();
+  if(!name) return;
+  const r = await fetch("/api/loops/"+encodeURIComponent(name), {method:"DELETE"});
+  if(r.ok){
+    $("loopMsg").textContent = `deleted "${name}"`;
+    loopTrades = [];
+    renderLoop();
+    refreshLoopSel();
+  } else {
+    $("loopMsg").textContent = `delete failed: HTTP ${r.status}`;
+  }
 }
 
 async function loadLoop(){
@@ -1777,47 +1990,28 @@ async function loadLoop(){
   const r = await fetch("/api/loops/"+encodeURIComponent(name));
   if(!r.ok){ $("loopMsg").textContent = "load failed: HTTP "+r.status; return; }
   const data = await r.json();
-  loopTrades = Array.isArray(data.trades) ? data.trades : [];
-  renderLoop();
-  const pub = await setActiveLoop();
-  if(!pub.ok){
-    $("loopMsg").textContent = `loaded "${name}" locally - publish failed: HTTP ${pub.status}`;
-    return;
-  }
-  $("loopMsg").textContent = `loaded "${name}" — ${loopTrades.length} trade(s)`;
-  // load-time stale check: OFFERED fixed ids must still be owned. Requested
-  // ids are deliberately skipped (things you ask for are normally not owned).
-  // load-time stale check: fixed ids must still be owned
-  try{
-    const inv = await (await fetch("/api/inventory")).json();
-    const owned = new Set((inv.cards || []).map(c=>c.id));
-    const missing = [];
-    loopTrades.forEach((t, i)=>{
-      if(t.kind !== "custom"){
-        return;
-      }
-      for(const id of (t.offering || []).filter(x=>x !== "__RANDOM__")){
-        if(!owned.has(String(id))) missing.push(`#${i+1} ${cardName(id)}`);
-      }
-    });
-    if(missing.length) $("loopMsg").textContent =
-      `loaded "${name}" — WARNING, no longer in inventory: ${[...new Set(missing)].slice(0, 8).join(", ")}${missing.length > 8 ? "…" : ""}`;
-    else $("loopMsg").textContent = `loaded "${name}" — ${loopTrades.length} trade(s)`;
-  }catch(e){}
+  const trades = Array.isArray(data.trades) ? data.trades : [];
+  const check = await verifyOfferables(trades);
+  if(check.state === "unknown"){ showUnavailable(name, trades, [], check.note); return; }
+  if(check.problems.length){ showUnavailable(name, trades, check.problems); return; }
+  await commitLoop(name, trades);
 }
 
 async function deleteLoop(){
   const name = ($("loopSel").value || $("loopName").value).trim();
   if(!name){ $("loopMsg").textContent = "pick a loop first"; return; }
-  if($("loopMsg").dataset.armed !== name){
-    $("loopMsg").dataset.armed = name;
-    $("loopMsg").textContent = `click Delete again to remove "${name}"`;
-    setTimeout(()=>{ if($("loopMsg").dataset.armed === name){ $("loopMsg").dataset.armed = ""; $("loopMsg").textContent = ""; } }, 4000);
+  // Was a two-click arm whose state was never shown on screen, so it looked
+  // like the button was broken. A visible confirm says what will happen.
+  if(!await askOk('Delete the loop "'+name+'"? This cannot be undone.', "Delete")) return;
+  const r = await fetch("/api/loops/"+encodeURIComponent(name),{method:"DELETE"});
+  if(!r.ok){
+    let msg = "delete failed: HTTP "+r.status;
+    try{ const d = await r.json(); if(d && d.error) msg = d.error; }catch(e){}
+    $("loopMsg").textContent = msg;
     return;
   }
-  $("loopMsg").dataset.armed = "";
-  const r = await fetch("/api/loops/"+encodeURIComponent(name),{method:"DELETE"});
-  $("loopMsg").textContent = r.ok ? "loop deleted" : "delete failed: HTTP "+r.status;
+  $("loopMsg").textContent = "loop deleted";
+  if($("loopSel").value === name) $("loopSel").value = "";
   refreshLoopSel();
 }
 
@@ -1986,7 +2180,7 @@ function dcBack(){
   else dcShowStage("servers");
 }
 
-async function dcLoadGuilds(){
+async function dcLoadGuilds(keepStage){
   $("dcServers").innerHTML = skeletonGrid(6);
   try{
     const r = await fetch("/api/discord/guilds");
@@ -1998,7 +2192,30 @@ async function dcLoadGuilds(){
     return;
   }
   dcRenderServers();
+  // Land on the content, not the server grid. The config already remembers the
+  // last server and channel, so there is no reason to make you click through
+  // both just to see your message and images.
+  if(!keepStage && await dcJumpToSavedTarget()) return;
   dcShowStage("servers");
+}
+
+// Pre-select the remembered server + channel and open the composer. Returns
+// false when nothing usable is saved, so the caller falls back to the list.
+async function dcJumpToSavedTarget(){
+  const cur = dcSection();
+  if(!cur || !cur.guild_id || !cur.channel_id) return false;
+  const g = dcGuilds.find(x => x.id === String(cur.guild_id));
+  if(!g) return false;
+  dcGuild = {id: String(g.id), name: g.name || ""};
+  try{
+    const r = await fetch("/api/discord/channels?guild_id=" + encodeURIComponent(dcGuild.id));
+    const d = await r.json();
+    if(!r.ok) return false;
+    dcRenderChannels(d.groups || []);
+  }catch(e){ dcGuild = null; return false; }
+  dcChannel = {id: String(cur.channel_id), name: cur.channel_name || String(cur.channel_id)};
+  dcShowStage("composer");
+  return true;
 }
 
 function dcGuildCard(g){
@@ -2105,43 +2322,59 @@ function dcWire(){
   ["dcMinInterval","dcMaxInterval"].forEach(id =>
     $(id).addEventListener("change", ()=>{ dcRangeHint(); dcSaveNow(); }));
   $("dcAutoStop").addEventListener("change", dcSaveNow);
-  $("dcProfileSel").addEventListener("change", ()=>{
-    const v = $("dcProfileSel").value;
-    if(!v.startsWith("__del__:")){ dcProfileArmed = ""; return; }
-    const name = v.slice(7);
-    if(dcProfileArmed === name){ dcDeleteProfile(name); return; }
-    dcProfileArmed = name;       // armed: pick it again to remove
-    $("dcProfileSel").value = "";
-  });
-  // paste an image straight into the message box, or drag files onto it
-  const msg = $("dcMessage");
-  msg.addEventListener("paste", e => {
+  // Paste and drop work anywhere in the Discord Sender, not just the message
+  // box, so clicking the window and pressing Ctrl+V attaches the image. They
+  // act on image files only: a plain text paste is left alone so typing and
+  // pasting text into the message keep working.
+  const dsec = $("tab-dsender");
+  const imgsOf = list => [...list].filter(dcLooksImage);
+  dsec.addEventListener("paste", e => {
     const all = [...((e.clipboardData || {}).files || [])];
-    if(!all.length) return;   // a plain text paste - leave it alone
-    const files = all.filter(dcLooksImage);
+    if(!all.length) return;                        // plain text paste
     e.preventDefault();
+    const files = imgsOf(all);
     if(!files.length){
-      $("dcAttMsg").textContent = "clipboard had no image — copy the image itself, not the file";
+      $("dcAttMsg").textContent =
+        "clipboard had no image \u2014 copy the image itself, not the file";
       return;
     }
     dcUploadFiles(files);
   });
-  msg.addEventListener("dragover", e => {
+  dsec.addEventListener("dragover", e => {
     if([...(e.dataTransfer ? e.dataTransfer.types : [])].includes("Files"))
       e.preventDefault();
   });
-  msg.addEventListener("drop", e => {
-    const files = [...((e.dataTransfer || {}).files || [])];
-    if(!files.length) return;
-    e.preventDefault();
-    dcUploadFiles(files);
+  dsec.addEventListener("drop", e => {
+    const all = [...((e.dataTransfer || {}).files || [])];
+    if(!all.length) return;
+    e.preventDefault();                            // stop the browser opening it
+    const files = imgsOf(all);
+    if(files.length) dcUploadFiles(files);
   });
+}
+
+// Sweep image files nothing points at any more. Runs at startup to clear
+// orphans left by earlier versions; deleting a setup prunes on its own.
+// The reply also lists config names whose files vanished (deleted by hand,
+// etc.) - drop those chips so they stop 404ing every load.
+function dcPruneOrphans(){
+  return fetch("/api/discord/attachment/prune",{method:"POST",
+    headers:{"Content-Type":"application/json"}, body:"{}"})
+    .then(r => r.json()).then(d => {
+      if(d && Array.isArray(d.dropped) && d.dropped.length){
+        dcAtts = dcAtts.filter(n => !d.dropped.includes(n));
+        dcRenderAtts();
+      }
+    }).catch(() => {});
 }
 
 // ---- attachments ----
 function dcRenderAtts(){
-  $("dcAttList").innerHTML = dcAtts.map(n =>
-    `<span class="dcatt"><img src="/api/discord/attachment/${encodeURIComponent(n)}" alt="">`
+  $("dcAttList").innerHTML = dcAtts.map((n, i) =>
+    `<span class="dcatt"><img src="/api/discord/attachment/${encodeURIComponent(n)}" alt="" ` +
+    (dcIsImageName(n)
+      ? `style="cursor:zoom-in" onclick="dcViewAtt(${i})" title="Click to view full size"`
+      : `title="not an image \u2014 cannot preview"`) + `>`
     + `<span>${esc(n.replace(/^[0-9a-f]{8}_/, ""))}</span>`
     + `<button onclick="dcRemoveAtt('${esc(n)}')" title="Remove" aria-label="Remove attachment">×</button></span>`
   ).join("") || emptyState("No Attachments", "Add files to send with the message.");
@@ -2177,42 +2410,176 @@ async function dcUploadFiles(files){
   dcRenderAtts(); dcSaveNow();
 }
 
-// ---- saved setups ----
-let dcProfileArmed = "";   // second pick of the same delete entry removes it
-function dcRenderProfiles(){
-  const list = dcSection().profiles || [];
-  $("dcProfileSel").innerHTML = '<option value="">load…</option>'
-    + list.map(p => `<option value="${esc(p.name)}">${esc(p.name)}</option>`).join("")
-    + (list.length
-        ? '<optgroup label="Delete a setup">'
-          + list.map(p => `<option value="__del__:${esc(p.name)}">Delete "${esc(p.name)}"</option>`).join("")
-          + "</optgroup>"
-        : "");
-  dcProfileArmed = "";
+// ---- in-app confirm ----
+// window.confirm never resolves in the pywebview embedded browser, so a
+// native confirm silently cancels everything. Built in the page instead,
+// matching the Trade Bot.
+function appConfirm(msg, buttons){
+  return new Promise(resolve=>{
+    const back = document.createElement("div");
+    back.className = "modal-back open";
+    back.innerHTML =
+      '<div class="modal" style="width:auto;max-width:420px">' +
+      '<p style="white-space:pre-line;margin:0">' + esc(msg) + '</p>' +
+      '<div class="row" style="justify-content:flex-end;margin-top:14px"></div></div>';
+    const row = back.querySelector(".row");
+    let done = false;
+    const finish = v => { if(done) return; done = true; back.remove(); resolve(v); };
+    for(const b of buttons){
+      const el = document.createElement("button");
+      el.className = "btn " + (b.cls || "");
+      el.textContent = b.label;
+      el.onclick = () => finish(b.value);
+      row.appendChild(el);
+    }
+    back.onclick = e => { if(e.target === back) finish(false); };
+    document.body.appendChild(back);
+  });
+}
+const askOk = (msg, okLabel="OK") =>
+  appConfirm(msg, [{label:"Cancel", value:false},
+                   {label:okLabel, value:true, cls:"btn-warn"}]);
+
+// ---- attachment viewer ----
+let attViewerIdx = 0;
+const dcAttUrl = name => "/api/discord/attachment/" + encodeURIComponent(name);
+// Not everything you can attach is viewable (a .zip has nothing to show), so
+// only images get the click-to-zoom treatment.
+const dcIsImageName = n => /\.(png|jpe?g|gif|webp|bmp|avif)$/i.test(String(n));
+function dcViewAtt(i){
+  if(i < 0 || i >= dcAtts.length) return;
+  attViewerIdx = i;
+  const name = dcAtts[i];
+  const img = $("attViewerImg");
+  img.src = dcAttUrl(name);
+  img.alt = name;
+  $("attViewerName").textContent = (i+1) + " of " + dcAtts.length + " - "
+    + name.replace(/^[0-9a-f]{8}_/, "");
+  const many = dcAtts.length > 1;
+  $("attPrev").style.display = many ? "" : "none";
+  $("attNext").style.display = many ? "" : "none";
+  $("attViewer").classList.add("open");
+}
+function dcStepViewer(d){
+  if(!dcAtts.length) return;
+  dcViewAtt((attViewerIdx + d + dcAtts.length) % dcAtts.length);
+}
+function dcCloseViewer(){ $("attViewer").classList.remove("open"); }
+
+// ---- saved setups: one file each, via /api/discord/saves ----
+// These used to live in config.json and be listed twice inside one dropdown -
+// once to load, once under a "Delete a setup" group with invisible two-pick
+// arming. A failed delete reported nothing at all.
+let dcSetups = [];
+let dcLoadedSetup = "";
+let dcSaveMode = "save";
+let dcSaveSrc = null;
+
+async function dcRefreshSetups(){
+  try{
+    const r = await fetch("/api/discord/saves");
+    if(!r.ok) throw new Error("HTTP "+r.status);
+    const d = await r.json();
+    dcSetups = d.setups || [];
+    if(d.migrated) dcProfileMsg("moved " + d.migrated + " setup(s) into their own files");
+  }catch(e){ dcSetups = []; dcProfileMsg("could not list setups: " + e); }
+  dcRenderSetups();
+}
+function dcRenderSetups(){
+  const box = $("dcSetupList");
+  if(!box) return;
+  if(!dcSetups.length){
+    box.innerHTML = '<span class="hint">No saved setups yet. Set the server, channel '
+      + 'and message, then save.</span>';
+    return;
+  }
+  box.innerHTML = dcSetups.map(s => {
+    const mine = s.name === dcLoadedSetup;
+    const meta = (s.channel_name ? " " + esc(s.channel_name) : "")
+      + (s.attachments ? " - " + s.attachments + " file(s)" : "");
+    return '<div class="row" style="justify-content:space-between;gap:8px;'
+      + 'padding:5px 0;border-bottom:1px solid var(--line-soft)">'
+      + '<span' + (mine ? ' style="color:var(--accent);font-weight:600"' : '') + '>'
+      + (mine ? "&#9679; " : "") + esc(s.name)
+      + '<span class="hint">' + meta + '</span></span>'
+      + '<span class="row" style="gap:6px;flex-wrap:nowrap">'
+      + '<button class="btn" onclick="dcLoadSetup(\'' + esc(s.name) + '\')">Load</button>'
+      + '<button class="btn" onclick="dcOpenSaveModal(\'rename\',\'' + esc(s.name) + '\')">Rename</button>'
+      + '<button class="btn btn-warn" onclick="dcDeleteSetup(\'' + esc(s.name) + '\')">Delete</button>'
+      + '</span></div>';
+  }).join("");
 }
 function dcProfileMsg(text){
   $("dcProfileMsg").textContent = text || "";
-  setTimeout(()=>{ $("dcProfileMsg").textContent = ""; }, 3000);
+  if(text) setTimeout(()=>{ if($("dcProfileMsg").textContent === text) $("dcProfileMsg").textContent = ""; }, 4000);
 }
-async function dcSaveProfile(){
-  const name = $("dcProfileName").value.trim();
-  if(!name){ dcProfileMsg("name it first"); return; }
-  const list = (dcSection().profiles || []).filter(p => p.name !== name);
-  if(list.length >= 25){ dcProfileMsg("25 setups max"); return; }
-  list.push({
-    name,
+function dcCurrentSetupData(){
+  const cur = (dcSetups.find(s => s.name === dcLoadedSetup) || {});
+  return {
+    created: cur.created || Date.now(),
     guild_id: dcGuild ? dcGuild.id : null, guild_name: dcGuild ? dcGuild.name : "",
     channel_id: dcChannel ? dcChannel.id : null, channel_name: dcChannel ? dcChannel.name : "",
     message: $("dcMessage").value, attachments: dcAtts.slice(),
     min_interval: dcNumOrNull("dcMinInterval"),
     max_interval: dcNumOrNull("dcMaxInterval"),
     auto_stop: dcNumOrNull("dcAutoStop"),
-  });
-  const ok = await fetch("/api/config",{method:"POST",headers:{"Content-Type":"application/json"},
-    body:JSON.stringify({discord_sender:{profiles:list}})}).then(r => r.ok).catch(() => false);
-  if(ok && cfg) cfg.discord_sender = Object.assign({}, cfg.discord_sender, {profiles: list});
-  dcRenderProfiles(); dcProfileMsg(ok ? "saved" : "save failed");
+  };
 }
+function dcOpenSaveModal(mode, src){
+  dcSaveMode = mode || "save"; dcSaveSrc = src || null;
+  $("dcSaveModalTitle").textContent = mode === "rename" ? "Rename setup" : "Save setup";
+  $("dcSaveOk").textContent = mode === "rename" ? "Rename" : "Save";
+  $("dcSaveMsg").textContent = "";
+  $("dcSaveName").disabled = false;
+  $("dcSaveName").value = src || "";
+  $("dcReplaceWrap").style.display = mode === "rename" ? "none" : "";
+  $("dcReplaceSel").innerHTML = '<option value="">(new setup)</option>'
+    + dcSetups.map(s => '<option value="' + esc(s.name) + '">' + esc(s.name) + '</option>').join("");
+  $("dcReplaceSel").value = "";
+  $("dcSaveOverlay").classList.add("open");
+  $("dcSaveName").focus();
+}
+function dcPickReplace(sel){
+  const inp = $("dcSaveName");
+  if(sel.value){ inp.value = sel.value; inp.disabled = true; }
+  else inp.disabled = false;
+}
+function dcCloseSaveModal(){ $("dcSaveOverlay").classList.remove("open"); }
+
+async function dcConfirmSaveModal(){
+  const name = $("dcSaveName").value.trim();
+  if(!name){ $("dcSaveMsg").textContent = "Give it a name."; return; }
+  if(dcSaveMode === "rename"){
+    let r, d;
+    try{
+      r = await fetch("/api/discord/saves/rename",{method:"POST",
+        headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({from: dcSaveSrc, to: name})});
+      d = await r.json().catch(()=>({}));
+    }catch(e){ $("dcSaveMsg").textContent = "rename failed: " + e; return; }
+    if(!r.ok){ $("dcSaveMsg").textContent = d.error || ("rename failed: HTTP " + r.status); return; }
+    if(dcLoadedSetup === dcSaveSrc) dcLoadedSetup = d.name;
+    dcCloseSaveModal();
+    await dcRefreshSetups();
+    dcProfileMsg('renamed to "' + d.name + '"');
+    return;
+  }
+  // Replacing has to be a deliberate pick, not a side effect of reusing a name.
+  const replacing = !!$("dcReplaceSel").value;
+  let r, d;
+  try{
+    r = await fetch("/api/discord/saves",{method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({name, data: dcCurrentSetupData(), overwrite: replacing})});
+    d = await r.json().catch(()=>({}));
+  }catch(e){ $("dcSaveMsg").textContent = "save failed: " + e; return; }
+  if(!r.ok){ $("dcSaveMsg").textContent = d.error || ("save failed: HTTP " + r.status); return; }
+  dcCloseSaveModal();
+  dcLoadedSetup = d.name;
+  await dcRefreshSetups();
+  dcProfileMsg(replacing ? 'replaced "' + d.name + '"' : 'saved "' + d.name + '"');
+}
+
 function dcWarn(html){
   const el = $("dcProfileWarn");
   el.innerHTML = html || "";
@@ -2220,21 +2587,21 @@ function dcWarn(html){
 }
 function dcKeepLoaded(){ dcWarn(""); dcSaveNow(); }
 
-// Removing a chip only rewrites the config list, so the bytes used to linger
-// on disk forever: sweep out every stored file nothing references any more.
-async function dcPruneAttachments(){
-  try{ await fetch("/api/discord/attachment/prune",{method:"POST",
-    headers:{"Content-Type":"application/json"}, body:"{}"}); }catch(e){}
+async function dcLoadSetup(name){
+  if(!name){ dcProfileMsg("pick a setup first"); return; }
+  let p;
+  try{
+    const r = await fetch("/api/discord/saves/" + encodeURIComponent(name));
+    if(!r.ok){ dcProfileMsg("load failed: HTTP " + r.status); return; }
+    p = await r.json();
+  }catch(e){ dcProfileMsg("load failed: " + e); return; }
+  await dcApplySetup(p);
+  dcLoadedSetup = p.name || name;
+  dcRenderSetups();
+  dcProfileMsg('loaded "' + dcLoadedSetup + '"');
 }
 
-async function dcLoadProfile(){
-  const sel = $("dcProfileSel").value;
-  if(sel.startsWith("__del__:")) return;     // the select listener owns that
-  const list = dcSection().profiles || [];
-  const name = sel || (list.length === 1 ? list[0].name : "");
-  if(!name){ dcProfileMsg("pick a setup"); return; }
-  const p = list.find(x => x.name === name);
-  if(!p) return;
+async function dcApplySetup(p){
   dcWarn("");
   const apply = ()=>{
     dcAtts = (p.attachments || []).slice();
@@ -2243,19 +2610,17 @@ async function dcLoadProfile(){
     $("dcMinInterval").value = p.min_interval ?? "";
     $("dcMaxInterval").value = p.max_interval ?? "";
     $("dcAutoStop").value = p.auto_stop ?? "";
-    $("dcProfileName").value = name;
-    $("dcProfileSel").value = name;
     dcRenderAtts(); dcRangeHint();
   };
   dcGuild = p.guild_id ? {id: String(p.guild_id), name: p.guild_name || ""} : null;
   dcChannel = p.channel_id ? {id: String(p.channel_id), name: p.channel_name || ""} : null;
   if(!dcGuild){ apply(); dcShowStage("composer"); dcSaveNow(); return; }
   // the grid + channel map have to exist before we can select anything in them
-  if(!dcGuilds.length) await dcLoadGuilds();
+  if(!dcGuilds.length) await dcLoadGuilds(true);
   if(!dcGuilds.some(g => g.id === dcGuild.id)){
     apply();
-    dcWarn(`you are no longer in <b>${esc(dcGuild.name || dcGuild.id)}</b> — `
-      + `<button class="btn btn-warn" onclick="dcDeleteProfile('${esc(name)}')">Delete setup</button>`);
+    dcWarn('you are no longer in <b>' + esc(dcGuild.name || dcGuild.id) + '</b> - '
+      + '<button class="btn btn-warn" onclick="dcDeleteSetup(\'' + esc(p.name || "") + '\')">Delete setup</button>');
     dcShowStage("composer");
     return;
   }
@@ -2270,23 +2635,43 @@ async function dcLoadProfile(){
   apply();
   if(dcChannel && !dcChanMap[dcChannel.id]){
     dcChannel = {id: dcChannel.id, name: (dcChannel.name || dcChannel.id) + " (hidden)"};
-    dcWarn(`⚠ <b>#${esc(p.channel_name || p.channel_id)}</b> is hidden or gone — `
-      + `<button class="btn" onclick="dcKeepLoaded()">Continue anyway</button>`
-      + `<button class="btn btn-warn" onclick="dcDeleteProfile('${esc(name)}')">Delete setup</button>`);
+    dcWarn('<b>#' + esc(p.channel_name || p.channel_id) + '</b> is hidden or gone - '
+      + '<button class="btn" onclick="dcKeepLoaded()">Continue anyway</button>'
+      + '<button class="btn btn-warn" onclick="dcDeleteSetup(\'' + esc(p.name || "") + '\')">Delete setup</button>');
   }
   dcShowStage("composer");
   dcSaveNow();
 }
-async function dcDeleteProfile(name){
-  name = (name || $("dcProfileSel").value || "").replace(/^__del__:/, "");
+
+async function dcDeleteSetup(name){
   if(!name) return;
-  const list = (dcSection().profiles || []).filter(p => p.name !== name);
-  const ok = await fetch("/api/config",{method:"POST",headers:{"Content-Type":"application/json"},
-    body:JSON.stringify({discord_sender:{profiles:list}})}).then(r => r.ok).catch(() => false);
-  if(ok && cfg) cfg.discord_sender = Object.assign({}, cfg.discord_sender, {profiles: list});
-  dcWarn("");
-  dcRenderProfiles();
-  dcPruneAttachments();   // a deleted setup may have been the last owner
+  if(!await askOk('Delete the setup "' + name + '"? This cannot be undone.',
+                  "Delete")) return;
+  let r;
+  try{
+    r = await fetch("/api/discord/saves/" + encodeURIComponent(name), {method:"DELETE"});
+  }catch(e){ dcProfileMsg("delete failed: " + e); return; }
+  if(!r.ok){
+    // The old delete ignored this entirely - a failed delete looked identical
+    // to a successful one.
+    let msg = "delete failed: HTTP " + r.status;
+    try{ const d = await r.json(); if(d && d.error) msg = d.error; }catch(e){}
+    dcProfileMsg(msg);
+    return;
+  }
+  if(dcLoadedSetup === name){
+    // don't leave a deleted setup sitting in the composer
+    dcLoadedSetup = "";
+    dcGuild = null; dcChannel = null;
+    $("dcMessage").value = "";
+    $("dcMsgCount").textContent = "";
+    dcAtts = [];
+    ["dcMinInterval","dcMaxInterval","dcAutoStop"].forEach(id => { $(id).value = ""; });
+    dcRenderAtts(); dcRangeHint(); dcWarn("");
+  }
+  await dcRefreshSetups();
+  dcProfileMsg('deleted "' + name + '"');
+  dcSaveNow();
 }
 
 async function dcSendTest(){
@@ -2322,11 +2707,23 @@ function cycleTheme(){
 }
 function openSettings(){ $("settingsOverlay").classList.add("open"); }
 function closeSettings(){ $("settingsOverlay").classList.remove("open"); }
+// Click-outside and Escape close whichever overlay is on top, so a second
+// popup behaves like Settings instead of needing its own wiring.
 (function(){
-  var b = $("settingsOverlay");
-  if(b) b.addEventListener("mousedown", function(e){ if(e.target === b) closeSettings(); });
+  function closeTop(){
+    var open = document.querySelectorAll(".modal-back.open");
+    if(!open.length) return;
+    var el = open[open.length - 1];
+    if(el.id === "unavailableOverlay") closeUnavailable();
+    else if(el.id === "attViewer") dcCloseViewer();
+    else if(el.id === "dcSaveOverlay") dcCloseSaveModal();
+    else closeSettings();
+  }
+  document.querySelectorAll(".modal-back").forEach(function(b){
+    b.addEventListener("mousedown", function(e){ if(e.target === b) closeTop(); });
+  });
   document.addEventListener("keydown", function(e){
-    if(e.key === "Escape" && b && b.classList.contains("open")) closeSettings();
+    if(e.key === "Escape") closeTop();
   });
 })();
 function winApi(){ return (window.pywebview && window.pywebview.api) || null; }
@@ -2382,7 +2779,7 @@ dcWire();
 dcShowStage("servers");
 pollDiscordState();
 wireAutosave();
-loadCfg().then(dcPruneAttachments).catch(e=>console.error(e));
+loadCfg().then(dcPruneOrphans).catch(e=>console.error(e));
 applyTheme();
 </script>
 </body>

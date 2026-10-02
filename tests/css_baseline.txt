@@ -1,0 +1,186 @@
+#adsUsed
+#loopCount
+#loopTags
+#loopTags .tagtile
+#outCount
+#p_delay_minutes
+#p_delay_minutes::-webkit-inner-spin-button
+#p_delay_minutes::-webkit-outer-spin-button
+#snipePanel .subtabs
+#snipePanel:not(:has(.subtab.on))
+*
+*::after
+*::before
+.btn
+.btn-danger
+.btn-danger:hover
+.btn-ghost
+.btn-ghost:hover:not(:disabled)
+.btn-ok
+.btn-ok:hover
+.btn-primary
+.btn-primary:hover
+.btn-warn
+.btn-warn:hover
+.btn:active:not(:disabled)
+.btn:disabled
+.btn:hover
+.catgrid
+.catgrid .invcard
+.cbadge
+.cbadge.rare
+.cbadge.rare + .invcopies
+.check
+.check input[type=checkbox]
+.check input[type=checkbox]:checked
+.check input[type=checkbox]:checked::after
+.dcatt
+.dcatt button
+.dcatt img
+.dcchan
+.dcchan .hash
+.dcchan:hover
+.dcfolder
+.dcfolder .dcbody
+.dcgrid
+.dcguild
+.dcguild .dcph
+.dcguild img
+.dcguild:hover
+.field
+.field input
+.field select
+.grid2
+.hint
+.iclock
+.iclock circle
+.iclock path
+.ico
+.invcard
+.invcard.allheld
+.invcard.sel
+.invcard:hover
+.invcopies
+.invgrid
+.invgrid::-webkit-scrollbar
+.invgrid::-webkit-scrollbar-thumb
+.invgrid::-webkit-scrollbar-thumb:hover
+.invgrid::-webkit-scrollbar-track
+.invimg
+.invimg .ph
+.invimg img
+.invimg img.on
+.invmeta
+.invname
+.log
+.log .ln
+.log .ln.dim
+.log .ln.err
+.log .ln.ok
+.log .ln.warn
+.log::-webkit-scrollbar
+.log::-webkit-scrollbar-thumb
+.log::-webkit-scrollbar-thumb:hover
+.log::-webkit-scrollbar-track
+.miniprev
+.miniprev .arr
+.miniprev img
+.modal
+.modal-back
+.modal-back.open
+.modal-top
+.modal-top h2
+.offcell
+.offcell h4
+.offcell.singleline
+.offreq
+.panel
+.presetind
+.qbadge
+.ranksvg
+.row
+.setgroup
+.setgroup h3
+.setgroup h3 .hint
+.sk-card
+.sk-img
+.sk-line
+.sk-line.w60
+.sk-line.w80
+.slot
+.slot .qx
+.slot .rx
+.slot img
+.slot img.imgfail
+.slot.empty
+.slot.empty span
+.slot:not(.empty)
+.slots
+.state
+.state-msg
+.state-title
+.statline
+.statline b.err
+.statline b.ok
+.subtab
+.subtab.on
+.subtabs
+.subtabs button
+.subtabs button.on
+.tab
+.tab.on
+.tabs
+.tabs button
+.tabs button.on
+.tabs button:hover
+.tabs.subtabs
+.tagtile
+.tagtile img
+.tagtile.sel
+.totals
+.totals b
+.totalsplit
+.trade3col
+.trademid
+.uiact
+.uibadge
+.uibadge.off
+.uibadge.on
+.uicard
+.uirow
+.uistat
+.uistat b
+.uistat span
+.wantlist
+.wantlist::-webkit-scrollbar
+.wantlist::-webkit-scrollbar-thumb
+.wantlist::-webkit-scrollbar-thumb:hover
+.wantlist::-webkit-scrollbar-track
+.wantrow
+.wantrow .wn
+.wantrow .wn b
+.wantrow .wn span
+.wantrow img
+.winbtn
+.winbtn.close:hover
+.winbtn:hover
+.winbtns
+:focus-visible
+:root
+[data-theme="light"]
+[data-theme="light"] .modal-back
+body
+header
+header h1
+input[type=number]
+input[type=number]:focus
+input[type=password]
+input[type=password]:focus
+input[type=text]
+input[type=text]:focus
+label
+main
+select
+select:focus
+textarea
+textarea:focus

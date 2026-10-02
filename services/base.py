@@ -1,13 +1,14 @@
 """Base class for background service threads (ring log + start/stop/status)."""
 import threading
 import time
+import traceback
 from collections import deque
 
 
 class BaseService:
     NAME = "base"
 
-    def __init__(self, log_lines=200):
+    def __init__(self, log_lines=500):
         self._stop_event = threading.Event()
         self._thread = None
         self._lock = threading.Lock()
@@ -49,6 +50,9 @@ class BaseService:
             self.run()
         except Exception as e:  # keep the thread from dying silently
             self.log(f"[ERROR] {e}")
+            # self.log only reaches the UI ring - without this the traceback
+            # exists NOWHERE (not even app.log, via the stdout tee)
+            traceback.print_exc()
         self.log(f"{self.NAME} stopped")
 
     def run(self):

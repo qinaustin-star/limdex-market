@@ -2,10 +2,20 @@
 
 Thumbnails must be fetched server-side (the API sends no CORS headers).
 Cache file mirrors the Unified App convention: {str(asset_id): image_url}.
+
+Roblox thumbnail URLs expire: they embed their lifetime in the path
+(tr.rbxcdn.com/180DAY-<hash>/...), so a link is dead after 180 days and
+returns 403. A plain {id: url} cache therefore rots permanently - the id is
+"cached", so it is never refetched, and the image is gone for good. Each entry
+now records when it was fetched and anything past TTL_DAYS is refetched.
+Legacy string entries carry no timestamp and are treated as expired, so an
+existing cache heals itself on the first run.
+
 Failed/missing ids stay absent so they retry on the next call.
 """
 import json
 import os
+import time
 
 import requests
 
@@ -20,6 +30,10 @@ CACHE_FILE = os.path.join("item caches", "item_images_cache.json")
 # oldest entries are dropped past this: months of browsing must not grow the
 # file (rewritten in full on every save) without bound
 CACHE_MAX = 5000
+# Roblox signs URLs for 180 days; refresh with margin so an image never goes
+# stale while the page is open.
+TTL_DAYS = 170
+TTL_SECONDS = TTL_DAYS * 86400
 BROWSER_UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
               "AppleWebKit/537.36 (KHTML, like Gecko) "
               "Chrome/145.0.0.0 Safari/537.36")
@@ -34,10 +48,39 @@ def load_cache():
         return {}
 
 
+def _entry_url(value):
+    """Cached value -> url string. Accepts the current {url, at} dict and the
+    legacy bare-string form so old cache files keep working."""
+    if isinstance(value, dict):
+        return value.get("url") or ""
+    return value or ""
+
+
+def _entry_at(value):
+    """Cached value -> fetch timestamp; legacy string entries count as 0."""
+    if isinstance(value, dict):
+        try:
+            return int(value.get("at") or 0)
+        except (TypeError, ValueError):
+            return 0
+    return 0
+
+
+def _is_fresh(value, now=None):
+    """False for anything past TTL, and for legacy entries with no timestamp."""
+    at = _entry_at(value)
+    if at <= 0:
+        return False
+    return ((now or time.time()) - at) < TTL_SECONDS
+
+
 def save_cache(cache):
     try:
+        # Evict least-recently-fetched first. Plain insertion order would let a
+        # cache full of expired urls push out fresh ones.
         while len(cache) > CACHE_MAX:
-            cache.pop(next(iter(cache)))
+            oldest = min(cache, key=lambda k: _entry_at(cache[k]))
+            cache.pop(oldest, None)
         tmp = state.store_path(CACHE_FILE) + f".{os.getpid()}.tmp"
         with open(tmp, "w", encoding="utf-8") as f:
             json.dump(cache, f, indent=2)
@@ -56,18 +99,22 @@ def _parse_thumbs(payload):
 
 
 def fetch_thumbnails(asset_ids, fetcher=None, bundle_ids=()):
-    """{str(asset_id): image_url} for ids, fetching only cache misses in
-    batches of 50. Ids in bundle_ids are fetched as BundleThumbnail via the
-    batch endpoint (the /assets endpoint ignores them). Returns the merged
-    map (cache is updated on disk)."""
+    """{str(asset_id): image_url} for ids, fetching only what the cache cannot
+    supply - cache misses *and* entries past TTL, since an expired Roblox url
+    403s and is otherwise never retried. Ids in bundle_ids are fetched as
+    BundleThumbnail via the batch endpoint (the /assets endpoint ignores them).
+    Returns the merged map as plain url strings (cache is updated on disk)."""
     cache = load_cache()
     bundles = {str(b) for b in bundle_ids or ()}
+    now = time.time()
     missing, seen = [], set()
     for asset_id in asset_ids or []:
         key = str(asset_id)
-        if key in seen or key in cache:
+        if key in seen:
             continue
         seen.add(key)
+        if key in cache and _is_fresh(cache[key], now):
+            continue
         missing.append(key)
     if missing:
         get = fetcher or requests.get
@@ -99,6 +146,8 @@ def fetch_thumbnails(asset_ids, fetcher=None, bundle_ids=()):
             except Exception:
                 continue
         if fetched:
-            cache.update(fetched)
+            for key, url in fetched.items():
+                cache[key] = {"url": url, "at": int(now)}
             save_cache(cache)
-    return cache
+    # Callers want plain urls, not the stored entry shape.
+    return {key: _entry_url(value) for key, value in cache.items()}

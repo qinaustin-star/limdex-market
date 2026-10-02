@@ -151,45 +151,53 @@ def create_app():
         body = request.get_json(silent=True) or {}
         if not isinstance(body, dict) or not body:
             return jsonify({"error": "body must be a JSON object"}), 400
-        cfg = core_config.ensure_ready()
-        for section, values in body.items():
-            if section in ("schema_version",):
-                continue
-            if section not in cfg or not isinstance(values, dict):
-                continue
-            cfg[section].update({k: v for k, v in values.items()
-                                 if not _keep_secret(section, k, v)})
-        core_config.save_config(cfg)
+        # One read-modify-write, held as a unit: saving settings while
+        # something else writes another section would otherwise drop one of
+        # them without any error. See core.config.config_edit.
+        with core_config.config_edit() as cfg:
+            for section, values in body.items():
+                if section in ("schema_version",):
+                    continue
+                if section not in cfg or not isinstance(values, dict):
+                    continue
+                cfg[section].update({k: v for k, v in values.items()
+                                     if not _keep_secret(section, k, v)})
+            core_config.save_config(cfg)
         from core import debug as _debug
         _debug.dlog("server", f"config saved: sections={sorted(body.keys())}")
         return jsonify({"ok": True})
 
     # ---- inventory + catalog (trade-alert list pickers) ----
-    def _ensure_migrated(cfg):
+    def _ensure_migrated():
         """One-time txt -> id migration; returns {id_key: (matched, missed)}.
         Only blanks a txt key that was actually migrated. A paste made while
         id lists already exist is left in place and reported as pending_txt
         instead of being silently discarded."""
         from core import catalog as _catalog
-        section = cfg.get("trade_alerts", {})
-        if not (section.get("inventory_txt") or section.get("wanted_txt")):
-            return {}
-        try:
-            data = _catalog.get_catalog()
-        except Exception as e:
-            return {"error": f"catalog fetch failed: {e}"}
-        done = _catalog.migrate_lists(cfg, _catalog.build_name_index(data))
-        pending = []
-        for txt_key, id_key in (("inventory_txt", "inventory_ids"),
-                                ("wanted_txt", "wanted_ids")):
-            if id_key in done:
-                section[txt_key] = ""
-            elif (section.get(txt_key) or "").strip():
-                pending.append(txt_key)
-        if pending:
-            done["pending_txt"] = pending
-        core_config.save_config(cfg)
-        return done
+        # Reads its own config inside the lock rather than being handed one.
+        # Taking cfg as an argument split the read and the write across a
+        # function boundary, which is exactly the window where a concurrent
+        # save gets lost.
+        with core_config.config_edit() as cfg:
+            section = cfg.get("trade_alerts", {})
+            if not (section.get("inventory_txt") or section.get("wanted_txt")):
+                return {}
+            try:
+                data = _catalog.get_catalog()
+            except Exception as e:
+                return {"error": f"catalog fetch failed: {e}"}
+            done = _catalog.migrate_lists(cfg, _catalog.build_name_index(data))
+            pending = []
+            for txt_key, id_key in (("inventory_txt", "inventory_ids"),
+                                    ("wanted_txt", "wanted_ids")):
+                if id_key in done:
+                    section[txt_key] = ""
+                elif (section.get(txt_key) or "").strip():
+                    pending.append(txt_key)
+            if pending:
+                done["pending_txt"] = pending
+            core_config.save_config(cfg)
+            return done
 
     @app.get("/api/inventory")
     def get_inventory():
@@ -200,7 +208,7 @@ def create_app():
         player_id = (cfg.get("poster", {}) or {}).get("player_id")
         if not player_id:
             return jsonify({"error": "player ID not set (Settings)"}), 400
-        migrated = _ensure_migrated(cfg)
+        migrated = _ensure_migrated()
         if migrated.get("error"):
             return jsonify({"error": migrated["error"]}), 502
         try:
@@ -227,7 +235,7 @@ def create_app():
         except (TypeError, ValueError):
             limit, offset = 100, 0
         cfg = core_config.ensure_ready()
-        migrated = _ensure_migrated(cfg)
+        migrated = _ensure_migrated()
         if migrated.get("error"):
             return jsonify({"error": migrated["error"]}), 502
         try:
@@ -323,14 +331,14 @@ def create_app():
             return "<h3>Missing or invalid item_id.</h3>", 400
         name = str(form.get("name") or "").strip()
         label = f"{name} ({item_id})" if name else f"item {item_id}"
-        cfg = core_config.ensure_ready()
-        bl = [int(i) for i in (cfg.get("adurite", {}) or {})
-              .get("blacklist_ids", []) or []]
-        was_new = item_id not in bl
-        if was_new:
-            bl.append(item_id)
-            cfg.setdefault("adurite", {})["blacklist_ids"] = bl
-            core_config.save_config(cfg)
+        with core_config.config_edit() as cfg:
+            bl = [int(i) for i in (cfg.get("adurite", {}) or {})
+                  .get("blacklist_ids", []) or []]
+            was_new = item_id not in bl
+            if was_new:
+                bl.append(item_id)
+                cfg.setdefault("adurite", {})["blacklist_ids"] = bl
+                core_config.save_config(cfg)
             from core import debug as _debug
             _debug.dlog("server", f"blacklisted {label} via discord link")
         msg = "Blacklisted." if was_new else "Already blacklisted."
@@ -400,18 +408,44 @@ def create_app():
 
     @app.post("/api/loops")
     def save_loop():
+        """Save a loop. Overwriting one that already exists has to be asked
+        for: without this, reusing a name silently destroyed the old loop."""
         body = request.get_json(silent=True) or {}
         name = _safe_name(body.get("name"))
         trades = body.get("trades")
         if not name or not isinstance(trades, list):
             return jsonify({"error": "need {name, trades[]}"}), 400
         path = os.path.join(_loops_dir(), name + ".json")
+        if os.path.exists(path) and not body.get("overwrite"):
+            return jsonify({"error": "a loop with that name already exists",
+                            "exists": True}), 409
         tmp = f"{path}.{os.getpid()}.tmp"
         with open(tmp, "w", encoding="utf-8") as f:
             json.dump({"name": name, "created": body.get("created", 0),
                        "trades": trades}, f, indent=2)
         os.replace(tmp, path)
-        return jsonify({"ok": True})
+        return jsonify({"ok": True, "name": name})
+
+    @app.post("/api/loops/rename")
+    def rename_loop():
+        """Rename a saved loop. Refuses to clobber an existing one."""
+        body = request.get_json(silent=True) or {}
+        src, dst = _safe_name(body.get("from")), _safe_name(body.get("to"))
+        if not src or not dst:
+            return jsonify({"error": "need {from, to}"}), 400
+        d = _loops_dir()
+        src_p, dst_p = os.path.join(d, src + ".json"), os.path.join(d, dst + ".json")
+        if not os.path.exists(src_p):
+            return jsonify({"error": "loop not found"}), 404
+        if src != dst and os.path.exists(dst_p):
+            return jsonify({"error": f'a loop named "{dst}" already exists'}), 409
+        try:
+            os.replace(src_p, dst_p)
+        except OSError as e:
+            return jsonify({"error": str(e)}), 400
+        from core import debug as _debug
+        _debug.dlog("server", f"loop renamed: {src} -> {dst}")
+        return jsonify({"ok": True, "name": dst})
 
     @app.delete("/api/loops/<name>")
     def delete_loop(name):
@@ -493,10 +527,16 @@ def create_app():
 
     @app.post("/api/discord/attachment/prune")
     def discord_attachment_prune():
-        """Delete stored files nothing references any more: removing a chip
-        only edits the config list, so the bytes used to linger forever."""
-        cfg = core_config.ensure_ready()
-        return jsonify({"removed": _discord().prune_attachments(cfg)})
+        """Delete stored files nothing references any more, and drop config
+        references to files that no longer exist: removing a chip only
+        edits the config list, so both directions used to linger forever."""
+        dc = _discord()
+        with core_config.config_edit() as cfg:
+            dropped = dc.drop_dead_attachment_refs(cfg)
+            if dropped:
+                core_config.save_config(cfg)
+            removed = dc.prune_attachments(cfg)
+        return jsonify({"removed": removed, "dropped": dropped})
 
     @app.get("/api/discord/attachment/<name>")
     def discord_attachment_get(name):
@@ -505,6 +545,81 @@ def create_app():
         if not os.path.exists(path):
             return jsonify({"error": "not found"}), 404
         return send_file(path, max_age=0)
+
+    # ---- saved setups, one file each (data\discord setups) ----
+    @app.get("/api/discord/saves")
+    def discord_saves_list():
+        """Migrate any setups still in the config, then list what is on disk.
+
+        Migration only runs while the config holds profiles and the folder
+        holds no files, so it cannot fire twice and cannot clobber work."""
+        dc = _discord()
+        with core_config.config_edit() as cfg:
+            moved = dc.migrate_setups_from_config(cfg)
+            if moved:
+                # files confirmed written, so the config copy is now redundant
+                cfg.setdefault("discord_sender", {})["profiles"] = []
+                core_config.save_config(cfg)
+            from core import debug as _debug
+            _debug.dlog("server", f"discord setups: migrated {moved} from config")
+        return jsonify({"setups": dc.list_setups(), "migrated": moved})
+
+    @app.get("/api/discord/saves/<name>")
+    def discord_saves_get(name):
+        data = _discord().read_setup(name)
+        if data is None:
+            return jsonify({"error": "setup not found"}), 404
+        return jsonify(data)
+
+    @app.post("/api/discord/saves")
+    def discord_saves_write():
+        """Save or overwrite a setup. overwrite=True is only recorded so the
+        UI can say what it replaced; the write itself is the same either way."""
+        body = request.get_json(silent=True) or {}
+        name = _safe_name(body.get("name"))
+        data = body.get("data")
+        if not name or not isinstance(data, dict):
+            return jsonify({"error": "need {name, data}"}), 400
+        dc = _discord()
+        if not body.get("overwrite") and os.path.exists(
+                os.path.join(dc.setups_dir(), name + ".json")):
+            return jsonify({"error": "a setup with that name already exists",
+                            "exists": True}), 409
+        if len(dc.list_setups()) >= dc.SETUP_MAX and not os.path.exists(
+                os.path.join(dc.setups_dir(), name + ".json")):
+            return jsonify({"error": "%d setups max" % dc.SETUP_MAX}), 400
+        data.setdefault("name", name)
+        data.setdefault("created", 0)
+        try:
+            dc.write_setup(name, data)
+        except (OSError, ValueError) as e:
+            return jsonify({"error": str(e)}), 400
+        from core import debug as _debug
+        _debug.dlog("server", f"discord setup saved: {name}")
+        return jsonify({"ok": True, "name": name})
+
+    @app.post("/api/discord/saves/rename")
+    def discord_saves_rename():
+        body = request.get_json(silent=True) or {}
+        src, dst = _safe_name(body.get("from")), _safe_name(body.get("to"))
+        if not src or not dst:
+            return jsonify({"error": "need {from, to}"}), 400
+        ok, msg = _discord().rename_setup(src, dst)
+        if not ok:
+            # 409 when the destination is taken, so the UI can say so plainly
+            return jsonify({"error": msg}), (409 if "already exists" in msg else 400)
+        return jsonify({"ok": True, "name": msg})
+
+    @app.delete("/api/discord/saves/<name>")
+    def discord_saves_delete(name):
+        cfg = core_config.ensure_ready()
+        ok, msg = _discord().delete_setup(name)
+        if not ok:
+            return jsonify({"error": msg}), 404
+        _discord().prune_attachments(cfg)
+        from core import debug as _debug
+        _debug.dlog("server", f"discord setup deleted: {name}")
+        return jsonify({"ok": True})
 
     @app.post("/api/discord/send-test")
     def discord_send_test():
