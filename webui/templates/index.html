@@ -398,6 +398,9 @@
     input[type=text],input[type=number],input[type=password],select,textarea{
       background:var(--sunken); border:1px solid var(--line-strong); color:var(--text);
       border-radius:var(--radius-sm); padding:6px 8px; font:inherit; min-width:0; }
+    select{ appearance:none; -webkit-appearance:none; padding-right:26px;
+      background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23888' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E");
+      background-repeat:no-repeat; background-position:right 9px center; }
     textarea{ width:100%; min-height:110px; font-family:var(--mono); font-size:var(--fs-base); }
     input:focus-visible,select:focus-visible,textarea:focus-visible,.btn:focus-visible,
     .winbtn:focus-visible,.tabs button:focus-visible,.invcard:focus-visible{
@@ -417,7 +420,7 @@
     /* Control row shares the card grid's tracks so each control lands on
        the same column edges as the cards beneath it. */
     .invctl{ display:grid; grid-template-columns:repeat(auto-fill,minmax(132px,1fr));
-      gap:var(--space-2); align-items:center; padding:0 calc(var(--space-2) + 10px) 0 2px; }
+      gap:var(--space-2); align-items:center; padding:0 12px 0 2px; }
     .invctl .tail{ grid-column:6/-1; display:flex; gap:var(--space-2); align-items:center; min-width:0; }
     .invctl .tail label{ white-space:nowrap; color:var(--dim); }
     @media(max-width:900px){ .invctl{ display:flex; flex-wrap:wrap; } .invctl>.tail{ flex:1 1 100%; } }
@@ -542,7 +545,7 @@
       <div class="row" style="margin-bottom:8px">
         <button class="btn" onclick="addPreset('top4')">+ Top 4</button>
         <button class="btn" onclick="addPreset('random4')">+ Random 4</button>
-        <button class="btn" onclick="loadCustomGrid()">Refresh cards</button><input type="text" id="customFilter" placeholder="Filter your items by name or id…" autocomplete="off" oninput="customFilterQ=this.value;renderCustomGrid()" style="flex:1;min-width:140px;padding:8px"><select id="customSort" onchange="customSortK=this.value;renderCustomGrid()" title="Sort inventory" style="padding:8px"><option value="">Date</option><option value="name">Name</option><option value="value">Value</option><option value="rap">RAP</option><option value="demand">Demand</option></select><span class="hint" id="customMsg"></span>
+        <button class="btn" onclick="loadCustomGrid()">Refresh cards</button><input type="text" id="customFilter" placeholder="Filter your items by name or id…" autocomplete="off" oninput="customFilterQ=this.value;renderCustomGrid()" style="flex:1;min-width:140px;padding:8px"><select id="customSort" onchange="customSortK=this.value;renderCustomGrid()" title="Sort inventory" style="padding:8px 26px 8px 8px"><option value="">Date</option><option value="name">Name</option><option value="value">Value</option><option value="rap">RAP</option><option value="demand">Demand</option></select><span class="hint" id="customMsg"></span>
       </div>
       <div class="field">
         <div class="invgrid" id="customGrid"><span class="hint">loading…</span></div>
@@ -593,7 +596,7 @@
         <button role="tab" data-subtab="want" onclick="showSubTab('tab-alerts','want',this)">Wanted</button>
       </div>
       <div class="subtab on" data-subpane="inv">
-        <div class="invctl" style="margin-bottom:8px"><button class="btn" onclick="loadInvGrid()">Refresh</button><input type="text" id="invFilter" placeholder="Filter your items by name or id…" autocomplete="off" oninput="invFilterQ=this.value;renderInvGrid()" style="grid-column:2/6;min-width:0;padding:8px"><div class="tail"><select id="invSort" onchange="invSortK=this.value;renderInvGrid()" title="Sort inventory" style="padding:8px;flex:1;min-width:0"><option value="">Date</option><option value="name">Name</option><option value="value">Value</option><option value="rap">RAP</option><option value="demand">Demand</option></select><label>Min profit % <input type="number" id="t_min_profit_percent" style="flex:1;min-width:56px;padding:8px"></label><span class="hint" id="invMsg"></span></div></div>
+        <div class="invctl" style="margin-bottom:8px"><button class="btn" onclick="loadInvGrid()">Refresh</button><input type="text" id="invFilter" placeholder="Filter your items by name or id…" autocomplete="off" oninput="invFilterQ=this.value;renderInvGrid()" style="grid-column:2/6;min-width:0;padding:8px"><div class="tail"><select id="invSort" onchange="invSortK=this.value;renderInvGrid()" title="Sort inventory" style="padding:8px 26px 8px 8px;flex:1;min-width:0"><option value="">Date</option><option value="name">Name</option><option value="value">Value</option><option value="rap">RAP</option><option value="demand">Demand</option></select><label>Min profit % <input type="number" id="t_min_profit_percent" style="flex:1;min-width:56px;padding:8px"></label><span class="hint" id="invMsg"></span></div></div>
         <div class="invgrid" id="invGrid"><span class="hint">loading…</span></div>
       </div>
       <div class="subtab" data-subpane="want">
