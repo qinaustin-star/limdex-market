@@ -23,12 +23,14 @@
   header{display:flex;align-items:center;gap:12px;padding:10px 16px;border-bottom:1px solid var(--line-strong)}
   header h1{font-size:16px;margin:0}
   .hint{color:var(--dim);font-size:12px}
+  .hint.hint-err{color:var(--err);font-weight:600;cursor:pointer}
+  .secret{-webkit-text-security:disc}
   .state{display:flex;flex-direction:column;align-items:center;gap:6px;padding:18px;text-align:center;color:var(--dim);border:1px dashed var(--line-strong);border-radius:var(--radius-lg);grid-column:1/-1}
   .state-title{color:var(--text);font-weight:var(--fw-semibold)}
   .state-msg{font-size:12px;max-width:420px}
   .sk-card{border:1px solid var(--line-soft);border-radius:var(--radius-md);padding:8px;background:var(--panel2)}
   .sk-img{aspect-ratio:1/1;border-radius:var(--radius-sm);background:linear-gradient(90deg,var(--panel2),var(--panel),var(--panel2));background-size:200% 100%;animation:shimmer 1.5s linear infinite}
-  .sk-line{height:10px;border-radius:4px;margin-top:8px;background:linear-gradient(90deg,var(--panel2),var(--panel),var(--panel2));background-size:200% 100%;animation:shimmer 1.5s linear infinite}
+  .sk-line{height:10px;border-radius:var(--radius-md);margin-top:8px;background:linear-gradient(90deg,var(--panel2),var(--panel),var(--panel2));background-size:200% 100%;animation:shimmer 1.5s linear infinite}
   .sk-line.w80{width:80%} .sk-line.w60{width:60%}
   @keyframes shimmer{from{background-position:200% 0}to{background-position:-200% 0}}
   main{padding:14px 16px;max-width:1100px;margin:0 auto}
@@ -57,7 +59,7 @@
   textarea{width:100%;min-height:110px;font-family:Consolas,monospace;font-size:12px}
   .check{display:flex;gap:8px;align-items:center;cursor:pointer;color:var(--text)!important;font-size:13px!important}
   .check input[type=checkbox]{appearance:none;width:16px;height:16px;margin:0;flex:none;cursor:pointer;
-    background:var(--panel2);border:1px solid var(--line-strong);border-radius:4px;position:relative}
+    background:var(--panel2);border:1px solid var(--line-strong);border-radius:var(--radius-md);position:relative}
   .check input[type=checkbox]:checked{background:var(--accent);border-color:var(--accent)}
   .check input[type=checkbox]:checked::after{content:"";position:absolute;left:5px;top:2px;width:4px;height:8px;
     border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg)}
@@ -75,7 +77,7 @@
   .btn-danger{background:var(--danger-bg);border-color:var(--danger-line);color:var(--danger-text)}
   .btn-danger:hover{border-color:var(--danger-text)}
   .btn:disabled{opacity:.45;cursor:not-allowed}
-  .log{background:var(--sunken);border:1px solid var(--line-strong);border-radius:8px;padding:8px 10px;
+  .log{background:var(--sunken);border:1px solid var(--line-strong);border-radius:var(--radius-lg);padding:8px 10px;
     font:12px/1.5 Consolas,monospace;white-space:pre-wrap;max-height:320px;overflow-y:auto}
   .log .ln{display:block}
   .log .ln.err{color:var(--err)}
@@ -84,8 +86,8 @@
   .log .ln.dim{color:var(--dim)}
   .statline{font-size:13px;margin-bottom:8px}
   .statline b.ok{color:var(--ok)} .statline b.err{color:var(--err)}
-  .uicard{background:var(--sunken);border:1px solid var(--line-strong);border-radius:8px;padding:14px}
-  .uibadge{display:inline-block;font-weight:700;font-size:15px;padding:4px 14px;border-radius:20px;margin-bottom:10px}
+  .uicard{background:var(--sunken);border:1px solid var(--line-strong);border-radius:var(--radius-lg);padding:14px}
+  .uibadge{display:inline-block;font-weight:700;font-size:15px;padding:4px 14px;border-radius:var(--radius-full);margin-bottom:10px}
   .uibadge.on{background:var(--ok-bg);color:var(--ok-text);border:1px solid var(--ok-line)}
   .uibadge.off{background:var(--panel2);color:var(--dim);border:1px solid var(--line-strong)}
   .uiact{font-size:14px;margin-bottom:12px}
@@ -98,34 +100,40 @@
   .field{display:flex;flex-direction:column;gap:4px;margin-bottom:10px}
   .field input,.field select{width:100%}
   .invgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:10px;max-height:420px;overflow-y:auto;padding:2px}
-  .invcard{background:var(--panel2);border:1px solid var(--line-strong);border-radius:8px;padding:8px;cursor:pointer;text-align:center;position:relative}
+  .invcard{background:var(--panel2);border:1px solid var(--line-strong);border-radius:var(--radius-lg);padding:8px;cursor:pointer;text-align:center;position:relative}
   .invcard:hover{border-color:var(--accent)}
+  .invcard.static{cursor:default}
+  .invcard.static:hover{border-color:var(--line-strong)}
   .invcard.sel{border-color:var(--ok);box-shadow:0 0 0 1px var(--ok)}
-  .invimg{width:72px;height:72px;margin:0 auto 6px;position:relative;background:transparent;border-radius:6px;overflow:hidden;display:flex;align-items:center;justify-content:center}
+  .invimg{width:72px;height:72px;margin:0 auto 6px;position:relative;background:transparent;border-radius:var(--radius-md);overflow:hidden;display:flex;align-items:center;justify-content:center}
   .invimg img{width:95%;height:95%;object-fit:contain;display:none}
   .invimg img.on{display:block}
   .invimg .ph{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--dim);font-size:24px}
-  .invcopies{position:absolute;top:2px;left:4px;font-size:11px;color:var(--text);background:rgba(0,0,0,.55);border-radius:4px;padding:0 4px}
+  .invcopies{position:absolute;top:2px;left:4px;font-size:11px;color:var(--text);background:rgba(0,0,0,.55);border-radius:var(--radius-md);padding:0 4px}
   .cbadge{position:absolute;top:6px;right:6px;font-size:12px;line-height:1;font-family:inherit;filter:drop-shadow(0 1px 2px rgba(0,0,0,.7));pointer-events:none;z-index:2}
   .cbadge.rare{left:4px;right:auto}
   .cbadge.rare + .invcopies{top:22px}
-  .qbadge{position:absolute;top:2px;right:4px;font-size:11px;color:var(--text);background:rgba(0,0,0,.55);border-radius:4px;padding:0 4px}
+  .qbadge{position:absolute;top:2px;right:4px;font-size:11px;color:var(--text);background:rgba(0,0,0,.55);border-radius:var(--radius-md);padding:0 4px}
   .iclock{width:11px;height:11px;margin-left:2px;vertical-align:-1px}
   .iclock circle,.iclock path{stroke:#fff;stroke-width:2.2;fill:none;stroke-linecap:round}
   .ranksvg{width:60%;height:60%}
   .invcard.allheld{opacity:.5}
   .invname{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .invmeta{font-size:11px;color:var(--dim)}
+  .demand{display:inline-flex;gap:2px;margin-left:5px;vertical-align:1px}
+  .demand i{width:6px;height:6px;border:1px solid var(--line-strong);background:transparent}
+  .demand i.f{background:var(--accent);border-color:var(--accent)}
+  .proj{display:inline-block;margin-left:5px;padding:0 3px;font-size:9px;line-height:13px;border:1px dashed var(--warn-line);color:var(--warn-text);border-radius:2px;vertical-align:1px}
   .wantlist{max-height:420px;overflow-y:auto;padding:2px}
-  .wantrow{display:flex;gap:10px;align-items:center;background:var(--panel2);border:1px solid var(--line-strong);border-radius:8px;padding:6px 10px;margin-bottom:6px}
-  .wantrow img{width:40px;height:40px;border-radius:6px;background:transparent;object-fit:contain;flex:none}
+  .wantrow{display:flex;gap:10px;align-items:center;background:var(--panel2);border:1px solid var(--line-strong);border-radius:var(--radius-lg);padding:6px 10px;margin-bottom:6px}
+  .wantrow img{width:40px;height:40px;border-radius:var(--radius-md);background:transparent;object-fit:contain;flex:none}
   .wantrow .wn{flex:1;min-width:0}
   .wantrow .wn b{display:block;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .wantrow .wn span{font-size:11px;color:var(--dim)}
   .offreq{display:grid;grid-template-columns:1fr 1fr;gap:12px}
   @media(max-width:900px){.offreq{grid-template-columns:1fr}}
-  .offcell{background:var(--panel2);border:1px solid var(--line-strong);border-radius:10px;padding:12px}
-  .offcell h4{margin:0 0 8px;text-align:center;font-size:14px}
+  .offcell{background:var(--panel2);border:1px solid var(--line-strong);border-radius:var(--radius-lg);padding:12px}
+  .offcell h3{margin:0 0 8px;text-align:center;font-size:13px;font-weight:600}
   .offcell.singleline{display:flex;align-items:center;justify-content:center;font-size:14px}
   .trade3col{display:grid;grid-template-columns:1fr auto 1fr;gap:12px;align-items:start}
   .trademid{display:flex;flex-direction:column;gap:8px;align-items:center;justify-content:center;min-width:130px;padding-top:24px}
@@ -135,7 +143,7 @@
   #p_delay_minutes{-moz-appearance:textfield;appearance:textfield}
   .catgrid .invcard{max-width:170px}
   .subtabs{display:flex}
-  .subtabs button{flex:1;border-radius:8px}
+  .subtabs button{flex:1;border-radius:var(--radius-lg)}
   
   .subtabs button.on{color:var(--text);font-weight:600}
   .catgrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px;padding:2px}
@@ -143,7 +151,7 @@
   #loopTags{flex-wrap:nowrap}
   #loopTags .tagtile{flex:1 1 0;min-width:0;width:auto;height:auto;aspect-ratio:1/1}
   .slots{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
-  .slot{position:relative;aspect-ratio:1/1;background:var(--sunken);border:1px solid var(--line-strong);border-radius:8px;overflow:hidden;display:flex;align-items:center;justify-content:center;cursor:pointer}
+  .slot{position:relative;aspect-ratio:1/1;background:var(--sunken);border:1px solid var(--line-strong);border-radius:var(--radius-lg);overflow:hidden;display:flex;align-items:center;justify-content:center;cursor:pointer}
   .slot img{width:90%;height:90%;object-fit:contain}
   /* A Roblox thumbnail url that has expired fails to load. The item grid hides
      its <img> until onload, so it already degrades to the .ph placeholder; the
@@ -153,32 +161,32 @@
   .slot.empty{border-style:dashed;cursor:default}
   .slot:not(.empty){cursor:pointer}
   .slot.empty span{color:var(--dim);font-size:20px}
-  .slot .qx{position:absolute;top:2px;right:4px;font-size:11px;color:var(--text);background:rgba(0,0,0,.55);border-radius:4px;padding:0 4px}
+  .slot .qx{position:absolute;top:2px;right:4px;font-size:11px;color:var(--text);background:rgba(0,0,0,.55);border-radius:var(--radius-md);padding:0 4px}
   .slot .rx{position:absolute;top:2px;right:2px;width:20px;height:20px;border-radius:50%;background:rgba(0,0,0,.6);color:#fff;border:none;font-size:12px;cursor:pointer;line-height:1}
   .totals{display:flex;gap:16px;justify-content:center;margin-top:8px;font-size:13px;color:var(--dim)}
   .totals b{color:var(--text)}
-  .tagtile{background:var(--panel2);border:2px solid transparent;border-radius:8px;padding:2px;cursor:pointer;width:64px;height:64px}
+  .tagtile{background:var(--panel2);border:2px solid transparent;border-radius:var(--radius-lg);padding:2px;cursor:pointer;width:64px;height:64px}
   .tagtile img{width:100%;height:100%;object-fit:contain}
   .tagtile.sel{border-color:var(--ok)}
   .miniprev{display:flex;gap:4px;align-items:center;flex-wrap:wrap}
-  .miniprev img{width:34px;height:34px;border-radius:6px;background:var(--sunken);object-fit:contain}
+  .miniprev img{width:34px;height:34px;border-radius:var(--radius-md);background:var(--sunken);object-fit:contain}
   .miniprev .arr{color:var(--dim);font-size:13px}
-  .presetind{display:inline-block;font-size:12px;color:var(--ok-text);background:var(--ok-bg);border:1px solid var(--ok-line);border-radius:12px;padding:2px 10px;margin-left:8px}
+  .presetind{display:inline-block;font-size:12px;color:var(--ok-text);background:var(--ok-bg);border:1px solid var(--ok-line);border-radius:var(--radius-full);padding:2px 10px;margin-left:8px}
   .dcgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px}
-  .dcguild{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 6px;background:var(--panel2);border:1px solid var(--line-strong);border-radius:10px;cursor:pointer;text-align:center}
+  .dcguild{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 6px;background:var(--panel2);border:1px solid var(--line-strong);border-radius:var(--radius-lg);cursor:pointer;text-align:center}
   .dcguild:hover{border-color:var(--accent)}
   .dcguild img,.dcguild .dcph{width:48px;height:48px;border-radius:50%;object-fit:cover;background:var(--sunken);display:flex;align-items:center;justify-content:center;font-weight:700;color:var(--dim);font-size:18px}
   .dcguild>span{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:96px}
-  .dcfolder{border:1px solid var(--line-strong);border-radius:10px;margin-bottom:8px;background:var(--panel2)}
+  .dcfolder{border:1px solid var(--line-strong);border-radius:var(--radius-lg);margin-bottom:8px;background:var(--panel2)}
   .dcfolder>summary{cursor:pointer;padding:8px 10px;font-size:13px;list-style:none}
   .dcfolder>summary::before{content:"\25B8 ";color:var(--dim)}
   .dcfolder[open]>summary::before{content:"\25BE "}
   .dcfolder .dcbody{padding:0 10px 10px}
-  .dcchan{display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:8px;cursor:pointer;font-size:13px}
+  .dcchan{display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:var(--radius-lg);cursor:pointer;font-size:13px}
   .dcchan:hover{background:var(--panel2)}
   .dcchan .hash{color:var(--dim)}
-  .dcatt{display:inline-flex;align-items:center;gap:6px;background:var(--panel2);border:1px solid var(--line-strong);border-radius:8px;padding:3px 8px;font-size:12px;margin:0 6px 6px 0}
-  .dcatt img{width:28px;height:28px;object-fit:cover;border-radius:4px}
+  .dcatt{display:inline-flex;align-items:center;gap:6px;background:var(--panel2);border:1px solid var(--line-strong);border-radius:var(--radius-lg);padding:3px 8px;font-size:12px;margin:0 6px 6px 0}
+  .dcatt img{width:28px;height:28px;object-fit:cover;border-radius:var(--radius-md)}
   .dcatt button{background:none;border:none;color:var(--err);cursor:pointer;font-size:14px;padding:0}
   
   :focus-visible{outline:2px solid var(--accent);outline-offset:1px;border-radius:var(--radius-sm)}
@@ -200,7 +208,7 @@
   
   header{position:sticky;top:0;z-index:100;background:var(--panel);padding-right:152px;cursor:default;user-select:none}
   .winbtns{position:absolute;top:50%;transform:translateY(-50%);right:8px;display:flex;gap:4px}
-  .winbtn{width:42px;height:32px;display:inline-flex;align-items:center;justify-content:center;background:transparent;border:0;border-radius:6px;color:var(--dim);padding:0;font-family:"Segoe MDL2 Assets","Segoe Fluent Icons",var(--sans);font-size:13px;line-height:1;cursor:pointer}
+  .winbtn{width:42px;height:32px;display:inline-flex;align-items:center;justify-content:center;background:transparent;border:0;border-radius:var(--radius-md);color:var(--dim);padding:0;font-family:"Segoe MDL2 Assets","Segoe Fluent Icons",var(--sans);font-size:13px;line-height:1;cursor:pointer}
   .winbtn:hover{background:var(--panel2);color:var(--text)}
   .winbtn.close:hover{background:var(--danger-line);color:#fff}
   
@@ -307,8 +315,8 @@
     .tag.loss{ background:var(--zone-2); border-color:var(--zone-2); color:var(--zone-2-ink); }
 
     *,*::before,*::after{ box-sizing:border-box; }
-    html,body{ height:100%; }
-    body{ margin:0; background:var(--bg); color:var(--text);
+    html{ height:100%; }
+    body{ min-height:100%; margin:0; background:var(--bg); color:var(--text);
       font:var(--fs-md)/1.45 var(--mono);
       font-variant-numeric:tabular-nums; -webkit-font-smoothing:antialiased; }
     ::selection{ background:var(--zone-7); color:var(--zone-7-ink); }
@@ -319,7 +327,7 @@
     .hint{ color:var(--dim); font-size:var(--fs-sm); }
 
     
-    header{ position:relative; display:flex; align-items:center; gap:var(--space-3);
+    header{ position:sticky; top:0; z-index:100; display:flex; align-items:center; gap:var(--space-3);
       padding:var(--space-3) var(--winbtn-reserve) var(--space-3) var(--space-6);
       border-bottom:1px solid var(--line-strong); background:var(--panel);
       -webkit-app-region:drag; }
@@ -334,7 +342,7 @@
     
     main{ padding:var(--space-5) var(--space-6) var(--space-9); max-width:1100px; margin:0 auto; }
     .tabs{ display:flex; gap:2px; margin-bottom:var(--space-4); flex-wrap:nowrap;
-      border-bottom:1px solid var(--line); position:sticky; top:0; z-index:30;
+      border-bottom:1px solid var(--line); position:sticky; top:var(--hdr,0); z-index:30;
       background:var(--bg); padding-top:var(--space-2); overflow-x:auto; scrollbar-width:none; }
     .tabs::-webkit-scrollbar{ display:none; }
     .tabs button{ background:transparent; border:1px solid transparent; border-bottom:0;
@@ -343,7 +351,16 @@
       text-transform:uppercase; letter-spacing:.1em;
       transition:color var(--dur-fast) var(--ease-out); }
     .tabs button:hover{ color:var(--text); }
-    .tabs button.on{ background:var(--fill); color:var(--on-fill); border-color:var(--fill); }
+    .tabs button.on{ color:var(--text); border-color:var(--accent); box-shadow:inset 0 -2px 0 var(--accent); }
+    /* A dot on the tab means its service is running — the "is anything
+       running?" glance without opening four tabs. */
+    .tabs button.run::after{ content:""; display:inline-block; width:6px; height:6px;
+      border-radius:50%; background:var(--ok); margin-left:7px; vertical-align:1px; }
+    .connlost{ position:fixed; right:14px; bottom:14px; z-index:400;
+      background:var(--danger-bg); border:1px solid var(--danger-line);
+      color:var(--danger-text); padding:10px 14px; border-radius:var(--radius-sm);
+      font-size:var(--fs-sm); box-shadow:var(--shadow-2); }
+    .autotick{ color:var(--ok); font-size:var(--fs-xs); }
     .tabs.subtabs{ position:static; border-bottom:1px solid var(--line-soft); margin:0 0 var(--space-4); gap:var(--space-2); }
     /* Sub-tabs are a mode picker, not the page's primary action: size them to
        their labels. Stretching them to flex:1 turned "Add to Offer" into a
@@ -504,9 +521,9 @@
     <div class="panel">
       <h2 style="margin:12px 0 8px">Current trade</h2>
       <div class="offreq">
-        <div class="offcell"><h4>Offer</h4><div class="slots" id="offSlots"></div>
+        <div class="offcell"><h3>Offer</h3><div class="slots" id="offSlots"></div>
           <div class="totals"><span>Value <b id="offVal">0</b></span><span>RAP <b id="offRap">0</b></span></div></div>
-        <div class="offcell"><h4>Request</h4><div class="slots" id="reqSlots"></div>
+        <div class="offcell"><h3>Request</h3><div class="slots" id="reqSlots"></div>
           <div class="totals"><span>Value <b id="reqVal">0</b></span><span>RAP <b id="reqRap">0</b></span></div></div>
       </div>
       <div class="row" style="justify-content:center;align-items:center;margin:8px 0"><label>Robux <input type="number" id="loopRobux" value="0" style="width:90px" oninput="renderBuilder()"></label><button class="btn btn-primary" id="genTradeBtn" onclick="generateTrade()">Generate trade</button><span class="hint" id="genMsg"></span><span class="hint" id="robuxNote" style="color:var(--err)"></span></div>
@@ -519,7 +536,7 @@
       <div class="row" style="margin-bottom:8px">
         <button class="btn" onclick="addPreset('top4')">+ Top 4</button>
         <button class="btn" onclick="addPreset('random4')">+ Random 4</button>
-        <button class="btn" onclick="loadCustomGrid()">Refresh cards</button><span class="hint" id="customMsg"></span>
+        <button class="btn" onclick="loadCustomGrid()">Refresh cards</button><input type="text" id="customFilter" placeholder="Filter your items by name or id…" autocomplete="off" oninput="customFilterQ=this.value;renderCustomGrid()" style="flex:1;min-width:140px;padding:8px"><select id="customSort" onchange="customSortK=this.value;renderCustomGrid()" title="Sort inventory"><option value="">Order</option><option value="name">Name</option><option value="value">Value</option><option value="rap">RAP</option></select><span class="hint" id="customMsg"></span>
       </div>
       <div class="field">
         <div class="invgrid" id="customGrid"><span class="hint">loading…</span></div>
@@ -560,9 +577,9 @@
   <section class="tab" id="tab-alerts">
     <div class="panel">
       <div class="offreq" style="margin-bottom:10px">
-        <div class="offcell"><h4>Inventory</h4><div class="slots" id="invCell" style="grid-template-columns:repeat(4,1fr)"><div class="state"><div class="state-title">Nothing Tracked</div><div class="state-msg">Search the catalog to add items.</div></div></div>
+        <div class="offcell"><h3>Inventory</h3><div class="slots" id="invCell" style="grid-template-columns:repeat(4,1fr)"><div class="state"><div class="state-title">Nothing Tracked</div><div class="state-msg">Click items in your inventory grid below to offer them.</div></div></div>
           <div class="totals"><span>Value <b id="invTotV">0</b></span><span>RAP <b id="invTotR">0</b></span></div></div>
-        <div class="offcell"><h4>Wanted</h4><div class="slots" id="wantCell" style="grid-template-columns:repeat(4,1fr)"><div class="state"><div class="state-title">Nothing Tracked</div><div class="state-msg">Search the catalog to add items.</div></div></div>
+        <div class="offcell"><h3>Wanted</h3><div class="slots" id="wantCell" style="grid-template-columns:repeat(4,1fr)"><div class="state"><div class="state-title">Nothing Tracked</div><div class="state-msg">Search the catalog below to add wanted items.</div></div></div>
           <div class="totals"><span>Value <b id="wantTotV">0</b></span><span>RAP <b id="wantTotR">0</b></span></div></div>
       </div>
       <div class="tabs subtabs" role="tablist" style="margin:12px 0 10px">
@@ -570,7 +587,7 @@
         <button role="tab" data-subtab="want" onclick="showSubTab('tab-alerts','want',this)">Wanted</button>
       </div>
       <div class="subtab on" data-subpane="inv">
-        <div class="row" style="margin-bottom:8px"><button class="btn" onclick="loadInvGrid()">Refresh inventory</button><label>Min profit % <input type="number" id="t_min_profit_percent" style="width:80px;padding:8px"></label><span class="hint" id="invMsg"></span></div>
+        <div class="row" style="margin-bottom:8px"><button class="btn" onclick="loadInvGrid()">Refresh inventory</button><input type="text" id="invFilter" placeholder="Filter your items by name or id…" autocomplete="off" oninput="invFilterQ=this.value;renderInvGrid()" style="flex:1;min-width:140px;padding:8px"><select id="invSort" onchange="invSortK=this.value;renderInvGrid()" title="Sort inventory"><option value="">Order</option><option value="name">Name</option><option value="value">Value</option><option value="rap">RAP</option></select><label>Min profit % <input type="number" id="t_min_profit_percent" style="width:80px;padding:8px"></label><span class="hint" id="invMsg"></span></div>
         <div class="invgrid" id="invGrid"><span class="hint">loading…</span></div>
       </div>
       <div class="subtab" data-subpane="want">
@@ -606,7 +623,7 @@
       <div class="subtab on" data-subpane="selector">
         <div class="row"><input type="text" id="snipeSearch" placeholder="Search the Rolimons catalog… (name, acronym or ID)" autocomplete="off" style="flex:1"><button class="btn" onclick="clearSearch('snipeSearch','snipeList')" title="Clear search" aria-label="Clear search">×</button><span class="hint" id="snipeSaved"></span></div>
         <div class="statline" style="margin-top:8px">Selected: <b id="snipeCount">0</b> item(s) — Value <b id="snipeTotV">0</b> · RAP <b id="snipeTotR">0</b>
-          <button class="btn btn-danger" style="margin-left:10px;padding:2px 10px" onclick="clearSnipeSel()">Clear</button></div>
+          <button class="btn btn-danger" id="snipeClearBtn" style="margin-left:10px;padding:2px 10px" onclick="clearSnipeSel()">Clear</button></div>
         <div class="invgrid" id="snipeList" style="margin-top:8px"><span class="hint">searching…</span></div>
       </div>
       <div class="subtab" data-subpane="extension">
@@ -616,17 +633,17 @@
         <div class="invgrid" id="stagedCell" style="margin-top:8px"><div class="state"><div class="state-title">Nothing Staged</div><div class="state-msg">Use the extension's App Export, then press Load.</div></div></div>
         <div class="row" style="margin-top:8px">
           <button class="btn btn-primary" id="btn-load-app-export" onclick="loadAppExport()">Load</button>
-          <button class="btn btn-primary" id="btn-run-export-filters" onclick="runExportFilters()" style="margin-left:8px">Load filters</button>
+          <button class="btn" id="btn-run-export-filters" onclick="runExportFilters()" style="margin-left:8px" title="Apply only the filter snapshot — keeps your current item picks">Load filters</button>
           <button class="btn btn-danger" id="btn-clear-app-export" onclick="clearDealsExtension()" style="margin-left:8px">Clear</button>
           <span class="hint" id="appExportHint" style="margin-left:8px"></span></div>
       </div>
     </div>
     <div class="panel">
       <div class="grid2">
-        <div class="field"><label>Min value</label><input type="number" id="a_min_value"></div>
-        <div class="field"><label>Max value (blank = no cap)</label><input type="number" id="a_max_value"></div>
-        <div class="field"><label>Max rate ($ per 1k value)</label><input type="number" step="0.1" id="a_max_rate"></div>
-        <div class="field"><label>Poll interval (seconds)</label><input type="number" id="a_poll_interval"></div>
+        <div class="field"><label for="a_min_value">Min value</label><input type="number" id="a_min_value"></div>
+        <div class="field"><label for="a_max_value">Max value (blank = no cap)</label><input type="number" id="a_max_value"></div>
+        <div class="field"><label for="a_max_rate">Max rate ($ per 1k value)</label><input type="number" step="0.1" id="a_max_rate"></div>
+        <div class="field"><label for="a_poll_interval">Poll interval (seconds)</label><input type="number" id="a_poll_interval"></div>
       </div>
       <div class="field"><label>Payment methods</label><div class="row" id="a_payRow"></div></div>
       <div class="row" style="margin-top:6px">
@@ -689,9 +706,9 @@
         </div>
         <div class="subtab" data-subpane="send">
           <div class="grid2">
-            <div class="field"><label>Min interval (minutes)</label><input type="number" min="0" step="0.5" id="dcMinInterval"></div>
-            <div class="field"><label>Max interval (minutes)</label><input type="number" min="0" step="0.5" id="dcMaxInterval"></div>
-            <div class="field"><label>Auto-stop after (messages — blank = never)</label><input type="number" min="1" id="dcAutoStop"></div>
+            <div class="field"><label for="dcMinInterval">Min interval (minutes)</label><input type="number" min="0" step="0.5" id="dcMinInterval"></div>
+            <div class="field"><label for="dcMaxInterval">Max interval (minutes)</label><input type="number" min="0" step="0.5" id="dcMaxInterval"></div>
+            <div class="field"><label for="dcAutoStop">Auto-stop after (messages — blank = never)</label><input type="number" min="1" id="dcAutoStop"></div>
           </div>
           <span class="hint" id="dcRangeHint"></span>
           <div class="row" style="margin-top:8px">
@@ -711,20 +728,23 @@
     </div>
   </section>
 
+  <div class="connlost" id="connLost" style="display:none" role="alert">Connection lost — the app server stopped responding. Restart the app.</div>
+
   <!-- ============ SETTINGS (header overlay) ============ -->
   <div class="modal-back" id="settingsOverlay">
-    <div class="modal">
-      <div class="modal-top"><h2>Settings</h2></div>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+      <div class="modal-top"><h2 id="settingsTitle">Settings</h2>
+        <button class="btn" onclick="closeSettings()" title="Close" aria-label="Close">&#x2715;</button></div>
       <div id="tab-settings">
     <details class="setgroup">
       <summary>Shared / Identity</summary>
-      <div class="field"><label>Roblox Player ID</label><input type="number" id="s_player_id"></div>
-      <div class="field"><label>Shared Discord Webhook</label>
-        <div class="row"><input type="text" id="s_webhook_url" placeholder="https://discord.com/api/webhooks/..." style="flex:1">
+      <div class="field"><label for="s_player_id">Roblox Player ID</label><input type="number" id="s_player_id"></div>
+      <div class="field"><label for="s_webhook_url">Shared Discord Webhook</label>
+        <div class="row"><input type="password" id="s_webhook_url" placeholder="https://discord.com/api/webhooks/..." style="flex:1" spellcheck="false" autocomplete="off">
         <button class="btn btn-danger" onclick="clearWebhook()" title="Remove the stored webhook (blank keeps the current one)">Clear</button></div>
       </div>
-      <div class="field"><label>Discord User ID</label><input type="text" id="s_discord_user_id"></div>
-      <div class="field"><label>Discord User Token</label>
+      <div class="field"><label for="s_discord_user_id">Discord User ID</label><input type="text" id="s_discord_user_id"></div>
+      <div class="field"><label for="s_discord_token">Discord User Token</label>
         <input type="password" id="s_discord_token" placeholder="paste your account token…" spellcheck="false" autocomplete="off"></div>
       <div class="field"><label class="check"><input type="checkbox" id="s_use_webhook"><span>Log Activity to the Shared Discord Webhook</span></label></div>
       <div class="field"><label class="check"><input type="checkbox" id="s_debug"><span>Debug Mode — Verbose Logging to app.log</span></label></div>
@@ -741,15 +761,15 @@
     </details>
     <details class="setgroup">
       <summary>Rolimons Credentials</summary>
-      <div class="field"><label>_RoliVerification (JWT)</label>
-        <textarea id="s_roli_verification" spellcheck="false" style="min-height:70px"></textarea>
+      <div class="field"><label for="s_roli_verification">_RoliVerification (JWT)</label>
+        <textarea id="s_roli_verification" class="secret" spellcheck="false" autocomplete="off" style="min-height:70px" title="Stored credential — shown masked"></textarea>
         <span class="hint" id="roliExpiry"></span>
       </div>
     </details>
     <details class="setgroup">
       <summary>Adurite</summary>
-      <div class="field"><label>Cookies (JSON)</label><textarea id="s_cookies" spellcheck="false" style="min-height:110px"></textarea></div>
-      <div class="field"><label>Blacklist</label>
+      <div class="field"><label for="s_cookies">Cookies (JSON)</label><textarea id="s_cookies" class="secret" spellcheck="false" autocomplete="off" style="min-height:110px" title="Stored credential — shown masked"></textarea></div>
+      <div class="field"><label for="s_blacklist_ids">Blacklist</label>
         <textarea id="s_blacklist_ids" spellcheck="false" placeholder="e.g. 1028606, 1031429"></textarea>
         <span class="hint" id="blackSaved"></span></div>
     </details>
@@ -764,7 +784,7 @@
 
   <!-- ============ UNAVAILABLE ITEMS (load-time guard) ============ -->
   <div class="modal-back" id="unavailableOverlay">
-    <div class="modal" style="width:min(620px,94vw)">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="unavailTitle" style="width:min(620px,94vw)">
       <div class="modal-top">
         <h2 id="unavailTitle">Some items are no longer yours</h2>
         <button class="btn" onclick="closeUnavailable()" title="Close" aria-label="Close">&#x2715;</button>
@@ -781,14 +801,14 @@
 
   <!-- ============ ATTACHMENT VIEWER ============ -->
   <div class="modal-back" id="attViewer">
-    <div class="modal" style="width:auto;max-width:min(1000px,94vw)">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="attViewerName" style="width:auto;max-width:min(1000px,94vw)">
       <div class="modal-top">
         <h2 id="attViewerName">Attachment</h2>
         <button class="btn" onclick="dcCloseViewer()" title="Close" aria-label="Close">&#x2715;</button>
       </div>
       <div class="row" style="align-items:center;justify-content:center;gap:8px;flex-wrap:nowrap">
         <button class="btn" id="attPrev" onclick="dcStepViewer(-1)" title="Previous" aria-label="Previous">&#x2039;</button>
-        <img id="attViewerImg" alt="" style="max-width:100%;max-height:70vh;object-fit:contain;border-radius:6px;background:var(--sunken)">
+        <img id="attViewerImg" alt="" style="max-width:100%;max-height:70vh;object-fit:contain;border-radius:var(--radius-md);background:var(--sunken)">
         <button class="btn" id="attNext" onclick="dcStepViewer(1)" title="Next" aria-label="Next">&#x203A;</button>
       </div>
     </div>
@@ -796,11 +816,11 @@
 
   <!-- ============ SAVE / RENAME SETUP ============ -->
   <div class="modal-back" id="dcSaveOverlay">
-    <div class="modal" style="width:min(480px,94vw)">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="dcSaveModalTitle" style="width:min(480px,94vw)">
       <div class="modal-top"><h2 id="dcSaveModalTitle">Save setup</h2></div>
-      <div class="field"><span>Name</span>
+      <div class="field"><label for="dcSaveName">Name</label>
         <input type="text" id="dcSaveName" placeholder="setup name"></div>
-      <div class="field" id="dcReplaceWrap"><span>Replace an existing save</span>
+      <div class="field" id="dcReplaceWrap"><label for="dcReplaceSel">Replace an existing save</label>
         <select id="dcReplaceSel" onchange="dcPickReplace(this)"><option value="">(new setup)</option></select></div>
       <div class="hint" id="dcSaveMsg"></div>
       <div class="row" style="justify-content:flex-end;margin-top:12px">
@@ -854,9 +874,11 @@ function previewTop4(){
   return scored.slice(0, 4).map(s=>s.id);
 }
 
+// Generic missing-image mark. (🎲 stays reserved for the literal "Random" slots.)
+const IMG_PH = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-4.5-4.5L6 21"/></svg>';
 function slotImg(url, title){
   return url ? `<img alt="" src="${esc(url)}" onerror="this.classList.add('imgfail')">`
-             : `<span title="${esc(title || "")}">🎲</span>`;
+             : `<span title="${esc(title || "")}">${IMG_PH}</span>`;
 }
 
 function cardById(id){
@@ -1191,6 +1213,7 @@ async function saveCfg(section){
     cfg = await (await fetch("/api/config?full=1")).json();
     uiMode = !!((cfg.app||{}).ui_mode);
     flashSaved(section, true);
+    tickSaved(section);
   }
   else flashSaved(section, false, "Save failed: HTTP "+r.status);
 }
@@ -1201,12 +1224,23 @@ function flashSaved(section, ok, text){
                 adurite:"dealsSaved",settings:"settingsSaved",
                 dsender:"dsenderSaved"}[section]);
   if(!el) return;
+  el.classList.toggle("hint-err", !ok);
   if(ok){
     const d = new Date(), p = n => String(n).padStart(2,"0");
     el.textContent = text || `Saved ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
-  } else el.textContent = text || "Save failed";
+    el.style.color = ""; el.title = ""; el.onclick = null;
+    el.removeAttribute("role");
+  } else {
+    el.textContent = "Error: " + (text || "Save failed");
+    el.style.color = "var(--err)";
+    el.title = "Stays until fixed — click to dismiss";
+    el.setAttribute("role", "alert");
+    el.onclick = () => { el.textContent = ""; el.classList.remove("hint-err"); };
+  }
   clearTimeout(flashTimers[section]);
-  flashTimers[section] = setTimeout(()=>{ el.textContent = ""; }, 3000);
+  // Only success fades. An error that self-erases in 3s is missed at the
+  // exact moment it matters (a failed Start is read once, minutes later).
+  if(ok) flashTimers[section] = setTimeout(()=>{ el.textContent = ""; }, 3000);
 }
 
 const saveTimers = {};
@@ -1215,6 +1249,7 @@ function autoSaveSoon(section){
   saveTimers[section] = setTimeout(()=>saveCfg(section), 800);
 }
 
+const autoTicks = {};
 function wireAutosave(){
   const immediate = [
     ["poster", ["p_delay_minutes"]],
@@ -1224,7 +1259,14 @@ function wireAutosave(){
   for(const [section, ids] of immediate)
     for(const id of ids){
       const el = $(id);
-      if(el) el.addEventListener("change", ()=>saveCfg(section));
+      if(!el) continue;
+      // Autosave used to flash "saved" in the Start/Stop row two panels away;
+      // tick next to the field that actually caused it.
+      const tick = document.createElement("span");
+      tick.className = "hint autotick";
+      (el.closest("label") || el).insertAdjacentElement("afterend", tick);
+      (autoTicks[section] = autoTicks[section] || []).push(tick);
+      el.addEventListener("change", ()=>saveCfg(section));
     }
   // snipe picker persists itself on every toggle (persistSel); blacklist
   // textarea autosaves like the old snipe textarea did
@@ -1233,6 +1275,14 @@ function wireAutosave(){
       const el = $(id);
       if(el) el.addEventListener("input", ()=>autoSaveSoon(section));
     }
+}
+function tickSaved(section){
+  const d = new Date(), p = n => String(n).padStart(2,"0");
+  for(const t of autoTicks[section] || []){
+    t.textContent = `✓ ${p(d.getHours())}:${p(d.getMinutes())}`;
+    clearTimeout(t._t);
+    t._t = setTimeout(()=>{ t.textContent = ""; }, 2500);
+  }
 }
 
 function alertSlot(id, c, onToggle){
@@ -1266,6 +1316,19 @@ function valRap(c){
   return (c.value || 0) > 0 ? `Value ${fmtVal(c.value)}` : `RAP ${fmtVal(c.rap)}`;
 }
 
+const DEMAND_NAMES = ["terrible","low","normal","high","amazing"];
+function demandMark(c){
+  let lvl = c.demand;
+  if(typeof lvl === "string") lvl = DEMAND_NAMES.indexOf(lvl.toLowerCase());
+  if(typeof lvl !== "number" || lvl < 0 || lvl > 4) return "";
+  const cells = [1,2,3,4].map(i=>`<i class="${i<=lvl?"f":""}"></i>`).join("");
+  return `<span class="demand" title="Demand: ${DEMAND_NAMES[lvl]||"unassigned"}">${cells}</span>`;
+}
+function projMark(c){
+  return c.projected ? `<span class="proj" title="Projected — value may be inflated">proj</span>` : "";
+}
+function cardMarks(c){ return demandMark(c) + projMark(c); }
+
 function fmtVal(v){
   if(v === null || v === undefined) return "0";
   if(v < 0) return "—";
@@ -1273,6 +1336,22 @@ function fmtVal(v){
   if(v >= 1000000) return (v/1000000).toFixed(1)+"m";
   if(v >= 1000) return (v/1000).toFixed(1)+"k";
   return String(v);
+}
+
+let invFilterQ = "", invSortK = "", customFilterQ = "", customSortK = "";
+function invMatch(c, q){
+  q = (q||"").trim().toLowerCase();
+  return !q || (c.name||"").toLowerCase().includes(q) || String(c.id).includes(q);
+}
+function invSortFn(k){
+  return (a,b)=> k === "value" ? (b.value||0)-(a.value||0)
+    : k === "rap" ? (b.rap||0)-(a.rap||0)
+    : k === "name" ? (a.name||"").localeCompare(b.name||"") : 0;
+}
+function invSlice(cards, q, k){
+  const out = (cards||[]).filter(c=>invMatch(c,q));
+  if(k) out.sort(invSortFn(k));
+  return out;
 }
 
 function emptyState(title, msg, action){
@@ -1304,18 +1383,21 @@ async function loadInvGrid(){
 
 function renderInvGrid(){
   const grid = $("invGrid");
-  grid.innerHTML = invCards.map(c=>`
+  const cards = invSlice(invCards, invFilterQ, invSortK);
+  grid.innerHTML = cards.map(c=>`
     <div class="invcard ${invSel.has(c.id)?"sel":""} ${(c.held && c.held>=c.copies)?"allheld":""}" id="ic_${esc(c.id)}" onclick="toggleInv('${esc(c.id)}',this)">
       ${c.held?`<div class="cbadge" title="${c.held} on hold">${c.held}x${iclockSVG}</div>`:""}
       <div class="invimg">
         ${c.image_url?`<img alt="" src="${esc(c.image_url)}" onload="this.classList.add('on');const p=this.parentElement.querySelector('.ph');if(p)p.style.display='none';">`:""}
-        <div class="ph">🎲</div>
+        <div class="ph">${IMG_PH}</div>
       </div>
       ${c.rare?`<div class="cbadge rare" title="Rare">◆</div>`:""}
       ${c.copies>1?`<div class="invcopies">${c.copies}x</div>`:""}
       <div class="invname" title="${esc(c.name)}">${esc(c.name)}</div>
-      <div class="invmeta">${valRap(c)}</div>
-    </div>`).join("") || emptyState("No collectibles yet", "Connect the extension so it can sync your inventory, then reload.", '<button class="btn" onclick="loadInvGrid()">Reload inventory</button>');
+      <div class="invmeta">${valRap(c)}${cardMarks(c)}</div>
+    </div>`).join("") || (invCards.length
+      ? emptyState("No items match", "Clear the filter to see your whole inventory.")
+      : emptyState("No collectibles yet", "Connect the extension so it can sync your inventory, then reload.", '<button class="btn" onclick="loadInvGrid()">Reload inventory</button>'));
 }
 
 function toggleInv(id, el){
@@ -1329,15 +1411,16 @@ function toggleInv(id, el){
 }
 
 function searchCard(c, onclick, sel, qty, prefix){
-  return `<div class="invcard ${sel?"sel":""}" id="${prefix || "sc_"}${esc(c.id)}" onclick="${onclick}">
+  const dead = !onclick || onclick === "void(0)";
+  return `<div class="invcard${sel?" sel":""}${dead?" static":""}" id="${prefix || "sc_"}${esc(c.id)}"${dead?"":` onclick="${onclick}"`}>
     <div class="invimg">
       ${c.image_url?`<img alt="" src="${esc(c.image_url)}" onload="this.classList.add('on');const p=this.parentElement.querySelector('.ph');if(p)p.style.display='none';">`:""}
-      <div class="ph">🎲</div>
+      <div class="ph">${IMG_PH}</div>
     </div>
     ${c.rare?`<div class="cbadge rare" title="Rare">◆</div>`:""}
     ${qty?`<div class="qbadge">x${qty}</div>`:""}
     <div class="invname" title="${esc(c.name)}">${esc(c.name)}</div>
-    <div class="invmeta">${valRap(c)}</div>
+    <div class="invmeta">${valRap(c)}${cardMarks(c)}</div>
   </div>`;
 }
 
@@ -1360,7 +1443,7 @@ async function searchCatalog(){
   const rows = data.rows || [];
   for(const c of rows) wantCache[String(c.id)] = c;
   list.innerHTML = rows.map(c=>searchCard(c, `toggleWant('${esc(c.id)}',this)`,
-                                          wantSel.has(c.id), 0)).join("")
+                                          wantSel.has(c.id), 0, "wl_")).join("")
     || emptyState("No matches", `Nothing matched "${q}".`, '<button class="btn" onclick="clearSearch(\'wantSearch\',\'wantList\')">Clear search</button>');
   list.style.opacity = "1";
 }
@@ -1371,7 +1454,7 @@ function toggleWant(id, el){
   else wantSel.add(id);
   if(el && el.classList && el.classList.contains("invcard"))
     el.classList.toggle("sel", wantSel.has(id));
-  const card = document.getElementById("sc_"+id);
+  const card = document.getElementById("wl_"+id);
   if(card && card !== el) card.classList.toggle("sel", wantSel.has(id));
   renderPickCells();
 }
@@ -1406,7 +1489,9 @@ function flashPicker(ok, text){
   const el = $("snipeSaved");
   if(!el) return;
   el.textContent = ok ? (text || "Saved") : (text || "Save failed");
-  setTimeout(()=>{ el.textContent = ""; }, 3000);
+  el.style.color = ok ? "" : "var(--err)";
+  clearTimeout(el._t);
+  if(ok) el._t = setTimeout(()=>{ el.textContent = ""; }, 3000);
 }
 
 async function persistSel(){
@@ -1442,6 +1527,14 @@ function renderSnipeStats(){
   if($("snipeCount")) $("snipeCount").textContent = snipeSel.size;
   if($("snipeTotV")) $("snipeTotV").textContent = fmtVal(v);
   if($("snipeTotR")) $("snipeTotR").textContent = fmtVal(r);
+  syncClearBtns();
+}
+
+// A Clear that can't clear anything shouldn't look armed.
+function syncClearBtns(){
+  const sc = $("snipeClearBtn"), ec = $("btn-clear-app-export");
+  if(sc) sc.disabled = !(snipeSel.size || extLoaded.size);
+  if(ec) ec.disabled = !((stagedInfo.ids||[]).length || extLoaded.size);
 }
 
   // In-app confirm dialog. window.confirm is dead in the pywebview embedded
@@ -1453,13 +1546,15 @@ function renderSnipeStats(){
       const back = document.createElement("div");
       back.className = "modal-back open";
       back.innerHTML =
-        `<div class="modal" style="width:auto;max-width:420px">
+        `<div class="modal" role="dialog" aria-modal="true" style="width:auto;max-width:420px">
            <p style="white-space:pre-line;margin:0">${esc(msg)}</p>
            <div class="row" style="justify-content:flex-end;margin-top:14px"></div>
          </div>`;
       const row = back.querySelector(".row");
       let done = false;
-      const finish = v => { if(done) return; done = true; back.remove(); resolve(v); };
+      const onKey = e => { if(e.key === "Escape"){ e.stopPropagation(); finish(false); } };
+      const finish = v => { if(done) return; done = true;
+        document.removeEventListener("keydown", onKey, true); back.remove(); resolve(v); };
       for(const b of buttons){
         const el = document.createElement("button");
         el.className = "btn " + (b.cls || "");
@@ -1467,6 +1562,7 @@ function renderSnipeStats(){
         el.onclick = () => finish(b.value);
         row.appendChild(el);
       }
+      document.addEventListener("keydown", onKey, true);
       back.onclick = e => { if(e.target === back) finish(false); };
       document.body.appendChild(back);
     });
@@ -1508,7 +1604,7 @@ function toggleSnipe(id, el){
     }
     snipeSel.add(id);
   }
-  const card = document.getElementById("sc_" + id);
+  const card = document.getElementById("sn_" + id);
   if(card && card !== el) card.classList.toggle("sel", snipeSel.has(id));
   if(el && el.classList) el.classList.toggle("sel", snipeSel.has(id));
   noteSelChange();
@@ -1597,6 +1693,7 @@ function renderStagedPane(){
     : ((stagedInfo.ids || []).length
         ? emptyState("No Matches in the Staged Set", "Clear the filter to see everything staged.", '<button class="btn" onclick="stagedFilterClear()">Clear Filter</button>')
         : emptyState("Nothing Staged", "Use the extension's App Export, then press Load."));
+  syncClearBtns();
 }
 
 // Resolve card data for ALL staged ids in ONE bulk request (the search needs
@@ -1662,7 +1759,7 @@ async function pickerSearch(){
   const shown = [...pinned.map(id=>snipeCache[id] || {id, name:"ID:"+id, value:0, rap:0}), ...rest].slice(0, 21);
   list.innerHTML = shown.map(c=>searchCard(c, `toggleSnipe('${esc(c.id)}',this)`,
                                           snipeSel.has(String(c.id)), 0,
-                                          "sc_")).join("")
+                                          "sn_")).join("")
     || emptyState("No matches", q ? ('Nothing matched "' + q + '".') : "No items to show.", '<button class="btn" onclick="clearSearch(\'snipeSearch\',\'snipeList\')">Clear search</button>');
   list.style.opacity = "1";
   // snipeCache is filled asynchronously above, so the totals computed before
@@ -1839,25 +1936,28 @@ function cardName(id){
 
 function renderCustomGrid(){
   const grid = $("customGrid");
-  grid.innerHTML = customCards.map(c=>`
+  const cards = invSlice(customCards, customFilterQ, customSortK);
+  grid.innerHTML = cards.map(c=>`
     <div class="invcard ${customSel.includes(c.id)?"sel":""} ${(c.held && c.held>=c.copies)?"allheld":""}" id="cc_${esc(c.id)}" onclick="addCustomSlot('${esc(c.id)}',this)">
       ${c.held?`<div class="cbadge" title="${c.held} on hold">${c.held}x${iclockSVG}</div>`:""}
       <div class="invimg">
         ${c.image_url?`<img alt="" src="${esc(c.image_url)}" onload="this.classList.add('on');const p=this.parentElement.querySelector('.ph');if(p)p.style.display='none';">`:""}
-        <div class="ph">🎲</div>
+        <div class="ph">${IMG_PH}</div>
       </div>
       ${c.rare?`<div class="cbadge rare" title="Rare">◆</div>`:""}
       ${c.copies>1?`<div class="invcopies">${c.copies}x</div>`:""}
       <div class="invname" title="${esc(c.name)}">${esc(c.name)}</div>
-      <div class="invmeta">${valRap(c)}</div>
-    </div>`).join("") + `
+      <div class="invmeta">${valRap(c)}${cardMarks(c)}</div>
+    </div>`).join("") + (customFilterQ ? "" : `
     <div class="invcard" id="cc___RANDOM__" onclick="addCustomSlot('__RANDOM__',this)">
       <div class="invimg">
         <div class="ph">🎲</div>
       </div>
       <div class="invname">+ Random</div>
       <div class="invmeta">click to add, re-rolls every post</div>
-    </div>` || emptyState("No collectibles yet", "Connect the extension so it can sync your inventory, then reload.", '<button class="btn" onclick="loadCustomGrid()">Reload inventory</button>');
+    </div>`) || (customCards.length
+      ? emptyState("No items match", "Clear the filter to see your whole inventory.")
+      : emptyState("No collectibles yet", "Connect the extension so it can sync your inventory, then reload.", '<button class="btn" onclick="loadCustomGrid()">Reload inventory</button>'));
   renderCustomSlots();
 }
 
@@ -1920,7 +2020,7 @@ function clearBuilder(){
   // request-side catalog tiles carry sel/xN badges set straight on the DOM,
   // so drop those marks before wiping the state they came from.
   for(const id of new Set(outOrder.filter(x=>x != null))){
-    const el = document.getElementById("sc_"+id);
+    const el = document.getElementById("lw_"+id);
     if(el && el.classList){
       el.classList.remove("sel");
       const q = el.querySelector(".qbadge");
@@ -2060,7 +2160,7 @@ function searchCatalogLoop(){
   const rows = data.rows || [];
   for(const c of rows) outCache[String(c.id)] = c;
     list.innerHTML = rows.map(c=>searchCard(c, `addOut('${esc(c.id)}',this)`,
-                                            outQty(c.id) > 0, outQty(c.id))).join("")
+                                            outQty(c.id) > 0, outQty(c.id), "lw_")).join("")
       || emptyState("No matches", q ? ('Nothing matched "' + q + '".') : "Type a name to search the catalog.", '<button class="btn" onclick="clearSearch(\'loopSearch\',\'loopWantList\')">Clear search</button>');
     list.style.opacity = "1";
     renderBuilder();
@@ -2088,7 +2188,7 @@ function removeOutAt(i){
   outOrder[i] = null;
   clearArmed();
   if(id !== undefined){
-    const el = document.getElementById("sc_"+id);
+    const el = document.getElementById("lw_"+id);
     if(el && el.classList){
       const n = outQty(id);
       el.classList.toggle("sel", n > 0);
@@ -2364,7 +2464,7 @@ async function pollSvc(name){
       fetch(`/api/${name}/status`).then(r=>r.json()),
       fetch(`/api/${name}/log`).then(r=>r.json()),
     ]);
-    const running = st.running ? "RUNNING" : "stopped";
+    const running = st.running ? "Running" : "Stopped";
     const extra = ["sent","posted","deals","alerts","scans","errors"]
       .filter(k=>st[k]!==undefined).map(k=>`${k} ${st[k]}`).join(" | ");
     $(name+"Stat").innerHTML = `<b class="${st.running?'ok':'err'}">${running}</b>${extra?` | ${extra}`:""}`;
@@ -2387,14 +2487,29 @@ async function pollSvc(name){
       const lines = lg.lines || [];
       const text = lines.join("\n") || "log idle";
       if(box.dataset.raw !== text){
+        // Pin to the newest line only while the reader is already there —
+        // yanking scroll every 1.5s makes the log unreadable on purpose.
+        const nearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
         box.dataset.raw = text;
         box.innerHTML = lines.length ? lines.slice(-500).map(logLine).join("") : '<span class="ln dim">log idle</span>';
-        box.scrollTop = box.scrollHeight;
+        if(nearBottom) box.scrollTop = box.scrollHeight;
       }
     }
     $(name+"Start").disabled = !!st.running;
     $(name+"Stop").disabled = !st.running;
-  }catch(e){/* server gone - window is closing */}
+    const tab = document.querySelector('.tabs button[data-tab="'+name+'"]');
+    if(tab) tab.classList.toggle("run", !!st.running);
+    return true;
+  }catch(e){ return false; /* server gone - window is closing */ }
+}
+
+// Two consecutive rounds with every service unreachable = the backend is
+// gone. The UI keeps rendering stale state otherwise, so say so.
+let _connFail = 0;
+function connCheck(allFailed){
+  _connFail = allFailed ? _connFail + 1 : 0;
+  const el = $("connLost");
+  if(el) el.style.display = _connFail >= 2 ? "" : "none";
 }
 
 // ================= Discord Sender =================
@@ -2423,6 +2538,10 @@ async function pollDiscordState(){
         : (st.error ? ("not connected: " + st.error) : "not connected");
       el.style.color = st.error ? "var(--err)" : "var(--dim)";
       $("dcConnectBtn").disabled = false; $("dcDisconnectBtn").disabled = !st.connecting;
+      // Disconnected: the pick panel is a dead void without a real empty state.
+      if(!st.connecting && !dcGuilds.length)
+        $("dcServers").innerHTML = emptyState("Not connected",
+          "Connect your Discord account to pick a server and channel.");
     }
   }catch(e){}
 }
@@ -2440,7 +2559,8 @@ async function dcConnect(){
 async function dcDisconnect(){
   await fetch("/api/discord/disconnect",{method:"POST"});
   dcGuilds = []; dcFolders = []; dcGuild = null; dcChannel = null;
-  $("dcServers").innerHTML = '<span class="hint">connect to load your servers</span>';
+  $("dcServers").innerHTML = emptyState("Not connected",
+    "Connect your Discord account to pick a server and channel.");
   dcShowStage("servers");
   pollDiscordState();
 }
@@ -2956,8 +3076,18 @@ function cycleTheme(){
   try{ localStorage.setItem("theme", next); }catch(e){}
   applyTheme();
 }
-function openSettings(){ $("settingsOverlay").classList.add("open"); }
-function closeSettings(){ $("settingsOverlay").classList.remove("open"); }
+let settingsReturnFocus = null;
+function openSettings(){
+  settingsReturnFocus = document.activeElement;
+  $("settingsOverlay").classList.add("open");
+  const f = $("settingsOverlay").querySelector("input,select,textarea");
+  if(f) f.focus();
+}
+function closeSettings(){
+  $("settingsOverlay").classList.remove("open");
+  if(settingsReturnFocus && settingsReturnFocus.focus) settingsReturnFocus.focus();
+  settingsReturnFocus = null;
+}
 // Click-outside and Escape close whichever overlay is on top, so a second
 // popup behaves like Settings instead of needing its own wiring.
 (function(){
@@ -3024,7 +3154,10 @@ function syncHeaderH(){
 }
 addEventListener("resize", syncHeaderH);
 syncHeaderH();
-setInterval(()=>{ ["poster","alerts","deals","dsender"].forEach(pollSvc); }, 1500);
+setInterval(async ()=>{
+  const rs = await Promise.all(["poster","alerts","deals","dsender"].map(pollSvc));
+  connCheck(rs.every(r => r === false));
+}, 1500);
 setInterval(pollDiscordState, 3000);
 dcWire();
 dcShowStage("servers");

@@ -101,7 +101,7 @@
 .modal-top
 .modal-top h2
 .offcell
-.offcell h4
+.offcell h3
 .offcell.singleline
 .offreq
 .panel
