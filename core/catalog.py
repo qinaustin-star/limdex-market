@@ -96,7 +96,10 @@ def search_catalog(query, catalog, limit=100, offset=0):
         value = details[3] if isinstance(details[3], (int, float)) else 0
         out.append({"id": str(item_id), "name": name,
                     "value": value or 0, "rap": rap or 0,
-                    "rare": _rare_flag(details)})
+                    "rare": _rare_flag(details),
+                    "demand": details[5] if len(details) > 5 else None,
+                    "trend": details[6] if len(details) > 6 else None,
+                    "projected": len(details) > 7 and details[7] == 1})
         if len(out) >= limit:
             break
     return out
@@ -111,7 +114,10 @@ def catalog_entry(item_id, catalog):
     value = details[3] if isinstance(details[3], (int, float)) else 0
     return {"name": details[0] or f"ID:{item_id}",
             "value": value or 0, "rap": rap or 0,
-            "rare": _rare_flag(details)}
+            "rare": _rare_flag(details),
+            "demand": details[5] if len(details) > 5 else None,
+            "trend": details[6] if len(details) > 6 else None,
+            "projected": len(details) > 7 and details[7] == 1}
 
 
 def migrate_lists(cfg, index):
