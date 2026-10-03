@@ -423,6 +423,7 @@
       gap:var(--space-2); align-items:center; padding:0 12px 0 2px; }
     .invctl .tail{ grid-column:6/-1; display:flex; gap:var(--space-2); align-items:center; min-width:0; }
     .invctl .tail label{ white-space:nowrap; color:var(--dim); }
+    .invctl .tail .hint:empty{ display:none; }
     @media(max-width:900px){ .invctl{ display:flex; flex-wrap:wrap; } .invctl>.tail{ flex:1 1 100%; } }
     .invcard{ position:relative; background:var(--panel); border:1px solid var(--line);
       border-radius:var(--radius-md); overflow:hidden; }
@@ -596,7 +597,7 @@
         <button role="tab" data-subtab="want" onclick="showSubTab('tab-alerts','want',this)">Wanted</button>
       </div>
       <div class="subtab on" data-subpane="inv">
-        <div class="invctl" style="margin-bottom:8px"><button class="btn" onclick="loadInvGrid()">Refresh</button><input type="text" id="invFilter" placeholder="Filter your items by name or id…" autocomplete="off" oninput="invFilterQ=this.value;renderInvGrid()" style="grid-column:2/6;min-width:0;padding:8px"><div class="tail"><select id="invSort" onchange="invSortK=this.value;renderInvGrid()" title="Sort inventory" style="padding:8px 26px 8px 8px;flex:1;min-width:0"><option value="">Date</option><option value="name">Name</option><option value="value">Value</option><option value="rap">RAP</option><option value="demand">Demand</option></select><label>Min profit % <input type="number" id="t_min_profit_percent" style="flex:1;min-width:56px;padding:8px"></label><span class="hint" id="invMsg"></span></div></div>
+        <div class="invctl" style="margin-bottom:8px"><button class="btn" onclick="loadInvGrid()">Refresh</button><input type="text" id="invFilter" placeholder="Filter your items by name or id…" autocomplete="off" oninput="invFilterQ=this.value;renderInvGrid()" style="grid-column:2/6;min-width:0;padding:8px"><div class="tail"><select id="invSort" onchange="invSortK=this.value;renderInvGrid()" title="Sort inventory" style="padding:8px 26px 8px 8px;flex:1;min-width:0"><option value="">Date</option><option value="name">Name</option><option value="value">Value</option><option value="rap">RAP</option><option value="demand">Demand</option></select><label for="t_min_profit_percent">Min profit %</label><input type="number" id="t_min_profit_percent" style="flex:1;min-width:56px;padding:8px"><span class="hint" id="invMsg"></span></div></div>
         <div class="invgrid" id="invGrid"><span class="hint">loading…</span></div>
       </div>
       <div class="subtab" data-subpane="want">
