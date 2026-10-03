@@ -138,6 +138,7 @@
   .invctl{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:10px;align-items:center;padding:0 12px 0 2px}
   .invctl .tail{grid-column:6/-1;display:flex;gap:8px;align-items:center;min-width:0}
   .invctl .tail label{white-space:nowrap;color:var(--dim);font-size:13px}
+  .invctl .tail .hint:empty{display:none}
   @media(max-width:900px){.invctl{display:flex;flex-wrap:wrap}.invctl>.tail{flex:1 1 100%}}
   .invcard{background:var(--panel2);border:1px solid var(--line-strong);border-radius:8px;padding:8px;cursor:pointer;text-align:center;position:relative}
   .invcard.static{cursor:default}
