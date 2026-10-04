@@ -675,7 +675,7 @@
         <span class="hint" id="dcMsg" style="margin-left:auto"></span>
       </div>
       <div class="row" id="dcTokenRow" style="margin-top:8px">
-        <input type="password" id="dcToken" placeholder="paste your Discord token…" spellcheck="false" autocomplete="off" style="flex:1">
+        <input type="password" id="dcToken" placeholder="paste your Discord token…" spellcheck="false" autocomplete="off" style="flex:1" onkeydown="if(event.key==='Enter')dcSaveToken()">
         <button class="btn btn-primary" onclick="dcSaveToken()">Save & connect</button>
       </div>
     </div>
@@ -828,7 +828,7 @@
     <div class="modal" role="dialog" aria-modal="true" aria-labelledby="saveModalTitle" style="width:min(480px,94vw)">
       <div class="modal-top"><h2 id="saveModalTitle">Save</h2></div>
       <div class="field"><label for="saveName">Name</label>
-        <input type="text" id="saveName" placeholder="name"></div>
+        <input type="text" id="saveName" placeholder="name" onkeydown="if(event.key==='Enter')saveConfirmModal()"></div>
       <div class="field" id="saveReplaceWrap"><label for="saveReplaceSel">Replace an existing save</label>
         <select id="saveReplaceSel" onchange="savePickReplace(this)"></select></div>
       <div class="hint" id="saveMsg"></div>
@@ -2393,7 +2393,7 @@ async function unavailDeleteSave(){
 
 async function loadLoop(){
   const name = $("loopSel").value;
-  if(!name) return;
+  if(!name){ $("loopMsg").textContent = "pick a loop first"; return; }
   const r = await fetch("/api/loops/"+encodeURIComponent(name));
   if(!r.ok){ $("loopMsg").textContent = "load failed: HTTP "+r.status; return; }
   const data = await r.json();
@@ -2579,8 +2579,11 @@ async function pollDiscordState(){
 
 async function dcConnect(){
   dcSetMsg("connecting…");
-  const r = await fetch("/api/discord/connect",{method:"POST",
-    headers:{"Content-Type":"application/json"}, body:"{}"});
+  let r;
+  try{
+    r = await fetch("/api/discord/connect",{method:"POST",
+      headers:{"Content-Type":"application/json"}, body:"{}"});
+  }catch(e){ dcSetMsg("connect failed: " + e, false); return; }
   const d = await r.json().catch(()=>({}));
   if(!r.ok){ dcSetMsg(d.error || ("connect failed: HTTP " + r.status), false); return; }
   dcSetMsg("connected as " + d.user, true);
