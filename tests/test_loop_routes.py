@@ -141,21 +141,21 @@ class LoopUiWiringTest(unittest.TestCase):
         self.assertIn('onclick="renameLoop()"', self.html)
 
     def test_save_refuses_an_accidental_overwrite(self):
-        """Reusing a name without the explicit Replace pick is refused; the
-        pick itself sends overwrite."""
+        """Reusing a name without the explicit pick is refused; the pick
+        itself sends overwrite."""
         body = self._fn("loopSubmitSave")
         self.assertIn("r.status === 409", body)
-        self.assertIn("Replace an existing save", body)
+        self.assertIn("Existing saves", body)
         self.assertIn("overwrite", body)
 
     def test_delete_uses_a_visible_confirm(self):
-        body = self._fn("deleteLoop")
+        body = self._fn("loopDeleteSave")
         self.assertIn("await askOk(", body)
         self.assertNotIn("dataset.armed", body,
                          "the two-click arming was invisible on screen")
 
     def test_delete_reports_failure(self):
-        body = self._fn("deleteLoop")
+        body = self._fn("loopDeleteSave")
         self.assertIn("if(!r.ok)", body)
 
     def test_rename_goes_through_the_shared_modal(self):
@@ -163,6 +163,26 @@ class LoopUiWiringTest(unittest.TestCase):
         body = self._fn("renameLoop")
         self.assertIn("saveOpenModal(", body)
         self.assertNotIn("window.prompt", body)
+
+    def test_save_dialog_has_its_own_saves_selector_with_manage_buttons(self):
+        """The save dialog's selector is separate from the load selector and
+        carries Rename + Delete on it."""
+        self.assertIn('id="saveReplaceSel"', self.html)
+        self.assertIn('onclick="saveManageRename()"', self.html)
+        self.assertIn('onclick="saveManageDelete()"', self.html)
+        loop = self._fn("saveLoop")
+        self.assertIn("onRename: loopSubmitRename", loop)
+        self.assertIn("onDelete: loopDeleteSave", loop)
+
+    def test_picking_a_save_never_disables_the_name_field(self):
+        """Locking the field on a pick is what made 'I can't even make a
+        save' - it must stay editable."""
+        self.assertNotIn("disabled", self._fn("savePickReplace"))
+
+    def test_overwrite_needs_the_pick_to_match_the_name(self):
+        """Editing the field after a pick detaches it from overwrite."""
+        body = self._fn("saveConfirmModal")
+        self.assertIn('$("saveReplaceSel").value', body)
 
 
 if __name__ == "__main__":
