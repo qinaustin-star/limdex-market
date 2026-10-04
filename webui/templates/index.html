@@ -46,7 +46,7 @@
   .subtab{display:none}
   .subtab.on{display:block;animation:fadeIn var(--dur-base) var(--ease-out)}
   .panel{background:var(--panel);border:1px solid var(--line-strong);border-radius:var(--radius-lg);padding:var(--space-4);margin-bottom:var(--space-3);box-shadow:var(--shadow-1),var(--edge-hi)}
-  .setgroup{background:var(--panel2);border:1px solid var(--line-strong);border-radius:var(--radius-lg);padding:var(--space-4);margin-bottom:var(--space-3)}
+  .setgroup{background:var(--panel2);border:1px solid var(--line-strong);border-radius:var(--radius-lg);padding:0 var(--space-4) var(--space-4);margin-bottom:var(--space-3)}
   .setgroup h3{margin:0 0 10px;font-size:14px}
   .setgroup h3 .hint{font-weight:400}
   .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
@@ -87,10 +87,6 @@
   .statline{font-size:13px;margin-bottom:8px}
   .statline b.ok{color:var(--ok)} .statline b.err{color:var(--err)}
   .uicard{background:var(--sunken);border:1px solid var(--line-strong);border-radius:var(--radius-lg);padding:14px}
-  .uibadge{display:inline-block;font-weight:700;font-size:15px;padding:4px 14px;border-radius:var(--radius-full);margin-bottom:10px}
-  .uibadge.on{background:var(--ok-bg);color:var(--ok-text);border:1px solid var(--ok-line)}
-  .uibadge.off{background:var(--panel2);color:var(--dim);border:1px solid var(--line-strong)}
-  .uiact{font-size:14px;margin-bottom:12px}
   .uirow{display:flex;gap:16px;flex-wrap:wrap}
   .uistat{display:flex;flex-direction:column}
   .uistat b{font-size:18px}
@@ -191,7 +187,7 @@
   
   :focus-visible{outline:2px solid var(--accent);outline-offset:1px;border-radius:var(--radius-sm)}
   
-  .statline,.totals,.uistat b,.uibadge,.invcopies,.qbadge,.slot .qx,#adsUsed,#loopCount,#outCount{font-variant-numeric:tabular-nums}
+  .statline,.totals,.uistat b,.invcopies,.qbadge,.slot .qx,#adsUsed,#loopCount,#outCount{font-variant-numeric:tabular-nums}
   
   @keyframes fadeIn{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:none}}
   
@@ -221,7 +217,7 @@
   .subtab{padding-top:10px}
   #snipePanel:not(:has(.subtab.on)){padding-top:var(--space-2);padding-bottom:var(--space-2)}
   #snipePanel .subtabs{padding-top:0;margin-bottom:0}
-  .setgroup>summary{cursor:pointer;font-weight:600;font-size:14px;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:8px}
+  .setgroup>summary{cursor:pointer;font-weight:600;font-size:14px;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:8px;margin:0 calc(var(--space-4)*-1);padding:var(--space-4)}
   .setgroup>summary::-webkit-details-marker{display:none}
   .setgroup>summary::after{content:"\25BE";color:var(--dim);font-size:12px;transition:transform var(--dur-fast) var(--ease-out)}
   .setgroup[open]>summary::after{transform:rotate(180deg)}
@@ -443,12 +439,14 @@
     
     .uicard{ background:var(--sunken); border:1px solid var(--line-strong);
       border-radius:var(--radius-lg); padding:var(--space-4); }
-    .uibadge{ display:inline-block; font-family:var(--sans); font-weight:700; font-size:var(--fs-md);
-      text-transform:uppercase; letter-spacing:.1em; padding:3px 12px; border-radius:var(--radius-sm);
-      margin-bottom:var(--space-3); }
-    .uibadge.on{ background:var(--zone-9); color:var(--zone-9-ink); border:1px solid var(--zone-9); }
-    .uibadge.off{ background:var(--panel2); color:var(--dim); border:1px solid var(--line-strong); }
-    .uiact{ font-size:var(--fs-md); margin-bottom:var(--space-3); }
+    .uistate{ display:flex; align-items:center; gap:var(--space-2); font-weight:600;
+      font-size:var(--fs-md); margin-bottom:var(--space-3); }
+    .uistate.off{ color:var(--dim); }
+    .uistate .uiphase{ color:var(--dim); font-weight:400; }
+    .uistate .uiphase::before{ content:"· "; }
+    .uidot{ width:9px; height:9px; border-radius:50%; background:var(--dim); flex:none; }
+    .uistate.on .uidot{ background:var(--zone-9); animation:uidot-pulse 2s var(--ease-out) infinite; }
+    @keyframes uidot-pulse{ 0%,100%{opacity:1} 50%{opacity:.35} }
     .uirow{ display:flex; gap:var(--space-4); flex-wrap:wrap; }
     .uistat{ display:flex; flex-direction:column; }
     .uistat b{ font-size:var(--fs-lg); }
@@ -628,10 +626,10 @@
          only thing that applies the staged set. -->
     <div class="panel" id="snipePanel">
       <div class="tabs subtabs" role="tablist" style="margin:0 0 10px">
-        <button role="tab" data-subtab="selector" class="on" onclick="showSubTab('tab-deals','selector',this)">Item Selector</button>
+        <button role="tab" data-subtab="selector" onclick="showSubTab('tab-deals','selector',this)">Item Selector</button>
         <button role="tab" data-subtab="extension" onclick="showSubTab('tab-deals','extension',this)">Extension</button>
       </div>
-      <div class="subtab on" data-subpane="selector">
+      <div class="subtab" data-subpane="selector">
         <div class="row"><input type="text" id="snipeSearch" placeholder="Search the Rolimons catalog… (name, acronym or ID)" autocomplete="off" style="flex:1"><button class="btn" onclick="clearSearch('snipeSearch','snipeList')" title="Clear search" aria-label="Clear search">×</button><span class="hint" id="snipeSaved"></span></div>
         <div class="statline" style="margin-top:8px">Selected: <b id="snipeCount">0</b> item(s) — Value <b id="snipeTotV">0</b> · RAP <b id="snipeTotR">0</b>
           <button class="btn btn-danger" id="snipeClearBtn" style="margin-left:10px;padding:2px 10px" onclick="clearSnipeSel()">Clear</button></div>
@@ -2468,8 +2466,7 @@ function renderSvcUI(name, st){
     const ss = String(secs % 60).padStart(2, "0");
     act = `Next ad in ${mm}:${ss}`;
   }
-  el.innerHTML = `<div class="uibadge ${running?'on':'off'}">${running?'RUNNING':'STOPPED'}</div>`
-    + `<div class="uiact">${esc(act)}</div>`
+  el.innerHTML = `<div class="uistate ${running?'on':'off'}"><span class="uidot"></span>${running?'Running':esc(act)||'Stopped'}${running&&act?`<span class="uiphase">${esc(act)}</span>`:""}</div>`
     + (counters?`<div class="uirow">${counters}</div>`:"");
 }
 

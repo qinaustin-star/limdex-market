@@ -158,15 +158,17 @@
 .totalsplit
 .trade3col
 .trademid
-.uiact
-.uibadge
-.uibadge.off
-.uibadge.on
 .uicard
+.uidot
 .uirow
 .uistat
 .uistat b
 .uistat span
+.uistate
+.uistate .uiphase
+.uistate .uiphase::before
+.uistate.off
+.uistate.on .uidot
 .wantlist
 .wantlist::-webkit-scrollbar
 .wantlist::-webkit-scrollbar-thumb
