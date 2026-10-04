@@ -91,11 +91,12 @@ class ViewerTest(unittest.TestCase):
 
 class SaveSystemTest(unittest.TestCase):
     def test_replace_is_an_explicit_pick(self):
+        """Overwriting is a deliberate dropdown pick in the shared save
+        dialog, never a side effect of reusing a name."""
         html = _html()
-        self.assertIn('id="dcReplaceSel"', html)
-        self.assertIn("function dcPickReplace(", html)
-        save = _fn("dcConfirmSaveModal")
-        self.assertIn("$(\"dcReplaceSel\").value", save)
+        self.assertIn('id="saveReplaceSel"', html)
+        self.assertIn("function savePickReplace(", html)
+        save = _fn("dcSubmitSave")
         self.assertIn("overwrite: replacing", save)
 
     def test_delete_asks_first(self):
@@ -123,16 +124,47 @@ class SaveSystemTest(unittest.TestCase):
                          "setups must not go back into config.json")
 
 
-class ComposerJumpTest(unittest.TestCase):
-    def test_connect_lands_on_the_composer_when_a_target_is_saved(self):
-        self.assertIn("function dcJumpToSavedTarget(", _html())
-        body = _fn("dcLoadGuilds")
-        self.assertIn("dcJumpToSavedTarget()", body)
+class AutoConnectTest(unittest.TestCase):
+    def test_no_connect_or_disconnect_buttons(self):
+        """Connection is automatic from the saved token; the only UI is the
+        status line plus the inline token paste box."""
+        html = _html()
+        self.assertNotIn("dcConnectBtn", html)
+        self.assertNotIn("dcDisconnectBtn", html)
+        self.assertNotIn("dcDisconnect", html)
 
-    def test_jump_needs_both_guild_and_channel(self):
-        body = _fn("dcJumpToSavedTarget")
-        self.assertIn("!cur.guild_id", body)
-        self.assertIn("!cur.channel_id", body)
+    def test_poll_autoconnects_when_a_token_exists(self):
+        body = _fn("pollDiscordState")
+        self.assertIn("dcAutoTried", body)
+        self.assertIn("dcConnect()", body)
+
+    def test_token_box_shows_whenever_disconnected(self):
+        html = _html()
+        self.assertIn('id="dcTokenRow"', html)
+        body = _fn("pollDiscordState")
+        self.assertIn('$("dcTokenRow").style.display', body)
+
+    def test_token_save_goes_through_config_then_connects(self):
+        body = _fn("dcSaveToken")
+        self.assertIn("/api/config", body)
+        self.assertIn("dcConnect()", body)
+
+
+class AutoRestoreTest(unittest.TestCase):
+    def test_no_jump_back_to_a_remembered_target(self):
+        """The old restore made 'where you left off' indistinguishable from a
+        saved setup - reload now starts at the server grid."""
+        html = _html()
+        self.assertNotIn("dcJumpToSavedTarget", html)
+        self.assertNotIn("dcSaveNow", html)
+        self.assertNotIn("dcSaveSoon", html)
+
+    def test_only_intervals_persist_outside_saves(self):
+        body = _fn("dcPersistIntervals")
+        for field in ("min_interval", "max_interval", "auto_stop"):
+            self.assertIn(field, body)
+        for gone in ("guild_id", "channel_id", "message", "attachments"):
+            self.assertNotIn(gone, body)
 
     def test_loading_a_setup_does_not_double_jump(self):
         """dcApplySetup drives the stages itself, so it asks not to be moved."""

@@ -560,12 +560,11 @@
     </div>
     <div class="panel">
       <div class="row">
-        <input type="text" id="loopName" placeholder="Loop name…" style="width:170px">
-        <button class="btn btn-primary" onclick="saveLoop()">Save loop</button>
         <select id="loopSel" style="min-width:150px"><option value="">load…</option></select>
         <button class="btn" onclick="loadLoop()">Load</button>
-        <button class="btn" onclick="renameLoop()" title="Rename the selected loop to the name in the box">Rename</button>
-        <button class="btn btn-danger" onclick="deleteLoop()">Delete</button>
+        <button class="btn" onclick="renameLoop()" title="Rename the selected save">Rename</button>
+        <button class="btn btn-danger" onclick="deleteLoop()" title="Delete the selected save">Delete</button>
+        <button class="btn btn-primary" onclick="saveLoop()" title="Save as new, or replace an existing save">Save…</button>
         <span class="hint" id="loopMsg"></span>
         <button class="btn btn-ok" id="posterStart" onclick="svc('poster','start')" style="margin-left:auto">Start poster</button>
         <button class="btn btn-warn" id="posterStop" onclick="svc('poster','stop')">Stop</button>
@@ -672,16 +671,27 @@
   <section class="tab" id="tab-dsender">
     <div class="panel">
       <div class="row">
-        <button class="btn btn-ok" id="dcConnectBtn" onclick="dcConnect()" title="Token lives in Settings. The account stays connected after the service stops.">Connect</button>
-        <button class="btn btn-danger" id="dcDisconnectBtn" onclick="dcDisconnect()">Disconnect</button>
         <span class="hint" id="dcState">not connected</span>
         <span class="hint" id="dcMsg" style="margin-left:auto"></span>
+      </div>
+      <div class="row" id="dcTokenRow" style="margin-top:8px">
+        <input type="password" id="dcToken" placeholder="paste your Discord token…" spellcheck="false" autocomplete="off" style="flex:1">
+        <button class="btn btn-primary" onclick="dcSaveToken()">Save & connect</button>
       </div>
     </div>
 
     <div class="panel">
       <div class="row" style="margin-bottom:10px">
-        <button class="btn" id="dcBack" onclick="dcBack()" style="display:none">← Back</button>
+        <select id="dcSetupSel" style="min-width:150px"><option value="">saved setups…</option></select>
+        <button class="btn" onclick="dcLoadSel()">Load</button>
+        <button class="btn" onclick="dcRenameSel()">Rename</button>
+        <button class="btn btn-danger" onclick="dcDeleteSel()">Delete</button>
+        <button class="btn btn-primary" onclick="dcOpenSaveModal('save', null)" title="Save as new, or replace an existing setup">Save…</button>
+        <span class="hint" id="dcProfileMsg"></span>
+        <button class="btn" id="dcBack" onclick="dcBack()" style="display:none;margin-left:auto">← Back</button>
+      </div>
+      <div class="row" id="dcProfileWarn" style="display:none"></div>
+      <div class="row" style="margin-bottom:10px">
         <span class="statline" id="dcCrumb" style="margin:0">Pick a server</span>
       </div>
       <div id="dcServers"><span class="hint">connect to load your servers</span></div>
@@ -702,15 +712,6 @@
               <span class="hint" id="dcAttMsg"></span>
             </div>
             <div id="dcAttList" style="margin-top:8px"></div></div>
-          <div class="field"><label>Saved setups</label>
-            <div class="row">
-              <button class="btn btn-primary" onclick="dcOpenSaveModal('save', null)">Save current setup</button>
-              <button class="btn" onclick="dcRefreshSetups()">Refresh</button>
-              <span class="hint" id="dcProfileMsg"></span>
-            </div>
-            <div id="dcSetupList" style="margin-top:8px"></div>
-            <div class="row" id="dcProfileWarn" style="display:none"></div>
-          </div>
         </div>
         <div class="subtab" data-subpane="send">
           <div class="grid2">
@@ -822,18 +823,18 @@
     </div>
   </div>
 
-  <!-- ============ SAVE / RENAME SETUP ============ -->
-  <div class="modal-back" id="dcSaveOverlay">
-    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="dcSaveModalTitle" style="width:min(480px,94vw)">
-      <div class="modal-top"><h2 id="dcSaveModalTitle">Save setup</h2></div>
-      <div class="field"><label for="dcSaveName">Name</label>
-        <input type="text" id="dcSaveName" placeholder="setup name"></div>
-      <div class="field" id="dcReplaceWrap"><label for="dcReplaceSel">Replace an existing save</label>
-        <select id="dcReplaceSel" onchange="dcPickReplace(this)"><option value="">(new setup)</option></select></div>
-      <div class="hint" id="dcSaveMsg"></div>
+  <!-- ============ SAVE / RENAME (loops + setups share this dialog) ============ -->
+  <div class="modal-back" id="saveOverlay">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="saveModalTitle" style="width:min(480px,94vw)">
+      <div class="modal-top"><h2 id="saveModalTitle">Save</h2></div>
+      <div class="field"><label for="saveName">Name</label>
+        <input type="text" id="saveName" placeholder="name"></div>
+      <div class="field" id="saveReplaceWrap"><label for="saveReplaceSel">Replace an existing save</label>
+        <select id="saveReplaceSel" onchange="savePickReplace(this)"></select></div>
+      <div class="hint" id="saveMsg"></div>
       <div class="row" style="justify-content:flex-end;margin-top:12px">
-        <button class="btn" onclick="dcCloseSaveModal()">Cancel</button>
-        <button class="btn btn-ok" id="dcSaveOk" onclick="dcConfirmSaveModal()">Save</button>
+        <button class="btn" onclick="saveCloseModal()">Cancel</button>
+        <button class="btn btn-ok" id="saveOk" onclick="saveConfirmModal()">Save</button>
       </div>
     </div>
   </div>
@@ -1067,14 +1068,9 @@ async function loadCfg(){
   renderPayToggles(A.payment_toggles || {});
   // discord sender
   $("s_discord_token").value = D.token || "";
-  $("dcMessage").value = D.message || "";
-  $("dcMsgCount").textContent = $("dcMessage").value.length + " chars";
   $("dcMinInterval").value = D.min_interval ?? "";
   $("dcMaxInterval").value = D.max_interval ?? "";
   $("dcAutoStop").value = D.auto_stop ?? "";
-  dcAtts = (D.attachments || []).slice();
-  dcGuild = D.guild_id ? {id: String(D.guild_id), name: D.guild_name || ""} : null;
-  dcChannel = D.channel_id ? {id: String(D.channel_id), name: D.channel_name || ""} : null;
   dcRenderAtts();
   dcRefreshSetups();
   dcRangeHint();
@@ -1220,6 +1216,8 @@ async function saveCfg(section){
   if(r.ok){
     cfg = await (await fetch("/api/config?full=1")).json();
     uiMode = !!((cfg.app||{}).ui_mode);
+    // A fixed token in Settings should let the auto-connect try again.
+    if(section === "settings") dcAutoTried = false;
     flashSaved(section, true);
     tickSaved(section);
   }
@@ -2220,44 +2218,61 @@ async function refreshLoopSel(){
   }catch(e){}
 }
 
-async function saveLoop(){
-  const name = $("loopName").value.trim();
-  if(!name){ $("loopMsg").textContent = "name the loop first"; return; }
-  const post = overwrite => fetch("/api/loops",{method:"POST",
-    headers:{"Content-Type":"application/json"},
-    body:JSON.stringify({name, created: Date.now(), trades: loopTrades, overwrite})});
-  let r = await post(false);
-  if(r.status === 409){
-    // Reusing a name used to destroy the old loop with no word. Ask first.
-    if(!await askOk('A loop named "'+name+'" already exists. Replace it?', "Replace"))
-      return;
-    r = await post(true);
-  }
-  let msg = r.ok ? "loop saved" : "save failed: HTTP "+r.status;
-  if(!r.ok){ try{ const d = await r.json(); if(d && d.error) msg = d.error; }catch(e){} }
-  $("loopMsg").textContent = msg;
-  if(r.ok) refreshLoopSel();
-}
+// Loops and discord setups share one save dialog (saveOpenModal). The dialog
+// asks for a name OR a deliberate "replace this one" pick - overwriting by
+// reusing a name is refused, so an overwrite is always a conscious choice.
+const loopNames = () =>
+  Array.from($("loopSel").options).map(o => o.value).filter(Boolean);
 
-// Rename the loop selected in the dropdown to whatever is in the name box.
-// Reuses the existing field so no new dialog is needed.
-async function renameLoop(){
-  const src = $("loopSel").value;
-  const dst = $("loopName").value.trim();
-  if(!src){ $("loopMsg").textContent = "pick a loop to rename first"; return; }
-  if(!dst){ $("loopMsg").textContent = "type the new name first"; return; }
-  if(src === dst){ $("loopMsg").textContent = "same name - nothing to do"; return; }
-  const r = await fetch("/api/loops/rename",{method:"POST",
-    headers:{"Content-Type":"application/json"}, body:JSON.stringify({from: src, to: dst})});
-  if(r.ok){
-    $("loopMsg").textContent = `renamed to "${dst}"`;
-    $("loopName").value = dst;
-    refreshLoopSel();
-  }else{
-    let msg = "rename failed: HTTP "+r.status;
+function saveLoop(){
+  saveOpenModal({
+    title: "Save loop", okLabel: "Save", names: loopNames(),
+    newLabel: "(new loop)", onSubmit: loopSubmitSave,
+  });
+}
+async function loopSubmitSave(name, replacing, fail){
+  let r;
+  try{
+    r = await fetch("/api/loops",{method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({name, created: Date.now(), trades: loopTrades,
+        overwrite: replacing})});
+  }catch(e){ fail("save failed: " + e); return false; }
+  if(!r.ok){
+    let msg = "save failed: HTTP " + r.status;
     try{ const d = await r.json(); if(d && d.error) msg = d.error; }catch(e){}
-    $("loopMsg").textContent = msg;
+    fail(r.status === 409
+      ? 'name exists — pick it under "Replace an existing save"' : msg);
+    return false;
   }
+  $("loopMsg").textContent = replacing ? `replaced "${name}"` : "loop saved";
+  refreshLoopSel();
+  return true;
+}
+function renameLoop(){
+  const src = $("loopSel").value;
+  if(!src){ $("loopMsg").textContent = "pick a loop to rename first"; return; }
+  saveOpenModal({
+    title: "Rename loop", okLabel: "Rename", value: src, names: null,
+    onSubmit: (name, _repl, fail) => loopSubmitRename(src, name, fail),
+  });
+}
+async function loopSubmitRename(src, dst, fail){
+  if(src === dst){ fail("same name - nothing to do"); return false; }
+  let r;
+  try{
+    r = await fetch("/api/loops/rename",{method:"POST",
+      headers:{"Content-Type":"application/json"}, body:JSON.stringify({from: src, to: dst})});
+  }catch(e){ fail("rename failed: " + e); return false; }
+  if(!r.ok){
+    let msg = "rename failed: HTTP " + r.status;
+    try{ const d = await r.json(); if(d && d.error) msg = d.error; }catch(e){}
+    fail(msg);
+    return false;
+  }
+  $("loopMsg").textContent = `renamed to "${dst}"`;
+  refreshLoopSel();
+  return true;
 }
 
 // ---- load-time availability guard -----------------------------------------
@@ -2390,7 +2405,7 @@ async function loadLoop(){
 }
 
 async function deleteLoop(){
-  const name = ($("loopSel").value || $("loopName").value).trim();
+  const name = $("loopSel").value.trim();
   if(!name){ $("loopMsg").textContent = "pick a loop first"; return; }
   // Was a two-click arm whose state was never shown on screen, so it looked
   // like the button was broken. A visible confirm says what will happen.
@@ -2524,7 +2539,7 @@ function connCheck(allFailed){
 
 // ================= Discord Sender =================
 let dcGuilds = [], dcFolders = [], dcGuild = null, dcChannel = null;
-let dcAtts = [], dcChanMap = {}, dcStage = "servers", dcSaveTimer = null;
+let dcAtts = [], dcChanMap = {}, dcStage = "servers", dcAutoTried = false;
 
 const dcSection = () => (((cfg||{}).discord_sender) || {});
 function dcSetMsg(text, ok){
@@ -2541,17 +2556,23 @@ async function pollDiscordState(){
     if(st.connected){
       el.textContent = "connected as " + st.user;
       el.style.color = "var(--ok)";
-      $("dcConnectBtn").disabled = true; $("dcDisconnectBtn").disabled = false;
+      $("dcTokenRow").style.display = "none";
       if(!dcGuilds.length) dcLoadGuilds();
     } else {
       el.textContent = st.connecting ? "connecting…"
         : (st.error ? ("not connected: " + st.error) : "not connected");
       el.style.color = st.error ? "var(--err)" : "var(--dim)";
-      $("dcConnectBtn").disabled = false; $("dcDisconnectBtn").disabled = !st.connecting;
-      // Disconnected: the pick panel is a dead void without a real empty state.
+      // No connect button: a saved token connects itself, a missing one gets
+      // the paste box instead of a trip to Settings.
+      $("dcTokenRow").style.display = st.connecting ? "none" : "";
       if(!st.connecting && !dcGuilds.length)
         $("dcServers").innerHTML = emptyState("Not connected",
-          "Connect your Discord account to pick a server and channel.");
+          "Paste your token above to pick a server and channel.");
+      const hasToken = !!(dcSection().token || "").trim();
+      if(!st.connecting && !st.error && hasToken && !dcAutoTried){
+        dcAutoTried = true;
+        dcConnect();
+      }
     }
   }catch(e){}
 }
@@ -2566,13 +2587,20 @@ async function dcConnect(){
   dcLoadGuilds();
 }
 
-async function dcDisconnect(){
-  await fetch("/api/discord/disconnect",{method:"POST"});
-  dcGuilds = []; dcFolders = []; dcGuild = null; dcChannel = null;
-  $("dcServers").innerHTML = emptyState("Not connected",
-    "Connect your Discord account to pick a server and channel.");
-  dcShowStage("servers");
-  pollDiscordState();
+// Paste-in-place token entry: same config key Settings writes, then connect
+// straight away. Clears the auto-connect guard so a fresh token retries.
+async function dcSaveToken(){
+  const token = $("dcToken").value.trim();
+  if(!token){ dcSetMsg("paste a token first", false); return; }
+  const r = await fetch("/api/config",{method:"POST",
+    headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({discord_sender:{token}})});
+  if(!r.ok){ dcSetMsg("save failed: HTTP " + r.status, false); return; }
+  if(cfg) cfg.discord_sender = Object.assign({}, cfg.discord_sender, {token});
+  $("dcToken").value = "";
+  dcSetMsg("token saved — connecting…", true);
+  dcAutoTried = true;
+  dcConnect();
 }
 
 function dcShowStage(stage){
@@ -2603,30 +2631,7 @@ async function dcLoadGuilds(keepStage){
     return;
   }
   dcRenderServers();
-  // Land on the content, not the server grid. The config already remembers the
-  // last server and channel, so there is no reason to make you click through
-  // both just to see your message and images.
-  if(!keepStage && await dcJumpToSavedTarget()) return;
-  dcShowStage("servers");
-}
-
-// Pre-select the remembered server + channel and open the composer. Returns
-// false when nothing usable is saved, so the caller falls back to the list.
-async function dcJumpToSavedTarget(){
-  const cur = dcSection();
-  if(!cur || !cur.guild_id || !cur.channel_id) return false;
-  const g = dcGuilds.find(x => x.id === String(cur.guild_id));
-  if(!g) return false;
-  dcGuild = {id: String(g.id), name: g.name || ""};
-  try{
-    const r = await fetch("/api/discord/channels?guild_id=" + encodeURIComponent(dcGuild.id));
-    const d = await r.json();
-    if(!r.ok) return false;
-    dcRenderChannels(d.groups || []);
-  }catch(e){ dcGuild = null; return false; }
-  dcChannel = {id: String(cur.channel_id), name: cur.channel_name || String(cur.channel_id)};
-  dcShowStage("composer");
-  return true;
+  if(!keepStage) dcShowStage("servers");
 }
 
 function dcGuildCard(g){
@@ -2687,23 +2692,18 @@ function dcRenderChannels(groups){
 function dcPickChannel(id){
   dcChannel = {id: id, name: dcChanMap[id] || id};
   dcShowStage("composer");
-  dcSaveNow();
 }
 
 // ---- persistence ----
+// Only the send-schedule fields survive a reload. Guild/channel/message live
+// in saved setups now - the old always-on restore made "where you left off"
+// indistinguishable from an actual save.
 function dcNumOrNull(id){
   const v = $(id).value.trim();
   return v === "" ? null : Number(v);
 }
-function dcSaveNow(){
-  const cur = dcSection();
+function dcPersistIntervals(){
   const patch = {
-    guild_id: dcGuild ? dcGuild.id : (cur.guild_id ?? null),
-    guild_name: dcGuild ? dcGuild.name : (cur.guild_name || ""),
-    channel_id: dcChannel ? dcChannel.id : (cur.channel_id ?? null),
-    channel_name: dcChannel ? dcChannel.name : (cur.channel_name || ""),
-    message: $("dcMessage").value,
-    attachments: dcAtts.slice(),
     min_interval: dcNumOrNull("dcMinInterval"),
     max_interval: dcNumOrNull("dcMaxInterval"),
     auto_stop: dcNumOrNull("dcAutoStop"),
@@ -2712,7 +2712,6 @@ function dcSaveNow(){
   return fetch("/api/config",{method:"POST",headers:{"Content-Type":"application/json"},
     body:JSON.stringify({discord_sender: patch})}).then(r => r.ok).catch(() => false);
 }
-function dcSaveSoon(){ clearTimeout(dcSaveTimer); dcSaveTimer = setTimeout(dcSaveNow, 600); }
 
 function dcRangeHint(){
   const lo = Number($("dcMinInterval").value), hi = Number($("dcMaxInterval").value);
@@ -2728,11 +2727,10 @@ function dcRangeHint(){
 function dcWire(){
   $("dcMessage").addEventListener("input", ()=>{
     $("dcMsgCount").textContent = $("dcMessage").value.length + " chars";
-    dcSaveSoon();
   });
   ["dcMinInterval","dcMaxInterval"].forEach(id =>
-    $(id).addEventListener("change", ()=>{ dcRangeHint(); dcSaveNow(); }));
-  $("dcAutoStop").addEventListener("change", dcSaveNow);
+    $(id).addEventListener("change", ()=>{ dcRangeHint(); dcPersistIntervals(); }));
+  $("dcAutoStop").addEventListener("change", dcPersistIntervals);
   // Paste and drop work anywhere in the Discord Sender, not just the message
   // box, so clicking the window and pressing Ctrl+V attaches the image. They
   // act on image files only: a plain text paste is left alone so typing and
@@ -2792,7 +2790,7 @@ function dcRenderAtts(){
 }
 function dcRemoveAtt(name){
   dcAtts = dcAtts.filter(n => n !== name);
-  dcRenderAtts(); dcSaveNow();
+  dcRenderAtts();
 }
 // Chromium often reports an empty type for clipboard images, so only trust
 // the type when it is present; otherwise fall back to the file name.
@@ -2818,7 +2816,7 @@ async function dcUploadFiles(files){
   $("dcFiles").value = "";
   $("dcAttMsg").textContent = bad
     ? `${done} uploaded, ${bad} failed: ${why}` : dcAtts.length + " file(s)";
-  dcRenderAtts(); dcSaveNow();
+  dcRenderAtts();
 }
 
 // ---- attachment viewer ----
@@ -2853,7 +2851,6 @@ function dcCloseViewer(){ $("attViewer").classList.remove("open"); }
 // arming. A failed delete reported nothing at all.
 let dcSetups = [];
 let dcLoadedSetup = "";
-let dcSaveMode = "save";
 let dcSaveSrc = null;
 
 async function dcRefreshSetups(){
@@ -2867,29 +2864,24 @@ async function dcRefreshSetups(){
   dcRenderSetups();
 }
 function dcRenderSetups(){
-  const box = $("dcSetupList");
-  if(!box) return;
-  if(!dcSetups.length){
-    box.innerHTML = '<span class="hint">No saved setups yet. Set the server, channel '
-      + 'and message, then save.</span>';
-    return;
-  }
-  box.innerHTML = dcSetups.map(s => {
-    const mine = s.name === dcLoadedSetup;
-    const meta = (s.channel_name ? " " + esc(s.channel_name) : "")
-      + (s.attachments ? " - " + s.attachments + " file(s)" : "");
-    return '<div class="row" style="justify-content:space-between;gap:8px;'
-      + 'padding:5px 0;border-bottom:1px solid var(--line-soft)">'
-      + '<span' + (mine ? ' style="color:var(--accent);font-weight:600"' : '') + '>'
-      + (mine ? "&#9679; " : "") + esc(s.name)
-      + '<span class="hint">' + meta + '</span></span>'
-      + '<span class="row" style="gap:6px;flex-wrap:nowrap">'
-      + '<button class="btn" onclick="dcLoadSetup(\'' + esc(s.name) + '\')">Load</button>'
-      + '<button class="btn" onclick="dcOpenSaveModal(\'rename\',\'' + esc(s.name) + '\')">Rename</button>'
-      + '<button class="btn btn-warn" onclick="dcDeleteSetup(\'' + esc(s.name) + '\')">Delete</button>'
-      + '</span></div>';
-  }).join("");
+  const sel = $("dcSetupSel");
+  if(!sel) return;
+  sel.innerHTML = '<option value="">saved setups…</option>'
+    + dcSetups.map(s =>
+      '<option value="' + esc(s.name) + '"'
+      + (s.name === dcLoadedSetup ? " selected" : "") + '>'
+      + esc(s.name)
+      + (s.channel_name ? " · " + esc(s.channel_name) : "")
+      + (s.attachments ? " (" + s.attachments + " file(s))" : "")
+      + "</option>").join("");
 }
+function dcLoadSel(){ dcLoadSetup($("dcSetupSel").value); }
+function dcRenameSel(){
+  const n = $("dcSetupSel").value;
+  if(!n){ dcProfileMsg("pick a setup first"); return; }
+  dcOpenSaveModal("rename", n);
+}
+function dcDeleteSel(){ dcDeleteSetup($("dcSetupSel").value); }
 function dcProfileMsg(text){
   $("dcProfileMsg").textContent = text || "";
   if(text) setTimeout(()=>{ if($("dcProfileMsg").textContent === text) $("dcProfileMsg").textContent = ""; }, 4000);
@@ -2906,59 +2898,80 @@ function dcCurrentSetupData(){
     auto_stop: dcNumOrNull("dcAutoStop"),
   };
 }
-function dcOpenSaveModal(mode, src){
-  dcSaveMode = mode || "save"; dcSaveSrc = src || null;
-  $("dcSaveModalTitle").textContent = mode === "rename" ? "Rename setup" : "Save setup";
-  $("dcSaveOk").textContent = mode === "rename" ? "Rename" : "Save";
-  $("dcSaveMsg").textContent = "";
-  $("dcSaveName").disabled = false;
-  $("dcSaveName").value = src || "";
-  $("dcReplaceWrap").style.display = mode === "rename" ? "none" : "";
-  $("dcReplaceSel").innerHTML = '<option value="">(new setup)</option>'
-    + dcSetups.map(s => '<option value="' + esc(s.name) + '">' + esc(s.name) + '</option>').join("");
-  $("dcReplaceSel").value = "";
-  $("dcSaveOverlay").classList.add("open");
-  $("dcSaveName").focus();
+// ---- shared save / rename dialog ------------------------------------------
+// Callers describe themselves via saveOpenModal; onSubmit does the actual
+// write and returns true to close. names === null hides the replace picker
+// (rename mode has nothing to replace).
+let saveCtx = null;
+function saveOpenModal(opts){
+  saveCtx = opts;
+  $("saveModalTitle").textContent = opts.title;
+  $("saveOk").textContent = opts.okLabel || "Save";
+  $("saveMsg").textContent = "";
+  $("saveName").disabled = false;
+  $("saveName").value = opts.value || "";
+  $("saveReplaceWrap").style.display = opts.names ? "" : "none";
+  $("saveReplaceSel").innerHTML =
+    '<option value="">' + esc(opts.newLabel || "(new save)") + "</option>"
+    + (opts.names || []).map(n =>
+      '<option value="' + esc(n) + '">' + esc(n) + "</option>").join("");
+  $("saveReplaceSel").value = "";
+  $("saveOverlay").classList.add("open");
+  $("saveName").focus();
 }
-function dcPickReplace(sel){
-  const inp = $("dcSaveName");
-  if(sel.value){ inp.value = sel.value; inp.disabled = true; }
-  else inp.disabled = false;
+function savePickReplace(sel){
+  const inp = $("saveName");
+  inp.disabled = !!sel.value;
+  if(sel.value) inp.value = sel.value;
 }
-function dcCloseSaveModal(){ $("dcSaveOverlay").classList.remove("open"); }
+function saveCloseModal(){ $("saveOverlay").classList.remove("open"); }
+async function saveConfirmModal(){
+  const name = $("saveName").value.trim();
+  if(!name){ $("saveMsg").textContent = "Give it a name."; return; }
+  const replacing = !!$("saveReplaceSel").value;
+  const fail = t => { $("saveMsg").textContent = t; };
+  if(await saveCtx.onSubmit(name, replacing, fail)) saveCloseModal();
+}
 
-async function dcConfirmSaveModal(){
-  const name = $("dcSaveName").value.trim();
-  if(!name){ $("dcSaveMsg").textContent = "Give it a name."; return; }
-  if(dcSaveMode === "rename"){
-    let r, d;
-    try{
-      r = await fetch("/api/discord/saves/rename",{method:"POST",
-        headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({from: dcSaveSrc, to: name})});
-      d = await r.json().catch(()=>({}));
-    }catch(e){ $("dcSaveMsg").textContent = "rename failed: " + e; return; }
-    if(!r.ok){ $("dcSaveMsg").textContent = d.error || ("rename failed: HTTP " + r.status); return; }
-    if(dcLoadedSetup === dcSaveSrc) dcLoadedSetup = d.name;
-    dcCloseSaveModal();
-    await dcRefreshSetups();
-    dcProfileMsg('renamed to "' + d.name + '"');
-    return;
-  }
-  // Replacing has to be a deliberate pick, not a side effect of reusing a name.
-  const replacing = !!$("dcReplaceSel").value;
+function dcOpenSaveModal(mode, src){
+  const rename = mode === "rename";
+  dcSaveSrc = src || null;
+  saveOpenModal({
+    title: rename ? "Rename setup" : "Save setup",
+    okLabel: rename ? "Rename" : "Save",
+    value: src || "",
+    names: rename ? null : dcSetups.map(s => s.name),
+    newLabel: "(new setup)",
+    onSubmit: rename ? dcSubmitRename : dcSubmitSave,
+  });
+}
+async function dcSubmitRename(name, _repl, fail){
+  let r, d;
+  try{
+    r = await fetch("/api/discord/saves/rename",{method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({from: dcSaveSrc, to: name})});
+    d = await r.json().catch(()=>({}));
+  }catch(e){ fail("rename failed: " + e); return false; }
+  if(!r.ok){ fail(d.error || ("rename failed: HTTP " + r.status)); return false; }
+  if(dcLoadedSetup === dcSaveSrc) dcLoadedSetup = d.name;
+  await dcRefreshSetups();
+  dcProfileMsg('renamed to "' + d.name + '"');
+  return true;
+}
+async function dcSubmitSave(name, replacing, fail){
   let r, d;
   try{
     r = await fetch("/api/discord/saves",{method:"POST",
       headers:{"Content-Type":"application/json"},
       body:JSON.stringify({name, data: dcCurrentSetupData(), overwrite: replacing})});
     d = await r.json().catch(()=>({}));
-  }catch(e){ $("dcSaveMsg").textContent = "save failed: " + e; return; }
-  if(!r.ok){ $("dcSaveMsg").textContent = d.error || ("save failed: HTTP " + r.status); return; }
-  dcCloseSaveModal();
+  }catch(e){ fail("save failed: " + e); return false; }
+  if(!r.ok){ fail(d.error || ("save failed: HTTP " + r.status)); return false; }
   dcLoadedSetup = d.name;
   await dcRefreshSetups();
   dcProfileMsg(replacing ? 'replaced "' + d.name + '"' : 'saved "' + d.name + '"');
+  return true;
 }
 
 function dcWarn(html){
@@ -2966,7 +2979,7 @@ function dcWarn(html){
   el.innerHTML = html || "";
   el.style.display = html ? "" : "none";
 }
-function dcKeepLoaded(){ dcWarn(""); dcSaveNow(); }
+function dcKeepLoaded(){ dcWarn(""); }
 
 async function dcLoadSetup(name){
   if(!name){ dcProfileMsg("pick a setup first"); return; }
@@ -2995,7 +3008,7 @@ async function dcApplySetup(p){
   };
   dcGuild = p.guild_id ? {id: String(p.guild_id), name: p.guild_name || ""} : null;
   dcChannel = p.channel_id ? {id: String(p.channel_id), name: p.channel_name || ""} : null;
-  if(!dcGuild){ apply(); dcShowStage("composer"); dcSaveNow(); return; }
+  if(!dcGuild){ apply(); dcShowStage("composer"); return; }
   // the grid + channel map have to exist before we can select anything in them
   if(!dcGuilds.length) await dcLoadGuilds(true);
   if(!dcGuilds.some(g => g.id === dcGuild.id)){
@@ -3021,7 +3034,6 @@ async function dcApplySetup(p){
       + '<button class="btn btn-warn" onclick="dcDeleteSetup(\'' + esc(p.name || "") + '\')">Delete setup</button>');
   }
   dcShowStage("composer");
-  dcSaveNow();
 }
 
 async function dcDeleteSetup(name){
@@ -3052,7 +3064,6 @@ async function dcDeleteSetup(name){
   }
   await dcRefreshSetups();
   dcProfileMsg('deleted "' + name + '"');
-  dcSaveNow();
 }
 
 async function dcSendTest(){
@@ -3107,7 +3118,7 @@ function closeSettings(){
     var el = open[open.length - 1];
     if(el.id === "unavailableOverlay") closeUnavailable();
     else if(el.id === "attViewer") dcCloseViewer();
-    else if(el.id === "dcSaveOverlay") dcCloseSaveModal();
+    else if(el.id === "saveOverlay") saveCloseModal();
     else closeSettings();
   }
   document.querySelectorAll(".modal-back").forEach(function(b){

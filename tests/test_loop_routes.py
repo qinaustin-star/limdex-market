@@ -140,10 +140,12 @@ class LoopUiWiringTest(unittest.TestCase):
     def test_rename_is_wired_to_a_button(self):
         self.assertIn('onclick="renameLoop()"', self.html)
 
-    def test_save_asks_before_replacing(self):
-        body = self._fn("saveLoop")
+    def test_save_refuses_an_accidental_overwrite(self):
+        """Reusing a name without the explicit Replace pick is refused; the
+        pick itself sends overwrite."""
+        body = self._fn("loopSubmitSave")
         self.assertIn("r.status === 409", body)
-        self.assertIn("askOk(", body)
+        self.assertIn("Replace an existing save", body)
         self.assertIn("overwrite", body)
 
     def test_delete_uses_a_visible_confirm(self):
@@ -156,10 +158,10 @@ class LoopUiWiringTest(unittest.TestCase):
         body = self._fn("deleteLoop")
         self.assertIn("if(!r.ok)", body)
 
-    def test_rename_uses_the_existing_name_field(self):
-        """No new dialog, and no window.prompt - it never resolves in pywebview."""
+    def test_rename_goes_through_the_shared_modal(self):
+        """No window.prompt - it never resolves in pywebview."""
         body = self._fn("renameLoop")
-        self.assertIn('$("loopName")', body)
+        self.assertIn("saveOpenModal(", body)
         self.assertNotIn("window.prompt", body)
 
 
