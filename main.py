@@ -197,7 +197,18 @@ def _tray_image():
 _TRAY_SERVICES = [("poster", "Ad Poster"), ("alerts", "Trade Alerts"),
                   ("deals", "Adurite Deals"), ("dsender", "Discord Sender")]
 _tray_icon = None
+_tray_thread = None
 _tray_notified = False
+
+
+def _stop_tray():
+    """Delete the icon BEFORE the process dies: pystray's stop() only posts the
+    delete to its own thread, and daemon threads get killed mid-cleanup, which
+    is what leaves the ghost icon in the notification area."""
+    if _tray_icon is not None:
+        _tray_icon.stop()
+    if _tray_thread is not None:
+        _tray_thread.join(timeout=2)
 
 
 def _tray_notify_once():
@@ -214,7 +225,7 @@ def _tray_notify_once():
 
 def _start_tray(window):
     """System-tray icon + right-click service controls. Returns the icon or None."""
-    global _tray_icon
+    global _tray_icon, _tray_thread
     try:
         import pystray
         from services.registry import registry
@@ -233,7 +244,6 @@ def _start_tray(window):
                                  and registry.get(name).is_running())
 
     def quit_app(icon, item):
-        icon.stop()
         window.destroy()
 
     menu = pystray.Menu(
@@ -247,7 +257,8 @@ def _start_tray(window):
         pystray.MenuItem("Quit", quit_app),
     )
     icon = pystray.Icon("rolimons", _tray_image(), "Rolimons App", menu)
-    threading.Thread(target=icon.run, daemon=True).start()
+    _tray_thread = threading.Thread(target=icon.run, daemon=True)
+    _tray_thread.start()
     _tray_icon = icon
     return icon
 
@@ -285,7 +296,9 @@ def main():
         api._window = window
         tray = _start_tray(window)
         if tray:
-            window.events.closed += lambda: tray.stop()
+            window.events.closed += _stop_tray
+            import atexit
+            atexit.register(_stop_tray)
         window.events.shown += lambda: _round_corners(window)
         window.events.maximized += lambda: _round_corners(window)
         window.events.restored += lambda: _round_corners(window)
