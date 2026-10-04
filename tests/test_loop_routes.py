@@ -137,16 +137,20 @@ class LoopUiWiringTest(unittest.TestCase):
         start = self.html.index("function %s(" % name)
         return self.html[start:self.html.index("\n}", start)]
 
-    def test_rename_is_wired_to_a_button(self):
-        self.assertIn('onclick="renameLoop()"', self.html)
+    def test_save_controls_live_in_the_row_not_a_modal(self):
+        """Name field + Save sit in the main row; there is no save popup."""
+        self.assertIn('id="loopSaveName"', self.html)
+        self.assertIn('onclick="saveLoop()"', self.html)
+        self.assertNotIn('id="saveOverlay"', self.html)
 
     def test_save_refuses_an_accidental_overwrite(self):
-        """Reusing a name without the explicit pick is refused; the pick
-        itself sends overwrite."""
-        body = self._fn("loopSubmitSave")
-        self.assertIn("r.status === 409", body)
-        self.assertIn("Existing saves", body)
-        self.assertIn("overwrite", body)
+        """Reusing an existing name asks before it replaces; the submit still
+        sends the explicit overwrite flag."""
+        body = self._fn("saveLoop")
+        self.assertIn("await askOk(", body)
+        sub = self._fn("loopSubmitSave")
+        self.assertIn("r.status === 409", sub)
+        self.assertIn("overwrite", sub)
 
     def test_delete_uses_a_visible_confirm(self):
         body = self._fn("loopDeleteSave")
@@ -158,31 +162,27 @@ class LoopUiWiringTest(unittest.TestCase):
         body = self._fn("loopDeleteSave")
         self.assertIn("if(!r.ok)", body)
 
-    def test_rename_goes_through_the_shared_modal(self):
-        """No window.prompt - it never resolves in pywebview."""
-        body = self._fn("renameLoop")
-        self.assertIn("saveOpenModal(", body)
-        self.assertNotIn("window.prompt", body)
+    def test_saves_dropdown_carries_rename_and_delete_on_its_items(self):
+        """Rename and Delete are inside the selector, on each item - never
+        buttons beside the selector."""
+        body = self._fn("makeSavePicker")
+        self.assertIn('title = "Rename "', body)
+        self.assertIn('title = "Delete "', body)
+        self.assertIn("beginRename", body)
+        self.assertIn("cfg.onRename", body)
+        self.assertIn("cfg.onDelete", body)
 
-    def test_save_dialog_has_its_own_saves_selector_with_manage_buttons(self):
-        """The save dialog's selector is separate from the load selector and
-        carries Rename + Delete on it."""
-        self.assertIn('id="saveReplaceSel"', self.html)
-        self.assertIn('onclick="saveManageRename()"', self.html)
-        self.assertIn('onclick="saveManageDelete()"', self.html)
-        loop = self._fn("saveLoop")
-        self.assertIn("onRename: loopSubmitRename", loop)
-        self.assertIn("onDelete: loopDeleteSave", loop)
+    def test_picker_is_wired_for_loops(self):
+        self.assertIn('id="loopSaveDD"', self.html)
+        self.assertIn('makeSavePicker("loopSaveDD"', self.html)
+        self.assertIn("onRename: (s, d) => loopSubmitRename", self.html)
+        self.assertIn("loopDeleteSave", self.html)
 
-    def test_picking_a_save_never_disables_the_name_field(self):
+    def test_name_field_is_a_plain_input_nothing_locks(self):
         """Locking the field on a pick is what made 'I can't even make a
-        save' - it must stay editable."""
-        self.assertNotIn("disabled", self._fn("savePickReplace"))
-
-    def test_overwrite_needs_the_pick_to_match_the_name(self):
-        """Editing the field after a pick detaches it from overwrite."""
-        body = self._fn("saveConfirmModal")
-        self.assertIn('$("saveReplaceSel").value', body)
+        save' - it is a row input now, always editable."""
+        self.assertIn('id="loopSaveName" placeholder="save name', self.html)
+        self.assertNotIn("savePickReplace", self.html)
 
 
 if __name__ == "__main__":

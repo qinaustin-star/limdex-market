@@ -90,14 +90,18 @@ class ViewerTest(unittest.TestCase):
 
 
 class SaveSystemTest(unittest.TestCase):
-    def test_replace_is_an_explicit_pick(self):
-        """Overwriting is a deliberate dropdown pick in the shared save
-        dialog, never a side effect of reusing a name."""
+    def test_save_controls_live_in_the_row_not_a_modal(self):
+        """Setup name field + Save sit in the main row; no save popup."""
         html = _html()
-        self.assertIn('id="saveReplaceSel"', html)
-        self.assertIn("function savePickReplace(", html)
-        save = _fn("dcSubmitSave")
-        self.assertIn("overwrite: replacing", save)
+        self.assertIn('id="dcSaveName"', html)
+        self.assertIn('onclick="dcSaveSetup()"', html)
+        self.assertNotIn('id="saveOverlay"', html)
+
+    def test_replace_is_an_explicit_confirm(self):
+        """Overwriting a picked setup confirms first; the submit still sends
+        the explicit overwrite flag."""
+        self.assertIn("await askOk(", _fn("dcSaveSetup"))
+        self.assertIn("overwrite: replacing", _fn("dcSubmitSave"))
 
     def test_delete_asks_first(self):
         self.assertIn("await askOk(", _fn("dcDeleteSetup"))
@@ -109,11 +113,13 @@ class SaveSystemTest(unittest.TestCase):
         self.assertIn("fail(msg)", body)
         self.assertIn("fail || dcProfileMsg", body)
 
-    def test_save_dialog_selector_manages_setups(self):
-        """The same selector+manage pattern the loops dialog has."""
-        loop = _fn("dcOpenSaveModal")
-        self.assertIn("onDelete: rename ? null : dcDeleteSetup", loop)
-        self.assertIn("onRename", loop)
+    def test_saves_dropdown_manages_setups(self):
+        """Rename/Delete live inside the setups selector, on each item."""
+        html = _html()
+        self.assertIn('id="dcSaveDD"', html)
+        self.assertIn('makeSavePicker("dcSaveDD"', html)
+        self.assertIn("dcSubmitRename", html)
+        self.assertIn("dcDeleteSetup", html)
 
     def test_delete_clears_the_loaded_setup(self):
         body = _fn("dcDeleteSetup")
