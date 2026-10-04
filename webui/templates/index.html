@@ -636,7 +636,7 @@
         <div class="invgrid" id="snipeList" style="margin-top:8px"><span class="hint">searching…</span></div>
       </div>
       <div class="subtab" data-subpane="extension">
-        <div class="statline" id="appExportInfo">nothing saved yet</div>
+        <div class="statline" id="appExportInfo"></div>
         <div class="statline" id="stagedFiltersInfo" style="display:none"></div>
         <div class="row"><input type="text" id="stagedSearch" placeholder="Filter staged items (name, acronym or ID)…" autocomplete="off" style="flex:1"><button class="btn" onclick="stagedFilterClear()" title="Clear filter">×</button></div>
         <div class="invgrid" id="stagedCell" style="margin-top:8px"><div class="state"><div class="state-title">Nothing Staged</div><div class="state-msg">Use the extension's App Export, then press Load.</div></div></div>
@@ -672,12 +672,11 @@
   <section class="tab" id="tab-dsender">
     <div class="panel">
       <div class="row">
-        <button class="btn btn-ok" id="dcConnectBtn" onclick="dcConnect()">Connect</button>
+        <button class="btn btn-ok" id="dcConnectBtn" onclick="dcConnect()" title="Token lives in Settings. The account stays connected after the service stops.">Connect</button>
         <button class="btn btn-danger" id="dcDisconnectBtn" onclick="dcDisconnect()">Disconnect</button>
         <span class="hint" id="dcState">not connected</span>
         <span class="hint" id="dcMsg" style="margin-left:auto"></span>
       </div>
-      <span class="hint">Token lives in Settings. The account stays connected after the service stops.</span>
     </div>
 
     <div class="panel">
@@ -1235,8 +1234,7 @@ function flashSaved(section, ok, text){
   if(!el) return;
   el.classList.toggle("hint-err", !ok);
   if(ok){
-    const d = new Date(), p = n => String(n).padStart(2,"0");
-    el.textContent = text || `Saved ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+    el.textContent = text || "Saved";
     el.style.color = ""; el.title = ""; el.onclick = null;
     el.removeAttribute("role");
   } else {
@@ -1630,7 +1628,7 @@ function stagedStatText(){
   const n = (stagedInfo.ids || []).length;
   return n ? `${n} item${n !== 1 ? "s" : ""} staged` +
     (stagedInfo.saved_at ? ` — saved ${new Date(stagedInfo.saved_at * 1000).toLocaleTimeString()}` : "")
-    : "nothing saved yet";
+    : "";
 }
 
 // Human-readable one-liner of the staged export filters (the raw rcf_*
@@ -1804,11 +1802,11 @@ async function loadAppExport(){
   renderStagedFilters();
   if(!ids.length){
     renderStagedPane();
-    hint.textContent = "Nothing saved yet — click App Export in the extension popup.";
+    hint.textContent = "Nothing staged.";
     return;
   }
   if(!await applyLoadedIds(ids)){ hint.textContent = "Load failed: HTTP error"; return; }
-  hint.textContent = `Loaded ${ids.length} item${ids.length !== 1 ? "s" : ""} into the snipe list.`;
+  hint.textContent = `Loaded ${ids.length} item${ids.length !== 1 ? "s" : ""}.`;
   setTimeout(()=>{ hint.textContent = ""; }, 3000);
 }
 
@@ -2338,10 +2336,10 @@ async function commitLoop(name, trades){
   renderLoop();
   const pub = await setActiveLoop();
   if(!pub.ok){
-    $("loopMsg").textContent = `loaded "${name}" locally - publish failed: HTTP ${pub.status}`;
+    $("loopMsg").textContent = `loaded locally — publish failed: HTTP ${pub.status}`;
     return;
   }
-  $("loopMsg").textContent = `loaded "${name}" — ${loopTrades.length} trade(s)`;
+  $("loopMsg").textContent = `loaded — ${loopTrades.length} trade(s)`;
 }
 
 function unavailLoadAnyway(){
