@@ -169,11 +169,87 @@ class WindowApi:
     def close(self):
         self._window.destroy()
 
+    def hide_to_tray(self):
+        self._window.hide()
+        _tray_notify_once()
+
     def drag(self):
         _native_loop(self._window, _HTCAPTION)
 
     def resize(self, edge):
         _native_loop(self._window, _HT.get(edge, 15))
+
+
+def _tray_image():
+    """Authored tray glyph: accent tile + R. The app ships no .ico asset."""
+    from PIL import Image, ImageDraw, ImageFont
+    img = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    d.rounded_rectangle([2, 2, 61, 61], radius=14, fill=(41, 151, 255, 255))
+    try:
+        font = ImageFont.truetype("segoeuib.ttf", 38)
+    except Exception:
+        font = ImageFont.load_default()
+    d.text((32, 33), "R", font=font, fill="white", anchor="mm")
+    return img
+
+
+_TRAY_SERVICES = [("poster", "Ad Poster"), ("alerts", "Trade Alerts"),
+                  ("deals", "Adurite Deals"), ("dsender", "Discord Sender")]
+_tray_icon = None
+_tray_notified = False
+
+
+def _tray_notify_once():
+    global _tray_notified
+    if _tray_notified or _tray_icon is None:
+        return
+    _tray_notified = True
+    try:
+        _tray_icon.notify("Still running in the tray - right-click for controls",
+                          "Rolimons App")
+    except Exception:
+        pass
+
+
+def _start_tray(window):
+    """System-tray icon + right-click service controls. Returns the icon or None."""
+    global _tray_icon
+    try:
+        import pystray
+        from services.registry import registry
+    except Exception:
+        return None
+
+    def toggle(name):
+        def cb(icon, item):
+            svc = registry.get(name)
+            if svc:
+                (svc.stop if svc.is_running() else svc.start)()
+        return cb
+
+    def running(name):
+        return lambda item: bool(registry.get(name)
+                                 and registry.get(name).is_running())
+
+    def quit_app(icon, item):
+        icon.stop()
+        window.destroy()
+
+    menu = pystray.Menu(
+        pystray.MenuItem("Show Rolimons App",
+                         lambda icon, item: (window.show(), window.restore()),
+                         default=True),
+        pystray.Menu.SEPARATOR,
+        *[pystray.MenuItem(label, toggle(name), checked=running(name))
+          for name, label in _TRAY_SERVICES],
+        pystray.Menu.SEPARATOR,
+        pystray.MenuItem("Quit", quit_app),
+    )
+    icon = pystray.Icon("rolimons", _tray_image(), "Rolimons App", menu)
+    threading.Thread(target=icon.run, daemon=True).start()
+    _tray_icon = icon
+    return icon
 
 
 def main():
@@ -207,6 +283,9 @@ def main():
                                        frameless=True, easy_drag=False, min_size=(960, 600),
                                        shadow=False, js_api=api)
         api._window = window
+        tray = _start_tray(window)
+        if tray:
+            window.events.closed += lambda: tray.stop()
         window.events.shown += lambda: _round_corners(window)
         window.events.maximized += lambda: _round_corners(window)
         window.events.restored += lambda: _round_corners(window)

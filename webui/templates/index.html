@@ -507,6 +507,7 @@
   <button class="btn btn-ghost" id="themeBtn" onclick="cycleTheme()" title="Toggle light / dark theme"><span id="themeLbl">Dark</span></button>
   <span class="winbtns">
     <button class="winbtn" onclick="winMin()" title="Minimize">&#xE921;</button>
+    <button class="winbtn" onclick="winTray()" title="Hide to tray">&#xE896;</button>
     <button class="winbtn" id="winMaxBtn" onclick="winMax()" title="Maximize">&#xE922;</button>
     <button class="winbtn close" onclick="winClose()" title="Close">&#xE8BB;</button>
   </span>
@@ -3127,6 +3128,7 @@ function winMax(){ var a = winApi(); if(!a) return; var r = a.toggle_maximize();
   if(r && r.then) r.then(function(m){ var b = document.getElementById("winMaxBtn");
     if(b) b.innerHTML = m ? "&#xE923;" : "&#xE922;"; }); }
 function winClose(){ var a = winApi(); if(a) a.close(); }
+function winTray(){ var a = winApi(); if(a) a.hide_to_tray(); }
 (function(){
   var hdr = document.querySelector("header");
   if(!hdr) return;
