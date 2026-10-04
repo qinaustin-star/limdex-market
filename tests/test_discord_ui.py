@@ -106,7 +106,14 @@ class SaveSystemTest(unittest.TestCase):
         """The old delete ignored the response entirely."""
         body = _fn("dcDeleteSetup")
         self.assertIn("if(!r.ok)", body)
-        self.assertIn("dcProfileMsg(msg)", body)
+        self.assertIn("fail(msg)", body)
+        self.assertIn("fail || dcProfileMsg", body)
+
+    def test_save_dialog_selector_manages_setups(self):
+        """The same selector+manage pattern the loops dialog has."""
+        loop = _fn("dcOpenSaveModal")
+        self.assertIn("onDelete: rename ? null : dcDeleteSetup", loop)
+        self.assertIn("onRename", loop)
 
     def test_delete_clears_the_loaded_setup(self):
         body = _fn("dcDeleteSetup")

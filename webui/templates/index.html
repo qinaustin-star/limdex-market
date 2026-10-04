@@ -594,8 +594,13 @@
       <div class="modal-top"><h2 id="saveModalTitle">Save</h2></div>
       <div class="field"><label for="saveName">Name</label>
         <input type="text" id="saveName" placeholder="name" onkeydown="if(event.key==='Enter')saveConfirmModal()"></div>
-      <div class="field" id="saveReplaceWrap"><label for="saveReplaceSel">Replace an existing save</label>
-        <select id="saveReplaceSel" onchange="savePickReplace(this)"></select></div>
+      <div class="field" id="saveReplaceWrap"><label for="saveReplaceSel">Existing saves</label>
+        <div style="display:flex;gap:6px;align-items:center">
+          <select id="saveReplaceSel" onchange="savePickReplace(this)" style="flex:1;min-width:0"></select>
+          <button class="btn" onclick="saveManageRename()">Rename</button>
+          <button class="btn btn-warn" onclick="saveManageDelete()">Delete</button>
+        </div>
+        <span class="hint">pick one to overwrite, rename or delete it - or just type a new name above</span></div>
       <div class="hint" id="saveMsg"></div>
       <div class="row" style="justify-content:flex-end;margin-top:12px">
         <button class="btn" onclick="saveCloseModal()">Cancel</button>
@@ -1966,8 +1971,9 @@ const loopNames = () =>
 
 function saveLoop(){
   saveOpenModal({
-    title: "Save loop", okLabel: "Save", names: loopNames(),
+    title: "Save loop", okLabel: "Save", names: loopNames,
     newLabel: "(new loop)", onSubmit: loopSubmitSave,
+    onRename: loopSubmitRename, onDelete: loopDeleteSave,
   });
 }
 async function loopSubmitSave(name, replacing, fail){
@@ -1982,7 +1988,7 @@ async function loopSubmitSave(name, replacing, fail){
     let msg = "save failed: HTTP " + r.status;
     try{ const d = await r.json(); if(d && d.error) msg = d.error; }catch(e){}
     fail(r.status === 409
-      ? 'name exists — pick it under "Replace an existing save"' : msg);
+      ? 'name exists — pick it under "Existing saves" to overwrite' : msg);
     return false;
   }
   $("loopMsg").textContent = replacing ? `replaced "${name}"` : "loop saved";
@@ -2147,19 +2153,23 @@ async function loadLoop(){
 async function deleteLoop(){
   const name = $("loopSel").value.trim();
   if(!name){ $("loopMsg").textContent = "pick a loop first"; return; }
+  await loopDeleteSave(name, t => { $("loopMsg").textContent = t; });
+}
+async function loopDeleteSave(name, fail){
   // Was a two-click arm whose state was never shown on screen, so it looked
   // like the button was broken. A visible confirm says what will happen.
-  if(!await askOk('Delete the loop "'+name+'"? This cannot be undone.', "Delete")) return;
+  if(!await askOk('Delete the loop "'+name+'"? This cannot be undone.', "Delete")) return false;
   const r = await fetch("/api/loops/"+encodeURIComponent(name),{method:"DELETE"});
   if(!r.ok){
     let msg = "delete failed: HTTP "+r.status;
     try{ const d = await r.json(); if(d && d.error) msg = d.error; }catch(e){}
-    $("loopMsg").textContent = msg;
-    return;
+    fail(msg);
+    return false;
   }
   $("loopMsg").textContent = "loop deleted";
   if($("loopSel").value === name) $("loopSel").value = "";
   refreshLoopSel();
+  return true;
 }
 
 const SVC_SECTION = {poster:"poster", alerts:"trade_alerts", deals:"adurite", dsender:"dsender"};
@@ -2676,9 +2686,13 @@ function dcCurrentSetupData(){
 }
 // ---- shared save / rename dialog ------------------------------------------
 // Callers describe themselves via saveOpenModal; onSubmit does the actual
-// write and returns true to close. names === null hides the replace picker
-// (rename mode has nothing to replace).
+// write and returns true to close. The dialog has its own saves selector -
+// separate from the load pickers - carrying Rename and Delete, so a save can
+// be created, overwritten, renamed or deleted without leaving the dialog.
+// names === null hides the selector (plain rename mode).
 let saveCtx = null;
+const saveNames = () =>
+  (typeof saveCtx.names === "function" ? saveCtx.names() : saveCtx.names) || [];
 function saveOpenModal(opts){
   saveCtx = opts;
   $("saveModalTitle").textContent = opts.title;
@@ -2687,26 +2701,45 @@ function saveOpenModal(opts){
   $("saveName").disabled = false;
   $("saveName").value = opts.value || "";
   $("saveReplaceWrap").style.display = opts.names ? "" : "none";
-  $("saveReplaceSel").innerHTML =
-    '<option value="">' + esc(opts.newLabel || "(new save)") + "</option>"
-    + (opts.names || []).map(n =>
-      '<option value="' + esc(n) + '">' + esc(n) + "</option>").join("");
-  $("saveReplaceSel").value = "";
+  refreshSaveList();
   $("saveOverlay").classList.add("open");
   $("saveName").focus();
 }
+function refreshSaveList(){
+  const sel = $("saveReplaceSel"), cur = sel.value, names = saveNames();
+  sel.innerHTML =
+    '<option value="">' + esc(saveCtx.newLabel || "(new save)") + "</option>"
+    + names.map(n => '<option value="' + esc(n) + '">' + esc(n) + "</option>").join("");
+  sel.value = names.includes(cur) ? cur : "";
+}
 function savePickReplace(sel){
-  const inp = $("saveName");
-  inp.disabled = !!sel.value;
-  if(sel.value) inp.value = sel.value;
+  // Fill only - the field never disables, so a picked save can still be
+  // edited into a new name (or a rename target).
+  if(sel.value) $("saveName").value = sel.value;
 }
 function saveCloseModal(){ $("saveOverlay").classList.remove("open"); }
 async function saveConfirmModal(){
   const name = $("saveName").value.trim();
   if(!name){ $("saveMsg").textContent = "Give it a name."; return; }
-  const replacing = !!$("saveReplaceSel").value;
+  // Overwrite only when the typed name IS the picked save - editing the field
+  // after a pick turns Save back into a create (409 still guards collisions).
+  const overwriting = name === $("saveReplaceSel").value;
   const fail = t => { $("saveMsg").textContent = t; };
-  if(await saveCtx.onSubmit(name, replacing, fail)) saveCloseModal();
+  if(await saveCtx.onSubmit(name, overwriting, fail)) saveCloseModal();
+}
+async function saveManageRename(){
+  const src = $("saveReplaceSel").value;
+  const dst = $("saveName").value.trim();
+  const fail = t => { $("saveMsg").textContent = t; };
+  if(!src){ fail("pick a save to rename"); return; }
+  if(!dst || dst === src){ fail("type the new name first"); return; }
+  if(await saveCtx.onRename(src, dst, fail)) refreshSaveList();
+}
+async function saveManageDelete(){
+  const name = $("saveReplaceSel").value;
+  const fail = t => { $("saveMsg").textContent = t; };
+  if(!name){ fail("pick a save first"); return; }
+  if(await saveCtx.onDelete(name, fail)) refreshSaveList();
 }
 
 function dcOpenSaveModal(mode, src){
@@ -2716,9 +2749,12 @@ function dcOpenSaveModal(mode, src){
     title: rename ? "Rename setup" : "Save setup",
     okLabel: rename ? "Rename" : "Save",
     value: src || "",
-    names: rename ? null : dcSetups.map(s => s.name),
+    names: rename ? null : () => dcSetups.map(s => s.name),
     newLabel: "(new setup)",
     onSubmit: rename ? dcSubmitRename : dcSubmitSave,
+    onRename: rename ? null : async (s, d, fail) => {
+      dcSaveSrc = s; return dcSubmitRename(d, null, fail); },
+    onDelete: rename ? null : dcDeleteSetup,
   });
 }
 async function dcSubmitRename(name, _repl, fail){
@@ -2811,20 +2847,21 @@ async function dcApplySetup(p){
   dcShowStage("composer");
 }
 
-async function dcDeleteSetup(name){
+async function dcDeleteSetup(name, fail){
   if(!name) return;
+  fail = fail || dcProfileMsg;
   if(!await askOk('Delete the setup "' + name + '"? This cannot be undone.',
                   "Delete")) return;
   let r;
   try{
     r = await fetch("/api/discord/saves/" + encodeURIComponent(name), {method:"DELETE"});
-  }catch(e){ dcProfileMsg("delete failed: " + e); return; }
+  }catch(e){ fail("delete failed: " + e); return; }
   if(!r.ok){
     // The old delete ignored this entirely - a failed delete looked identical
     // to a successful one.
     let msg = "delete failed: HTTP " + r.status;
     try{ const d = await r.json(); if(d && d.error) msg = d.error; }catch(e){}
-    dcProfileMsg(msg);
+    fail(msg);
     return;
   }
   if(dcLoadedSetup === name){
