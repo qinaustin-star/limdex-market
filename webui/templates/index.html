@@ -104,8 +104,18 @@
     background-repeat:no-repeat;background-position:right 9px center;
     transition:border-color var(--dur-fast) var(--ease-out)}
   .ddsel-btn:hover,.ddsel-btn[aria-expanded="true"]{border-color:var(--accent)}
-  .ddsel-txt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;color:var(--dim)}
-  .ddsel-txt.has{color:var(--text)}
+  /* combo: name input fused with the picker caret - typing is the default,
+     the dropdown picks an existing save to overwrite/rename/delete */
+  .ddsel.combo input{border-right:0;border-radius:var(--radius-sm) 0 0 var(--radius-sm)}
+  .ddsel.combo .ddsel-btn{min-width:0;max-width:none;padding:6px 11px;
+    border-left:0;border-radius:0 var(--radius-sm) var(--radius-sm) 0}
+  /* discord identity chip: presence dot + avatar + name */
+  .dcid{display:inline-flex;align-items:center;gap:7px;font-size:13px}
+  .dcid-dot{width:8px;height:8px;border-radius:50%;background:var(--dim);flex:none}
+  .dcid-dot.on{background:var(--ok-line)}
+  .dcid-dot.err{background:var(--err)}
+  .dcid img{width:22px;height:22px;border-radius:50%;display:block}
+  .dcid-name{font-weight:600}
   .ddsel-pop{display:none;position:absolute;top:calc(100% + 4px);left:0;z-index:150;
     min-width:100%;width:max-content;max-width:340px;max-height:260px;overflow-y:auto;
     background:var(--panel);border:1px solid var(--line-strong);border-radius:var(--radius-md);
@@ -590,12 +600,12 @@
       <div class="row">
         <select id="loopSel" style="min-width:150px"><option value="">load…</option></select>
         <button class="btn" onclick="loadLoop()">Load</button>
-        <div class="ddsel" id="loopSaveDD">
-          <button type="button" class="ddsel-btn" aria-haspopup="listbox" aria-expanded="false"><span class="ddsel-txt">saves…</span></button>
+        <div class="ddsel combo" id="loopSaveDD">
+          <input type="text" id="loopSaveName" placeholder="name a save…" autocomplete="off" style="width:150px" onkeydown="if(event.key==='Enter')saveLoop()">
+          <button type="button" class="ddsel-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="Saved loops" title="Pick a save to overwrite, rename or delete"></button>
           <div class="ddsel-pop" role="listbox" aria-label="Saved loops"></div>
         </div>
-        <input type="text" id="loopSaveName" placeholder="save name…" autocomplete="off" style="width:130px" onkeydown="if(event.key==='Enter')saveLoop()">
-        <button class="btn btn-primary" onclick="saveLoop()" title="Type a new name to create, or pick a save to overwrite it">Save</button>
+        <button class="btn btn-primary" onclick="saveLoop()" title="Save this loop — a new name creates, an existing name overwrites">Save</button>
         <span class="hint" id="loopMsg"></span>
         <button class="btn btn-ok" id="posterStart" onclick="svc('poster','start')" style="margin-left:auto">Start poster</button>
         <button class="btn btn-warn" id="posterStop" onclick="svc('poster','stop')">Stop</button>
@@ -704,12 +714,12 @@
       <div class="row" style="margin-bottom:10px">
         <select id="dcSetupSel" style="min-width:150px"><option value="">saved setups…</option></select>
         <button class="btn" onclick="dcLoadSel()">Load</button>
-        <div class="ddsel" id="dcSaveDD">
-          <button type="button" class="ddsel-btn" aria-haspopup="listbox" aria-expanded="false"><span class="ddsel-txt">setups…</span></button>
+        <div class="ddsel combo" id="dcSaveDD">
+          <input type="text" id="dcSaveName" placeholder="name a setup…" autocomplete="off" style="width:150px" onkeydown="if(event.key==='Enter')dcSaveSetup()">
+          <button type="button" class="ddsel-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="Saved setups" title="Pick a setup to overwrite, rename or delete"></button>
           <div class="ddsel-pop" role="listbox" aria-label="Saved setups"></div>
         </div>
-        <input type="text" id="dcSaveName" placeholder="setup name…" autocomplete="off" style="width:130px" onkeydown="if(event.key==='Enter')dcSaveSetup()">
-        <button class="btn btn-primary" onclick="dcSaveSetup()" title="Type a new name to create, or pick a setup to overwrite it">Save</button>
+        <button class="btn btn-primary" onclick="dcSaveSetup()" title="Save this setup — a new name creates, an existing name overwrites">Save</button>
         <span class="hint" id="dcProfileMsg"></span>
         <button class="btn" id="dcBack" onclick="dcBack()" style="display:none;margin-left:auto">← Back</button>
       </div>
@@ -719,7 +729,7 @@
         <button class="btn btn-primary" onclick="dcSaveToken()">Save & connect</button>
       </div>
       <div class="row" style="margin-bottom:10px">
-        <span class="statline" id="dcState">not connected</span>
+        <span class="dcid"><span class="dcid-dot" id="dcWhoDot"></span><img id="dcWhoAvatar" alt="" style="display:none"><span id="dcState" class="dcid-name">not connected</span></span>
         <span class="statline" id="dcCrumb" style="margin:0">Pick a server</span>
         <span class="hint" id="dcMsg" style="margin-left:auto"></span>
       </div>
@@ -2243,18 +2253,14 @@ async function refreshLoopSel(){
 
 // The save picker is a real dropdown whose items carry their own Rename and
 // Delete on the item itself - save management lives INSIDE the selector, not
-// in buttons beside it or a second "existing saves" list. The name input next
-// to it is always editable: a new name creates, a picked save overwrites.
+// in buttons beside it or a second "existing saves" list. It opens from a
+// caret fused to the name input (a combo): typing is the default, picking
+// fills the field with the save to overwrite.
 function makeSavePicker(rootId, cfg){
   const root = $(rootId);
   const btn = root.querySelector(".ddsel-btn");
-  const lbl = root.querySelector(".ddsel-txt");
   const pop = root.querySelector(".ddsel-pop");
   let picked = "";
-  const setLabel = t => {
-    lbl.textContent = t || cfg.placeholder;
-    lbl.classList.toggle("has", !!t);
-  };
   function render(){
     const names = cfg.names();
     pop.innerHTML = "";
@@ -2287,7 +2293,7 @@ function makeSavePicker(rootId, cfg){
   btn.addEventListener("click", e => { e.stopPropagation(); pop.classList.contains("open") ? close() : open(); });
   document.addEventListener("click", e => { if(!root.contains(e.target)) close(); });
   pop.addEventListener("keydown", e => { if(e.key === "Escape"){ e.stopPropagation(); close(); btn.focus(); } });
-  function pick(n){ picked = n; setLabel(n); close(); cfg.onPick(n); }
+  function pick(n){ picked = n; close(); cfg.onPick(n); }
   function beginRename(it, old){
     // Inline edit on the item itself - Enter commits, Escape cancels.
     const inp = document.createElement("input");
@@ -2300,7 +2306,7 @@ function makeSavePicker(rootId, cfg){
       if(done) return; done = true;
       const nn = inp.value.trim();
       const ok = save && nn && nn !== old && await cfg.onRename(old, nn);
-      if(ok && picked === old){ picked = nn; setLabel(nn); }
+      if(ok && picked === old) picked = nn;
       render();
     }
     inp.addEventListener("click", e => e.stopPropagation());
@@ -2313,9 +2319,8 @@ function makeSavePicker(rootId, cfg){
   }
   root._picker = {
     refresh(){ if(pop.classList.contains("open")) render(); },
-    clearIf(n){ if(picked === n){ picked = ""; setLabel(""); } },
+    clearIf(n){ if(picked === n) picked = ""; },
   };
-  setLabel("");
 }
 const loopNames = () =>
   Array.from($("loopSel").options).map(o => o.value).filter(Boolean);
@@ -2368,7 +2373,6 @@ async function loopSubmitRename(src, dst, fail){
   return true;
 }
 makeSavePicker("loopSaveDD", {
-  placeholder: "saves…",
   names: loopNames,
   onPick(n){ $("loopSaveName").value = n; if(loopNames().includes(n)) $("loopSel").value = n; },
   onRename: (s, d) => loopSubmitRename(s, d, t => { $("loopMsg").textContent = t; }),
@@ -2655,16 +2659,24 @@ async function pollDiscordState(){
   if(!$("dcState")) return;
   try{
     const st = await (await fetch("/api/discord/state")).json();
-    const el = $("dcState");
+    const el = $("dcState"), dot = $("dcWhoDot"), av = $("dcWhoAvatar");
     if(st.connected){
-      el.textContent = "connected as " + st.user;
-      el.style.color = "var(--ok)";
+      // Identity chip: dot + avatar say "connected", the name says who.
+      el.textContent = st.user;
+      el.style.color = "";
+      dot.className = "dcid-dot on";
+      if(st.avatar){
+        av.src = "/api/img?u=" + encodeURIComponent(st.avatar);
+        av.style.display = "";
+      } else av.style.display = "none";
       $("dcTokenRow").style.display = "none";
       if(!dcGuilds.length) dcLoadGuilds();
     } else {
       el.textContent = st.connecting ? "connecting…"
         : (st.error ? ("not connected: " + st.error) : "not connected");
       el.style.color = st.error ? "var(--err)" : "var(--dim)";
+      dot.className = "dcid-dot" + (st.error ? " err" : "");
+      av.style.display = "none";
       // No connect button: a saved token connects itself, a missing one gets
       // the paste box instead of a trip to Settings.
       $("dcTokenRow").style.display = st.connecting ? "none" : "";
@@ -2689,7 +2701,7 @@ async function dcConnect(){
   }catch(e){ dcSetMsg("connect failed: " + e, false); return; }
   const d = await r.json().catch(()=>({}));
   if(!r.ok){ dcSetMsg(d.error || ("connect failed: HTTP " + r.status), false); return; }
-  dcSetMsg("connected", true);
+  dcSetMsg("", true);  // the identity chip carries the state - nothing to echo
   dcLoadGuilds();
 }
 
@@ -3130,7 +3142,6 @@ async function dcDeleteSetup(name, fail){
   return true;
 }
 makeSavePicker("dcSaveDD", {
-  placeholder: "setups…",
   names: () => dcSetups.map(s => s.name),
   onPick(n){ $("dcSaveName").value = n; $("dcSetupSel").value = n; },
   onRename: (s, d) => dcSubmitRename(s, d, dcProfileMsg),

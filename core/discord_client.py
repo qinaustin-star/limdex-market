@@ -309,7 +309,7 @@ class DiscordManager:
     @staticmethod
     def _blank():
         return {"connected": False, "connecting": False, "user": None,
-                "user_id": None, "error": None}
+                "user_id": None, "avatar": None, "error": None}
 
     # ---- lifecycle ----
     def status(self):
@@ -356,7 +356,7 @@ class DiscordManager:
         with self._lock:
             self._thread = None
             self._state.update(connected=False, connecting=False,
-                               user=None, user_id=None)
+                               user=None, user_id=None, avatar=None)
             self._settled.set()
 
     # ---- thread / loop ----
@@ -367,10 +367,13 @@ class DiscordManager:
             self._settled.set()
 
     def _ok(self, client):
+        # display_avatar covers users with no custom avatar (default embed).
+        av = getattr(client.user, "display_avatar", None)
         with self._lock:
             self._state.update(connected=True, connecting=False, error=None,
                                user=str(client.user),
-                               user_id=str(client.user.id))
+                               user_id=str(client.user.id),
+                               avatar=str(av.url) if av else None)
             self._settled.set()
 
     def _run(self, token):
