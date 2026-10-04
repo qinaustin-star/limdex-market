@@ -135,6 +135,34 @@
   @media(max-width:900px){.grid2{grid-template-columns:1fr}}
   .field{display:flex;flex-direction:column;gap:4px;margin-bottom:10px}
   .field input,.field select{width:100%}
+  /* save-picker dropdown: the list items carry their own rename/delete */
+  .ddsel{position:relative;display:inline-flex}
+  .ddsel-btn{display:inline-flex;align-items:center;min-width:150px;max-width:220px;
+    background:var(--panel2);border:1px solid var(--line-strong);color:var(--text);
+    border-radius:var(--radius-sm);padding:6px 26px 6px 8px;font:inherit;cursor:pointer;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23888' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E");
+    background-repeat:no-repeat;background-position:right 9px center;
+    transition:border-color var(--dur-fast) var(--ease-out)}
+  .ddsel-btn:hover,.ddsel-btn[aria-expanded="true"]{border-color:var(--accent)}
+  .ddsel-txt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;color:var(--dim)}
+  .ddsel-txt.has{color:var(--text)}
+  .ddsel-pop{display:none;position:absolute;top:calc(100% + 4px);left:0;z-index:150;
+    min-width:100%;width:max-content;max-width:340px;max-height:260px;overflow-y:auto;
+    background:var(--panel);border:1px solid var(--line-strong);border-radius:var(--radius-md);
+    box-shadow:var(--shadow-2);padding:4px}
+  .ddsel-pop.open{display:block}
+  .ddsel-item{display:flex;align-items:center;gap:4px;padding:5px 6px;
+    border-radius:var(--radius-sm);cursor:pointer;font-size:13px}
+  .ddsel-item:hover{background:var(--sunken)}
+  .ddsel-item.sel{box-shadow:inset 0 0 0 1px var(--accent)}
+  .ddsel-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .ddsel-ico{flex:none;border:0;background:transparent;color:var(--dim);cursor:pointer;
+    font:inherit;font-size:13px;line-height:1;padding:3px 5px;border-radius:3px}
+  .ddsel-ico:hover{background:var(--line);color:var(--text)}
+  .ddsel-ico.ddsel-x:hover{color:var(--err)}
+  .ddsel-edit{flex:1;min-width:0;background:var(--panel2);border:1px solid var(--accent);
+    color:var(--text);border-radius:var(--radius-sm);padding:3px 6px;font:inherit}
+  .ddsel-empty{padding:8px 10px;color:var(--dim);font-size:12px}
   .invgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:10px;max-height:420px;overflow-y:auto;padding:2px;scrollbar-gutter:stable}
   /* Control row uses the same track template as .invgrid so each control
      lands on the same column edges as the cards beneath it. */
@@ -334,9 +362,12 @@
       <div class="row">
         <select id="loopSel" style="min-width:150px"><option value="">load…</option></select>
         <button class="btn" onclick="loadLoop()">Load</button>
-        <button class="btn" onclick="renameLoop()" title="Rename the selected save">Rename</button>
-        <button class="btn btn-danger" onclick="deleteLoop()" title="Delete the selected save">Delete</button>
-        <button class="btn btn-primary" onclick="saveLoop()" title="Save as new, or replace an existing save">Save…</button>
+        <div class="ddsel" id="loopSaveDD">
+          <button type="button" class="ddsel-btn" aria-haspopup="listbox" aria-expanded="false"><span class="ddsel-txt">saves…</span></button>
+          <div class="ddsel-pop" role="listbox" aria-label="Saved loops"></div>
+        </div>
+        <input type="text" id="loopSaveName" placeholder="save name…" autocomplete="off" style="width:130px" onkeydown="if(event.key==='Enter')saveLoop()">
+        <button class="btn btn-primary" onclick="saveLoop()" title="Type a new name to create, or pick a save to overwrite it">Save</button>
         <span class="hint" id="loopMsg"></span>
         <button class="btn btn-ok" id="posterStart" onclick="svc('poster','start')" style="margin-left:auto">Start poster</button>
         <button class="btn btn-warn" id="posterStop" onclick="svc('poster','stop')">Stop</button>
@@ -445,9 +476,12 @@
       <div class="row" style="margin-bottom:10px">
         <select id="dcSetupSel" style="min-width:150px"><option value="">saved setups…</option></select>
         <button class="btn" onclick="dcLoadSel()">Load</button>
-        <button class="btn" onclick="dcRenameSel()">Rename</button>
-        <button class="btn btn-danger" onclick="dcDeleteSel()">Delete</button>
-        <button class="btn btn-primary" onclick="dcOpenSaveModal('save', null)" title="Save as new, or replace an existing setup">Save…</button>
+        <div class="ddsel" id="dcSaveDD">
+          <button type="button" class="ddsel-btn" aria-haspopup="listbox" aria-expanded="false"><span class="ddsel-txt">setups…</span></button>
+          <div class="ddsel-pop" role="listbox" aria-label="Saved setups"></div>
+        </div>
+        <input type="text" id="dcSaveName" placeholder="setup name…" autocomplete="off" style="width:130px" onkeydown="if(event.key==='Enter')dcSaveSetup()">
+        <button class="btn btn-primary" onclick="dcSaveSetup()" title="Type a new name to create, or pick a setup to overwrite it">Save</button>
         <span class="hint" id="dcProfileMsg"></span>
         <button class="btn" id="dcBack" onclick="dcBack()" style="display:none;margin-left:auto">← Back</button>
       </div>
@@ -588,26 +622,6 @@
     </div>
   </div>
 
-  <!-- ============ SAVE / RENAME (loops + setups share this dialog) ============ -->
-  <div class="modal-back" id="saveOverlay">
-    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="saveModalTitle" style="width:min(480px,94vw)">
-      <div class="modal-top"><h2 id="saveModalTitle">Save</h2></div>
-      <div class="field"><label for="saveName">Name</label>
-        <input type="text" id="saveName" placeholder="name" onkeydown="if(event.key==='Enter')saveConfirmModal()"></div>
-      <div class="field" id="saveReplaceWrap"><label for="saveReplaceSel">Existing saves</label>
-        <div style="display:flex;gap:6px;align-items:center">
-          <select id="saveReplaceSel" onchange="savePickReplace(this)" style="flex:1;min-width:0"></select>
-          <button class="btn" onclick="saveManageRename()">Rename</button>
-          <button class="btn btn-warn" onclick="saveManageDelete()">Delete</button>
-        </div>
-        <span class="hint">pick one to overwrite, rename or delete it - or just type a new name above</span></div>
-      <div class="hint" id="saveMsg"></div>
-      <div class="row" style="justify-content:flex-end;margin-top:12px">
-        <button class="btn" onclick="saveCloseModal()">Cancel</button>
-        <button class="btn btn-ok" id="saveOk" onclick="saveConfirmModal()">Save</button>
-      </div>
-    </div>
-  </div>
   <div class="connlost" id="connLost" style="display:none" role="alert">Connection lost — the app server stopped responding. Restart the app.</div>
 </main>
 
@@ -1960,21 +1974,97 @@ async function refreshLoopSel(){
     const names = (await r.json()).loops || [];
     $("loopSel").innerHTML = '<option value="">load…</option>' +
       names.map(l=>`<option value="${esc(l.name)}">${esc(l.name)} (${l.count})</option>`).join("");
+    const p = $("loopSaveDD");
+    if(p && p._picker) p._picker.refresh();
   }catch(e){}
 }
 
-// Loops and discord setups share one save dialog (saveOpenModal). The dialog
-// asks for a name OR a deliberate "replace this one" pick - overwriting by
-// reusing a name is refused, so an overwrite is always a conscious choice.
+// The save picker is a real dropdown whose items carry their own Rename and
+// Delete on the item itself - save management lives INSIDE the selector, not
+// in buttons beside it or a second "existing saves" list. The name input next
+// to it is always editable: a new name creates, a picked save overwrites.
+function makeSavePicker(rootId, cfg){
+  const root = $(rootId);
+  const btn = root.querySelector(".ddsel-btn");
+  const lbl = root.querySelector(".ddsel-txt");
+  const pop = root.querySelector(".ddsel-pop");
+  let picked = "";
+  const setLabel = t => {
+    lbl.textContent = t || cfg.placeholder;
+    lbl.classList.toggle("has", !!t);
+  };
+  function render(){
+    const names = cfg.names();
+    pop.innerHTML = "";
+    if(!names.length){
+      pop.innerHTML = '<div class="ddsel-empty">no saves yet</div>';
+      return;
+    }
+    for(const n of names){
+      const it = document.createElement("div");
+      it.className = "ddsel-item" + (n === picked ? " sel" : "");
+      it.setAttribute("role", "option");
+      it.setAttribute("aria-selected", n === picked ? "true" : "false");
+      const nm = document.createElement("span");
+      nm.className = "ddsel-name"; nm.textContent = n; nm.title = n;
+      const rn = document.createElement("button");
+      rn.type = "button"; rn.className = "ddsel-ico"; rn.title = "Rename " + n;
+      rn.innerHTML = "&#9998;";
+      rn.addEventListener("click", e => { e.stopPropagation(); beginRename(it, n); });
+      const dl = document.createElement("button");
+      dl.type = "button"; dl.className = "ddsel-ico ddsel-x"; dl.title = "Delete " + n;
+      dl.innerHTML = "&times;";
+      dl.addEventListener("click", async e => { e.stopPropagation(); await cfg.onDelete(n); render(); });
+      it.addEventListener("click", () => pick(n));
+      it.append(nm, rn, dl);
+      pop.appendChild(it);
+    }
+  }
+  function open(){ render(); pop.classList.add("open"); btn.setAttribute("aria-expanded", "true"); }
+  function close(){ pop.classList.remove("open"); btn.setAttribute("aria-expanded", "false"); }
+  btn.addEventListener("click", e => { e.stopPropagation(); pop.classList.contains("open") ? close() : open(); });
+  document.addEventListener("click", e => { if(!root.contains(e.target)) close(); });
+  pop.addEventListener("keydown", e => { if(e.key === "Escape"){ e.stopPropagation(); close(); btn.focus(); } });
+  function pick(n){ picked = n; setLabel(n); close(); cfg.onPick(n); }
+  function beginRename(it, old){
+    // Inline edit on the item itself - Enter commits, Escape cancels.
+    const inp = document.createElement("input");
+    inp.type = "text"; inp.className = "ddsel-edit"; inp.value = old;
+    inp.setAttribute("aria-label", "Rename " + old);
+    it.replaceChildren(inp);
+    inp.focus(); inp.select();
+    let done = false;
+    async function commit(save){
+      if(done) return; done = true;
+      const nn = inp.value.trim();
+      const ok = save && nn && nn !== old && await cfg.onRename(old, nn);
+      if(ok && picked === old){ picked = nn; setLabel(nn); }
+      render();
+    }
+    inp.addEventListener("click", e => e.stopPropagation());
+    inp.addEventListener("keydown", e => {
+      e.stopPropagation();
+      if(e.key === "Enter") commit(true);
+      else if(e.key === "Escape") commit(false);
+    });
+    inp.addEventListener("blur", () => commit(true));
+  }
+  root._picker = {
+    refresh(){ if(pop.classList.contains("open")) render(); },
+    clearIf(n){ if(picked === n){ picked = ""; setLabel(""); } },
+  };
+  setLabel("");
+}
 const loopNames = () =>
   Array.from($("loopSel").options).map(o => o.value).filter(Boolean);
 
-function saveLoop(){
-  saveOpenModal({
-    title: "Save loop", okLabel: "Save", names: loopNames,
-    newLabel: "(new loop)", onSubmit: loopSubmitSave,
-    onRename: loopSubmitRename, onDelete: loopDeleteSave,
-  });
+async function saveLoop(){
+  const name = $("loopSaveName").value.trim();
+  if(!name){ $("loopMsg").textContent = "type a name first"; return; }
+  // Overwriting is deliberate: a picked save confirms before it is replaced.
+  const exists = loopNames().includes(name);
+  if(exists && !await askOk('Replace the save "'+name+'"? This overwrites it.', "Replace")) return;
+  loopSubmitSave(name, exists, t => { $("loopMsg").textContent = t; });
 }
 async function loopSubmitSave(name, replacing, fail){
   let r;
@@ -1988,20 +2078,12 @@ async function loopSubmitSave(name, replacing, fail){
     let msg = "save failed: HTTP " + r.status;
     try{ const d = await r.json(); if(d && d.error) msg = d.error; }catch(e){}
     fail(r.status === 409
-      ? 'name exists — pick it under "Existing saves" to overwrite' : msg);
+      ? 'name exists - pick it in the saves list to overwrite' : msg);
     return false;
   }
   $("loopMsg").textContent = replacing ? `replaced "${name}"` : "loop saved";
   refreshLoopSel();
   return true;
-}
-function renameLoop(){
-  const src = $("loopSel").value;
-  if(!src){ $("loopMsg").textContent = "pick a loop to rename first"; return; }
-  saveOpenModal({
-    title: "Rename loop", okLabel: "Rename", value: src, names: null,
-    onSubmit: (name, _repl, fail) => loopSubmitRename(src, name, fail),
-  });
 }
 async function loopSubmitRename(src, dst, fail){
   if(src === dst){ fail("same name - nothing to do"); return false; }
@@ -2017,9 +2099,22 @@ async function loopSubmitRename(src, dst, fail){
     return false;
   }
   $("loopMsg").textContent = `renamed to "${dst}"`;
-  refreshLoopSel();
+  const wasPicked = $("loopSel").value === src;
+  if($("loopSaveName").value === src) $("loopSaveName").value = dst;
+  await refreshLoopSel();
+  if(wasPicked) $("loopSel").value = dst;
   return true;
 }
+makeSavePicker("loopSaveDD", {
+  placeholder: "saves…",
+  names: loopNames,
+  onPick(n){ $("loopSaveName").value = n; if(loopNames().includes(n)) $("loopSel").value = n; },
+  onRename: (s, d) => loopSubmitRename(s, d, t => { $("loopMsg").textContent = t; }),
+  async onDelete(n){
+    if(await loopDeleteSave(n, t => { $("loopMsg").textContent = t; }))
+      $("loopSaveDD")._picker.clearIf(n);
+  },
+});
 
 // ---- load-time availability guard -----------------------------------------
 // A saved trade can name items that were sold since it was written. The ad
@@ -2150,11 +2245,6 @@ async function loadLoop(){
   await commitLoop(name, trades);
 }
 
-async function deleteLoop(){
-  const name = $("loopSel").value.trim();
-  if(!name){ $("loopMsg").textContent = "pick a loop first"; return; }
-  await loopDeleteSave(name, t => { $("loopMsg").textContent = t; });
-}
 async function loopDeleteSave(name, fail){
   // Was a two-click arm whose state was never shown on screen, so it looked
   // like the button was broken. A visible confirm says what will happen.
@@ -2168,7 +2258,8 @@ async function loopDeleteSave(name, fail){
   }
   $("loopMsg").textContent = "loop deleted";
   if($("loopSel").value === name) $("loopSel").value = "";
-  refreshLoopSel();
+  if($("loopSaveName").value === name) $("loopSaveName").value = "";
+  await refreshLoopSel();
   return true;
 }
 
@@ -2637,7 +2728,6 @@ function dcCloseViewer(){ $("attViewer").classList.remove("open"); }
 // arming. A failed delete reported nothing at all.
 let dcSetups = [];
 let dcLoadedSetup = "";
-let dcSaveSrc = null;
 
 async function dcRefreshSetups(){
   try{
@@ -2660,14 +2750,10 @@ function dcRenderSetups(){
       + (s.channel_name ? " · " + esc(s.channel_name) : "")
       + (s.attachments ? " (" + s.attachments + " file(s))" : "")
       + "</option>").join("");
+  const p = $("dcSaveDD");
+  if(p && p._picker) p._picker.refresh();
 }
 function dcLoadSel(){ dcLoadSetup($("dcSetupSel").value); }
-function dcRenameSel(){
-  const n = $("dcSetupSel").value;
-  if(!n){ dcProfileMsg("pick a setup first"); return; }
-  dcOpenSaveModal("rename", n);
-}
-function dcDeleteSel(){ dcDeleteSetup($("dcSetupSel").value); }
 function dcProfileMsg(text){
   $("dcProfileMsg").textContent = text || "";
   if(text) setTimeout(()=>{ if($("dcProfileMsg").textContent === text) $("dcProfileMsg").textContent = ""; }, 4000);
@@ -2684,89 +2770,25 @@ function dcCurrentSetupData(){
     auto_stop: dcNumOrNull("dcAutoStop"),
   };
 }
-// ---- shared save / rename dialog ------------------------------------------
-// Callers describe themselves via saveOpenModal; onSubmit does the actual
-// write and returns true to close. The dialog has its own saves selector -
-// separate from the load pickers - carrying Rename and Delete, so a save can
-// be created, overwritten, renamed or deleted without leaving the dialog.
-// names === null hides the selector (plain rename mode).
-let saveCtx = null;
-const saveNames = () =>
-  (typeof saveCtx.names === "function" ? saveCtx.names() : saveCtx.names) || [];
-function saveOpenModal(opts){
-  saveCtx = opts;
-  $("saveModalTitle").textContent = opts.title;
-  $("saveOk").textContent = opts.okLabel || "Save";
-  $("saveMsg").textContent = "";
-  $("saveName").disabled = false;
-  $("saveName").value = opts.value || "";
-  $("saveReplaceWrap").style.display = opts.names ? "" : "none";
-  refreshSaveList();
-  $("saveOverlay").classList.add("open");
-  $("saveName").focus();
+// ---- saved-setup writes ----------------------------------------------------
+async function dcSaveSetup(){
+  const name = $("dcSaveName").value.trim();
+  if(!name){ dcProfileMsg("type a name first"); return; }
+  const exists = dcSetups.some(s => s.name === name);
+  if(exists && !await askOk('Replace the setup "'+name+'"? This overwrites it.', "Replace")) return;
+  dcSubmitSave(name, exists, dcProfileMsg);
 }
-function refreshSaveList(){
-  const sel = $("saveReplaceSel"), cur = sel.value, names = saveNames();
-  sel.innerHTML =
-    '<option value="">' + esc(saveCtx.newLabel || "(new save)") + "</option>"
-    + names.map(n => '<option value="' + esc(n) + '">' + esc(n) + "</option>").join("");
-  sel.value = names.includes(cur) ? cur : "";
-}
-function savePickReplace(sel){
-  // Fill only - the field never disables, so a picked save can still be
-  // edited into a new name (or a rename target).
-  if(sel.value) $("saveName").value = sel.value;
-}
-function saveCloseModal(){ $("saveOverlay").classList.remove("open"); }
-async function saveConfirmModal(){
-  const name = $("saveName").value.trim();
-  if(!name){ $("saveMsg").textContent = "Give it a name."; return; }
-  // Overwrite only when the typed name IS the picked save - editing the field
-  // after a pick turns Save back into a create (409 still guards collisions).
-  const overwriting = name === $("saveReplaceSel").value;
-  const fail = t => { $("saveMsg").textContent = t; };
-  if(await saveCtx.onSubmit(name, overwriting, fail)) saveCloseModal();
-}
-async function saveManageRename(){
-  const src = $("saveReplaceSel").value;
-  const dst = $("saveName").value.trim();
-  const fail = t => { $("saveMsg").textContent = t; };
-  if(!src){ fail("pick a save to rename"); return; }
-  if(!dst || dst === src){ fail("type the new name first"); return; }
-  if(await saveCtx.onRename(src, dst, fail)) refreshSaveList();
-}
-async function saveManageDelete(){
-  const name = $("saveReplaceSel").value;
-  const fail = t => { $("saveMsg").textContent = t; };
-  if(!name){ fail("pick a save first"); return; }
-  if(await saveCtx.onDelete(name, fail)) refreshSaveList();
-}
-
-function dcOpenSaveModal(mode, src){
-  const rename = mode === "rename";
-  dcSaveSrc = src || null;
-  saveOpenModal({
-    title: rename ? "Rename setup" : "Save setup",
-    okLabel: rename ? "Rename" : "Save",
-    value: src || "",
-    names: rename ? null : () => dcSetups.map(s => s.name),
-    newLabel: "(new setup)",
-    onSubmit: rename ? dcSubmitRename : dcSubmitSave,
-    onRename: rename ? null : async (s, d, fail) => {
-      dcSaveSrc = s; return dcSubmitRename(d, null, fail); },
-    onDelete: rename ? null : dcDeleteSetup,
-  });
-}
-async function dcSubmitRename(name, _repl, fail){
+async function dcSubmitRename(src, dst, fail){
   let r, d;
   try{
     r = await fetch("/api/discord/saves/rename",{method:"POST",
       headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({from: dcSaveSrc, to: name})});
+      body:JSON.stringify({from: src, to: dst})});
     d = await r.json().catch(()=>({}));
   }catch(e){ fail("rename failed: " + e); return false; }
   if(!r.ok){ fail(d.error || ("rename failed: HTTP " + r.status)); return false; }
-  if(dcLoadedSetup === dcSaveSrc) dcLoadedSetup = d.name;
+  if(dcLoadedSetup === src) dcLoadedSetup = d.name;
+  if($("dcSaveName").value === src) $("dcSaveName").value = d.name;
   await dcRefreshSetups();
   dcProfileMsg('renamed to "' + d.name + '"');
   return true;
@@ -2878,6 +2900,15 @@ async function dcDeleteSetup(name, fail){
   dcProfileMsg('deleted "' + name + '"');
   return true;
 }
+makeSavePicker("dcSaveDD", {
+  placeholder: "setups…",
+  names: () => dcSetups.map(s => s.name),
+  onPick(n){ $("dcSaveName").value = n; $("dcSetupSel").value = n; },
+  onRename: (s, d) => dcSubmitRename(s, d, dcProfileMsg),
+  async onDelete(n){
+    if(await dcDeleteSetup(n, dcProfileMsg)) $("dcSaveDD")._picker.clearIf(n);
+  },
+});
 
 async function dcSendTest(){
   dcSetMsg("sending…");
@@ -2931,7 +2962,6 @@ function closeSettings(){
     var el = open[open.length - 1];
     if(el.id === "unavailableOverlay") closeUnavailable();
     else if(el.id === "attViewer") dcCloseViewer();
-    else if(el.id === "saveOverlay") saveCloseModal();
     else closeSettings();
   }
   document.querySelectorAll(".modal-back").forEach(function(b){
