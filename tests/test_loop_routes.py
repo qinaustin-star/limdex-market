@@ -137,31 +137,37 @@ class LoopUiWiringTest(unittest.TestCase):
         start = self.html.index("function %s(" % name)
         return self.html[start:self.html.index("\n}", start)]
 
-    def test_rename_is_wired_to_a_button(self):
-        self.assertIn('onclick="renameLoop()"', self.html)
+    def test_rename_is_wired_into_the_save_dialog(self):
+        """Rename/Delete live inside the shared save dialog, on each save
+        row, not as separate buttons on the poster row."""
+        body = self._fn("saveLoop")
+        self.assertIn("onRename: loopSubmitRename", body)
+        self.assertIn("onDelete: loopDeleteSave", body)
+        self.assertIn("saveManageRename('", self.html)
+        self.assertIn("saveManageDelete('", self.html)
 
     def test_save_refuses_an_accidental_overwrite(self):
-        """Reusing a name without the explicit Replace pick is refused; the
-        pick itself sends overwrite."""
+        """Reusing a name without the explicit Overwrite pick is refused;
+        the per-row Overwrite button sends overwrite."""
         body = self._fn("loopSubmitSave")
         self.assertIn("r.status === 409", body)
-        self.assertIn("Replace an existing save", body)
+        self.assertIn("Overwrite", body)
         self.assertIn("overwrite", body)
 
     def test_delete_uses_a_visible_confirm(self):
-        body = self._fn("deleteLoop")
+        body = self._fn("loopDeleteSave")
         self.assertIn("await askOk(", body)
         self.assertNotIn("dataset.armed", body,
                          "the two-click arming was invisible on screen")
 
     def test_delete_reports_failure(self):
-        body = self._fn("deleteLoop")
+        body = self._fn("loopDeleteSave")
         self.assertIn("if(!r.ok)", body)
 
     def test_rename_goes_through_the_shared_modal(self):
         """No window.prompt - it never resolves in pywebview."""
-        body = self._fn("renameLoop")
-        self.assertIn("saveOpenModal(", body)
+        body = self._fn("saveManageRename")
+        self.assertIn("saveCtx.onRename", self._fn("saveConfirmModal"))
         self.assertNotIn("window.prompt", body)
 
 

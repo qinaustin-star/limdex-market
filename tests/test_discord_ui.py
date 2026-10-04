@@ -91,11 +91,12 @@ class ViewerTest(unittest.TestCase):
 
 class SaveSystemTest(unittest.TestCase):
     def test_replace_is_an_explicit_pick(self):
-        """Overwriting is a deliberate dropdown pick in the shared save
+        """Overwriting is a deliberate per-row pick in the shared save
         dialog, never a side effect of reusing a name."""
         html = _html()
-        self.assertIn('id="saveReplaceSel"', html)
-        self.assertIn("function savePickReplace(", html)
+        self.assertIn('id="saveListWrap"', html)
+        body = _fn("saveManageOverwrite")
+        self.assertIn("onSubmit(name, true,", body)
         save = _fn("dcSubmitSave")
         self.assertIn("overwrite: replacing", save)
 
