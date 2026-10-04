@@ -226,6 +226,22 @@ def _stop_tray():
         _tray_thread.join(timeout=2)
 
 
+def _svc_needs_setup(name):
+    """True when Start would do nothing until the user configures something.
+    alerts/deals legitimately run unconfigured (show-all / watch-all)."""
+    try:
+        from core import config as core_config
+        cfg = core_config.ensure_ready()
+        if name == "dsender":
+            return not (cfg.get("discord_sender", {}).get("token") or "").strip()
+        if name == "poster":
+            p = cfg.get("poster", {})
+            return not p.get("player_id") or not p.get("trade_loop")
+    except Exception:
+        pass
+    return False
+
+
 def _tray_notify_once():
     global _tray_notified
     if _tray_notified or _tray_icon is None:
@@ -247,12 +263,28 @@ def _start_tray(window):
     except Exception:
         return None
 
-    def toggle(name):
+    def svc_click(name):
         def cb(icon, item):
             svc = registry.get(name)
+            if svc and svc.is_running():
+                svc.stop()
+                return
+            # can't start without config - bring the user to that tab instead
+            if _svc_needs_setup(name):
+                show_app(icon, item)
+                window.evaluate_js(
+                    f"showTab('{name}', document.querySelector"
+                    f"(\"button[data-tab='{name}']\"))")
+                return
             if svc:
-                (svc.stop if svc.is_running() else svc.start)()
+                svc.start()
         return cb
+
+    def svc_label(name, label):
+        return lambda item: (label +
+            ("  ⚠ needs setup" if not (registry.get(name) and
+                registry.get(name).is_running()) and _svc_needs_setup(name)
+             else ""))
 
     def running(name):
         return lambda item: bool(registry.get(name)
@@ -273,7 +305,8 @@ def _start_tray(window):
     menu = pystray.Menu(
         pystray.MenuItem("Show Rolimons App", show_app, default=True),
         pystray.Menu.SEPARATOR,
-        *[pystray.MenuItem(label, toggle(name), checked=running(name))
+        *[pystray.MenuItem(svc_label(name, label), svc_click(name),
+                          checked=running(name))
           for name, label in _TRAY_SERVICES],
         pystray.Menu.SEPARATOR,
         pystray.MenuItem("Quit", quit_app),
@@ -295,8 +328,10 @@ def _tray_menu_watchdog(icon):
     while True:
         try:
             from services.registry import registry
-            states = tuple(bool(registry.get(n) and registry.get(n).is_running())
-                           for n, _ in _TRAY_SERVICES)
+            states = tuple(
+                (bool(registry.get(n) and registry.get(n).is_running()),
+                 _svc_needs_setup(n))
+                for n, _ in _TRAY_SERVICES)
             if states != last and _tray_thread.is_alive():
                 icon.update_menu()
             last = states
