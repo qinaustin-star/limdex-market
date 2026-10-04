@@ -95,10 +95,6 @@
   @media(max-width:900px){.grid2{grid-template-columns:1fr}}
   .field{display:flex;flex-direction:column;gap:4px;margin-bottom:10px}
   .field input,.field select{width:100%}
-  #saveList{display:flex;flex-direction:column;gap:4px;max-height:190px;overflow-y:auto}
-  .saverow{display:flex;align-items:center;gap:6px;padding:3px 6px;border:1px solid var(--line);border-radius:6px}
-  .saverow .savename{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}
-  .saverow .btn{padding:2px 8px;font-size:11px}
   .invgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:10px;max-height:420px;overflow-y:auto;padding:2px}
   .invcard{background:var(--panel2);border:1px solid var(--line-strong);border-radius:var(--radius-lg);padding:8px;cursor:pointer;text-align:center;position:relative}
   .invcard:hover{border-color:var(--accent)}
@@ -566,7 +562,9 @@
       <div class="row">
         <select id="loopSel" style="min-width:150px"><option value="">load…</option></select>
         <button class="btn" onclick="loadLoop()">Load</button>
-        <button class="btn btn-primary" onclick="saveLoop()" title="Save as new, overwrite, rename or delete saves">Save…</button>
+        <button class="btn" onclick="renameLoop()" title="Rename the selected save">Rename</button>
+        <button class="btn btn-danger" onclick="deleteLoop()" title="Delete the selected save">Delete</button>
+        <button class="btn btn-primary" onclick="saveLoop()" title="Save as new, or replace an existing save">Save…</button>
         <span class="hint" id="loopMsg"></span>
         <button class="btn btn-ok" id="posterStart" onclick="svc('poster','start')" style="margin-left:auto">Start poster</button>
         <button class="btn btn-warn" id="posterStop" onclick="svc('poster','stop')">Stop</button>
@@ -672,27 +670,24 @@
   <!-- ============ DISCORD SENDER ============ -->
   <section class="tab" id="tab-dsender">
     <div class="panel">
-      <div class="row">
-        <span class="hint" id="dcState">not connected</span>
-        <span class="hint" id="dcMsg" style="margin-left:auto"></span>
-      </div>
-      <div class="row" id="dcTokenRow" style="margin-top:8px">
-        <input type="password" id="dcToken" placeholder="paste your Discord token…" spellcheck="false" autocomplete="off" style="flex:1" onkeydown="if(event.key==='Enter')dcSaveToken()">
-        <button class="btn btn-primary" onclick="dcSaveToken()">Save & connect</button>
-      </div>
-    </div>
-
-    <div class="panel">
       <div class="row" style="margin-bottom:10px">
         <select id="dcSetupSel" style="min-width:150px"><option value="">saved setups…</option></select>
         <button class="btn" onclick="dcLoadSel()">Load</button>
-        <button class="btn btn-primary" onclick="dcOpenSaveModal()" title="Save as new, overwrite, rename or delete setups">Save…</button>
+        <button class="btn" onclick="dcRenameSel()">Rename</button>
+        <button class="btn btn-danger" onclick="dcDeleteSel()">Delete</button>
+        <button class="btn btn-primary" onclick="dcOpenSaveModal('save', null)" title="Save as new, or replace an existing setup">Save…</button>
         <span class="hint" id="dcProfileMsg"></span>
         <button class="btn" id="dcBack" onclick="dcBack()" style="display:none;margin-left:auto">← Back</button>
       </div>
       <div class="row" id="dcProfileWarn" style="display:none"></div>
+      <div class="row" id="dcTokenRow" style="margin-top:8px;margin-bottom:10px">
+        <input type="password" id="dcToken" placeholder="paste your Discord token…" spellcheck="false" autocomplete="off" style="flex:1" onkeydown="if(event.key==='Enter')dcSaveToken()">
+        <button class="btn btn-primary" onclick="dcSaveToken()">Save & connect</button>
+      </div>
       <div class="row" style="margin-bottom:10px">
+        <span class="statline" id="dcState">not connected</span>
         <span class="statline" id="dcCrumb" style="margin:0">Pick a server</span>
+        <span class="hint" id="dcMsg" style="margin-left:auto"></span>
       </div>
       <div id="dcServers"><span class="hint">connect to load your servers</span></div>
       <div id="dcChannels" style="display:none"></div>
@@ -829,8 +824,8 @@
       <div class="modal-top"><h2 id="saveModalTitle">Save</h2></div>
       <div class="field"><label for="saveName">Name</label>
         <input type="text" id="saveName" placeholder="name" onkeydown="if(event.key==='Enter')saveConfirmModal()"></div>
-      <div class="field" id="saveListWrap"><label>Existing saves</label>
-        <div id="saveList"></div></div>
+      <div class="field" id="saveReplaceWrap"><label for="saveReplaceSel">Replace an existing save</label>
+        <select id="saveReplaceSel" onchange="savePickReplace(this)"></select></div>
       <div class="hint" id="saveMsg"></div>
       <div class="row" style="justify-content:flex-end;margin-top:12px">
         <button class="btn" onclick="saveCloseModal()">Cancel</button>
@@ -2231,9 +2226,10 @@ const loopNames = () =>
   Array.from($("loopSel").options).map(o => o.value).filter(Boolean);
 
 function saveLoop(){
-  saveOpenModal({ title:"Save loop", thing:"loop", okLabel:"Save",
-    names: loopNames, onSubmit: loopSubmitSave,
-    onRename: loopSubmitRename, onDelete: loopDeleteSave });
+  saveOpenModal({
+    title: "Save loop", okLabel: "Save", names: loopNames(),
+    newLabel: "(new loop)", onSubmit: loopSubmitSave,
+  });
 }
 async function loopSubmitSave(name, replacing, fail){
   let r;
@@ -2247,12 +2243,20 @@ async function loopSubmitSave(name, replacing, fail){
     let msg = "save failed: HTTP " + r.status;
     try{ const d = await r.json(); if(d && d.error) msg = d.error; }catch(e){}
     fail(r.status === 409
-      ? "name exists — hit Overwrite on it below" : msg);
+      ? 'name exists — pick it under "Replace an existing save"' : msg);
     return false;
   }
   $("loopMsg").textContent = replacing ? `replaced "${name}"` : "loop saved";
   refreshLoopSel();
   return true;
+}
+function renameLoop(){
+  const src = $("loopSel").value;
+  if(!src){ $("loopMsg").textContent = "pick a loop to rename first"; return; }
+  saveOpenModal({
+    title: "Rename loop", okLabel: "Rename", value: src, names: null,
+    onSubmit: (name, _repl, fail) => loopSubmitRename(src, name, fail),
+  });
 }
 async function loopSubmitRename(src, dst, fail){
   if(src === dst){ fail("same name - nothing to do"); return false; }
@@ -2401,19 +2405,22 @@ async function loadLoop(){
   await commitLoop(name, trades);
 }
 
-async function loopDeleteSave(name){
-  if(!await askOk('Delete the loop "'+name+'"? This cannot be undone.', "Delete")) return false;
+async function deleteLoop(){
+  const name = $("loopSel").value.trim();
+  if(!name){ $("loopMsg").textContent = "pick a loop first"; return; }
+  // Was a two-click arm whose state was never shown on screen, so it looked
+  // like the button was broken. A visible confirm says what will happen.
+  if(!await askOk('Delete the loop "'+name+'"? This cannot be undone.', "Delete")) return;
   const r = await fetch("/api/loops/"+encodeURIComponent(name),{method:"DELETE"});
   if(!r.ok){
     let msg = "delete failed: HTTP "+r.status;
     try{ const d = await r.json(); if(d && d.error) msg = d.error; }catch(e){}
-    $("saveMsg").textContent = msg;
-    return false;
+    $("loopMsg").textContent = msg;
+    return;
   }
   $("loopMsg").textContent = "loop deleted";
   if($("loopSel").value === name) $("loopSel").value = "";
   refreshLoopSel();
-  return true;
 }
 
 const SVC_SECTION = {poster:"poster", alerts:"trade_alerts", deals:"adurite", dsender:"dsender"};
@@ -2580,7 +2587,7 @@ async function dcConnect(){
   }catch(e){ dcSetMsg("connect failed: " + e, false); return; }
   const d = await r.json().catch(()=>({}));
   if(!r.ok){ dcSetMsg(d.error || ("connect failed: HTTP " + r.status), false); return; }
-  dcSetMsg("connected as " + d.user, true);
+  dcSetMsg("connected", true);
   dcLoadGuilds();
 }
 
@@ -2873,6 +2880,12 @@ function dcRenderSetups(){
       + "</option>").join("");
 }
 function dcLoadSel(){ dcLoadSetup($("dcSetupSel").value); }
+function dcRenameSel(){
+  const n = $("dcSetupSel").value;
+  if(!n){ dcProfileMsg("pick a setup first"); return; }
+  dcOpenSaveModal("rename", n);
+}
+function dcDeleteSel(){ dcDeleteSetup($("dcSetupSel").value); }
 function dcProfileMsg(text){
   $("dcProfileMsg").textContent = text || "";
   if(text) setTimeout(()=>{ if($("dcProfileMsg").textContent === text) $("dcProfileMsg").textContent = ""; }, 4000);
@@ -2891,68 +2904,50 @@ function dcCurrentSetupData(){
 }
 // ---- shared save / rename dialog ------------------------------------------
 // Callers describe themselves via saveOpenModal; onSubmit does the actual
-// write and returns true to close. The dialog doubles as the saves manager:
-// the name field writes a new save, and each existing save row carries
-// Overwrite / Rename / Delete so the picker row stays three controls wide.
-let saveCtx = null, saveRenameSrc = null;
-const saveNames = () =>
-  (typeof saveCtx.names === "function" ? saveCtx.names() : saveCtx.names) || [];
+// write and returns true to close. names === null hides the replace picker
+// (rename mode has nothing to replace).
+let saveCtx = null;
 function saveOpenModal(opts){
   saveCtx = opts;
-  saveShowManage();
-}
-function saveShowManage(){
-  saveRenameSrc = null;
-  const o = saveCtx;
-  $("saveModalTitle").textContent = o.title;
-  $("saveOk").textContent = o.okLabel || "Save";
+  $("saveModalTitle").textContent = opts.title;
+  $("saveOk").textContent = opts.okLabel || "Save";
   $("saveMsg").textContent = "";
   $("saveName").disabled = false;
-  $("saveName").value = "";
-  const names = saveNames();
-  $("saveListWrap").style.display = names.length ? "" : "none";
-  $("saveList").innerHTML = names.map(n =>
-    `<div class="saverow"><span class="savename" title="${esc(n)}">${esc(n)}</span>` +
-    `<button class="btn" onclick="saveManageOverwrite('${esc(n)}')">Overwrite</button>` +
-    `<button class="btn" onclick="saveManageRename('${esc(n)}')">Rename</button>` +
-    `<button class="btn btn-warn" onclick="saveManageDelete('${esc(n)}')">Delete</button></div>`).join("");
+  $("saveName").value = opts.value || "";
+  $("saveReplaceWrap").style.display = opts.names ? "" : "none";
+  $("saveReplaceSel").innerHTML =
+    '<option value="">' + esc(opts.newLabel || "(new save)") + "</option>"
+    + (opts.names || []).map(n =>
+      '<option value="' + esc(n) + '">' + esc(n) + "</option>").join("");
+  $("saveReplaceSel").value = "";
   $("saveOverlay").classList.add("open");
   $("saveName").focus();
 }
-async function saveManageOverwrite(name){
-  const fail = t => { $("saveMsg").textContent = t; };
-  if(await saveCtx.onSubmit(name, true, fail)) saveCloseModal();
-}
-function saveManageRename(src){
-  saveRenameSrc = src;
-  $("saveModalTitle").textContent = "Rename " + (saveCtx.thing || "save");
-  $("saveOk").textContent = "Rename";
-  $("saveMsg").textContent = "";
-  $("saveName").disabled = false;
-  $("saveName").value = src;
-  $("saveListWrap").style.display = "none";
-  $("saveName").focus();
-}
-async function saveManageDelete(name){
-  if(await saveCtx.onDelete(name)) saveShowManage();
+function savePickReplace(sel){
+  const inp = $("saveName");
+  inp.disabled = !!sel.value;
+  if(sel.value) inp.value = sel.value;
 }
 function saveCloseModal(){ $("saveOverlay").classList.remove("open"); }
 async function saveConfirmModal(){
   const name = $("saveName").value.trim();
+  if(!name){ $("saveMsg").textContent = "Give it a name."; return; }
+  const replacing = !!$("saveReplaceSel").value;
   const fail = t => { $("saveMsg").textContent = t; };
-  if(!name){ fail("Give it a name."); return; }
-  if(saveRenameSrc){
-    if(await saveCtx.onRename(saveRenameSrc, name, fail)) saveShowManage();
-    return;
-  }
-  if(await saveCtx.onSubmit(name, false, fail)) saveCloseModal();
+  if(await saveCtx.onSubmit(name, replacing, fail)) saveCloseModal();
 }
 
-function dcOpenSaveModal(){
-  saveOpenModal({ title:"Save setup", thing:"setup", okLabel:"Save",
-    names: () => dcSetups.map(s => s.name), onSubmit: dcSubmitSave,
-    onRename: async (src, dst, fail) => { dcSaveSrc = src; return dcSubmitRename(dst, null, fail); },
-    onDelete: dcDeleteSetup });
+function dcOpenSaveModal(mode, src){
+  const rename = mode === "rename";
+  dcSaveSrc = src || null;
+  saveOpenModal({
+    title: rename ? "Rename setup" : "Save setup",
+    okLabel: rename ? "Rename" : "Save",
+    value: src || "",
+    names: rename ? null : dcSetups.map(s => s.name),
+    newLabel: "(new setup)",
+    onSubmit: rename ? dcSubmitRename : dcSubmitSave,
+  });
 }
 async function dcSubmitRename(name, _repl, fail){
   let r, d;
