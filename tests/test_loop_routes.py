@@ -178,10 +178,11 @@ class LoopUiWiringTest(unittest.TestCase):
         self.assertIn("onRename: (s, d) => loopSubmitRename", self.html)
         self.assertIn("loopDeleteSave", self.html)
 
-    def test_name_field_is_a_plain_input_nothing_locks(self):
-        """Locking the field on a pick is what made 'I can't even make a
-        save' - it is a row input now, always editable."""
-        self.assertIn('id="loopSaveName" placeholder="save name', self.html)
+    def test_name_field_and_picker_are_one_combo(self):
+        """Naming and overwriting share one control: the name input is the
+        default, its fused caret opens the saves list."""
+        self.assertIn('ddsel combo" id="loopSaveDD"', self.html)
+        self.assertIn('id="loopSaveName" placeholder="name a save', self.html)
         self.assertNotIn("savePickReplace", self.html)
 
 

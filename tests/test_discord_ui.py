@@ -91,11 +91,20 @@ class ViewerTest(unittest.TestCase):
 
 class SaveSystemTest(unittest.TestCase):
     def test_save_controls_live_in_the_row_not_a_modal(self):
-        """Setup name field + Save sit in the main row; no save popup."""
+        """Setup name field + Save sit in the main row as one combo."""
         html = _html()
+        self.assertIn('ddsel combo" id="dcSaveDD"', html)
         self.assertIn('id="dcSaveName"', html)
         self.assertIn('onclick="dcSaveSetup()"', html)
         self.assertNotIn('id="saveOverlay"', html)
+
+    def test_connected_state_is_an_identity_chip(self):
+        """Dot + avatar + name replaces the 'connected as X' text."""
+        html = _html()
+        self.assertIn('id="dcWhoAvatar"', html)
+        self.assertIn('id="dcWhoDot"', html)
+        self.assertIn("st.avatar", _fn("pollDiscordState"))
+        self.assertNotIn('"connected as "', html)
 
     def test_replace_is_an_explicit_confirm(self):
         """Overwriting a picked setup confirms first; the submit still sends
