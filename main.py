@@ -123,6 +123,27 @@ def _round_corners(window, radius=12):
         pass
 
 
+def _gui_invoke(window, fn):
+    """Run fn on the WinForms GUI thread. js_api and pystray callbacks arrive
+    on worker threads; window operations belong on the GUI thread."""
+    try:
+        form = window.native
+        from System import Action
+        if form.InvokeRequired:
+            form.Invoke(Action(fn))
+        else:
+            fn()
+    except Exception:
+        fn()
+
+
+def _is_minimized(window):
+    try:
+        return window.native.WindowState.ToString() == "Minimized"
+    except Exception:
+        return False
+
+
 def _native_loop(window, hit):
     """Hand off to Windows' own move/resize loop - smooth, unlike a JS drag.
     Runs on the GUI thread via form.Invoke: the js_api bridge calls us on a
@@ -134,15 +155,7 @@ def _native_loop(window, hit):
         except Exception:
             import traceback
             traceback.print_exc()
-    try:
-        form = window.native
-        from System import Action
-        if form.InvokeRequired:
-            form.Invoke(Action(run))
-        else:
-            run()
-    except Exception:
-        run()
+    _gui_invoke(window, run)
 
 
 class WindowApi:
@@ -207,7 +220,9 @@ def _stop_tray():
     is what leaves the ghost icon in the notification area."""
     if _tray_icon is not None:
         _tray_icon.stop()
-    if _tray_thread is not None:
+    # joining the current thread raises RuntimeError - happens when a tray
+    # menu callback (Quit) triggers the close and this runs ON the tray thread
+    if _tray_thread is not None and _tray_thread is not threading.current_thread():
         _tray_thread.join(timeout=2)
 
 
@@ -243,13 +258,20 @@ def _start_tray(window):
         return lambda item: bool(registry.get(name)
                                  and registry.get(name).is_running())
 
+    def show_app(icon, item):
+        window.show()
+        # restore() forces WindowState.Normal - only unminimize, never
+        # clobber a window that was maximized when it was hidden
+        if _is_minimized(window):
+            window.restore()
+
     def quit_app(icon, item):
-        window.destroy()
+        # destroy() must run on the GUI thread; calling Close() from the tray
+        # thread also makes _stop_tray join its own thread
+        _gui_invoke(window, window.destroy)
 
     menu = pystray.Menu(
-        pystray.MenuItem("Show Rolimons App",
-                         lambda icon, item: (window.show(), window.restore()),
-                         default=True),
+        pystray.MenuItem("Show Rolimons App", show_app, default=True),
         pystray.Menu.SEPARATOR,
         *[pystray.MenuItem(label, toggle(name), checked=running(name))
           for name, label in _TRAY_SERVICES],
@@ -260,7 +282,27 @@ def _start_tray(window):
     _tray_thread = threading.Thread(target=icon.run, daemon=True)
     _tray_thread.start()
     _tray_icon = icon
+    threading.Thread(target=_tray_menu_watchdog, args=(icon,), daemon=True).start()
     return icon
+
+
+def _tray_menu_watchdog(icon):
+    """Rebuild the menu when service run-states change. pystray only rebuilds
+    after its own clicks, so checkmarks go stale when services are toggled
+    from the web UI. Rebuild only on state CHANGE - an unconditional rebuild
+    can destroy a menu the user currently has open."""
+    last = None
+    while True:
+        try:
+            from services.registry import registry
+            states = tuple(bool(registry.get(n) and registry.get(n).is_running())
+                           for n, _ in _TRAY_SERVICES)
+            if states != last and _tray_thread.is_alive():
+                icon.update_menu()
+            last = states
+        except Exception:
+            pass
+        time.sleep(1)
 
 
 def main():
