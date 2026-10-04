@@ -12,6 +12,7 @@ import time
 from flask import Flask, jsonify, request, render_template, send_file
 
 from core import config as core_config
+from core import imgcache
 from core import state
 
 
@@ -545,6 +546,19 @@ def create_app():
         if not os.path.exists(path):
             return jsonify({"error": "not found"}), 404
         return send_file(path, max_age=0)
+
+    # ---- image proxy: disk-cached CDN bytes (thumbnails send no CORS) ----
+    @app.get("/api/img")
+    def img_proxy():
+        u = request.args.get("u", "")
+        if not imgcache.allowed(u):
+            return ("bad url", 400)
+        p = imgcache.get(u)
+        if not p:
+            return ("", 502)
+        resp = send_file(p, mimetype=imgcache.sniff_mime(p))
+        resp.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+        return resp
 
     # ---- saved setups, one file each (data\discord setups) ----
     @app.get("/api/discord/saves")

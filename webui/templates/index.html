@@ -886,7 +886,7 @@ function previewTop4(){
 // Generic missing-image mark. (🎲 stays reserved for the literal "Random" slots.)
 const IMG_PH = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-4.5-4.5L6 21"/></svg>';
 function slotImg(url, title){
-  return url ? `<img alt="" src="${esc(url)}" onerror="this.classList.add('imgfail')">`
+  return url ? `<img alt="" src="${esc(img(url))}" onerror="this.classList.add('imgfail')">`
              : `<span title="${esc(title || "")}">${IMG_PH}</span>`;
 }
 
@@ -1001,6 +1001,12 @@ function removeBuilderSlot(i){
 function esc(s){
   return String(s==null?"":s).replace(/[&<>"']/g, c =>
     ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+// CDN url -> local disk-cached copy (/api/img). Foreign hosts pass
+// through untouched so it is safe to wrap every remote url.
+function img(u){
+  return /rbxcdn\.com|cdn\.discordapp\.com/.test(u||"")
+    ? "/api/img?u="+encodeURIComponent(u) : u;
 }
 
 function showTab(name, btn){
@@ -1398,7 +1404,7 @@ function renderInvGrid(){
     <div class="invcard ${invSel.has(c.id)?"sel":""} ${(c.held && c.held>=c.copies)?"allheld":""}" id="ic_${esc(c.id)}" onclick="toggleInv('${esc(c.id)}',this)">
       ${c.held?`<div class="cbadge" title="${c.held} on hold">${c.held}x${iclockSVG}</div>`:""}
       <div class="invimg">
-        ${c.image_url?`<img alt="" src="${esc(c.image_url)}" onload="this.classList.add('on');const p=this.parentElement.querySelector('.ph');if(p)p.style.display='none';">`:""}
+        ${c.image_url?`<img alt="" decoding="async" src="${esc(img(c.image_url))}" onload="this.classList.add('on');const p=this.parentElement.querySelector('.ph');if(p)p.style.display='none';">`:""}
         <div class="ph">${IMG_PH}</div>
       </div>
       ${c.rare?`<div class="cbadge rare" title="Rare">◆</div>`:""}
@@ -1424,7 +1430,7 @@ function searchCard(c, onclick, sel, qty, prefix){
   const dead = !onclick || onclick === "void(0)";
   return `<div class="invcard${sel?" sel":""}${dead?" static":""}" id="${prefix || "sc_"}${esc(c.id)}"${dead?"":` onclick="${onclick}"`}>
     <div class="invimg">
-      ${c.image_url?`<img alt="" src="${esc(c.image_url)}" onload="this.classList.add('on');const p=this.parentElement.querySelector('.ph');if(p)p.style.display='none';">`:""}
+      ${c.image_url?`<img alt="" decoding="async" src="${esc(img(c.image_url))}" onload="this.classList.add('on');const p=this.parentElement.querySelector('.ph');if(p)p.style.display='none';">`:""}
       <div class="ph">${IMG_PH}</div>
     </div>
     ${c.rare?`<div class="cbadge rare" title="Rare">◆</div>`:""}
@@ -1892,7 +1898,7 @@ async function loadTags(){
     tagList = await r.json();
   }catch(e){ $("loopTags").innerHTML = '<span class="hint">tags failed to load</span>'; return; }
   $("loopTags").innerHTML = tagList.map(t=>
-    `<button class="tagtile ${outTags.has(t.id)?"sel":""}" id="tag_${t.id}" title="${esc(t.label)}" onclick="toggleTag(${t.id})"><img alt="${esc(t.label)}" src="${esc(t.icon)}"></button>`).join("");
+    `<button class="tagtile ${outTags.has(t.id)?"sel":""}" id="tag_${t.id}" title="${esc(t.label)}" onclick="toggleTag(${t.id})"><img alt="${esc(t.label)}" src="${esc(img(t.icon))}"></button>`).join("");
   renderOutTags();
 }
 
@@ -1951,7 +1957,7 @@ function renderCustomGrid(){
     <div class="invcard ${customSel.includes(c.id)?"sel":""} ${(c.held && c.held>=c.copies)?"allheld":""}" id="cc_${esc(c.id)}" onclick="addCustomSlot('${esc(c.id)}',this)">
       ${c.held?`<div class="cbadge" title="${c.held} on hold">${c.held}x${iclockSVG}</div>`:""}
       <div class="invimg">
-        ${c.image_url?`<img alt="" src="${esc(c.image_url)}" onload="this.classList.add('on');const p=this.parentElement.querySelector('.ph');if(p)p.style.display='none';">`:""}
+        ${c.image_url?`<img alt="" decoding="async" src="${esc(img(c.image_url))}" onload="this.classList.add('on');const p=this.parentElement.querySelector('.ph');if(p)p.style.display='none';">`:""}
         <div class="ph">${IMG_PH}</div>
       </div>
       ${c.rare?`<div class="cbadge rare" title="Rare">◆</div>`:""}
@@ -2070,7 +2076,7 @@ function miniIcon(url, title){
   // A src-less <img> renders as a broken-image artifact, so return nothing
   // rather than an empty tag when there is no thumbnail.
   if(!url) return "";
-  return `<img alt="" title="${esc(title || "")}" src="${esc(url)}" onerror="this.remove()">`;
+  return `<img alt="" title="${esc(title || "")}" src="${esc(img(url))}" onerror="this.remove()">`;
 }
 
 function loopPreview(t){
@@ -2638,7 +2644,7 @@ async function dcLoadGuilds(keepStage){
 }
 
 function dcGuildCard(g){
-  const icon = g.icon ? `<img src="${esc(g.icon)}" alt="">`
+  const icon = g.icon ? `<img src="${esc(img(g.icon))}" alt="">`
     : `<div class="dcph">${esc((g.name || "?").slice(0,1).toUpperCase())}</div>`;
   return `<div class="dcguild" onclick="dcPickGuild('${esc(g.id)}')">${icon}`
     + `<span title="${esc(g.name)}">${esc(g.name)}</span></div>`;
