@@ -106,6 +106,34 @@ class SaveSystemTest(unittest.TestCase):
         self.assertIn("st.avatar", _fn("pollDiscordState"))
         self.assertNotIn('"connected as "', html)
 
+    def test_profile_card_sits_above_saves_and_servers(self):
+        """Profile cell first, saves cell second, server list third."""
+        html = _html()
+        self.assertIn('class="dcprof"', html)
+        self.assertIn('id="dcWhoName"', html)
+        self.assertIn('id="dcWhoSub"', html)
+        self.assertIn('id="dcDisconnect"', html)
+        order = (html.index('id="dcWhoName"'),
+                 html.index('id="dcSetupSel"'),
+                 html.index('id="dcServers"'))
+        self.assertEqual(order, tuple(sorted(order)))
+
+    def test_profile_card_fields_are_wired(self):
+        """poll fills display name, sub-line, badge, disconnect + accent ring."""
+        body = _fn("pollDiscordState")
+        for bit in ("st.display_name", "st.user_id", "st.created",
+                    "st.premium", "st.accent", "dcWhoSub", "dcWhoBadge",
+                    "dcDisconnect"):
+            self.assertIn(bit, body)
+        self.assertIn("dcDisconnect()", _html())
+        self.assertIn('"/api/discord/disconnect"', _fn("dcDisconnect"))
+
+    def test_setup_options_are_name_only(self):
+        """No channel/file-count suffix on saved setup labels."""
+        body = _fn("dcRenderSetups")
+        self.assertNotIn("channel_name", body)
+        self.assertNotIn("file(s)", body)
+
     def test_replace_is_an_explicit_confirm(self):
         """Overwriting a picked setup confirms first; the submit still sends
         the explicit overwrite flag."""
@@ -147,13 +175,12 @@ class SaveSystemTest(unittest.TestCase):
 
 
 class AutoConnectTest(unittest.TestCase):
-    def test_no_connect_or_disconnect_buttons(self):
-        """Connection is automatic from the saved token; the only UI is the
-        status line plus the inline token paste box."""
+    def test_no_connect_button(self):
+        """Connecting is automatic from the saved token; the profile card only
+        offers Disconnect (hidden while disconnected)."""
         html = _html()
         self.assertNotIn("dcConnectBtn", html)
-        self.assertNotIn("dcDisconnectBtn", html)
-        self.assertNotIn("dcDisconnect", html)
+        self.assertIn('id="dcDisconnect" style="display:none', html)
 
     def test_poll_autoconnects_when_a_token_exists(self):
         body = _fn("pollDiscordState")
