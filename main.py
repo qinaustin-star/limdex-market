@@ -123,6 +123,27 @@ def _round_corners(window, radius=12):
         pass
 
 
+def _gui_invoke(window, fn):
+    """Run fn on the WinForms GUI thread. js_api and pystray callbacks arrive
+    on worker threads; window operations belong on the GUI thread."""
+    try:
+        form = window.native
+        from System import Action
+        if form.InvokeRequired:
+            form.Invoke(Action(fn))
+        else:
+            fn()
+    except Exception:
+        fn()
+
+
+def _is_minimized(window):
+    try:
+        return window.native.WindowState.ToString() == "Minimized"
+    except Exception:
+        return False
+
+
 def _native_loop(window, hit):
     """Hand off to Windows' own move/resize loop - smooth, unlike a JS drag.
     Runs on the GUI thread via form.Invoke: the js_api bridge calls us on a
@@ -134,15 +155,7 @@ def _native_loop(window, hit):
         except Exception:
             import traceback
             traceback.print_exc()
-    try:
-        form = window.native
-        from System import Action
-        if form.InvokeRequired:
-            form.Invoke(Action(run))
-        else:
-            run()
-    except Exception:
-        run()
+    _gui_invoke(window, run)
 
 
 class WindowApi:
@@ -169,11 +182,162 @@ class WindowApi:
     def close(self):
         self._window.destroy()
 
+    def hide_to_tray(self):
+        self._window.hide()
+        _tray_notify_once()
+
     def drag(self):
         _native_loop(self._window, _HTCAPTION)
 
     def resize(self, edge):
         _native_loop(self._window, _HT.get(edge, 15))
+
+
+def _tray_image():
+    """Authored tray glyph: accent tile + R. The app ships no .ico asset."""
+    from PIL import Image, ImageDraw, ImageFont
+    img = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    d.rounded_rectangle([2, 2, 61, 61], radius=14, fill=(41, 151, 255, 255))
+    try:
+        font = ImageFont.truetype("segoeuib.ttf", 38)
+    except Exception:
+        font = ImageFont.load_default()
+    d.text((32, 33), "R", font=font, fill="white", anchor="mm")
+    return img
+
+
+_TRAY_SERVICES = [("poster", "Ad Poster"), ("alerts", "Trade Alerts"),
+                  ("deals", "Adurite Deals"), ("dsender", "Discord Sender")]
+_tray_icon = None
+_tray_thread = None
+_tray_notified = False
+
+
+def _stop_tray():
+    """Delete the icon BEFORE the process dies: pystray's stop() only posts the
+    delete to its own thread, and daemon threads get killed mid-cleanup, which
+    is what leaves the ghost icon in the notification area."""
+    if _tray_icon is not None:
+        _tray_icon.stop()
+    # joining the current thread raises RuntimeError - happens when a tray
+    # menu callback (Quit) triggers the close and this runs ON the tray thread
+    if _tray_thread is not None and _tray_thread is not threading.current_thread():
+        _tray_thread.join(timeout=2)
+
+
+def _svc_needs_setup(name):
+    """True when Start would do nothing until the user configures something.
+    alerts/deals legitimately run unconfigured (show-all / watch-all)."""
+    try:
+        from core import config as core_config
+        cfg = core_config.ensure_ready()
+        if name == "dsender":
+            return not (cfg.get("discord_sender", {}).get("token") or "").strip()
+        if name == "poster":
+            p = cfg.get("poster", {})
+            return not p.get("player_id") or not p.get("trade_loop")
+    except Exception:
+        pass
+    return False
+
+
+def _tray_notify_once():
+    global _tray_notified
+    if _tray_notified or _tray_icon is None:
+        return
+    _tray_notified = True
+    try:
+        _tray_icon.notify("Still running in the tray - right-click for controls",
+                          "Rolimons App")
+    except Exception:
+        pass
+
+
+def _start_tray(window):
+    """System-tray icon + right-click service controls. Returns the icon or None."""
+    global _tray_icon, _tray_thread
+    try:
+        import pystray
+        from services.registry import registry
+    except Exception:
+        return None
+
+    def svc_click(name):
+        def cb(icon, item):
+            svc = registry.get(name)
+            if svc and svc.is_running():
+                svc.stop()
+                return
+            # can't start without config - bring the user to that tab instead
+            if _svc_needs_setup(name):
+                show_app(icon, item)
+                window.evaluate_js(
+                    f"showTab('{name}', document.querySelector"
+                    f"(\"button[data-tab='{name}']\"))")
+                return
+            if svc:
+                svc.start()
+        return cb
+
+    def svc_label(name, label):
+        return lambda item: (label +
+            ("  ⚠ needs setup" if not (registry.get(name) and
+                registry.get(name).is_running()) and _svc_needs_setup(name)
+             else ""))
+
+    def running(name):
+        return lambda item: bool(registry.get(name)
+                                 and registry.get(name).is_running())
+
+    def show_app(icon, item):
+        window.show()
+        # restore() forces WindowState.Normal - only unminimize, never
+        # clobber a window that was maximized when it was hidden
+        if _is_minimized(window):
+            window.restore()
+
+    def quit_app(icon, item):
+        # destroy() must run on the GUI thread; calling Close() from the tray
+        # thread also makes _stop_tray join its own thread
+        _gui_invoke(window, window.destroy)
+
+    menu = pystray.Menu(
+        pystray.MenuItem("Show Rolimons App", show_app, default=True),
+        pystray.Menu.SEPARATOR,
+        *[pystray.MenuItem(svc_label(name, label), svc_click(name),
+                          checked=running(name))
+          for name, label in _TRAY_SERVICES],
+        pystray.Menu.SEPARATOR,
+        pystray.MenuItem("Quit", quit_app),
+    )
+    icon = pystray.Icon("rolimons", _tray_image(), "Rolimons App", menu)
+    _tray_thread = threading.Thread(target=icon.run, daemon=True)
+    _tray_thread.start()
+    _tray_icon = icon
+    threading.Thread(target=_tray_menu_watchdog, args=(icon,), daemon=True).start()
+    return icon
+
+
+def _tray_menu_watchdog(icon):
+    """Rebuild the menu when service run-states change. pystray only rebuilds
+    after its own clicks, so checkmarks go stale when services are toggled
+    from the web UI. Rebuild only on state CHANGE - an unconditional rebuild
+    can destroy a menu the user currently has open."""
+    last = None
+    while True:
+        try:
+            from services.registry import registry
+            states = tuple(
+                (bool(registry.get(n) and registry.get(n).is_running()),
+                 _svc_needs_setup(n))
+                for n, _ in _TRAY_SERVICES)
+            if states != last and _tray_thread.is_alive():
+                icon.update_menu()
+            last = states
+        except Exception:
+            pass
+        time.sleep(1)
 
 
 def main():
@@ -207,6 +371,11 @@ def main():
                                        frameless=True, easy_drag=False, min_size=(960, 600),
                                        shadow=False, js_api=api)
         api._window = window
+        tray = _start_tray(window)
+        if tray:
+            window.events.closed += _stop_tray
+            import atexit
+            atexit.register(_stop_tray)
         window.events.shown += lambda: _round_corners(window)
         window.events.maximized += lambda: _round_corners(window)
         window.events.restored += lambda: _round_corners(window)
@@ -216,6 +385,29 @@ def main():
             if not _wait_for_native(window):
                 return
             _round_corners(window)
+
+        # WebView2 occasionally opens on a blank page - the renderer navigated
+        # into a failed load or glitched on init, and nothing reaches Python so
+        # app.log stays silent. Probe the DOM once the page should be up and
+        # re-navigate if nothing rendered.
+        def _page_watchdog():
+            time.sleep(5)
+            ok = False
+            if window.events.loaded.wait(8):
+                try:
+                    ok = window.evaluate_js(
+                        "!!(document.body && document.body.children.length)")
+                except Exception:
+                    pass
+            if ok:
+                return
+            print("window opened on a blank page - reloading")
+            try:
+                window.load_url(f"http://127.0.0.1:{port}")
+            except Exception as e:
+                print("blank-page reload failed:", e)
+
+        threading.Thread(target=_page_watchdog, daemon=True).start()
 
         webview.start(_boot)
     except ImportError:

@@ -137,30 +137,53 @@ class LoopUiWiringTest(unittest.TestCase):
         start = self.html.index("function %s(" % name)
         return self.html[start:self.html.index("\n}", start)]
 
-    def test_rename_is_wired_to_a_button(self):
-        self.assertIn('onclick="renameLoop()"', self.html)
+    def test_save_controls_live_in_the_row_not_a_modal(self):
+        """Name field + Save sit in the main row; there is no save popup."""
+        self.assertIn('id="loopSaveName"', self.html)
+        self.assertIn('onclick="saveLoop()"', self.html)
+        self.assertNotIn('id="saveOverlay"', self.html)
 
-    def test_save_asks_before_replacing(self):
+    def test_save_refuses_an_accidental_overwrite(self):
+        """Reusing an existing name asks before it replaces; the submit still
+        sends the explicit overwrite flag."""
         body = self._fn("saveLoop")
-        self.assertIn("r.status === 409", body)
-        self.assertIn("askOk(", body)
-        self.assertIn("overwrite", body)
+        self.assertIn("await askOk(", body)
+        sub = self._fn("loopSubmitSave")
+        self.assertIn("r.status === 409", sub)
+        self.assertIn("overwrite", sub)
 
     def test_delete_uses_a_visible_confirm(self):
-        body = self._fn("deleteLoop")
+        body = self._fn("loopDeleteSave")
         self.assertIn("await askOk(", body)
         self.assertNotIn("dataset.armed", body,
                          "the two-click arming was invisible on screen")
 
     def test_delete_reports_failure(self):
-        body = self._fn("deleteLoop")
+        body = self._fn("loopDeleteSave")
         self.assertIn("if(!r.ok)", body)
 
-    def test_rename_uses_the_existing_name_field(self):
-        """No new dialog, and no window.prompt - it never resolves in pywebview."""
-        body = self._fn("renameLoop")
-        self.assertIn('$("loopName")', body)
-        self.assertNotIn("window.prompt", body)
+    def test_saves_dropdown_carries_rename_and_delete_on_its_items(self):
+        """Rename and Delete are inside the selector, on each item - never
+        buttons beside the selector."""
+        body = self._fn("makeSavePicker")
+        self.assertIn('title = "Rename "', body)
+        self.assertIn('title = "Delete "', body)
+        self.assertIn("beginRename", body)
+        self.assertIn("cfg.onRename", body)
+        self.assertIn("cfg.onDelete", body)
+
+    def test_picker_is_wired_for_loops(self):
+        self.assertIn('id="loopSaveDD"', self.html)
+        self.assertIn('makeSavePicker("loopSaveDD"', self.html)
+        self.assertIn("onRename: (s, d) => loopSubmitRename", self.html)
+        self.assertIn("loopDeleteSave", self.html)
+
+    def test_name_field_and_picker_are_one_combo(self):
+        """Naming and overwriting share one control: the name input is the
+        default, its fused caret opens the saves list."""
+        self.assertIn('ddsel combo" id="loopSaveDD"', self.html)
+        self.assertIn('id="loopSaveName" placeholder="name a save', self.html)
+        self.assertNotIn("savePickReplace", self.html)
 
 
 if __name__ == "__main__":

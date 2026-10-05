@@ -10,9 +10,9 @@
     /* palette (graphite) */
     --bg:#1a1a1c; --panel:#242426; --panel2:#2a2a2d; --sunken:#151517; --line:#38383a;
     --line-soft:#2c2c30; --line-strong:#52525a;
-    --text:#f5f5f7; --dim:#9a9aa0; --accent:#2997ff; --ok:#2aa64d; --warn:#e07830; --err:#ff8a8a;
+    --text:#f5f5f7; --dim:#a1a1a7; --accent:#2997ff; --ok:#2aa64d; --warn:#e07830; --err:#ff8a8a;
     --fill:#1470c9; --on-fill:#fff;
-    --ok-bg:#1e3d24; --ok-line:#2ea043; --ok-text:#7fd6a4;
+    --ok-bg:#1e3d24; --ok-line:#278638; --ok-text:#7fd6a4;
     --warn-bg:#3a2f1e; --warn-line:#a3701f; --warn-text:#f1c232;
     --danger-bg:#3d1f22; --danger-line:#a3323a; --danger-text:#ff9a92;
     /* spacing */
@@ -46,6 +46,13 @@
   header{display:flex;align-items:center;gap:12px;padding:10px 16px;border-bottom:1px solid var(--line-strong)}
   header h1{font-size:16px;margin:0}
   .hint{color:var(--dim);font-size:12px}
+  .hint.hint-err{color:var(--err);font-weight:600;cursor:pointer}
+  .secret{-webkit-text-security:disc}
+  .autotick{color:var(--ok);font-size:var(--fs-xs)}
+  .connlost{position:fixed;right:14px;bottom:14px;z-index:400;
+    background:var(--danger-bg);border:1px solid var(--danger-line);
+    color:var(--danger-text);padding:10px 14px;border-radius:var(--radius-sm);
+    font-size:var(--fs-sm);box-shadow:var(--shadow-2)}
   .state{display:flex;flex-direction:column;align-items:center;gap:6px;padding:18px;text-align:center;color:var(--dim);border:1px dashed var(--line-strong);border-radius:var(--radius-lg);grid-column:1/-1}
   .state-title{color:var(--text);font-weight:var(--fw-semibold)}
   .state-msg{font-size:12px;max-width:420px}
@@ -62,12 +69,16 @@
     transition:color var(--dur-fast) var(--ease-out),border-color var(--dur-fast) var(--ease-out)}
   .tabs button:hover{color:var(--text)}
   .tabs button.on{color:var(--text);border-bottom-color:var(--accent);font-weight:600}
+  /* A dot on the tab means its service is running — the "is anything
+     running?" glance without opening four tabs. */
+  .tabs button.run::after{content:"";display:inline-block;width:6px;height:6px;
+    border-radius:50%;background:var(--ok);margin-left:7px;vertical-align:1px}
   .tab{display:none}
   .tab.on{display:block;animation:fadeIn var(--dur-base) var(--ease-out)}
   .subtab{display:none}
   .subtab.on{display:block;animation:fadeIn var(--dur-base) var(--ease-out)}
   .panel{background:var(--panel);border:1px solid var(--line-strong);border-radius:var(--radius-lg);padding:var(--space-4);margin-bottom:var(--space-3);box-shadow:var(--shadow-1),var(--edge-hi)}
-  .setgroup{background:var(--panel2);border:1px solid var(--line-strong);border-radius:var(--radius-lg);padding:var(--space-4);margin-bottom:var(--space-3)}
+  .setgroup{background:var(--panel2);border:1px solid var(--line-strong);border-radius:var(--radius-lg);padding:0 var(--space-4) var(--space-4);margin-bottom:var(--space-3)}
   .setgroup h3{margin:0 0 10px;font-size:14px}
   .setgroup h3 .hint{font-weight:400}
   .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
@@ -77,6 +88,7 @@
     border-radius:var(--radius-sm);padding:6px 8px;font:inherit;
     transition:border-color var(--dur-fast) var(--ease-out)}
   input[type=text]:focus,input[type=number]:focus,input[type=password]:focus,select:focus,textarea:focus{border-color:var(--accent);outline:none}
+  select{appearance:none;-webkit-appearance:none;padding-right:26px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23888' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 9px center}
   textarea{width:100%;min-height:110px;font-family:Consolas,monospace;font-size:12px}
   .check{display:flex;gap:8px;align-items:center;cursor:pointer;color:var(--text)!important;font-size:13px!important}
   .check input[type=checkbox]{appearance:none;width:16px;height:16px;margin:0;flex:none;cursor:pointer;
@@ -84,19 +96,19 @@
   .check input[type=checkbox]:checked{background:var(--accent);border-color:var(--accent)}
   .check input[type=checkbox]:checked::after{content:"";position:absolute;left:5px;top:2px;width:4px;height:8px;
     border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg)}
-  .btn{background:var(--panel2);border:1px solid var(--line-strong);color:var(--text);
+  .btn{background:var(--line);border:1px solid var(--line-strong);color:var(--text);
     padding:8px 14px;border-radius:var(--radius-md);cursor:pointer;font:inherit;
     transition:background var(--dur-fast) var(--ease-out),border-color var(--dur-fast) var(--ease-out),transform 80ms var(--ease-out)}
   .btn:hover{border-color:var(--accent)}
   .btn:active:not(:disabled){transform:scale(.98)}
   .btn-primary{background:var(--fill);border-color:var(--fill);color:var(--on-fill);font-weight:600}
   .btn-primary:hover{background:#0f6fd6;border-color:#0f6fd6}
-  .btn-ok{background:var(--ok-bg);border-color:var(--ok-line);color:var(--ok-text)}
-  .btn-ok:hover{border-color:var(--ok-text)}
-  .btn-warn{background:var(--warn-bg);border-color:var(--warn-line);color:var(--warn-text)}
-  .btn-warn:hover{border-color:var(--warn-text)}
-  .btn-danger{background:var(--danger-bg);border-color:var(--danger-line);color:var(--danger-text)}
-  .btn-danger:hover{border-color:var(--danger-text)}
+  .btn-ok{background:var(--ok-line);border-color:var(--ok-line);color:#fff}
+  .btn-ok:hover{filter:brightness(1.15)}
+  .btn-warn{background:var(--danger-line);border-color:var(--danger-line);color:#fff}
+  .btn-warn:hover{filter:brightness(1.15)}
+  .btn-danger{background:var(--danger-line);border-color:var(--danger-line);color:#fff}
+  .btn-danger:hover{filter:brightness(1.15)}
   .btn:disabled{opacity:.45;cursor:not-allowed}
   .log{background:var(--sunken);border:1px solid var(--line-strong);border-radius:8px;padding:8px 10px;
     font:12px/1.5 Consolas,monospace;white-space:pre-wrap;max-height:320px;overflow-y:auto}
@@ -108,10 +120,13 @@
   .statline{font-size:13px;margin-bottom:8px}
   .statline b.ok{color:var(--ok)} .statline b.err{color:var(--err)}
   .uicard{background:var(--sunken);border:1px solid var(--line-strong);border-radius:8px;padding:14px}
-  .uibadge{display:inline-block;font-weight:700;font-size:15px;padding:4px 14px;border-radius:20px;margin-bottom:10px}
-  .uibadge.on{background:var(--ok-bg);color:var(--ok-text);border:1px solid var(--ok-line)}
-  .uibadge.off{background:var(--panel2);color:var(--dim);border:1px solid var(--line-strong)}
-  .uiact{font-size:14px;margin-bottom:12px}
+  .uistate{display:flex;align-items:center;gap:8px;font-weight:600;font-size:14px;margin-bottom:12px}
+  .uistate.off{color:var(--dim)}
+  .uistate .uiphase{color:var(--dim);font-weight:400}
+  .uistate .uiphase::before{content:"· "}
+  .uidot{width:9px;height:9px;border-radius:50%;background:var(--dim);flex:none}
+  .uistate.on .uidot{background:var(--ok-line);animation:uidot-pulse 2s var(--ease-out) infinite}
+  @keyframes uidot-pulse{0%,100%{opacity:1}50%{opacity:.35}}
   .uirow{display:flex;gap:16px;flex-wrap:wrap}
   .uistat{display:flex;flex-direction:column}
   .uistat b{font-size:18px}
@@ -120,8 +135,83 @@
   @media(max-width:900px){.grid2{grid-template-columns:1fr}}
   .field{display:flex;flex-direction:column;gap:4px;margin-bottom:10px}
   .field input,.field select{width:100%}
-  .invgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:10px;max-height:420px;overflow-y:auto;padding:2px}
+  /* save-picker dropdown: the list items carry their own rename/delete */
+  .ddsel{position:relative;display:inline-flex}
+  .ddsel-btn{display:inline-flex;align-items:center;
+    background:var(--panel2);border:1px solid var(--line-strong);color:var(--text);
+    border-radius:var(--radius-sm);padding:6px 9px;font:inherit;cursor:pointer;
+    transition:border-color var(--dur-fast) var(--ease-out)}
+  /* caret lives on ::after as a mask so it can take theme colors - dim at
+     rest, full text-bright on hover/open, never a border highlight */
+  .ddsel-btn::after{content:"";width:10px;height:6px;flex:none;
+    background-color:var(--dim);opacity:.7;
+    -webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23000' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E");
+    mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23000' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E");
+    -webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;
+    -webkit-mask-position:center;mask-position:center;
+    -webkit-mask-size:contain;mask-size:contain;
+    transition:background-color var(--dur-fast) var(--ease-out),opacity var(--dur-fast) var(--ease-out)}
+  .ddsel-btn:hover::after,.ddsel-btn[aria-expanded="true"]::after{
+    background-color:var(--text);opacity:1}
+  /* combo: name input fused with the picker caret - typing is the default,
+     the dropdown picks an existing save to overwrite/rename/delete */
+  .ddsel.combo input{border-right:0;border-radius:var(--radius-sm) 0 0 var(--radius-sm)}
+  .ddsel.combo .ddsel-btn{padding:6px 11px;
+    border-left:0;border-radius:0 var(--radius-sm) var(--radius-sm) 0}
+  /* any focus inside the combo lights the WHOLE outline - lighting only the
+     button half after a caret click was the partial-blue bug */
+  .ddsel.combo:focus-within input,
+  .ddsel.combo:focus-within .ddsel-btn{border-color:var(--accent)}
+  /* discord identity chip: presence dot + avatar + name */
+  .dcid{display:inline-flex;align-items:center;gap:7px;font-size:13px}
+  .dcid-dot{width:8px;height:8px;border-radius:50%;background:var(--dim);flex:none}
+  .dcid-dot.on{background:var(--ok-line)}
+  .dcid-dot.err{background:var(--err)}
+  .dcid img{width:22px;height:22px;border-radius:50%;display:block}
+  .dcid-name{font-weight:600}
+  .dcprof{display:flex;align-items:center;gap:12px}
+  .dcprof-av{position:relative;width:40px;height:40px;flex:none;border-radius:50%;background:var(--sunken);border:2px solid var(--line-strong)}
+  .dcprof-av img{width:100%;height:100%;border-radius:50%;display:block}
+  .dcprof-av .dcid-dot{position:absolute;right:-2px;bottom:-2px;width:12px;height:12px;border:2.5px solid var(--panel);box-sizing:border-box}
+  .dcprof-info{min-width:0}
+  .dcprof-name{display:flex;align-items:center;gap:8px;font-weight:600;font-size:15px}
+  .dcprof-badge{font-size:10px;font-weight:700;letter-spacing:.04em;padding:1px 8px;border-radius:var(--radius-full);background:var(--accent);color:#fff}
+  .dcrow{display:flex;gap:var(--space-3);flex-wrap:wrap}
+  .dcprof-cell{flex:1 1 320px}
+  .dcsaves-cell{flex:0 1 auto;display:flex;flex-direction:column;justify-content:center}
+  .dcprof-sub{display:grid}
+  .dcprof-sub>span{grid-area:1/1;min-width:0;transition:opacity .18s var(--ease-out),transform .18s var(--ease-out)}
+  .dcprof-sub-alt{opacity:0;transform:translateY(3px)}
+  .dcprof-cell.has-alt:hover .dcprof-sub-rest{opacity:0;transform:translateY(-3px)}
+  .dcprof-cell.has-alt:hover .dcprof-sub-alt{opacity:1;transform:none}
+  .ddsel-pop{display:none;position:absolute;top:calc(100% + 4px);left:0;z-index:150;
+    min-width:100%;width:max-content;max-width:340px;max-height:260px;overflow-y:auto;
+    background:var(--panel);border:1px solid var(--line-strong);border-radius:var(--radius-md);
+    box-shadow:var(--shadow-2);padding:4px}
+  .ddsel-pop.open{display:block}
+  .ddsel-item{display:flex;align-items:center;gap:4px;padding:5px 6px;
+    border-radius:var(--radius-sm);cursor:pointer;font-size:13px}
+  .ddsel-item:hover{background:var(--sunken)}
+  .ddsel-item.sel{box-shadow:inset 0 0 0 1px var(--accent)}
+  .ddsel-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .ddsel-ico{flex:none;border:0;background:transparent;color:var(--dim);cursor:pointer;
+    font:inherit;font-size:13px;line-height:1;padding:3px 5px;border-radius:3px}
+  .ddsel-ico:hover{background:var(--line);color:var(--text)}
+  .ddsel-ico.ddsel-x:hover{color:var(--err)}
+  .ddsel-edit{flex:1;min-width:0;background:var(--panel2);border:1px solid var(--accent);
+    color:var(--text);border-radius:var(--radius-sm);padding:3px 6px;font:inherit}
+  .ddsel-empty{padding:8px 10px;color:var(--dim);font-size:12px}
+  .invgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:10px;max-height:420px;overflow-y:auto;padding:2px;scrollbar-gutter:stable}
+  /* Control row uses the same track template as .invgrid so each control
+     lands on the same column edges as the cards beneath it. */
+  .invctl{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:10px;align-items:center;padding:0 12px 0 2px}
+  .invctl .tail{grid-column:6/-1;display:flex;gap:8px;align-items:center;min-width:0}
+  .invctl .tail label{white-space:nowrap;color:var(--dim);font-size:13px}
+  .invctl .tail .hint:empty{display:none}
+  @media(max-width:900px){.invctl{display:flex;flex-wrap:wrap}.invctl>.tail{flex:1 1 100%}}
   .invcard{background:var(--panel2);border:1px solid var(--line-strong);border-radius:8px;padding:8px;cursor:pointer;text-align:center;position:relative}
+  .invcard.static{cursor:default}
+  .invcard.static:hover{border-color:var(--line-strong)}
   .invcard:hover{border-color:var(--accent)}
   .invcard.sel{border-color:var(--ok);box-shadow:0 0 0 1px var(--ok)}
   .invimg{width:72px;height:72px;margin:0 auto 6px;position:relative;background:transparent;border-radius:6px;overflow:hidden;display:flex;align-items:center;justify-content:center}
@@ -139,6 +229,10 @@
   .invcard.allheld{opacity:.5}
   .invname{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .invmeta{font-size:11px;color:var(--dim)}
+  .demand{display:inline-flex;gap:2px;margin-left:5px;vertical-align:1px}
+  .demand i{width:6px;height:6px;border:1px solid var(--line-strong);background:transparent}
+  .demand i.f{background:var(--accent);border-color:var(--accent)}
+  .proj{display:inline-block;margin-left:5px;padding:0 3px;font-size:9px;line-height:13px;border:1px dashed var(--warn-line);color:var(--warn-text);border-radius:2px;vertical-align:1px}
   .wantlist{max-height:420px;overflow-y:auto;padding:2px}
   .wantrow{display:flex;gap:10px;align-items:center;background:var(--panel2);border:1px solid var(--line-strong);border-radius:8px;padding:6px 10px;margin-bottom:6px}
   .wantrow img{width:40px;height:40px;border-radius:6px;background:transparent;object-fit:contain;flex:none}
@@ -148,7 +242,7 @@
   .offreq{display:grid;grid-template-columns:1fr 1fr;gap:12px}
   @media(max-width:900px){.offreq{grid-template-columns:1fr}}
   .offcell{background:var(--panel2);border:1px solid var(--line-strong);border-radius:10px;padding:12px}
-  .offcell h4{margin:0 0 8px;text-align:center;font-size:14px}
+  .offcell h3{margin:0 0 8px;text-align:center;font-size:14px}
   .offcell.singleline{display:flex;align-items:center;justify-content:center;font-size:14px}
   .trade3col{display:grid;grid-template-columns:1fr auto 1fr;gap:12px;align-items:start}
   .trademid{display:flex;flex-direction:column;gap:8px;align-items:center;justify-content:center;min-width:130px;padding-top:24px}
@@ -207,7 +301,7 @@
   /* focus ring */
   :focus-visible{outline:2px solid var(--accent);outline-offset:1px;border-radius:var(--radius-sm)}
   /* numeric alignment */
-  .statline,.totals,.uistat b,.uibadge,.invcopies,.qbadge,.slot .qx,#adsUsed,#loopCount,#outCount{font-variant-numeric:tabular-nums}
+  .statline,.totals,.uistat b,.invcopies,.qbadge,.slot .qx,#adsUsed,#loopCount,#outCount{font-variant-numeric:tabular-nums}
   /* tab/pane entrance */
   @keyframes fadeIn{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:none}}
   /* scrollbars */
@@ -218,11 +312,11 @@
   /* reduced motion */
   @media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
   /* header actions (.btn-ghost) + icon */
-  .btn-ghost{background:transparent;color:var(--dim);border:1px solid var(--line-strong)}
+  .btn-ghost{background:var(--line);color:var(--dim);border:1px solid var(--line-strong)}
   .btn-ghost:hover:not(:disabled){color:var(--text);border-color:var(--dim)}
   .ico{width:1em;height:1em;display:inline-block;vertical-align:-.125em;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
   /* frameless window controls */
-  header{position:sticky;top:0;z-index:100;background:var(--panel);padding-right:152px;cursor:default;user-select:none}
+  header{position:sticky;top:0;z-index:100;background:var(--panel);padding-right:194px;cursor:default;user-select:none}
   .winbtns{position:absolute;top:50%;transform:translateY(-50%);right:8px;display:flex;gap:4px}
   .winbtn{width:42px;height:32px;display:inline-flex;align-items:center;justify-content:center;background:transparent;border:0;border-radius:6px;color:var(--dim);padding:0;font-family:"Segoe MDL2 Assets","Segoe Fluent Icons",var(--sans);font-size:13px;line-height:1;cursor:pointer}
   .winbtn:hover{background:var(--panel2);color:var(--text)}
@@ -237,7 +331,7 @@
   .subtab{padding-top:10px}
   #snipePanel:not(:has(.subtab.on)){padding-top:var(--space-2);padding-bottom:var(--space-2)}
   #snipePanel .subtabs{padding-top:0;margin-bottom:0}
-  .setgroup>summary{cursor:pointer;font-weight:600;font-size:14px;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:8px}
+  .setgroup>summary{cursor:pointer;font-weight:600;font-size:14px;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:8px;margin:0 calc(var(--space-4)*-1);padding:var(--space-4)}
   .setgroup>summary::-webkit-details-marker{display:none}
   .setgroup>summary::after{content:"\25BE";color:var(--dim);font-size:12px;transition:transform var(--dur-fast) var(--ease-out)}
   .setgroup[open]>summary::after{transform:rotate(180deg)}
@@ -252,6 +346,7 @@
   <button class="btn btn-ghost" id="themeBtn" onclick="cycleTheme()" title="Toggle light / dark theme"><span id="themeLbl">Dark</span></button>
   <span class="winbtns">
     <button class="winbtn" onclick="winMin()" title="Minimize">&#xE921;</button>
+    <button class="winbtn" onclick="winTray()" title="Hide to tray">&#xE896;</button>
     <button class="winbtn" id="winMaxBtn" onclick="winMax()" title="Maximize">&#xE922;</button>
     <button class="winbtn close" onclick="winClose()" title="Close">&#xE8BB;</button>
   </span>
@@ -273,9 +368,9 @@
       </div>
       <h3 style="margin:12px 0 8px">Current trade</h3>
       <div class="offreq">
-        <div class="offcell"><h4>Offer</h4><div class="slots" id="offSlots"></div>
+        <div class="offcell"><h3>Offer</h3><div class="slots" id="offSlots"></div>
           <div class="totals"><span>Value <b id="offVal">0</b></span><span>RAP <b id="offRap">0</b></span></div></div>
-        <div class="offcell"><h4>Request</h4><div class="slots" id="reqSlots"></div>
+        <div class="offcell"><h3>Request</h3><div class="slots" id="reqSlots"></div>
           <div class="totals"><span>Value <b id="reqVal">0</b></span><span>RAP <b id="reqRap">0</b></span></div></div>
       </div>
       <div class="row" style="justify-content:center;align-items:center;margin:8px 0"><label>Robux <input type="number" id="loopRobux" value="0" style="width:90px" oninput="renderBuilder()"></label><button class="btn btn-primary" id="genTradeBtn" onclick="generateTrade()">Generate trade</button><span class="hint" id="genMsg"></span><span class="hint" id="robuxNote" style="color:var(--err)"></span></div>
@@ -288,7 +383,7 @@
       <div class="row" style="margin-bottom:8px">
         <button class="btn" onclick="addPreset('top4')">+ Top 4</button>
         <button class="btn" onclick="addPreset('random4')">+ Random 4</button>
-        <button class="btn" onclick="loadCustomGrid()">Refresh cards</button><span class="hint" id="customMsg"></span>
+        <button class="btn" onclick="loadCustomGrid()">Refresh cards</button><input type="text" id="customFilter" placeholder="Filter your items by name or id…" autocomplete="off" oninput="customFilterQ=this.value;renderCustomGrid()" style="flex:1;min-width:140px;padding:8px"><select id="customSort" onchange="customSortK=this.value;renderCustomGrid()" title="Sort inventory" style="padding:8px 26px 8px 8px"><option value="">Date</option><option value="name">Name</option><option value="value">Value</option><option value="rap">RAP</option><option value="demand">Demand</option></select><span class="hint" id="customMsg"></span>
       </div>
       <div class="field">
         <div class="invgrid" id="customGrid"><span class="hint">loading…</span></div>
@@ -303,12 +398,14 @@
     </div>
     <div class="panel">
       <div class="row">
-        <input type="text" id="loopName" placeholder="Loop name…" style="width:170px">
-        <button class="btn btn-primary" onclick="saveLoop()">Save loop</button>
         <select id="loopSel" style="min-width:150px"><option value="">load…</option></select>
         <button class="btn" onclick="loadLoop()">Load</button>
-        <button class="btn" onclick="renameLoop()" title="Rename the selected loop to the name in the box">Rename</button>
-        <button class="btn btn-danger" onclick="deleteLoop()">Delete</button>
+        <div class="ddsel combo" id="loopSaveDD">
+          <input type="text" id="loopSaveName" placeholder="name a save…" autocomplete="off" style="width:150px" onkeydown="if(event.key==='Enter')saveLoop()">
+          <button type="button" class="ddsel-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="Saved loops" title="Pick a save to overwrite, rename or delete"></button>
+          <div class="ddsel-pop" role="listbox" aria-label="Saved loops"></div>
+        </div>
+        <button class="btn btn-primary" onclick="saveLoop()" title="Save this loop — a new name creates, an existing name overwrites">Save</button>
         <span class="hint" id="loopMsg"></span>
         <button class="btn btn-ok" id="posterStart" onclick="svc('poster','start')" style="margin-left:auto">Start poster</button>
         <button class="btn btn-warn" id="posterStop" onclick="svc('poster','stop')">Stop</button>
@@ -329,9 +426,9 @@
   <section class="tab" id="tab-alerts">
     <div class="panel">
       <div class="offreq" style="margin-bottom:10px">
-        <div class="offcell"><h4>Inventory</h4><div class="slots" id="invCell" style="grid-template-columns:repeat(4,1fr)"><div class="state"><div class="state-title">Nothing Tracked</div><div class="state-msg">Search the catalog to add items.</div></div></div>
+        <div class="offcell"><h3>Inventory</h3><div class="slots" id="invCell" style="grid-template-columns:repeat(4,1fr)"><div class="state"><div class="state-title">Nothing Tracked</div><div class="state-msg">Search the catalog to add items.</div></div></div>
           <div class="totals"><span>Value <b id="invTotV">0</b></span><span>RAP <b id="invTotR">0</b></span></div></div>
-        <div class="offcell"><h4>Wanted</h4><div class="slots" id="wantCell" style="grid-template-columns:repeat(4,1fr)"><div class="state"><div class="state-title">Nothing Tracked</div><div class="state-msg">Search the catalog to add items.</div></div></div>
+        <div class="offcell"><h3>Wanted</h3><div class="slots" id="wantCell" style="grid-template-columns:repeat(4,1fr)"><div class="state"><div class="state-title">Nothing Tracked</div><div class="state-msg">Search the catalog to add items.</div></div></div>
           <div class="totals"><span>Value <b id="wantTotV">0</b></span><span>RAP <b id="wantTotR">0</b></span></div></div>
       </div>
       <div class="tabs subtabs" role="tablist" style="margin:12px 0 10px">
@@ -339,7 +436,7 @@
         <button role="tab" data-subtab="want" onclick="showSubTab('tab-alerts','want',this)">Wanted</button>
       </div>
       <div class="subtab on" data-subpane="inv">
-        <div class="row" style="margin-bottom:8px"><button class="btn" onclick="loadInvGrid()">Refresh inventory</button><label>Min profit % <input type="number" id="t_min_profit_percent" style="width:80px;padding:8px"></label><span class="hint" id="invMsg"></span></div>
+        <div class="invctl" style="margin-bottom:8px"><button class="btn" onclick="loadInvGrid()">Refresh</button><input type="text" id="invFilter" placeholder="Filter your items by name or id…" autocomplete="off" oninput="invFilterQ=this.value;renderInvGrid()" style="grid-column:2/6;min-width:0;padding:8px"><div class="tail"><select id="invSort" onchange="invSortK=this.value;renderInvGrid()" title="Sort inventory" style="padding:8px 26px 8px 8px;flex:1;min-width:0"><option value="">Date</option><option value="name">Name</option><option value="value">Value</option><option value="rap">RAP</option><option value="demand">Demand</option></select><label for="t_min_profit_percent">Min profit %</label><input type="number" id="t_min_profit_percent" style="flex:1;min-width:56px;padding:8px"><span class="hint" id="invMsg"></span></div></div>
         <div class="invgrid" id="invGrid"><span class="hint">loading…</span></div>
       </div>
       <div class="subtab" data-subpane="want">
@@ -369,33 +466,33 @@
          only thing that applies the staged set. -->
     <div class="panel" id="snipePanel">
       <div class="tabs subtabs" role="tablist" style="margin:0 0 10px">
-        <button role="tab" data-subtab="selector" class="on" onclick="showSubTab('tab-deals','selector',this)">Item Selector</button>
+        <button role="tab" data-subtab="selector" onclick="showSubTab('tab-deals','selector',this)">Item Selector</button>
         <button role="tab" data-subtab="extension" onclick="showSubTab('tab-deals','extension',this)">Extension</button>
       </div>
-      <div class="subtab on" data-subpane="selector">
+      <div class="subtab" data-subpane="selector">
         <div class="row"><input type="text" id="snipeSearch" placeholder="Search the Rolimons catalog… (name, acronym or ID)" autocomplete="off" style="flex:1"><button class="btn" onclick="clearSearch('snipeSearch','snipeList')" title="Clear search" aria-label="Clear search">×</button><span class="hint" id="snipeSaved"></span></div>
         <div class="statline" style="margin-top:8px">Selected: <b id="snipeCount">0</b> item(s) — Value <b id="snipeTotV">0</b> · RAP <b id="snipeTotR">0</b>
-          <button class="btn btn-danger" style="margin-left:10px;padding:2px 10px" onclick="clearSnipeSel()">Clear</button></div>
+          <button class="btn btn-danger" id="snipeClearBtn" style="margin-left:10px;padding:2px 10px" onclick="clearSnipeSel()" disabled>Clear</button></div>
         <div class="invgrid" id="snipeList" style="margin-top:8px"><span class="hint">searching…</span></div>
       </div>
       <div class="subtab" data-subpane="extension">
-        <div class="statline" id="appExportInfo">nothing saved yet</div>
+        <div class="statline" id="appExportInfo"></div>
         <div class="statline" id="stagedFiltersInfo" style="display:none"></div>
         <div class="row"><input type="text" id="stagedSearch" placeholder="Filter staged items (name, acronym or ID)…" autocomplete="off" style="flex:1"><button class="btn" onclick="stagedFilterClear()" title="Clear filter">×</button></div>
         <div class="invgrid" id="stagedCell" style="margin-top:8px"><div class="state"><div class="state-title">Nothing Staged</div><div class="state-msg">Use the extension's App Export, then press Load.</div></div></div>
         <div class="row" style="margin-top:8px">
           <button class="btn btn-primary" id="btn-load-app-export" onclick="loadAppExport()">Load</button>
-          <button class="btn btn-primary" id="btn-run-export-filters" onclick="runExportFilters()" style="margin-left:8px">Load filters</button>
+          <button class="btn" id="btn-run-export-filters" onclick="runExportFilters()" style="margin-left:8px" title="Apply the staged export's filters and re-run them server-side">Load filters</button>
           <button class="btn btn-danger" id="btn-clear-app-export" onclick="clearDealsExtension()" style="margin-left:8px">Clear</button>
           <span class="hint" id="appExportHint" style="margin-left:8px"></span></div>
       </div>
     </div>
     <div class="panel">
       <div class="grid2">
-        <div class="field"><label>Min value</label><input type="number" id="a_min_value"></div>
-        <div class="field"><label>Max value (blank = no cap)</label><input type="number" id="a_max_value"></div>
-        <div class="field"><label>Max rate ($ per 1k value)</label><input type="number" step="0.1" id="a_max_rate"></div>
-        <div class="field"><label>Poll interval (seconds)</label><input type="number" id="a_poll_interval"></div>
+        <div class="field"><label for="a_min_value">Min value</label><input type="number" id="a_min_value"></div>
+        <div class="field"><label for="a_max_value">Max value (blank = no cap)</label><input type="number" id="a_max_value"></div>
+        <div class="field"><label for="a_max_rate">Max rate ($ per 1k value)</label><input type="number" step="0.1" id="a_max_rate"></div>
+        <div class="field"><label for="a_poll_interval">Poll interval (seconds)</label><input type="number" id="a_poll_interval"></div>
       </div>
       <div class="field"><label>Payment methods</label><div class="row" id="a_payRow"></div></div>
       <div class="row" style="margin-top:6px">
@@ -413,20 +510,40 @@
 
   <!-- ============ DISCORD SENDER ============ -->
   <section class="tab" id="tab-dsender">
-    <div class="panel">
-      <div class="row">
-        <button class="btn btn-ok" id="dcConnectBtn" onclick="dcConnect()">Connect</button>
-        <button class="btn btn-danger" id="dcDisconnectBtn" onclick="dcDisconnect()">Disconnect</button>
-        <span class="hint" id="dcState">not connected</span>
-        <span class="hint" id="dcMsg" style="margin-left:auto"></span>
+    <div class="dcrow">
+    <div class="panel dcprof-cell" id="dcProfileCard">
+      <div class="dcprof">
+        <span class="dcprof-av"><img id="dcWhoAvatar" alt="" style="display:none"><span class="dcid-dot" id="dcWhoDot"></span></span>
+        <div class="dcprof-info">
+          <div class="dcprof-name"><span id="dcWhoName">not connected</span><span class="dcprof-badge" id="dcWhoBadge" style="display:none">Nitro</span></div>
+          <div class="hint dcprof-sub"><span class="dcprof-sub-rest" id="dcWhoSub"></span><span class="dcprof-sub-alt" id="dcWhoAlt"></span></div>
+        </div>
       </div>
-      <span class="hint">Token lives in Settings. The account stays connected after the service stops.</span>
+      <div class="row" id="dcTokenRow" style="margin-top:10px">
+        <input type="password" id="dcToken" placeholder="paste your Discord token…" spellcheck="false" autocomplete="off" style="flex:1" onkeydown="if(event.key==='Enter')dcSaveToken()">
+        <button class="btn btn-primary" onclick="dcSaveToken()">Save & connect</button>
+      </div>
     </div>
-
+    <div class="panel dcsaves-cell">
+      <div class="row">
+        <select id="dcSetupSel" style="min-width:150px"><option value="">saved setups…</option></select>
+        <button class="btn" onclick="dcLoadSel()">Load</button>
+        <div class="ddsel combo" id="dcSaveDD">
+          <input type="text" id="dcSaveName" placeholder="name a setup…" autocomplete="off" style="width:150px" onkeydown="if(event.key==='Enter')dcSaveSetup()">
+          <button type="button" class="ddsel-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="Saved setups" title="Pick a setup to overwrite, rename or delete"></button>
+          <div class="ddsel-pop" role="listbox" aria-label="Saved setups"></div>
+        </div>
+        <button class="btn btn-primary" onclick="dcSaveSetup()" title="Save this setup — a new name creates, an existing name overwrites">Save</button>
+        <span class="hint" id="dcProfileMsg"></span>
+      </div>
+      <div class="row" id="dcProfileWarn" style="display:none;margin-top:8px"></div>
+    </div>
+    </div>
     <div class="panel">
       <div class="row" style="margin-bottom:10px">
-        <button class="btn" id="dcBack" onclick="dcBack()" style="display:none">← Back</button>
         <span class="statline" id="dcCrumb" style="margin:0">Pick a server</span>
+        <span class="hint" id="dcMsg"></span>
+        <button class="btn" id="dcBack" onclick="dcBack()" style="display:none;margin-left:auto">← Back</button>
       </div>
       <div id="dcServers"><span class="hint">connect to load your servers</span></div>
       <div id="dcChannels" style="display:none"></div>
@@ -446,21 +563,12 @@
               <span class="hint" id="dcAttMsg"></span>
             </div>
             <div id="dcAttList" style="margin-top:8px"></div></div>
-          <div class="field"><label>Saved setups</label>
-            <div class="row">
-              <button class="btn btn-primary" onclick="dcOpenSaveModal('save', null)">Save current setup</button>
-              <button class="btn" onclick="dcRefreshSetups()">Refresh</button>
-              <span class="hint" id="dcProfileMsg"></span>
-            </div>
-            <div id="dcSetupList" style="margin-top:8px"></div>
-            <div class="row" id="dcProfileWarn" style="display:none"></div>
-          </div>
         </div>
         <div class="subtab" data-subpane="send">
           <div class="grid2">
-            <div class="field"><label>Min interval (minutes)</label><input type="number" min="0" step="0.5" id="dcMinInterval"></div>
-            <div class="field"><label>Max interval (minutes)</label><input type="number" min="0" step="0.5" id="dcMaxInterval"></div>
-            <div class="field"><label>Auto-stop after (messages — blank = never)</label><input type="number" min="1" id="dcAutoStop"></div>
+            <div class="field"><label for="dcMinInterval">Min interval (minutes)</label><input type="number" min="0" step="0.5" id="dcMinInterval"></div>
+            <div class="field"><label for="dcMaxInterval">Max interval (minutes)</label><input type="number" min="0" step="0.5" id="dcMaxInterval"></div>
+            <div class="field"><label for="dcAutoStop">Auto-stop after (messages — blank = never)</label><input type="number" min="1" id="dcAutoStop"></div>
           </div>
           <span class="hint" id="dcRangeHint"></span>
           <div class="row" style="margin-top:8px">
@@ -482,18 +590,19 @@
 
   <!-- ============ SETTINGS (header overlay) ============ -->
   <div class="modal-back" id="settingsOverlay">
-    <div class="modal">
-      <div class="modal-top"><h2>Settings</h2></div>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+      <div class="modal-top"><h2 id="settingsTitle">Settings</h2>
+        <button class="btn" onclick="closeSettings()" title="Close" aria-label="Close">&#x2715;</button></div>
       <div id="tab-settings">
     <details class="setgroup">
       <summary>Shared / Identity</summary>
-      <div class="field"><label>Roblox Player ID</label><input type="number" id="s_player_id"></div>
-      <div class="field"><label>Shared Discord Webhook</label>
-        <div class="row"><input type="text" id="s_webhook_url" placeholder="https://discord.com/api/webhooks/..." style="flex:1">
+      <div class="field"><label for="s_player_id">Roblox Player ID</label><input type="number" id="s_player_id"></div>
+      <div class="field"><label for="s_webhook_url">Shared Discord Webhook</label>
+        <div class="row"><input type="password" id="s_webhook_url" placeholder="https://discord.com/api/webhooks/..." style="flex:1" spellcheck="false" autocomplete="off">
         <button class="btn btn-danger" onclick="clearWebhook()" title="Remove the stored webhook (blank keeps the current one)">Clear</button></div>
       </div>
-      <div class="field"><label>Discord User ID</label><input type="text" id="s_discord_user_id"></div>
-      <div class="field"><label>Discord User Token</label>
+      <div class="field"><label for="s_discord_user_id">Discord User ID</label><input type="text" id="s_discord_user_id"></div>
+      <div class="field"><label for="s_discord_token">Discord User Token</label>
         <input type="password" id="s_discord_token" placeholder="paste your account token…" spellcheck="false" autocomplete="off"></div>
       <div class="field"><label class="check"><input type="checkbox" id="s_use_webhook"><span>Log Activity to the Shared Discord Webhook</span></label></div>
       <div class="field"><label class="check"><input type="checkbox" id="s_debug"><span>Debug Mode — Verbose Logging to app.log</span></label></div>
@@ -510,15 +619,15 @@
     </details>
     <details class="setgroup">
       <summary>Rolimons Credentials</summary>
-      <div class="field"><label>_RoliVerification (JWT)</label>
-        <textarea id="s_roli_verification" spellcheck="false" style="min-height:70px"></textarea>
+      <div class="field"><label for="s_roli_verification">_RoliVerification (JWT)</label>
+        <textarea id="s_roli_verification" class="secret" spellcheck="false" autocomplete="off" style="min-height:70px" title="Stored credential — shown masked"></textarea>
         <span class="hint" id="roliExpiry"></span>
       </div>
     </details>
     <details class="setgroup">
       <summary>Adurite</summary>
-      <div class="field"><label>Cookies (JSON)</label><textarea id="s_cookies" spellcheck="false" style="min-height:110px"></textarea></div>
-      <div class="field"><label>Blacklist</label>
+      <div class="field"><label for="s_cookies">Cookies (JSON)</label><textarea id="s_cookies" class="secret" spellcheck="false" autocomplete="off" style="min-height:110px" title="Stored credential — shown masked"></textarea></div>
+      <div class="field"><label for="s_blacklist_ids">Blacklist</label>
         <textarea id="s_blacklist_ids" spellcheck="false" placeholder="e.g. 1028606, 1031429"></textarea>
         <span class="hint" id="blackSaved"></span></div>
     </details>
@@ -533,7 +642,7 @@
 
   <!-- ============ UNAVAILABLE ITEMS (load-time guard) ============ -->
   <div class="modal-back" id="unavailableOverlay">
-    <div class="modal" style="width:min(620px,94vw)">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="unavailTitle" style="width:min(620px,94vw)">
       <div class="modal-top">
         <h2 id="unavailTitle">Some items are no longer yours</h2>
         <button class="btn" onclick="closeUnavailable()" title="Close" aria-label="Close">&#x2715;</button>
@@ -550,7 +659,7 @@
 
   <!-- ============ ATTACHMENT VIEWER ============ -->
   <div class="modal-back" id="attViewer">
-    <div class="modal" style="width:auto;max-width:min(1000px,94vw)">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="attViewerName" style="width:auto;max-width:min(1000px,94vw)">
       <div class="modal-top">
         <h2 id="attViewerName">Attachment</h2>
         <button class="btn" onclick="dcCloseViewer()" title="Close" aria-label="Close">&#x2715;</button>
@@ -563,27 +672,15 @@
     </div>
   </div>
 
-  <!-- ============ SAVE / RENAME SETUP ============ -->
-  <div class="modal-back" id="dcSaveOverlay">
-    <div class="modal" style="width:min(480px,94vw)">
-      <div class="modal-top"><h2 id="dcSaveModalTitle">Save setup</h2></div>
-      <div class="field"><span>Name</span>
-        <input type="text" id="dcSaveName" placeholder="setup name"></div>
-      <div class="field" id="dcReplaceWrap"><span>Replace an existing save</span>
-        <select id="dcReplaceSel" onchange="dcPickReplace(this)"><option value="">(new setup)</option></select></div>
-      <div class="hint" id="dcSaveMsg"></div>
-      <div class="row" style="justify-content:flex-end;margin-top:12px">
-        <button class="btn" onclick="dcCloseSaveModal()">Cancel</button>
-        <button class="btn btn-ok" id="dcSaveOk" onclick="dcConfirmSaveModal()">Save</button>
-      </div>
-    </div>
-  </div>
+  <div class="connlost" id="connLost" style="display:none" role="alert">Connection lost — the app server stopped responding. Restart the app.</div>
 </main>
 
 <script>
 "use strict";
 const $ = id => document.getElementById(id);
 const iclockSVG = '<svg class="iclock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>';
+// Generic missing-image mark. (🎲 stays reserved for the literal "Random" slots.)
+const IMG_PH = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-4.5-4.5L6 21"/></svg>';
 const rankSVG = n => {
   const medals = {1: ["#fff6c9", "#d4af37", "#8a6d1c"],
                   2: ["#ffffff", "#c0c0c0", "#6e7a8a"],
@@ -624,8 +721,8 @@ function previewTop4(){
 }
 
 function slotImg(url, title){
-  return url ? `<img alt="" src="${esc(url)}" onerror="this.classList.add('imgfail')">`
-             : `<span title="${esc(title || "")}">🎲</span>`;
+  return url ? `<img alt="" src="${esc(img(url))}" onerror="this.classList.add('imgfail')">`
+             : `<span title="${esc(title || "")}">${IMG_PH}</span>`;
 }
 
 function cardById(id){
@@ -740,6 +837,12 @@ function esc(s){
   return String(s==null?"":s).replace(/[&<>"']/g, c =>
     ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 }
+// CDN url -> local disk-cached copy (/api/img). Foreign hosts pass
+// through untouched so it is safe to wrap every remote url.
+function img(u){
+  return /rbxcdn\.com|cdn\.discordapp\.com/.test(u||"")
+    ? "/api/img?u="+encodeURIComponent(u) : u;
+}
 
 function showTab(name, btn){
   document.querySelectorAll(".tab").forEach(t=>t.classList.remove("on"));
@@ -806,14 +909,9 @@ async function loadCfg(){
   renderPayToggles(A.payment_toggles || {});
   // discord sender
   $("s_discord_token").value = D.token || "";
-  $("dcMessage").value = D.message || "";
-  $("dcMsgCount").textContent = $("dcMessage").value.length + " chars";
   $("dcMinInterval").value = D.min_interval ?? "";
   $("dcMaxInterval").value = D.max_interval ?? "";
   $("dcAutoStop").value = D.auto_stop ?? "";
-  dcAtts = (D.attachments || []).slice();
-  dcGuild = D.guild_id ? {id: String(D.guild_id), name: D.guild_name || ""} : null;
-  dcChannel = D.channel_id ? {id: String(D.channel_id), name: D.channel_name || ""} : null;
   dcRenderAtts();
   dcRefreshSetups();
   dcRangeHint();
@@ -959,9 +1057,22 @@ async function saveCfg(section){
   if(r.ok){
     cfg = await (await fetch("/api/config?full=1")).json();
     uiMode = !!((cfg.app||{}).ui_mode);
+    // A fixed token in Settings should let the auto-connect try again.
+    if(section === "settings") dcAutoTried = false;
     flashSaved(section, true);
+    tickSaved(section);
   }
   else flashSaved(section, false, "Save failed: HTTP "+r.status);
+}
+
+const autoTicks = {};
+function tickSaved(section){
+  const d = new Date(), p = n => String(n).padStart(2,"0");
+  for(const t of autoTicks[section] || []){
+    t.textContent = `✓ ${p(d.getHours())}:${p(d.getMinutes())}`;
+    clearTimeout(t._t);
+    t._t = setTimeout(()=>{ t.textContent = ""; }, 2500);
+  }
 }
 
 const flashTimers = {};
@@ -971,11 +1082,20 @@ function flashSaved(section, ok, text){
                 dsender:"dsenderSaved"}[section]);
   if(!el) return;
   if(ok){
-    const d = new Date(), p = n => String(n).padStart(2,"0");
-    el.textContent = text || `Saved ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
-  } else el.textContent = text || "Save failed";
+    el.textContent = text || "Saved";
+    el.style.color = ""; el.title = ""; el.onclick = null;
+    el.removeAttribute("role");
+  } else {
+    el.textContent = "Error: " + (text || "Save failed");
+    el.style.color = "var(--err)";
+    el.title = "Stays until fixed — click to dismiss";
+    el.setAttribute("role", "alert");
+    el.onclick = () => { el.textContent = ""; el.onclick = null; };
+  }
   clearTimeout(flashTimers[section]);
-  flashTimers[section] = setTimeout(()=>{ el.textContent = ""; }, 3000);
+  // Only success fades. An error that self-erases in 3s is missed at the
+  // exact moment it matters (a failed Start is read once, minutes later).
+  if(ok) flashTimers[section] = setTimeout(()=>{ el.textContent = ""; }, 3000);
 }
 
 const saveTimers = {};
@@ -993,7 +1113,14 @@ function wireAutosave(){
   for(const [section, ids] of immediate)
     for(const id of ids){
       const el = $(id);
-      if(el) el.addEventListener("change", ()=>saveCfg(section));
+      if(!el) continue;
+      // Autosave used to flash "saved" in the Start/Stop row two panels away;
+      // tick next to the field that actually caused it.
+      const tick = document.createElement("span");
+      tick.className = "hint autotick";
+      (el.closest("label") || el).insertAdjacentElement("afterend", tick);
+      (autoTicks[section] = autoTicks[section] || []).push(tick);
+      el.addEventListener("change", ()=>saveCfg(section));
     }
   // snipe picker persists itself on every toggle (persistSel); blacklist
   // textarea autosaves like the old snipe textarea did
@@ -1035,6 +1162,40 @@ function valRap(c){
   return (c.value || 0) > 0 ? `Value ${fmtVal(c.value)}` : `RAP ${fmtVal(c.rap)}`;
 }
 
+const DEMAND_NAMES = ["terrible","low","normal","high","amazing"];
+function demLvl(c){
+  let lvl = c.demand;
+  if(typeof lvl === "string") lvl = DEMAND_NAMES.indexOf(lvl.toLowerCase());
+  return (typeof lvl === "number" && lvl >= 0 && lvl <= 4) ? lvl : -1;
+}
+function demandMark(c){
+  const lvl = demLvl(c);
+  if(lvl < 0) return "";
+  const cells = [1,2,3,4].map(i=>`<i class="${i<=lvl?"f":""}"></i>`).join("");
+  return `<span class="demand" title="Demand: ${DEMAND_NAMES[lvl]}">${cells}</span>`;
+}
+function projMark(c){
+  return c.projected ? `<span class="proj" title="Projected — value may be inflated">proj</span>` : "";
+}
+function cardMarks(c){ return demandMark(c) + projMark(c); }
+
+let invFilterQ = "", invSortK = "", customFilterQ = "", customSortK = "";
+function invMatch(c, q){
+  q = (q||"").trim().toLowerCase();
+  return !q || (c.name||"").toLowerCase().includes(q) || String(c.id).includes(q);
+}
+function invSortFn(k){
+  return (a,b)=> k === "value" ? (b.value||0)-(a.value||0)
+    : k === "rap" ? (b.rap||0)-(a.rap||0)
+    : k === "demand" ? demLvl(b)-demLvl(a)
+    : k === "name" ? (a.name||"").localeCompare(b.name||"") : 0;
+}
+function invSlice(cards, q, k){
+  const out = (cards||[]).filter(c=>invMatch(c,q));
+  if(k) out.sort(invSortFn(k));
+  return out;
+}
+
 function fmtVal(v){
   if(v === null || v === undefined) return "0";
   if(v < 0) return "—";
@@ -1073,18 +1234,21 @@ async function loadInvGrid(){
 
 function renderInvGrid(){
   const grid = $("invGrid");
-  grid.innerHTML = invCards.map(c=>`
+  const cards = invSlice(invCards, invFilterQ, invSortK);
+  grid.innerHTML = cards.map(c=>`
     <div class="invcard ${invSel.has(c.id)?"sel":""} ${(c.held && c.held>=c.copies)?"allheld":""}" id="ic_${esc(c.id)}" onclick="toggleInv('${esc(c.id)}',this)">
       ${c.held?`<div class="cbadge" title="${c.held} on hold">${c.held}x${iclockSVG}</div>`:""}
       <div class="invimg">
-        ${c.image_url?`<img alt="" src="${esc(c.image_url)}" onload="this.classList.add('on');const p=this.parentElement.querySelector('.ph');if(p)p.style.display='none';">`:""}
-        <div class="ph">🎲</div>
+        ${c.image_url?`<img alt="" decoding="async" src="${esc(img(c.image_url))}" onload="this.classList.add('on');const p=this.parentElement.querySelector('.ph');if(p)p.style.display='none';">`:""}
+        <div class="ph">${IMG_PH}</div>
       </div>
       ${c.rare?`<div class="cbadge rare" title="Rare">◆</div>`:""}
       ${c.copies>1?`<div class="invcopies">${c.copies}x</div>`:""}
       <div class="invname" title="${esc(c.name)}">${esc(c.name)}</div>
-      <div class="invmeta">${valRap(c)}</div>
-    </div>`).join("") || emptyState("No collectibles yet", "Connect the extension so it can sync your inventory, then reload.", '<button class="btn" onclick="loadInvGrid()">Reload inventory</button>');
+      <div class="invmeta">${valRap(c)}${cardMarks(c)}</div>
+    </div>`).join("") || (invCards.length
+      ? emptyState("No items match", "Clear the filter to see your whole inventory.")
+      : emptyState("No collectibles yet", "Connect the extension so it can sync your inventory, then reload.", '<button class="btn" onclick="loadInvGrid()">Reload inventory</button>'));
 }
 
 function toggleInv(id, el){
@@ -1098,15 +1262,16 @@ function toggleInv(id, el){
 }
 
 function searchCard(c, onclick, sel, qty, prefix){
-  return `<div class="invcard ${sel?"sel":""}" id="${prefix || "sc_"}${esc(c.id)}" onclick="${onclick}">
+  const dead = !onclick || onclick === "void(0)";
+  return `<div class="invcard${sel?" sel":""}${dead?" static":""}" id="${prefix || "sc_"}${esc(c.id)}"${dead?"":` onclick="${onclick}"`}>
     <div class="invimg">
-      ${c.image_url?`<img alt="" src="${esc(c.image_url)}" onload="this.classList.add('on');const p=this.parentElement.querySelector('.ph');if(p)p.style.display='none';">`:""}
-      <div class="ph">🎲</div>
+      ${c.image_url?`<img alt="" decoding="async" src="${esc(img(c.image_url))}" onload="this.classList.add('on');const p=this.parentElement.querySelector('.ph');if(p)p.style.display='none';">`:""}
+      <div class="ph">${IMG_PH}</div>
     </div>
     ${c.rare?`<div class="cbadge rare" title="Rare">◆</div>`:""}
     ${qty?`<div class="qbadge">x${qty}</div>`:""}
     <div class="invname" title="${esc(c.name)}">${esc(c.name)}</div>
-    <div class="invmeta">${valRap(c)}</div>
+    <div class="invmeta">${valRap(c)}${cardMarks(c)}</div>
   </div>`;
 }
 
@@ -1129,7 +1294,7 @@ async function searchCatalog(){
   const rows = data.rows || [];
   for(const c of rows) wantCache[String(c.id)] = c;
   list.innerHTML = rows.map(c=>searchCard(c, `toggleWant('${esc(c.id)}',this)`,
-                                          wantSel.has(c.id), 0)).join("")
+                                          wantSel.has(c.id), 0, "wl_")).join("")
     || emptyState("No matches", `Nothing matched "${q}".`, '<button class="btn" onclick="clearSearch(\'wantSearch\',\'wantList\')">Clear search</button>');
   list.style.opacity = "1";
 }
@@ -1140,7 +1305,7 @@ function toggleWant(id, el){
   else wantSel.add(id);
   if(el && el.classList && el.classList.contains("invcard"))
     el.classList.toggle("sel", wantSel.has(id));
-  const card = document.getElementById("sc_"+id);
+  const card = document.getElementById("wl_"+id);
   if(card && card !== el) card.classList.toggle("sel", wantSel.has(id));
   renderPickCells();
 }
@@ -1175,7 +1340,9 @@ function flashPicker(ok, text){
   const el = $("snipeSaved");
   if(!el) return;
   el.textContent = ok ? (text || "Saved") : (text || "Save failed");
-  setTimeout(()=>{ el.textContent = ""; }, 3000);
+  el.style.color = ok ? "" : "var(--err)";
+  clearTimeout(el._t);
+  if(ok) el._t = setTimeout(()=>{ el.textContent = ""; }, 3000);
 }
 
 async function persistSel(){
@@ -1211,11 +1378,19 @@ function renderSnipeStats(){
   if($("snipeCount")) $("snipeCount").textContent = snipeSel.size;
   if($("snipeTotV")) $("snipeTotV").textContent = fmtVal(v);
   if($("snipeTotR")) $("snipeTotR").textContent = fmtVal(r);
+  syncClearBtns();
+}
+
+// A Clear that can't clear anything shouldn't look armed.
+function syncClearBtns(){
+  const sc = $("snipeClearBtn"), ec = $("btn-clear-app-export");
+  if(sc) sc.disabled = !(snipeSel.size || extLoaded.size);
+  if(ec) ec.disabled = !((stagedInfo.ids||[]).length || extLoaded.size);
 }
 
   // One guard for every Clear that destroys data the user cannot retype: the
   // snipe selection and the staged export are persisted config, and a webhook is
-  // a credential. (deleteLoop already arms itself with a two-click confirm.)
+  // a credential. (Save deletes already confirm through askOk.)
   function confirmDestructive(message){
     return askOk(message, "Clear");
   }
@@ -1247,10 +1422,11 @@ function toggleSnipe(id, el){
     }
     snipeSel.add(id);
   }
-  const card = document.getElementById("sc_" + id);
+  const card = document.getElementById("sn_" + id);
   if(card && card !== el) card.classList.toggle("sel", snipeSel.has(id));
   if(el && el.classList) el.classList.toggle("sel", snipeSel.has(id));
   noteSelChange();
+  syncClearBtns();
   renderSnipeStats();
   persistSel();
 }
@@ -1259,7 +1435,7 @@ function stagedStatText(){
   const n = (stagedInfo.ids || []).length;
   return n ? `${n} item${n !== 1 ? "s" : ""} staged` +
     (stagedInfo.saved_at ? ` — saved ${new Date(stagedInfo.saved_at * 1000).toLocaleTimeString()}` : "")
-    : "nothing saved yet";
+    : "";
 }
 
 // Human-readable one-liner of the staged export filters (the raw rcf_*
@@ -1336,6 +1512,7 @@ function renderStagedPane(){
     : ((stagedInfo.ids || []).length
         ? emptyState("No Matches in the Staged Set", "Clear the filter to see everything staged.", '<button class="btn" onclick="stagedFilterClear()">Clear Filter</button>')
         : emptyState("Nothing Staged", "Use the extension's App Export, then press Load."));
+  syncClearBtns();
 }
 
 // Resolve card data for ALL staged ids in ONE bulk request (the search needs
@@ -1401,7 +1578,7 @@ async function pickerSearch(){
   const shown = [...pinned.map(id=>snipeCache[id] || {id, name:"ID:"+id, value:0, rap:0}), ...rest].slice(0, 21);
   list.innerHTML = shown.map(c=>searchCard(c, `toggleSnipe('${esc(c.id)}',this)`,
                                           snipeSel.has(String(c.id)), 0,
-                                          "sc_")).join("")
+                                          "sn_")).join("")
     || emptyState("No matches", q ? ('Nothing matched "' + q + '".') : "No items to show.", '<button class="btn" onclick="clearSearch(\'snipeSearch\',\'snipeList\')">Clear search</button>');
   list.style.opacity = "1";
   // snipeCache is filled asynchronously above, so the totals computed before
@@ -1432,11 +1609,11 @@ async function loadAppExport(){
   renderStagedFilters();
   if(!ids.length){
     renderStagedPane();
-    hint.textContent = "Nothing saved yet — click App Export in the extension popup.";
+    hint.textContent = "Nothing staged.";
     return;
   }
   if(!await applyLoadedIds(ids)){ hint.textContent = "Load failed: HTTP error"; return; }
-  hint.textContent = `Loaded ${ids.length} item${ids.length !== 1 ? "s" : ""} into the snipe list.`;
+  hint.textContent = `Loaded ${ids.length} item${ids.length !== 1 ? "s" : ""}.`;
   setTimeout(()=>{ hint.textContent = ""; }, 3000);
 }
 
@@ -1524,7 +1701,7 @@ async function loadTags(){
     tagList = await r.json();
   }catch(e){ $("loopTags").innerHTML = '<span class="hint">tags failed to load</span>'; return; }
   $("loopTags").innerHTML = tagList.map(t=>
-    `<button class="tagtile ${outTags.has(t.id)?"sel":""}" id="tag_${t.id}" title="${esc(t.label)}" onclick="toggleTag(${t.id})"><img alt="${esc(t.label)}" src="${esc(t.icon)}"></button>`).join("");
+    `<button class="tagtile ${outTags.has(t.id)?"sel":""}" id="tag_${t.id}" title="${esc(t.label)}" onclick="toggleTag(${t.id})"><img alt="${esc(t.label)}" src="${esc(img(t.icon))}"></button>`).join("");
   renderOutTags();
 }
 
@@ -1578,25 +1755,27 @@ function cardName(id){
 
 function renderCustomGrid(){
   const grid = $("customGrid");
-  grid.innerHTML = customCards.map(c=>`
+  const cards = invSlice(customCards, customFilterQ, customSortK);
+  grid.innerHTML = cards.map(c=>`
     <div class="invcard ${customSel.includes(c.id)?"sel":""} ${(c.held && c.held>=c.copies)?"allheld":""}" id="cc_${esc(c.id)}" onclick="addCustomSlot('${esc(c.id)}',this)">
       ${c.held?`<div class="cbadge" title="${c.held} on hold">${c.held}x${iclockSVG}</div>`:""}
       <div class="invimg">
-        ${c.image_url?`<img alt="" src="${esc(c.image_url)}" onload="this.classList.add('on');const p=this.parentElement.querySelector('.ph');if(p)p.style.display='none';">`:""}
-        <div class="ph">🎲</div>
+        ${c.image_url?`<img alt="" decoding="async" src="${esc(img(c.image_url))}" onload="this.classList.add('on');const p=this.parentElement.querySelector('.ph');if(p)p.style.display='none';">`:""}
+        <div class="ph">${IMG_PH}</div>
       </div>
       ${c.rare?`<div class="cbadge rare" title="Rare">◆</div>`:""}
       ${c.copies>1?`<div class="invcopies">${c.copies}x</div>`:""}
       <div class="invname" title="${esc(c.name)}">${esc(c.name)}</div>
-      <div class="invmeta">${valRap(c)}</div>
-    </div>`).join("") + `
-    <div class="invcard" id="cc___RANDOM__" onclick="addCustomSlot('__RANDOM__',this)">
+      <div class="invmeta">${valRap(c)}${cardMarks(c)}</div>
+    </div>`).join("") + (customFilterQ ? "" : `
+    <div class="invcard" id="cc___RANDOM__" title="Click to add — re-rolls every post" onclick="addCustomSlot('__RANDOM__',this)">
       <div class="invimg">
         <div class="ph">🎲</div>
       </div>
       <div class="invname">+ Random</div>
-      <div class="invmeta">click to add, re-rolls every post</div>
-    </div>` || emptyState("No collectibles yet", "Connect the extension so it can sync your inventory, then reload.", '<button class="btn" onclick="loadCustomGrid()">Reload inventory</button>');
+    </div>`) || (customCards.length
+      ? emptyState("No items match", "Clear the filter to see your whole inventory.")
+      : emptyState("No collectibles yet", "Connect the extension so it can sync your inventory, then reload.", '<button class="btn" onclick="loadCustomGrid()">Reload inventory</button>'));
   renderCustomSlots();
 }
 
@@ -1659,7 +1838,7 @@ function clearBuilder(){
   // request-side catalog tiles carry sel/xN badges set straight on the DOM,
   // so drop those marks before wiping the state they came from.
   for(const id of new Set(outOrder.filter(x=>x != null))){
-    const el = document.getElementById("sc_"+id);
+    const el = document.getElementById("lw_"+id);
     if(el && el.classList){
       el.classList.remove("sel");
       const q = el.querySelector(".qbadge");
@@ -1700,7 +1879,7 @@ function miniIcon(url, title){
   // A src-less <img> renders as a broken-image artifact, so return nothing
   // rather than an empty tag when there is no thumbnail.
   if(!url) return "";
-  return `<img alt="" title="${esc(title || "")}" src="${esc(url)}" onerror="this.remove()">`;
+  return `<img alt="" title="${esc(title || "")}" src="${esc(img(url))}" onerror="this.remove()">`;
 }
 
 function loopPreview(t){
@@ -1799,7 +1978,7 @@ function searchCatalogLoop(){
   const rows = data.rows || [];
   for(const c of rows) outCache[String(c.id)] = c;
     list.innerHTML = rows.map(c=>searchCard(c, `addOut('${esc(c.id)}',this)`,
-                                            outQty(c.id) > 0, outQty(c.id))).join("")
+                                            outQty(c.id) > 0, outQty(c.id), "lw_")).join("")
       || emptyState("No matches", q ? ('Nothing matched "' + q + '".') : "Type a name to search the catalog.", '<button class="btn" onclick="clearSearch(\'loopSearch\',\'loopWantList\')">Clear search</button>');
     list.style.opacity = "1";
     renderBuilder();
@@ -1827,7 +2006,7 @@ function removeOutAt(i){
   outOrder[i] = null;
   clearArmed();
   if(id !== undefined){
-    const el = document.getElementById("sc_"+id);
+    const el = document.getElementById("lw_"+id);
     if(el && el.classList){
       const n = outQty(id);
       el.classList.toggle("sel", n > 0);
@@ -1845,48 +2024,141 @@ async function refreshLoopSel(){
     const names = (await r.json()).loops || [];
     $("loopSel").innerHTML = '<option value="">load…</option>' +
       names.map(l=>`<option value="${esc(l.name)}">${esc(l.name)} (${l.count})</option>`).join("");
+    const p = $("loopSaveDD");
+    if(p && p._picker) p._picker.refresh();
   }catch(e){}
 }
 
-async function saveLoop(){
-  const name = $("loopName").value.trim();
-  if(!name){ $("loopMsg").textContent = "name the loop first"; return; }
-  const post = overwrite => fetch("/api/loops",{method:"POST",
-    headers:{"Content-Type":"application/json"},
-    body:JSON.stringify({name, created: Date.now(), trades: loopTrades, overwrite})});
-  let r = await post(false);
-  if(r.status === 409){
-    // Reusing a name used to destroy the old loop with no word. Ask first.
-    if(!await askOk('A loop named "'+name+'" already exists. Replace it?', "Replace"))
+// The save picker is a real dropdown whose items carry their own Rename and
+// Delete on the item itself - save management lives INSIDE the selector, not
+// in buttons beside it or a second "existing saves" list. It opens from a
+// caret fused to the name input (a combo): typing is the default, picking
+// fills the field with the save to overwrite.
+function makeSavePicker(rootId, cfg){
+  const root = $(rootId);
+  const btn = root.querySelector(".ddsel-btn");
+  const pop = root.querySelector(".ddsel-pop");
+  let picked = "";
+  function render(){
+    const names = cfg.names();
+    pop.innerHTML = "";
+    if(!names.length){
+      pop.innerHTML = '<div class="ddsel-empty">no saves yet</div>';
       return;
-    r = await post(true);
+    }
+    for(const n of names){
+      const it = document.createElement("div");
+      it.className = "ddsel-item" + (n === picked ? " sel" : "");
+      it.setAttribute("role", "option");
+      it.setAttribute("aria-selected", n === picked ? "true" : "false");
+      const nm = document.createElement("span");
+      nm.className = "ddsel-name"; nm.textContent = n; nm.title = n;
+      const rn = document.createElement("button");
+      rn.type = "button"; rn.className = "ddsel-ico"; rn.title = "Rename " + n;
+      rn.innerHTML = "&#9998;";
+      rn.addEventListener("click", e => { e.stopPropagation(); beginRename(it, n); });
+      const dl = document.createElement("button");
+      dl.type = "button"; dl.className = "ddsel-ico ddsel-x"; dl.title = "Delete " + n;
+      dl.innerHTML = "&times;";
+      dl.addEventListener("click", async e => { e.stopPropagation(); await cfg.onDelete(n); render(); });
+      it.addEventListener("click", () => pick(n));
+      it.append(nm, rn, dl);
+      pop.appendChild(it);
+    }
   }
-  let msg = r.ok ? "loop saved" : "save failed: HTTP "+r.status;
-  if(!r.ok){ try{ const d = await r.json(); if(d && d.error) msg = d.error; }catch(e){} }
-  $("loopMsg").textContent = msg;
-  if(r.ok) refreshLoopSel();
+  function open(){ render(); pop.classList.add("open"); btn.setAttribute("aria-expanded", "true"); }
+  function close(){ pop.classList.remove("open"); btn.setAttribute("aria-expanded", "false"); }
+  btn.addEventListener("click", e => { e.stopPropagation(); pop.classList.contains("open") ? close() : open(); });
+  document.addEventListener("click", e => { if(!root.contains(e.target)) close(); });
+  pop.addEventListener("keydown", e => { if(e.key === "Escape"){ e.stopPropagation(); close(); btn.focus(); } });
+  function pick(n){ picked = n; close(); cfg.onPick(n); }
+  function beginRename(it, old){
+    // Inline edit on the item itself - Enter commits, Escape cancels.
+    const inp = document.createElement("input");
+    inp.type = "text"; inp.className = "ddsel-edit"; inp.value = old;
+    inp.setAttribute("aria-label", "Rename " + old);
+    it.replaceChildren(inp);
+    inp.focus(); inp.select();
+    let done = false;
+    async function commit(save){
+      if(done) return; done = true;
+      const nn = inp.value.trim();
+      const ok = save && nn && nn !== old && await cfg.onRename(old, nn);
+      if(ok && picked === old) picked = nn;
+      render();
+    }
+    inp.addEventListener("click", e => e.stopPropagation());
+    inp.addEventListener("keydown", e => {
+      e.stopPropagation();
+      if(e.key === "Enter") commit(true);
+      else if(e.key === "Escape") commit(false);
+    });
+    inp.addEventListener("blur", () => commit(true));
+  }
+  root._picker = {
+    refresh(){ if(pop.classList.contains("open")) render(); },
+    clearIf(n){ if(picked === n) picked = ""; },
+  };
 }
+const loopNames = () =>
+  Array.from($("loopSel").options).map(o => o.value).filter(Boolean);
 
-// Rename the loop selected in the dropdown to whatever is in the name box.
-// Reuses the existing field so no new dialog is needed.
-async function renameLoop(){
-  const src = $("loopSel").value;
-  const dst = $("loopName").value.trim();
-  if(!src){ $("loopMsg").textContent = "pick a loop to rename first"; return; }
-  if(!dst){ $("loopMsg").textContent = "type the new name first"; return; }
-  if(src === dst){ $("loopMsg").textContent = "same name - nothing to do"; return; }
-  const r = await fetch("/api/loops/rename",{method:"POST",
-    headers:{"Content-Type":"application/json"}, body:JSON.stringify({from: src, to: dst})});
-  if(r.ok){
-    $("loopMsg").textContent = `renamed to "${dst}"`;
-    $("loopName").value = dst;
-    refreshLoopSel();
-  }else{
-    let msg = "rename failed: HTTP "+r.status;
-    try{ const d = await r.json(); if(d && d.error) msg = d.error; }catch(e){}
-    $("loopMsg").textContent = msg;
-  }
+async function saveLoop(){
+  const name = $("loopSaveName").value.trim();
+  if(!name){ $("loopMsg").textContent = "type a name first"; return; }
+  // Overwriting is deliberate: a picked save confirms before it is replaced.
+  const exists = loopNames().includes(name);
+  if(exists && !await askOk('Replace the save "'+name+'"? This overwrites it.', "Replace")) return;
+  loopSubmitSave(name, exists, t => { $("loopMsg").textContent = t; });
 }
+async function loopSubmitSave(name, replacing, fail){
+  let r;
+  try{
+    r = await fetch("/api/loops",{method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({name, created: Date.now(), trades: loopTrades,
+        overwrite: replacing})});
+  }catch(e){ fail("save failed: " + e); return false; }
+  if(!r.ok){
+    let msg = "save failed: HTTP " + r.status;
+    try{ const d = await r.json(); if(d && d.error) msg = d.error; }catch(e){}
+    fail(r.status === 409
+      ? 'name exists - pick it in the saves list to overwrite' : msg);
+    return false;
+  }
+  $("loopMsg").textContent = replacing ? `replaced "${name}"` : "loop saved";
+  refreshLoopSel();
+  return true;
+}
+async function loopSubmitRename(src, dst, fail){
+  if(src === dst){ fail("same name - nothing to do"); return false; }
+  let r;
+  try{
+    r = await fetch("/api/loops/rename",{method:"POST",
+      headers:{"Content-Type":"application/json"}, body:JSON.stringify({from: src, to: dst})});
+  }catch(e){ fail("rename failed: " + e); return false; }
+  if(!r.ok){
+    let msg = "rename failed: HTTP " + r.status;
+    try{ const d = await r.json(); if(d && d.error) msg = d.error; }catch(e){}
+    fail(msg);
+    return false;
+  }
+  $("loopMsg").textContent = `renamed to "${dst}"`;
+  const wasPicked = $("loopSel").value === src;
+  if($("loopSaveName").value === src) $("loopSaveName").value = dst;
+  await refreshLoopSel();
+  if(wasPicked) $("loopSel").value = dst;
+  return true;
+}
+makeSavePicker("loopSaveDD", {
+  names: loopNames,
+  onPick(n){ $("loopSaveName").value = n; if(loopNames().includes(n)) $("loopSel").value = n; },
+  onRename: (s, d) => loopSubmitRename(s, d, t => { $("loopMsg").textContent = t; }),
+  async onDelete(n){
+    if(await loopDeleteSave(n, t => { $("loopMsg").textContent = t; }))
+      $("loopSaveDD")._picker.clearIf(n);
+  },
+});
 
 // ---- load-time availability guard -----------------------------------------
 // A saved trade can name items that were sold since it was written. The ad
@@ -1938,7 +2210,7 @@ function showUnavailable(name, trades, problems, note, mode){
     const n = problems.length;
     const rows = problems.map(p =>
       `<div class="row" style="justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px solid var(--line-soft)">` +
-      `<span>${n > 1 || unavailCtx.mode !== "single" ? `<b>Trade ${p.trade + 1}</b> &middot; ` : ""}${esc(p.name)}</span>` +
+      `<span>${unavailCtx.mode !== "single" ? `<b>Trade ${p.trade + 1}</b> &middot; ` : ""}${esc(p.name)}</span>` +
       `<span class="hint">no longer in your inventory</span></div>`).join("");
     body.innerHTML =
       `<p class="hint" style="margin:0 0 8px">${n} item${n === 1 ? "" : "s"} ` +
@@ -1964,10 +2236,10 @@ async function commitLoop(name, trades){
   renderLoop();
   const pub = await setActiveLoop();
   if(!pub.ok){
-    $("loopMsg").textContent = `loaded "${name}" locally - publish failed: HTTP ${pub.status}`;
+    $("loopMsg").textContent = `loaded locally — publish failed: HTTP ${pub.status}`;
     return;
   }
-  $("loopMsg").textContent = `loaded "${name}" — ${loopTrades.length} trade(s)`;
+  $("loopMsg").textContent = "";
 }
 
 function unavailLoadAnyway(){
@@ -2006,7 +2278,7 @@ async function unavailDeleteSave(){
 
 async function loadLoop(){
   const name = $("loopSel").value;
-  if(!name) return;
+  if(!name){ $("loopMsg").textContent = "pick a loop first"; return; }
   const r = await fetch("/api/loops/"+encodeURIComponent(name));
   if(!r.ok){ $("loopMsg").textContent = "load failed: HTTP "+r.status; return; }
   const data = await r.json();
@@ -2017,22 +2289,22 @@ async function loadLoop(){
   await commitLoop(name, trades);
 }
 
-async function deleteLoop(){
-  const name = ($("loopSel").value || $("loopName").value).trim();
-  if(!name){ $("loopMsg").textContent = "pick a loop first"; return; }
+async function loopDeleteSave(name, fail){
   // Was a two-click arm whose state was never shown on screen, so it looked
   // like the button was broken. A visible confirm says what will happen.
-  if(!await askOk('Delete the loop "'+name+'"? This cannot be undone.', "Delete")) return;
+  if(!await askOk('Delete the loop "'+name+'"? This cannot be undone.', "Delete")) return false;
   const r = await fetch("/api/loops/"+encodeURIComponent(name),{method:"DELETE"});
   if(!r.ok){
     let msg = "delete failed: HTTP "+r.status;
     try{ const d = await r.json(); if(d && d.error) msg = d.error; }catch(e){}
-    $("loopMsg").textContent = msg;
-    return;
+    fail(msg);
+    return false;
   }
   $("loopMsg").textContent = "loop deleted";
   if($("loopSel").value === name) $("loopSel").value = "";
-  refreshLoopSel();
+  if($("loopSaveName").value === name) $("loopSaveName").value = "";
+  await refreshLoopSel();
+  return true;
 }
 
 const SVC_SECTION = {poster:"poster", alerts:"trade_alerts", deals:"adurite", dsender:"dsender"};
@@ -2092,8 +2364,7 @@ function renderSvcUI(name, st){
     const ss = String(secs % 60).padStart(2, "0");
     act = `Next ad in ${mm}:${ss}`;
   }
-  el.innerHTML = `<div class="uibadge ${running?'on':'off'}">${running?'RUNNING':'STOPPED'}</div>`
-    + `<div class="uiact">${esc(act)}</div>`
+  el.innerHTML = `<div class="uistate ${running?'on':'off'}"><span class="uidot"></span>${running?'Running':esc(act)||'Stopped'}${running&&act?`<span class="uiphase">${esc(act)}</span>`:""}</div>`
     + (counters?`<div class="uirow">${counters}</div>`:"");
 }
 
@@ -2103,7 +2374,7 @@ async function pollSvc(name){
       fetch(`/api/${name}/status`).then(r=>r.json()),
       fetch(`/api/${name}/log`).then(r=>r.json()),
     ]);
-    const running = st.running ? "RUNNING" : "stopped";
+    const running = st.running ? "Running" : "Stopped";
     const extra = ["sent","posted","deals","alerts","scans","errors"]
       .filter(k=>st[k]!==undefined).map(k=>`${k} ${st[k]}`).join(" | ");
     $(name+"Stat").innerHTML = `<b class="${st.running?'ok':'err'}">${running}</b>${extra?` | ${extra}`:""}`;
@@ -2127,18 +2398,33 @@ async function pollSvc(name){
       const text = lines.join("\n") || "log idle";
       if(box.dataset.raw !== text){
         box.dataset.raw = text;
+        // Pin to the newest line only while the reader is already there —
+        // yanking scroll every 1.5s makes the log unreadable on purpose.
+        const nearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
         box.innerHTML = lines.length ? lines.slice(-500).map(logLine).join("") : '<span class="ln dim">log idle</span>';
-        box.scrollTop = box.scrollHeight;
+        if(nearBottom) box.scrollTop = box.scrollHeight;
       }
     }
     $(name+"Start").disabled = !!st.running;
     $(name+"Stop").disabled = !st.running;
-  }catch(e){/* server gone - window is closing */}
+    const tab = document.querySelector('.tabs button[data-tab="'+name+'"]');
+    if(tab) tab.classList.toggle("run", !!st.running);
+    return true;
+  }catch(e){ return false; /* server gone - window is closing */ }
+}
+
+// Two consecutive rounds with every service unreachable = the backend is
+// gone. The UI keeps rendering stale state otherwise, so say so.
+let _connFail = 0;
+function connCheck(allFailed){
+  _connFail = allFailed ? _connFail + 1 : 0;
+  const el = $("connLost");
+  if(el) el.style.display = _connFail >= 2 ? "" : "none";
 }
 
 // ================= Discord Sender =================
 let dcGuilds = [], dcFolders = [], dcGuild = null, dcChannel = null;
-let dcAtts = [], dcChanMap = {}, dcStage = "servers", dcSaveTimer = null;
+let dcAtts = [], dcChanMap = {}, dcStage = "servers", dcAutoTried = false;
 
 const dcSection = () => (((cfg||{}).discord_sender) || {});
 function dcSetMsg(text, ok){
@@ -2148,40 +2434,81 @@ function dcSetMsg(text, ok){
 }
 
 async function pollDiscordState(){
-  if(!$("dcState")) return;
+  if(!$("dcWhoName")) return;
   try{
     const st = await (await fetch("/api/discord/state")).json();
-    const el = $("dcState");
+    const el = $("dcWhoName"), dot = $("dcWhoDot"), av = $("dcWhoAvatar");
     if(st.connected){
-      el.textContent = "connected as " + st.user;
-      el.style.color = "var(--ok)";
-      $("dcConnectBtn").disabled = true; $("dcDisconnectBtn").disabled = false;
+      // Profile card: avatar + presence dot + display name say who we are.
+      el.textContent = st.display_name || st.user;
+      el.style.color = "";
+      dot.className = "dcid-dot on";
+      if(st.avatar){
+        av.src = "/api/img?u=" + encodeURIComponent(st.avatar);
+        av.style.display = "";
+      } else av.style.display = "none";
+      av.parentElement.style.borderColor = st.accent || "";
+      $("dcWhoBadge").style.display = st.premium ? "" : "none";
+      $("dcWhoSub").textContent = "@" + st.user;
+      const bits = ["ID " + st.user_id];
+      if(st.created) bits.push("joined " + st.created);
+      if(dcGuilds.length) bits.push(dcGuilds.length + (dcGuilds.length === 1 ? " server" : " servers"));
+      $("dcWhoAlt").textContent = bits.join(" · ");
+      $("dcProfileCard").classList.add("has-alt");
+      $("dcTokenRow").style.display = "none";
       if(!dcGuilds.length) dcLoadGuilds();
     } else {
       el.textContent = st.connecting ? "connecting…"
         : (st.error ? ("not connected: " + st.error) : "not connected");
       el.style.color = st.error ? "var(--err)" : "var(--dim)";
-      $("dcConnectBtn").disabled = false; $("dcDisconnectBtn").disabled = !st.connecting;
+      dot.className = "dcid-dot" + (st.error ? " err" : "");
+      av.style.display = "none";
+      $("dcWhoBadge").style.display = "none";
+      $("dcWhoSub").textContent = "";
+      $("dcWhoAlt").textContent = "";
+      $("dcProfileCard").classList.remove("has-alt");
+      // No connect button: a saved token connects itself, a missing one gets
+      // the paste box instead of a trip to Settings.
+      $("dcTokenRow").style.display = st.connecting ? "none" : "";
+      if(!st.connecting && !dcGuilds.length)
+        $("dcServers").innerHTML = emptyState("Not connected",
+          "Paste your token above to pick a server and channel.");
+      const hasToken = !!(dcSection().token || "").trim();
+      if(!st.connecting && !st.error && hasToken && !dcAutoTried){
+        dcAutoTried = true;
+        dcConnect();
+      }
     }
   }catch(e){}
 }
 
 async function dcConnect(){
   dcSetMsg("connecting…");
-  const r = await fetch("/api/discord/connect",{method:"POST",
-    headers:{"Content-Type":"application/json"}, body:"{}"});
+  let r;
+  try{
+    r = await fetch("/api/discord/connect",{method:"POST",
+      headers:{"Content-Type":"application/json"}, body:"{}"});
+  }catch(e){ dcSetMsg("connect failed: " + e, false); return; }
   const d = await r.json().catch(()=>({}));
   if(!r.ok){ dcSetMsg(d.error || ("connect failed: HTTP " + r.status), false); return; }
-  dcSetMsg("connected as " + d.user, true);
+  dcSetMsg("", true);  // the profile card carries the state - nothing to echo
   dcLoadGuilds();
 }
 
-async function dcDisconnect(){
-  await fetch("/api/discord/disconnect",{method:"POST"});
-  dcGuilds = []; dcFolders = []; dcGuild = null; dcChannel = null;
-  $("dcServers").innerHTML = '<span class="hint">connect to load your servers</span>';
-  dcShowStage("servers");
-  pollDiscordState();
+// Paste-in-place token entry: same config key Settings writes, then connect
+// straight away. Clears the auto-connect guard so a fresh token retries.
+async function dcSaveToken(){
+  const token = $("dcToken").value.trim();
+  if(!token){ dcSetMsg("paste a token first", false); return; }
+  const r = await fetch("/api/config",{method:"POST",
+    headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({discord_sender:{token}})});
+  if(!r.ok){ dcSetMsg("save failed: HTTP " + r.status, false); return; }
+  if(cfg) cfg.discord_sender = Object.assign({}, cfg.discord_sender, {token});
+  $("dcToken").value = "";
+  dcSetMsg("token saved — connecting…", true);
+  dcAutoTried = true;
+  dcConnect();
 }
 
 function dcShowStage(stage){
@@ -2212,34 +2539,11 @@ async function dcLoadGuilds(keepStage){
     return;
   }
   dcRenderServers();
-  // Land on the content, not the server grid. The config already remembers the
-  // last server and channel, so there is no reason to make you click through
-  // both just to see your message and images.
-  if(!keepStage && await dcJumpToSavedTarget()) return;
-  dcShowStage("servers");
-}
-
-// Pre-select the remembered server + channel and open the composer. Returns
-// false when nothing usable is saved, so the caller falls back to the list.
-async function dcJumpToSavedTarget(){
-  const cur = dcSection();
-  if(!cur || !cur.guild_id || !cur.channel_id) return false;
-  const g = dcGuilds.find(x => x.id === String(cur.guild_id));
-  if(!g) return false;
-  dcGuild = {id: String(g.id), name: g.name || ""};
-  try{
-    const r = await fetch("/api/discord/channels?guild_id=" + encodeURIComponent(dcGuild.id));
-    const d = await r.json();
-    if(!r.ok) return false;
-    dcRenderChannels(d.groups || []);
-  }catch(e){ dcGuild = null; return false; }
-  dcChannel = {id: String(cur.channel_id), name: cur.channel_name || String(cur.channel_id)};
-  dcShowStage("composer");
-  return true;
+  if(!keepStage) dcShowStage("servers");
 }
 
 function dcGuildCard(g){
-  const icon = g.icon ? `<img src="${esc(g.icon)}" alt="">`
+  const icon = g.icon ? `<img src="${esc(img(g.icon))}" alt="">`
     : `<div class="dcph">${esc((g.name || "?").slice(0,1).toUpperCase())}</div>`;
   return `<div class="dcguild" onclick="dcPickGuild('${esc(g.id)}')">${icon}`
     + `<span title="${esc(g.name)}">${esc(g.name)}</span></div>`;
@@ -2296,23 +2600,18 @@ function dcRenderChannels(groups){
 function dcPickChannel(id){
   dcChannel = {id: id, name: dcChanMap[id] || id};
   dcShowStage("composer");
-  dcSaveNow();
 }
 
 // ---- persistence ----
+// Only the send-schedule fields survive a reload. Guild/channel/message live
+// in saved setups now - the old always-on restore made "where you left off"
+// indistinguishable from an actual save.
 function dcNumOrNull(id){
   const v = $(id).value.trim();
   return v === "" ? null : Number(v);
 }
-function dcSaveNow(){
-  const cur = dcSection();
+function dcPersistIntervals(){
   const patch = {
-    guild_id: dcGuild ? dcGuild.id : (cur.guild_id ?? null),
-    guild_name: dcGuild ? dcGuild.name : (cur.guild_name || ""),
-    channel_id: dcChannel ? dcChannel.id : (cur.channel_id ?? null),
-    channel_name: dcChannel ? dcChannel.name : (cur.channel_name || ""),
-    message: $("dcMessage").value,
-    attachments: dcAtts.slice(),
     min_interval: dcNumOrNull("dcMinInterval"),
     max_interval: dcNumOrNull("dcMaxInterval"),
     auto_stop: dcNumOrNull("dcAutoStop"),
@@ -2321,7 +2620,6 @@ function dcSaveNow(){
   return fetch("/api/config",{method:"POST",headers:{"Content-Type":"application/json"},
     body:JSON.stringify({discord_sender: patch})}).then(r => r.ok).catch(() => false);
 }
-function dcSaveSoon(){ clearTimeout(dcSaveTimer); dcSaveTimer = setTimeout(dcSaveNow, 600); }
 
 function dcRangeHint(){
   const lo = Number($("dcMinInterval").value), hi = Number($("dcMaxInterval").value);
@@ -2337,11 +2635,10 @@ function dcRangeHint(){
 function dcWire(){
   $("dcMessage").addEventListener("input", ()=>{
     $("dcMsgCount").textContent = $("dcMessage").value.length + " chars";
-    dcSaveSoon();
   });
   ["dcMinInterval","dcMaxInterval"].forEach(id =>
-    $(id).addEventListener("change", ()=>{ dcRangeHint(); dcSaveNow(); }));
-  $("dcAutoStop").addEventListener("change", dcSaveNow);
+    $(id).addEventListener("change", ()=>{ dcRangeHint(); dcPersistIntervals(); }));
+  $("dcAutoStop").addEventListener("change", dcPersistIntervals);
   // Paste and drop work anywhere in the Discord Sender, not just the message
   // box, so clicking the window and pressing Ctrl+V attaches the image. They
   // act on image files only: a plain text paste is left alone so typing and
@@ -2401,7 +2698,7 @@ function dcRenderAtts(){
 }
 function dcRemoveAtt(name){
   dcAtts = dcAtts.filter(n => n !== name);
-  dcRenderAtts(); dcSaveNow();
+  dcRenderAtts();
 }
 // Chromium often reports an empty type for clipboard images, so only trust
 // the type when it is present; otherwise fall back to the file name.
@@ -2427,7 +2724,7 @@ async function dcUploadFiles(files){
   $("dcFiles").value = "";
   $("dcAttMsg").textContent = bad
     ? `${done} uploaded, ${bad} failed: ${why}` : dcAtts.length + " file(s)";
-  dcRenderAtts(); dcSaveNow();
+  dcRenderAtts();
 }
 
 // ---- in-app confirm ----
@@ -2439,12 +2736,14 @@ function appConfirm(msg, buttons){
     const back = document.createElement("div");
     back.className = "modal-back open";
     back.innerHTML =
-      '<div class="modal" style="width:auto;max-width:420px">' +
+      '<div class="modal" role="dialog" aria-modal="true" style="width:auto;max-width:420px">' +
       '<p style="white-space:pre-line;margin:0">' + esc(msg) + '</p>' +
       '<div class="row" style="justify-content:flex-end;margin-top:14px"></div></div>';
     const row = back.querySelector(".row");
     let done = false;
-    const finish = v => { if(done) return; done = true; back.remove(); resolve(v); };
+    const onKey = e => { if(e.key === "Escape"){ e.stopPropagation(); finish(false); } };
+    const finish = v => { if(done) return; done = true;
+      document.removeEventListener("keydown", onKey, true); back.remove(); resolve(v); };
     for(const b of buttons){
       const el = document.createElement("button");
       el.className = "btn " + (b.cls || "");
@@ -2452,6 +2751,7 @@ function appConfirm(msg, buttons){
       el.onclick = () => finish(b.value);
       row.appendChild(el);
     }
+    document.addEventListener("keydown", onKey, true);
     back.onclick = e => { if(e.target === back) finish(false); };
     document.body.appendChild(back);
   });
@@ -2492,8 +2792,6 @@ function dcCloseViewer(){ $("attViewer").classList.remove("open"); }
 // arming. A failed delete reported nothing at all.
 let dcSetups = [];
 let dcLoadedSetup = "";
-let dcSaveMode = "save";
-let dcSaveSrc = null;
 
 async function dcRefreshSetups(){
   try{
@@ -2506,29 +2804,18 @@ async function dcRefreshSetups(){
   dcRenderSetups();
 }
 function dcRenderSetups(){
-  const box = $("dcSetupList");
-  if(!box) return;
-  if(!dcSetups.length){
-    box.innerHTML = '<span class="hint">No saved setups yet. Set the server, channel '
-      + 'and message, then save.</span>';
-    return;
-  }
-  box.innerHTML = dcSetups.map(s => {
-    const mine = s.name === dcLoadedSetup;
-    const meta = (s.channel_name ? " " + esc(s.channel_name) : "")
-      + (s.attachments ? " - " + s.attachments + " file(s)" : "");
-    return '<div class="row" style="justify-content:space-between;gap:8px;'
-      + 'padding:5px 0;border-bottom:1px solid var(--line-soft)">'
-      + '<span' + (mine ? ' style="color:var(--accent);font-weight:600"' : '') + '>'
-      + (mine ? "&#9679; " : "") + esc(s.name)
-      + '<span class="hint">' + meta + '</span></span>'
-      + '<span class="row" style="gap:6px;flex-wrap:nowrap">'
-      + '<button class="btn" onclick="dcLoadSetup(\'' + esc(s.name) + '\')">Load</button>'
-      + '<button class="btn" onclick="dcOpenSaveModal(\'rename\',\'' + esc(s.name) + '\')">Rename</button>'
-      + '<button class="btn btn-warn" onclick="dcDeleteSetup(\'' + esc(s.name) + '\')">Delete</button>'
-      + '</span></div>';
-  }).join("");
+  const sel = $("dcSetupSel");
+  if(!sel) return;
+  sel.innerHTML = '<option value="">saved setups…</option>'
+    + dcSetups.map(s =>
+      '<option value="' + esc(s.name) + '"'
+      + (s.name === dcLoadedSetup ? " selected" : "") + '>'
+      + esc(s.name)
+      + "</option>").join("");
+  const p = $("dcSaveDD");
+  if(p && p._picker) p._picker.refresh();
 }
+function dcLoadSel(){ dcLoadSetup($("dcSetupSel").value); }
 function dcProfileMsg(text){
   $("dcProfileMsg").textContent = text || "";
   if(text) setTimeout(()=>{ if($("dcProfileMsg").textContent === text) $("dcProfileMsg").textContent = ""; }, 4000);
@@ -2545,59 +2832,42 @@ function dcCurrentSetupData(){
     auto_stop: dcNumOrNull("dcAutoStop"),
   };
 }
-function dcOpenSaveModal(mode, src){
-  dcSaveMode = mode || "save"; dcSaveSrc = src || null;
-  $("dcSaveModalTitle").textContent = mode === "rename" ? "Rename setup" : "Save setup";
-  $("dcSaveOk").textContent = mode === "rename" ? "Rename" : "Save";
-  $("dcSaveMsg").textContent = "";
-  $("dcSaveName").disabled = false;
-  $("dcSaveName").value = src || "";
-  $("dcReplaceWrap").style.display = mode === "rename" ? "none" : "";
-  $("dcReplaceSel").innerHTML = '<option value="">(new setup)</option>'
-    + dcSetups.map(s => '<option value="' + esc(s.name) + '">' + esc(s.name) + '</option>').join("");
-  $("dcReplaceSel").value = "";
-  $("dcSaveOverlay").classList.add("open");
-  $("dcSaveName").focus();
-}
-function dcPickReplace(sel){
-  const inp = $("dcSaveName");
-  if(sel.value){ inp.value = sel.value; inp.disabled = true; }
-  else inp.disabled = false;
-}
-function dcCloseSaveModal(){ $("dcSaveOverlay").classList.remove("open"); }
-
-async function dcConfirmSaveModal(){
+// ---- saved-setup writes ----------------------------------------------------
+async function dcSaveSetup(){
   const name = $("dcSaveName").value.trim();
-  if(!name){ $("dcSaveMsg").textContent = "Give it a name."; return; }
-  if(dcSaveMode === "rename"){
-    let r, d;
-    try{
-      r = await fetch("/api/discord/saves/rename",{method:"POST",
-        headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({from: dcSaveSrc, to: name})});
-      d = await r.json().catch(()=>({}));
-    }catch(e){ $("dcSaveMsg").textContent = "rename failed: " + e; return; }
-    if(!r.ok){ $("dcSaveMsg").textContent = d.error || ("rename failed: HTTP " + r.status); return; }
-    if(dcLoadedSetup === dcSaveSrc) dcLoadedSetup = d.name;
-    dcCloseSaveModal();
-    await dcRefreshSetups();
-    dcProfileMsg('renamed to "' + d.name + '"');
-    return;
-  }
-  // Replacing has to be a deliberate pick, not a side effect of reusing a name.
-  const replacing = !!$("dcReplaceSel").value;
+  if(!name){ dcProfileMsg("type a name first"); return; }
+  const exists = dcSetups.some(s => s.name === name);
+  if(exists && !await askOk('Replace the setup "'+name+'"? This overwrites it.', "Replace")) return;
+  dcSubmitSave(name, exists, dcProfileMsg);
+}
+async function dcSubmitRename(src, dst, fail){
+  let r, d;
+  try{
+    r = await fetch("/api/discord/saves/rename",{method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({from: src, to: dst})});
+    d = await r.json().catch(()=>({}));
+  }catch(e){ fail("rename failed: " + e); return false; }
+  if(!r.ok){ fail(d.error || ("rename failed: HTTP " + r.status)); return false; }
+  if(dcLoadedSetup === src) dcLoadedSetup = d.name;
+  if($("dcSaveName").value === src) $("dcSaveName").value = d.name;
+  await dcRefreshSetups();
+  dcProfileMsg('renamed to "' + d.name + '"');
+  return true;
+}
+async function dcSubmitSave(name, replacing, fail){
   let r, d;
   try{
     r = await fetch("/api/discord/saves",{method:"POST",
       headers:{"Content-Type":"application/json"},
       body:JSON.stringify({name, data: dcCurrentSetupData(), overwrite: replacing})});
     d = await r.json().catch(()=>({}));
-  }catch(e){ $("dcSaveMsg").textContent = "save failed: " + e; return; }
-  if(!r.ok){ $("dcSaveMsg").textContent = d.error || ("save failed: HTTP " + r.status); return; }
-  dcCloseSaveModal();
+  }catch(e){ fail("save failed: " + e); return false; }
+  if(!r.ok){ fail(d.error || ("save failed: HTTP " + r.status)); return false; }
   dcLoadedSetup = d.name;
   await dcRefreshSetups();
   dcProfileMsg(replacing ? 'replaced "' + d.name + '"' : 'saved "' + d.name + '"');
+  return true;
 }
 
 function dcWarn(html){
@@ -2605,7 +2875,7 @@ function dcWarn(html){
   el.innerHTML = html || "";
   el.style.display = html ? "" : "none";
 }
-function dcKeepLoaded(){ dcWarn(""); dcSaveNow(); }
+function dcKeepLoaded(){ dcWarn(""); }
 
 async function dcLoadSetup(name){
   if(!name){ dcProfileMsg("pick a setup first"); return; }
@@ -2618,7 +2888,6 @@ async function dcLoadSetup(name){
   await dcApplySetup(p);
   dcLoadedSetup = p.name || name;
   dcRenderSetups();
-  dcProfileMsg('loaded "' + dcLoadedSetup + '"');
 }
 
 async function dcApplySetup(p){
@@ -2634,7 +2903,7 @@ async function dcApplySetup(p){
   };
   dcGuild = p.guild_id ? {id: String(p.guild_id), name: p.guild_name || ""} : null;
   dcChannel = p.channel_id ? {id: String(p.channel_id), name: p.channel_name || ""} : null;
-  if(!dcGuild){ apply(); dcShowStage("composer"); dcSaveNow(); return; }
+  if(!dcGuild){ apply(); dcShowStage("composer"); return; }
   // the grid + channel map have to exist before we can select anything in them
   if(!dcGuilds.length) await dcLoadGuilds(true);
   if(!dcGuilds.some(g => g.id === dcGuild.id)){
@@ -2660,23 +2929,23 @@ async function dcApplySetup(p){
       + '<button class="btn btn-warn" onclick="dcDeleteSetup(\'' + esc(p.name || "") + '\')">Delete setup</button>');
   }
   dcShowStage("composer");
-  dcSaveNow();
 }
 
-async function dcDeleteSetup(name){
+async function dcDeleteSetup(name, fail){
   if(!name) return;
+  fail = fail || dcProfileMsg;
   if(!await askOk('Delete the setup "' + name + '"? This cannot be undone.',
                   "Delete")) return;
   let r;
   try{
     r = await fetch("/api/discord/saves/" + encodeURIComponent(name), {method:"DELETE"});
-  }catch(e){ dcProfileMsg("delete failed: " + e); return; }
+  }catch(e){ fail("delete failed: " + e); return; }
   if(!r.ok){
     // The old delete ignored this entirely - a failed delete looked identical
     // to a successful one.
     let msg = "delete failed: HTTP " + r.status;
     try{ const d = await r.json(); if(d && d.error) msg = d.error; }catch(e){}
-    dcProfileMsg(msg);
+    fail(msg);
     return;
   }
   if(dcLoadedSetup === name){
@@ -2691,8 +2960,16 @@ async function dcDeleteSetup(name){
   }
   await dcRefreshSetups();
   dcProfileMsg('deleted "' + name + '"');
-  dcSaveNow();
+  return true;
 }
+makeSavePicker("dcSaveDD", {
+  names: () => dcSetups.map(s => s.name),
+  onPick(n){ $("dcSaveName").value = n; $("dcSetupSel").value = n; },
+  onRename: (s, d) => dcSubmitRename(s, d, dcProfileMsg),
+  async onDelete(n){
+    if(await dcDeleteSetup(n, dcProfileMsg)) $("dcSaveDD")._picker.clearIf(n);
+  },
+});
 
 async function dcSendTest(){
   dcSetMsg("sending…");
@@ -2725,8 +3002,18 @@ function cycleTheme(){
   try{ localStorage.setItem("theme", next); }catch(e){}
   applyTheme();
 }
-function openSettings(){ $("settingsOverlay").classList.add("open"); }
-function closeSettings(){ $("settingsOverlay").classList.remove("open"); }
+let settingsReturnFocus = null;
+function openSettings(){
+  settingsReturnFocus = document.activeElement;
+  $("settingsOverlay").classList.add("open");
+  const f = $("settingsOverlay").querySelector("input,select,textarea");
+  if(f) f.focus();
+}
+function closeSettings(){
+  $("settingsOverlay").classList.remove("open");
+  if(settingsReturnFocus && settingsReturnFocus.focus) settingsReturnFocus.focus();
+  settingsReturnFocus = null;
+}
 // Click-outside and Escape close whichever overlay is on top, so a second
 // popup behaves like Settings instead of needing its own wiring.
 (function(){
@@ -2736,7 +3023,6 @@ function closeSettings(){ $("settingsOverlay").classList.remove("open"); }
     var el = open[open.length - 1];
     if(el.id === "unavailableOverlay") closeUnavailable();
     else if(el.id === "attViewer") dcCloseViewer();
-    else if(el.id === "dcSaveOverlay") dcCloseSaveModal();
     else closeSettings();
   }
   document.querySelectorAll(".modal-back").forEach(function(b){
@@ -2752,6 +3038,7 @@ function winMax(){ var a = winApi(); if(!a) return; var r = a.toggle_maximize();
   if(r && r.then) r.then(function(m){ var b = document.getElementById("winMaxBtn");
     if(b) b.innerHTML = m ? "&#xE923;" : "&#xE922;"; }); }
 function winClose(){ var a = winApi(); if(a) a.close(); }
+function winTray(){ var a = winApi(); if(a) a.hide_to_tray(); }
 (function(){
   var hdr = document.querySelector("header");
   if(!hdr) return;
@@ -2793,7 +3080,10 @@ function syncHeaderH(){
 }
 addEventListener("resize", syncHeaderH);
 syncHeaderH();
-setInterval(()=>{ ["poster","alerts","deals","dsender"].forEach(pollSvc); }, 1500);
+setInterval(async ()=>{
+  const rs = await Promise.all(["poster","alerts","deals","dsender"].map(pollSvc));
+  connCheck(rs.every(r => r === false));
+}, 1500);
 setInterval(pollDiscordState, 3000);
 dcWire();
 dcShowStage("servers");

@@ -309,7 +309,8 @@ class DiscordManager:
     @staticmethod
     def _blank():
         return {"connected": False, "connecting": False, "user": None,
-                "user_id": None, "error": None}
+                "user_id": None, "avatar": None, "display_name": None,
+                "created": None, "premium": "", "accent": None, "error": None}
 
     # ---- lifecycle ----
     def status(self):
@@ -356,7 +357,9 @@ class DiscordManager:
         with self._lock:
             self._thread = None
             self._state.update(connected=False, connecting=False,
-                               user=None, user_id=None)
+                               user=None, user_id=None, avatar=None,
+                               display_name=None, created=None, premium="",
+                               accent=None)
             self._settled.set()
 
     # ---- thread / loop ----
@@ -367,10 +370,22 @@ class DiscordManager:
             self._settled.set()
 
     def _ok(self, client):
+        # display_avatar covers users with no custom avatar (default embed).
+        u, av = client.user, getattr(client.user, "display_avatar", None)
+        pt = getattr(getattr(u, "premium_type", None), "name", "") or ""
+        ac = getattr(u, "accent_colour", None)
+        try:
+            created = u.created_at.strftime("%b %Y")
+        except Exception:
+            created = ""
         with self._lock:
             self._state.update(connected=True, connecting=False, error=None,
-                               user=str(client.user),
-                               user_id=str(client.user.id))
+                               user=str(u), user_id=str(u.id),
+                               avatar=str(av.url) if av else None,
+                               display_name=u.display_name or str(u),
+                               created=created,
+                               premium="" if pt == "none" else pt,
+                               accent=str(ac) if ac else None)
             self._settled.set()
 
     def _run(self, token):
