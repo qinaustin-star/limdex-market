@@ -1485,7 +1485,7 @@ function renderInvGrid(){
     <div class="invcard ${invSel.has(c.id)?"sel":""} ${(c.held && c.held>=c.copies)?"allheld":""}" id="ic_${esc(c.id)}" onclick="toggleInv('${esc(c.id)}',this)">
       ${c.held?`<div class="cbadge" title="${c.held} on hold">${c.held}x${iclockSVG}</div>`:""}
       <div class="invimg">
-        ${c.image_url?`<img alt="" decoding="async" loading="lazy" src="${esc(img(c.image_url))}" onload="this.classList.add('on');const p=this.parentElement.querySelector('.ph');if(p)p.style.display='none';">`:""}
+        ${c.image_url?`<img alt="" decoding="async" src="${esc(img(c.image_url))}" onload="this.classList.add('on');const p=this.parentElement.querySelector('.ph');if(p)p.style.display='none';">`:""}
         <div class="ph">${IMG_PH}</div>
       </div>
       ${c.rare?`<div class="cbadge rare" title="Rare">◆</div>`:""}
@@ -1511,7 +1511,7 @@ function searchCard(c, onclick, sel, qty, prefix){
   const dead = !onclick || onclick === "void(0)";
   return `<div class="invcard${sel?" sel":""}${dead?" static":""}" id="${prefix || "sc_"}${esc(c.id)}"${dead?"":` onclick="${onclick}"`}>
     <div class="invimg">
-      ${c.image_url?`<img alt="" decoding="async" loading="lazy" src="${esc(img(c.image_url))}" onload="this.classList.add('on');const p=this.parentElement.querySelector('.ph');if(p)p.style.display='none';">`:""}
+      ${c.image_url?`<img alt="" decoding="async" src="${esc(img(c.image_url))}" onload="this.classList.add('on');const p=this.parentElement.querySelector('.ph');if(p)p.style.display='none';">`:""}
       <div class="ph">${IMG_PH}</div>
     </div>
     ${c.rare?`<div class="cbadge rare" title="Rare">◆</div>`:""}
@@ -2038,7 +2038,7 @@ function renderCustomGrid(){
     <div class="invcard ${customSel.includes(c.id)?"sel":""} ${(c.held && c.held>=c.copies)?"allheld":""}" id="cc_${esc(c.id)}" onclick="addCustomSlot('${esc(c.id)}',this)">
       ${c.held?`<div class="cbadge" title="${c.held} on hold">${c.held}x${iclockSVG}</div>`:""}
       <div class="invimg">
-        ${c.image_url?`<img alt="" decoding="async" loading="lazy" src="${esc(img(c.image_url))}" onload="this.classList.add('on');const p=this.parentElement.querySelector('.ph');if(p)p.style.display='none';">`:""}
+        ${c.image_url?`<img alt="" decoding="async" src="${esc(img(c.image_url))}" onload="this.classList.add('on');const p=this.parentElement.querySelector('.ph');if(p)p.style.display='none';">`:""}
         <div class="ph">${IMG_PH}</div>
       </div>
       ${c.rare?`<div class="cbadge rare" title="Rare">◆</div>`:""}
