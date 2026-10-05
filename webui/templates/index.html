@@ -139,9 +139,11 @@
   .dcrow{display:flex;gap:var(--space-3);flex-wrap:wrap}
   .dcprof-cell{flex:1 1 320px}
   .dcsaves-cell{flex:0 1 auto;display:flex;flex-direction:column;justify-content:center}
-  .dcprof-alt{display:none}
-  .dcprof-cell.has-alt:hover .dcprof-main{display:none}
-  .dcprof-cell.has-alt:hover .dcprof-alt{display:block}
+  .dcprof-sub{display:grid}
+  .dcprof-sub>span{grid-area:1/1;min-width:0;transition:opacity .18s var(--ease-out),transform .18s var(--ease-out)}
+  .dcprof-sub-alt{opacity:0;transform:translateY(3px)}
+  .dcprof-cell.has-alt:hover .dcprof-sub-rest{opacity:0;transform:translateY(-3px)}
+  .dcprof-cell.has-alt:hover .dcprof-sub-alt{opacity:1;transform:none}
   .ddsel-pop{display:none;position:absolute;top:calc(100% + 4px);left:0;z-index:150;
     min-width:100%;width:max-content;max-width:340px;max-height:260px;overflow-y:auto;
     background:var(--panel);border:1px solid var(--line-strong);border-radius:var(--radius-md);
@@ -740,13 +742,9 @@
     <div class="panel dcprof-cell" id="dcProfileCard">
       <div class="dcprof">
         <span class="dcprof-av"><img id="dcWhoAvatar" alt="" style="display:none"><span class="dcid-dot" id="dcWhoDot"></span></span>
-        <div class="dcprof-info dcprof-main">
+        <div class="dcprof-info">
           <div class="dcprof-name"><span id="dcWhoName">not connected</span><span class="dcprof-badge" id="dcWhoBadge" style="display:none">Nitro</span></div>
-          <div class="hint" id="dcWhoSub"></div>
-        </div>
-        <div class="dcprof-info dcprof-alt">
-          <div class="dcprof-name"><span id="dcWhoAltTop"></span></div>
-          <div class="hint" id="dcWhoAltSub"></div>
+          <div class="hint dcprof-sub"><span class="dcprof-sub-rest" id="dcWhoSub"></span><span class="dcprof-sub-alt" id="dcWhoAlt"></span></div>
         </div>
       </div>
       <div class="row" id="dcTokenRow" style="margin-top:10px">
@@ -2714,11 +2712,10 @@ async function pollDiscordState(){
       av.parentElement.style.borderColor = st.accent || "";
       $("dcWhoBadge").style.display = st.premium ? "" : "none";
       $("dcWhoSub").textContent = "@" + st.user;
-      $("dcWhoAltTop").textContent = "ID " + st.user_id;
-      const bits = [];
+      const bits = ["ID " + st.user_id];
       if(st.created) bits.push("joined " + st.created);
       if(dcGuilds.length) bits.push(dcGuilds.length + (dcGuilds.length === 1 ? " server" : " servers"));
-      $("dcWhoAltSub").textContent = bits.join(" · ");
+      $("dcWhoAlt").textContent = bits.join(" · ");
       $("dcProfileCard").classList.add("has-alt");
       $("dcTokenRow").style.display = "none";
       if(!dcGuilds.length) dcLoadGuilds();
@@ -2730,8 +2727,7 @@ async function pollDiscordState(){
       av.style.display = "none";
       $("dcWhoBadge").style.display = "none";
       $("dcWhoSub").textContent = "";
-      $("dcWhoAltTop").textContent = "";
-      $("dcWhoAltSub").textContent = "";
+      $("dcWhoAlt").textContent = "";
       $("dcProfileCard").classList.remove("has-alt");
       // No connect button: a saved token connects itself, a missing one gets
       // the paste box instead of a trip to Settings.
