@@ -39,13 +39,27 @@ BROWSER_UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
               "Chrome/145.0.0.0 Safari/537.36")
 
 
+_cache_memo = [None, 0.0, None]  # [path, mtime_ns, dict] - the up-to-5000-
+# entry file was re-parsed on every call; now it only re-reads when the
+# file actually changed.
+
+
 def load_cache():
+    p = state.store_path(CACHE_FILE)
     try:
-        with open(state.store_path(CACHE_FILE), "r", encoding="utf-8") as f:
+        mt = os.stat(p).st_mtime_ns
+    except OSError:
+        return {}
+    if _cache_memo[0] == p and _cache_memo[1] == mt:
+        return dict(_cache_memo[2])
+    try:
+        with open(p, "r", encoding="utf-8") as f:
             data = json.load(f)
-        return data if isinstance(data, dict) else {}
     except (OSError, ValueError):
         return {}
+    data = data if isinstance(data, dict) else {}
+    _cache_memo[0], _cache_memo[1], _cache_memo[2] = p, mt, data
+    return dict(data)
 
 
 def _entry_url(value):
