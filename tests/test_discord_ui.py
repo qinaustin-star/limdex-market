@@ -106,27 +106,37 @@ class SaveSystemTest(unittest.TestCase):
         self.assertIn("st.avatar", _fn("pollDiscordState"))
         self.assertNotIn('"connected as "', html)
 
-    def test_profile_card_sits_above_saves_and_servers(self):
-        """Profile cell first, saves cell second, server list third."""
+    def test_profile_and_saves_share_a_row_above_servers(self):
+        """Profile cell left, saves cell right of it, server list below."""
         html = _html()
+        self.assertIn('class="dcrow"', html)
+        self.assertIn('dcprof-cell', html)
+        self.assertIn('dcsaves-cell', html)
         self.assertIn('class="dcprof"', html)
-        self.assertIn('id="dcWhoName"', html)
-        self.assertIn('id="dcWhoSub"', html)
-        self.assertIn('id="dcDisconnect"', html)
         order = (html.index('id="dcWhoName"'),
                  html.index('id="dcSetupSel"'),
                  html.index('id="dcServers"'))
         self.assertEqual(order, tuple(sorted(order)))
 
     def test_profile_card_fields_are_wired(self):
-        """poll fills display name, sub-line, badge, disconnect + accent ring."""
+        """poll fills display name, handle sub-line, badge + accent ring."""
         body = _fn("pollDiscordState")
         for bit in ("st.display_name", "st.user_id", "st.created",
-                    "st.premium", "st.accent", "dcWhoSub", "dcWhoBadge",
-                    "dcDisconnect"):
+                    "st.premium", "st.accent", "dcWhoSub", "dcWhoBadge"):
             self.assertIn(bit, body)
-        self.assertIn("dcDisconnect()", _html())
-        self.assertIn('"/api/discord/disconnect"', _fn("dcDisconnect"))
+
+    def test_hover_swaps_to_account_details(self):
+        """Hovering the card swaps name+handle for ID, join date, server count."""
+        html = _html()
+        self.assertIn('id="dcWhoAltTop"', html)
+        self.assertIn('id="dcWhoAltSub"', html)
+        self.assertIn(".dcprof-alt{display:none}", html)
+        self.assertIn(".dcprof-cell.has-alt:hover .dcprof-main{display:none}", html)
+        self.assertIn(".dcprof-cell.has-alt:hover .dcprof-alt{display:block}", html)
+        body = _fn("pollDiscordState")
+        self.assertIn("dcWhoAltTop", body)
+        self.assertIn("dcWhoAltSub", body)
+        self.assertIn("has-alt", body)
 
     def test_setup_options_are_name_only(self):
         """No channel/file-count suffix on saved setup labels."""
@@ -175,12 +185,12 @@ class SaveSystemTest(unittest.TestCase):
 
 
 class AutoConnectTest(unittest.TestCase):
-    def test_no_connect_button(self):
-        """Connecting is automatic from the saved token; the profile card only
-        offers Disconnect (hidden while disconnected)."""
+    def test_no_connect_or_disconnect_buttons(self):
+        """Connection is automatic from the saved token; the card has no
+        connect or disconnect buttons, just the status + token box."""
         html = _html()
         self.assertNotIn("dcConnectBtn", html)
-        self.assertIn('id="dcDisconnect" style="display:none', html)
+        self.assertNotIn("dcDisconnect", html)
 
     def test_poll_autoconnects_when_a_token_exists(self):
         body = _fn("pollDiscordState")
