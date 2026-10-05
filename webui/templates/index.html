@@ -176,6 +176,12 @@
   .dcprof-info{min-width:0}
   .dcprof-name{display:flex;align-items:center;gap:8px;font-weight:600;font-size:15px}
   .dcprof-badge{font-size:10px;font-weight:700;letter-spacing:.04em;padding:1px 8px;border-radius:var(--radius-full);background:var(--accent);color:#fff}
+  .dcrow{display:flex;gap:var(--space-3);flex-wrap:wrap}
+  .dcprof-cell{flex:1 1 320px}
+  .dcsaves-cell{flex:0 1 auto;display:flex;flex-direction:column;justify-content:center}
+  .dcprof-alt{display:none}
+  .dcprof-cell.has-alt:hover .dcprof-main{display:none}
+  .dcprof-cell.has-alt:hover .dcprof-alt{display:block}
   .ddsel-pop{display:none;position:absolute;top:calc(100% + 4px);left:0;z-index:150;
     min-width:100%;width:max-content;max-width:340px;max-height:260px;overflow-y:auto;
     background:var(--panel);border:1px solid var(--line-strong);border-radius:var(--radius-md);
@@ -502,21 +508,25 @@
 
   <!-- ============ DISCORD SENDER ============ -->
   <section class="tab" id="tab-dsender">
-    <div class="panel">
+    <div class="dcrow">
+    <div class="panel dcprof-cell" id="dcProfileCard">
       <div class="dcprof">
         <span class="dcprof-av"><img id="dcWhoAvatar" alt="" style="display:none"><span class="dcid-dot" id="dcWhoDot"></span></span>
-        <div class="dcprof-info">
+        <div class="dcprof-info dcprof-main">
           <div class="dcprof-name"><span id="dcWhoName">not connected</span><span class="dcprof-badge" id="dcWhoBadge" style="display:none">Nitro</span></div>
           <div class="hint" id="dcWhoSub"></div>
         </div>
-        <button class="btn" id="dcDisconnect" style="display:none;margin-left:auto" onclick="dcDisconnect()">Disconnect</button>
+        <div class="dcprof-info dcprof-alt">
+          <div class="dcprof-name"><span id="dcWhoAltTop"></span></div>
+          <div class="hint" id="dcWhoAltSub"></div>
+        </div>
       </div>
       <div class="row" id="dcTokenRow" style="margin-top:10px">
         <input type="password" id="dcToken" placeholder="paste your Discord token…" spellcheck="false" autocomplete="off" style="flex:1" onkeydown="if(event.key==='Enter')dcSaveToken()">
         <button class="btn btn-primary" onclick="dcSaveToken()">Save & connect</button>
       </div>
     </div>
-    <div class="panel">
+    <div class="panel dcsaves-cell">
       <div class="row">
         <select id="dcSetupSel" style="min-width:150px"><option value="">saved setups…</option></select>
         <button class="btn" onclick="dcLoadSel()">Load</button>
@@ -529,6 +539,7 @@
         <span class="hint" id="dcProfileMsg"></span>
       </div>
       <div class="row" id="dcProfileWarn" style="display:none;margin-top:8px"></div>
+    </div>
     </div>
     <div class="panel">
       <div class="row" style="margin-bottom:10px">
@@ -2440,11 +2451,13 @@ async function pollDiscordState(){
       } else av.style.display = "none";
       av.parentElement.style.borderColor = st.accent || "";
       $("dcWhoBadge").style.display = st.premium ? "" : "none";
-      const bits = ["@" + st.user, "ID " + st.user_id];
+      $("dcWhoSub").textContent = "@" + st.user;
+      $("dcWhoAltTop").textContent = "ID " + st.user_id;
+      const bits = [];
       if(st.created) bits.push("joined " + st.created);
       if(dcGuilds.length) bits.push(dcGuilds.length + (dcGuilds.length === 1 ? " server" : " servers"));
-      $("dcWhoSub").textContent = bits.join(" · ");
-      $("dcDisconnect").style.display = "";
+      $("dcWhoAltSub").textContent = bits.join(" · ");
+      $("dcProfileCard").classList.add("has-alt");
       $("dcTokenRow").style.display = "none";
       if(!dcGuilds.length) dcLoadGuilds();
     } else {
@@ -2455,7 +2468,9 @@ async function pollDiscordState(){
       av.style.display = "none";
       $("dcWhoBadge").style.display = "none";
       $("dcWhoSub").textContent = "";
-      $("dcDisconnect").style.display = "none";
+      $("dcWhoAltTop").textContent = "";
+      $("dcWhoAltSub").textContent = "";
+      $("dcProfileCard").classList.remove("has-alt");
       // No connect button: a saved token connects itself, a missing one gets
       // the paste box instead of a trip to Settings.
       $("dcTokenRow").style.display = st.connecting ? "none" : "";
@@ -2482,13 +2497,6 @@ async function dcConnect(){
   if(!r.ok){ dcSetMsg(d.error || ("connect failed: HTTP " + r.status), false); return; }
   dcSetMsg("", true);  // the profile card carries the state - nothing to echo
   dcLoadGuilds();
-}
-
-async function dcDisconnect(){
-  try{ await fetch("/api/discord/disconnect",{method:"POST"}); }catch(e){}
-  dcGuilds = []; dcFolders = []; dcGuild = null; dcChannel = null;
-  dcShowStage("servers");
-  pollDiscordState();
 }
 
 // Paste-in-place token entry: same config key Settings writes, then connect
