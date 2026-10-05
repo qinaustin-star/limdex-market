@@ -125,17 +125,18 @@ class SaveSystemTest(unittest.TestCase):
                     "st.premium", "st.accent", "dcWhoSub", "dcWhoBadge"):
             self.assertIn(bit, body)
 
-    def test_hover_swaps_to_account_details(self):
-        """Hovering the card swaps name+handle for ID, join date, server count."""
+    def test_hover_swaps_handle_for_account_details(self):
+        """Hovering the card crossfades the @handle line into ID, join date
+        and server count — CSS-only transition, no JS animation state."""
         html = _html()
-        self.assertIn('id="dcWhoAltTop"', html)
-        self.assertIn('id="dcWhoAltSub"', html)
-        self.assertIn(".dcprof-alt{display:none}", html)
-        self.assertIn(".dcprof-cell.has-alt:hover .dcprof-main{display:none}", html)
-        self.assertIn(".dcprof-cell.has-alt:hover .dcprof-alt{display:block}", html)
+        self.assertIn('id="dcWhoAlt"', html)
+        self.assertNotIn("dcWhoAltTop", html)
+        self.assertIn(".dcprof-sub{display:grid}", html)
+        self.assertIn("transition:opacity .18s", html)
+        self.assertIn(".dcprof-cell.has-alt:hover .dcprof-sub-rest{opacity:0", html)
+        self.assertIn(".dcprof-cell.has-alt:hover .dcprof-sub-alt{opacity:1", html)
         body = _fn("pollDiscordState")
-        self.assertIn("dcWhoAltTop", body)
-        self.assertIn("dcWhoAltSub", body)
+        self.assertIn("dcWhoAlt", body)
         self.assertIn("has-alt", body)
 
     def test_setup_options_are_name_only(self):
