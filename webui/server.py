@@ -487,7 +487,9 @@ def create_app():
         if not isinstance(token, str) or not token.strip():
             token = (core_config.ensure_ready().get("discord_sender", {}) or {}).get("token")
         try:
-            out = dc.manager.connect(token)
+            # wait=False: the gateway login takes ~9s and the UI already polls
+            # /state for connecting/connected/error - don't hold the request
+            out = dc.manager.connect(token, wait=False)
         except dc.DiscordError as e:
             return jsonify({"error": str(e)}), 400
         return jsonify(out)
