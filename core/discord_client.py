@@ -426,7 +426,10 @@ class DiscordManager:
             self._settled.set()
 
     async def _serve(self, token):
-        client = discord.Client()
+        # guild_subscriptions=False: a self-bot otherwise syncs member/presence
+        # lists for EVERY guild during login - the bulk of the ~9s connect.
+        # The sender only needs guild + channel lists, unaffected by this.
+        client = discord.Client(guild_subscriptions=False)
         with self._lock:
             self._client = client
 

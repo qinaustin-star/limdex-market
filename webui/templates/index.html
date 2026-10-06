@@ -1229,6 +1229,11 @@ function skeletonGrid(n){
   return Array.from({length:n},()=>`<div class="sk-card"><div class="sk-img"></div>`
     + `<div class="sk-line w80"></div><div class="sk-line w60"></div></div>`).join("");
 }
+// Row-list variant: .sk-card tiles are sized by a grid container, so they
+// stretch to giant squares in plain stacked lists like the channel picker.
+function skeletonRows(n){
+  return Array.from({length:n},()=>'<div class="sk-line" style="height:26px;margin:7px 2px"></div>').join("");
+}
 async function loadInvGrid(){
   const grid = $("invGrid"), msg = $("invMsg");
   grid.innerHTML = skeletonGrid(12);
@@ -2544,7 +2549,9 @@ function dcBack(){
 }
 
 async function dcLoadGuilds(keepStage){
-  $("dcServers").innerHTML = skeletonGrid(6);
+  // .dcgrid gives the skeleton tiles the same 104px track as real guilds -
+  // without it each card stretched full-width into a giant shimmering block
+  $("dcServers").innerHTML = '<div class="dcgrid">' + skeletonGrid(6) + '</div>';
   try{
     const r = await fetch("/api/discord/guilds");
     const d = await r.json();
@@ -2587,7 +2594,7 @@ function dcRenderServers(){
 async function dcPickGuild(id){
   dcGuild = dcGuilds.find(g => g.id === id) || {id: id, name: id};
   dcShowStage("channels");
-  $("dcChannels").innerHTML = skeletonGrid(6);
+  $("dcChannels").innerHTML = skeletonRows(6);
   try{
     const r = await fetch("/api/discord/channels?guild_id=" + encodeURIComponent(id));
     const d = await r.json();
