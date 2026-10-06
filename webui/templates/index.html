@@ -371,14 +371,13 @@
       </div>
       <h3 style="margin:12px 0 8px;text-align:center">Current trade</h3>
       <div class="offreq">
-        <div class="offcell pick active" id="pOffCell" role="button" tabindex="0" title="Click to add to your offer" onclick="posterFocus('offer')" onkeydown="cellKey(event,()=>posterFocus('offer'))"><h3>Offer</h3><div class="slots" id="offSlots"></div>
+        <div class="offcell pick" id="pOffCell" role="button" tabindex="0" title="Click to add to your offer" onclick="posterFocus('offer',event)" onkeydown="cellKey(event,()=>posterFocus('offer'))"><h3>Offer</h3><div class="slots" id="offSlots"></div>
           <div class="totals"><span>Value <b id="offVal">0</b></span><span>RAP <b id="offRap">0</b></span></div></div>
-        <div class="offcell pick" id="pReqCell" role="button" tabindex="0" title="Click to add to your request" onclick="posterFocus('request')" onkeydown="cellKey(event,()=>posterFocus('request'))"><h3>Request</h3><div class="slots" id="reqSlots"></div>
+        <div class="offcell pick" id="pReqCell" role="button" tabindex="0" title="Click to add to your request" onclick="posterFocus('request',event)" onkeydown="cellKey(event,()=>posterFocus('request'))"><h3>Request (<span id="outCount">0</span>/4)</h3><div class="slots" id="reqSlots"></div>
           <div class="totals"><span>Value <b id="reqVal">0</b></span><span>RAP <b id="reqRap">0</b></span></div></div>
       </div>
       <div class="row" style="justify-content:center;align-items:center;margin:8px 0"><label>Robux <input type="number" id="loopRobux" value="0" style="width:90px" oninput="renderBuilder()"></label><button class="btn btn-primary" id="genTradeBtn" onclick="generateTrade()">Generate trade</button><span class="hint" id="genMsg"></span><span class="hint" id="robuxNote" style="color:var(--err)"></span></div>
-      <div class="subtab on" id="subtab-input" data-subpane="input">
-      <h3 style="margin:12px 0 8px;text-align:center">Input station</h3>
+      <div class="subtab" id="subtab-input" data-subpane="input">
       <div class="row" style="margin-bottom:8px">
         <button class="btn" onclick="addPreset('top4')">+ Top 4</button>
         <button class="btn" onclick="addPreset('random4')">+ Random 4</button>
@@ -389,7 +388,6 @@
         <div class="row" id="customSlots" style="margin-top:6px"></div></div>
       </div>
       <div class="subtab" id="subtab-output" data-subpane="output">
-      <h3 style="margin:12px 0 8px;text-align:center">Output station (<span id="outCount">0</span>/4)</h3>
       <div class="field"><label>Tags</label><div class="row" id="loopTags"><span class="hint">loading…</span></div></div>
       <div class="row" style="margin-top:8px"><input type="text" id="loopSearch" placeholder="Search the Rolimons catalog…" autocomplete="off" style="width:100%;flex:1"><button class="btn" id="loopClearBtn" onclick="clearSearch('loopSearch','loopWantList')" title="Clear search" aria-label="Clear search">×</button></div>
       <div class="catgrid" id="loopWantList" style="margin-top:8px"><span class="hint">type to search</span></div>
@@ -425,12 +423,12 @@
   <section class="tab" id="tab-alerts">
     <div class="panel">
       <div class="offreq" style="margin-bottom:10px">
-        <div class="offcell pick active" id="aInvCell" role="button" tabindex="0" title="Click to add to your inventory" onclick="alertsFocus('inv')" onkeydown="cellKey(event,()=>alertsFocus('inv'))"><h3>Inventory</h3><div class="slots" id="invCell" style="grid-template-columns:repeat(4,1fr)"><div class="state"><div class="state-title">Nothing Tracked</div><div class="state-msg">Search the catalog to add items.</div></div></div>
+        <div class="offcell pick" id="aInvCell" role="button" tabindex="0" title="Click to add to your inventory" onclick="alertsFocus('inv',event)" onkeydown="cellKey(event,()=>alertsFocus('inv'))"><h3>Inventory</h3><div class="slots" id="invCell" style="grid-template-columns:repeat(4,1fr)"><div class="state"><div class="state-title">Nothing Tracked</div><div class="state-msg">Search the catalog to add items.</div></div></div>
           <div class="totals"><span>Value <b id="invTotV">0</b></span><span>RAP <b id="invTotR">0</b></span></div></div>
-        <div class="offcell pick" id="aWantCell" role="button" tabindex="0" title="Click to add to your wanted list" onclick="alertsFocus('want')" onkeydown="cellKey(event,()=>alertsFocus('want'))"><h3>Wanted</h3><div class="slots" id="wantCell" style="grid-template-columns:repeat(4,1fr)"><div class="state"><div class="state-title">Nothing Tracked</div><div class="state-msg">Search the catalog to add items.</div></div></div>
+        <div class="offcell pick" id="aWantCell" role="button" tabindex="0" title="Click to add to your wanted list" onclick="alertsFocus('want',event)" onkeydown="cellKey(event,()=>alertsFocus('want'))"><h3>Wanted</h3><div class="slots" id="wantCell" style="grid-template-columns:repeat(4,1fr)"><div class="state"><div class="state-title">Nothing Tracked</div><div class="state-msg">Search the catalog to add items.</div></div></div>
           <div class="totals"><span>Value <b id="wantTotV">0</b></span><span>RAP <b id="wantTotR">0</b></span></div></div>
       </div>
-      <div class="subtab on" data-subpane="inv">
+      <div class="subtab" data-subpane="inv">
         <div class="invctl" style="margin-bottom:8px"><button class="btn" onclick="loadInvGrid()">Refresh</button><input type="text" id="invFilter" placeholder="Filter your items by name or id…" autocomplete="off" oninput="invFilterQ=this.value;renderInvGrid()" style="grid-column:2/6;min-width:0;padding:8px"><div class="tail"><select id="invSort" onchange="invSortK=this.value;renderInvGrid()" title="Sort inventory" style="padding:8px 26px 8px 8px;flex:1;min-width:0"><option value="">Date</option><option value="name">Name</option><option value="value">Value</option><option value="rap">RAP</option><option value="demand">Demand</option></select><label for="t_min_profit_percent">Min profit %</label><input type="number" id="t_min_profit_percent" style="flex:1;min-width:56px;padding:8px"><span class="hint" id="invMsg"></span></div></div>
         <div class="invgrid" id="invGrid"><span class="hint">loading…</span></div>
       </div>
@@ -878,23 +876,25 @@ function showSubTab(tab, name, btn){
   }
 }
 
-// Click-the-cell focus: the trade cells are the side selector - one side is
-// always focused and its picker pane is the visible one (replaces the old
-// Add-to subtabs). A slot click inside a cell bubbles here too, so touching
-// an item flips you to its side.
-function _cellFocus(scopeId, paneName, cellIds, focusId){
+// Click-the-cell focus: the trade cells are the side selector - clicking a
+// cell shows its picker pane, clicking the active cell collapses it. A slot
+// click bubbling up is an item action, not a collapse request, so those
+// only ever (re)focus their side.
+function _cellFocus(scopeId, paneName, cellIds, focusId, ev){
   const scope = document.getElementById(scopeId);
-  scope.querySelectorAll(".subtab").forEach(t=>t.classList.toggle("on", t.dataset.subpane === paneName));
-  for(const id of cellIds) $(id).classList.toggle("active", id === focusId);
+  const off = $(focusId).classList.contains("active")
+              && !(ev && ev.target.closest(".slot"));
+  scope.querySelectorAll(".subtab").forEach(t=>t.classList.toggle("on", !off && t.dataset.subpane === paneName));
+  for(const id of cellIds) $(id).classList.toggle("active", !off && id === focusId);
 }
 function cellKey(e, fn){ if(e.key === "Enter" || e.key === " "){ e.preventDefault(); fn(); } }
-function posterFocus(side){
+function posterFocus(side, ev){
   const on = side === "offer";
-  _cellFocus("tab-poster", on ? "input" : "output", ["pOffCell","pReqCell"], on ? "pOffCell" : "pReqCell");
+  _cellFocus("tab-poster", on ? "input" : "output", ["pOffCell","pReqCell"], on ? "pOffCell" : "pReqCell", ev);
 }
-function alertsFocus(side){
+function alertsFocus(side, ev){
   const on = side === "inv";
-  _cellFocus("tab-alerts", on ? "inv" : "want", ["aInvCell","aWantCell"], on ? "aInvCell" : "aWantCell");
+  _cellFocus("tab-alerts", on ? "inv" : "want", ["aInvCell","aWantCell"], on ? "aInvCell" : "aWantCell", ev);
 }
 
 async function loadCfg(){
