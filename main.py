@@ -380,16 +380,10 @@ def _start_tray(window):
         return cb
 
     def svc_label(name, label):
-        def label_for(item):
-            svc = registry.get(name)
-            on = bool(svc and svc.is_running())
-            # submenu parents can't always show their check glyph, so the
-            # label carries one - visible without opening the submenu
-            text = ("✓ " if on and name in _TRAY_SAVED else "") + label
-            if not on and _svc_needs_setup(name):
-                text += "  ⚠ needs setup"
-            return text
-        return label_for
+        return lambda item: (label +
+            ("  ⚠ needs setup" if not (registry.get(name) and
+                registry.get(name).is_running()) and _svc_needs_setup(name)
+             else ""))
 
     def running(name):
         return lambda item: bool(registry.get(name)
