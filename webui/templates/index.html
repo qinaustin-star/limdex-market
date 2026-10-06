@@ -232,7 +232,7 @@
   .demand{display:inline-flex;gap:2px;margin-left:5px;vertical-align:1px}
   .demand i{width:6px;height:6px;border:1px solid var(--line-strong);background:transparent}
   .demand i.f{background:var(--accent);border-color:var(--accent)}
-  .proj{display:inline-block;margin-left:5px;padding:0 3px;font-size:9px;line-height:13px;border:1px dashed var(--warn-line);color:var(--warn-text);border-radius:2px;vertical-align:1px}
+  .proj{display:inline-block;margin-left:5px;font-size:12px;line-height:1;color:var(--warn-text);vertical-align:1px}
   .wantlist{max-height:420px;overflow-y:auto;padding:2px}
   .wantrow{display:flex;gap:10px;align-items:center;background:var(--panel2);border:1px solid var(--line-strong);border-radius:8px;padding:6px 10px;margin-bottom:6px}
   .wantrow img{width:40px;height:40px;border-radius:6px;background:transparent;object-fit:contain;flex:none}
@@ -951,7 +951,7 @@ async function loadCfg(){
     ws.dataset.wired = "1";
     ws.addEventListener("input", ()=>{
       clearTimeout(wantTimer);
-      wantTimer = setTimeout(searchCatalog, 400);
+      wantTimer = setTimeout(searchCatalog, 250);
     });
   }
   const ls = $("loopSearch");
@@ -964,7 +964,7 @@ async function loadCfg(){
     ss.dataset.wired = "1";
     ss.addEventListener("input", ()=>{
       clearTimeout(snipeTimer);
-      snipeTimer = setTimeout(pickerSearch, 400);
+      snipeTimer = setTimeout(pickerSearch, 250);
     });
   }
   const st = $("stagedSearch");
@@ -972,7 +972,7 @@ async function loadCfg(){
     st.dataset.wired = "1";
     st.addEventListener("input", ()=>{
       clearTimeout(stagedTimer);
-      stagedTimer = setTimeout(renderStagedPane, 400);
+      stagedTimer = setTimeout(renderStagedPane, 250);
     });
   }
 }
@@ -1187,11 +1187,11 @@ function demLvl(c){
 function demandMark(c){
   const lvl = demLvl(c);
   if(lvl < 0) return "";
-  const cells = [1,2,3,4].map(i=>`<i class="${i<=lvl?"f":""}"></i>`).join("");
+  const cells = [1,2,3,4,5].map(i=>`<i class="${i<=lvl+1?"f":""}"></i>`).join("");
   return `<span class="demand" title="Demand: ${DEMAND_NAMES[lvl]}">${cells}</span>`;
 }
 function projMark(c){
-  return c.projected ? `<span class="proj" title="Projected — value may be inflated">proj</span>` : "";
+  return c.projected ? `<span class="proj" title="Projected — value may be inflated">⚠</span>` : "";
 }
 function cardMarks(c){ return demandMark(c) + projMark(c); }
 
@@ -2003,7 +2003,7 @@ function searchCatalogLoop(){
       || emptyState("No matches", q ? ('Nothing matched "' + q + '".') : "Type a name to search the catalog.", '<button class="btn" onclick="clearSearch(\'loopSearch\',\'loopWantList\')">Clear search</button>');
     list.style.opacity = "1";
     renderBuilder();
-  }, 400);
+  }, 250);
 }
 
 function addOut(id, el){

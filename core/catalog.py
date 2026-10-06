@@ -70,39 +70,55 @@ def search_catalog(query, catalog, limit=100, offset=0):
     combined with offset pages through the whole catalog.
     Acronym matches when the query equals or extends the acronym
     (case-insensitive), so "cdt"/"tj"/"emp" hit without "e" matching
-    half the catalog.
+    half the catalog. Acronym hits rank before name/id hits.
 
     Returns [{id, name, value, rap, rare}] in catalog order.
     """
     from services.trade_alerter import normalize_item_name
     needle = normalize_item_name(query)
-    out = []
-    skipped = 0
+    # Acronym/id matching must use the raw query too: normalize_item_name
+    # strips digit groups (pasted prices), so "8brc" -> "brc" and pure-id
+    # queries -> "". Digit-led acronyms (8BRC, 8MR) were unfindable.
+    raw = (query or "").strip().lower()
+    acr_rows, name_rows = [], []
     for item_id, details in (catalog or {}).items():
         if not isinstance(details, list) or len(details) < 4:
             continue
         name = details[0] or ""
-        if needle:
+        acr_hit = False
+        if needle or raw:
+            nname = normalize_item_name(name)
             acronym = str(details[1] or "").strip().lower()
-            if needle not in normalize_item_name(name) and \
-                    not (acronym and (needle == acronym or
-                                      acronym.startswith(needle))) and \
-                    needle != str(item_id):
+            # acronym/id checks use the raw query: needle can be mangled to a
+            # single char ("8mr" -> "r"), which prefix-floods every acronym.
+            # needle still counts when >= 2 chars for inputs like "(cdt)".
+            acr_hit = bool(acronym) and any(
+                t == acronym or (len(t) >= 2 and acronym.startswith(t))
+                for t in (needle, raw) if t)
+            name_hit = ((needle and needle in nname) or (raw and raw in nname)
+                        or raw == str(item_id))
+            if not (acr_hit or name_hit):
                 continue
-        if skipped < offset:
-            skipped += 1
-            continue
         rap = details[2] if isinstance(details[2], (int, float)) else 0
         value = details[3] if isinstance(details[3], (int, float)) else 0
-        out.append({"id": str(item_id), "name": name,
-                    "value": value or 0, "rap": rap or 0,
-                    "rare": _rare_flag(details),
-                    "demand": details[5] if len(details) > 5 else None,
-                    "trend": details[6] if len(details) > 6 else None,
-                    "projected": len(details) > 7 and details[7] == 1})
-        if len(out) >= limit:
+        row = {"id": str(item_id), "name": name,
+               "value": value or 0, "rap": rap or 0,
+               "rare": _rare_flag(details),
+               "demand": details[5] if len(details) > 5 else None,
+               "trend": details[6] if len(details) > 6 else None,
+               "projected": len(details) > 7 and details[7] == 1}
+        # acronym hits rank first: a digit-stripped needle ("8mr" -> "mr")
+        # otherwise floods the page with name hits before the acronym item.
+        # Name rows cap at offset+limit but the scan keeps going so acr
+        # hits anywhere in catalog order are still found.
+        if acr_hit:
+            acr_rows.append(row)
+        elif len(name_rows) < offset + limit:
+            name_rows.append(row)
+        if not (needle or raw) and len(name_rows) >= offset + limit:
             break
-    return out
+    merged = acr_rows + name_rows
+    return merged[offset:offset + limit]
 
 
 def catalog_entry(item_id, catalog):
