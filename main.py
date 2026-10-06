@@ -340,6 +340,49 @@ def _tray_menu_watchdog(icon):
         time.sleep(1)
 
 
+def _port_owner_pids(port):
+    """PIDs holding a TCP listener on `port` (netstat -ano parse)."""
+    import subprocess
+    try:
+        out = subprocess.check_output(["netstat", "-ano", "-p", "TCP"],
+                                      text=True, timeout=15)
+    except Exception:
+        return []
+    pids = set()
+    for line in out.splitlines():
+        f = line.split()
+        if len(f) >= 5 and f[0] == "TCP" and f[1].endswith(f":{port}") \
+                and f[3].startswith("LISTEN"):
+            try:
+                pids.add(int(f[-1]))
+            except ValueError:
+                pass
+    return sorted(pids)
+
+
+def _offer_kill_port_owner(port, title):
+    """A stale copy can keep the port after its window is gone (tray ghost,
+    zombie webview). Offer to close it instead of just failing. Returns True
+    if the user agreed and the kill was issued."""
+    pids = [p for p in _port_owner_pids(port) if p != os.getpid()]
+    if not pids:
+        return False
+    choice = ctypes.windll.user32.MessageBoxW(
+        0,
+        "Another copy of the app may still be running in the background "
+        f"(PID {', '.join(map(str, pids))} is holding port {port}).\n\n"
+        "Close it and continue?",
+        title, 0x24)  # MB_YESNO | question icon
+    if choice != 6:  # IDYES
+        return False
+    import subprocess
+    for pid in pids:
+        subprocess.run(["taskkill", "/PID", str(pid), "/F", "/T"],
+                       capture_output=True)
+    time.sleep(0.5)
+    return True
+
+
 def main():
     _redirect_output_to_log()
     logging.getLogger("werkzeug").setLevel(logging.ERROR)
@@ -359,7 +402,13 @@ def main():
         from werkzeug.serving import make_server
         server = make_server("127.0.0.1", port, app, threaded=True)
     except Exception as e:
-        _fatal(f"could not start the local server on port {port}: {e}")
+        if _offer_kill_port_owner(port, "Rolimons App - already running?"):
+            try:
+                server = make_server("127.0.0.1", port, app, threaded=True)
+            except Exception as e2:
+                _fatal(f"could not start the local server on port {port}: {e2}")
+        else:
+            _fatal(f"could not start the local server on port {port}: {e}")
     threading.Thread(target=server.serve_forever, daemon=True).start()
 
     # warm heavy lazy imports off the request path: discord.py-self alone is
