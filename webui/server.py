@@ -9,7 +9,7 @@ import os
 import re
 import time
 
-from flask import Flask, jsonify, request, render_template, send_file
+from flask import Flask, g, jsonify, request, render_template, send_file
 
 from core import config as core_config
 from core import imgcache
@@ -212,15 +212,20 @@ def create_app():
         migrated = _ensure_migrated()
         if migrated.get("error"):
             return jsonify({"error": migrated["error"]}), 502
-        try:
-            catalog = _catalog.get_catalog()
-        except Exception as e:
-            return jsonify({"error": f"catalog fetch failed: {e}"}), 502
         cookie = (cfg.get("poster", {}) or {}).get("roblox_cookie") or ""
-        try:
-            copies = _inv.fetch_collectibles(player_id, cookie)
-        except _inv.InventoryError as e:
-            return jsonify({"error": str(e)}), 502
+        # catalog + inventory are independent calls (~0.4s + ~0.7s); running
+        # them serially doubled the wait for no reason
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(1) as ex:
+            cat_fut = ex.submit(_catalog.get_catalog)
+            try:
+                copies = _inv.fetch_collectibles(player_id, cookie)
+            except _inv.InventoryError as e:
+                return jsonify({"error": str(e)}), 502
+            try:
+                catalog = cat_fut.result()
+            except Exception as e:
+                return jsonify({"error": f"catalog fetch failed: {e}"}), 502
         thumbs = _thumbs.fetch_thumbnails([c["asset_id"] for c in copies])
         cards = _inv.enrich_inventory(copies, catalog, thumbs)
         return jsonify({"cards": cards, "migrated": migrated})
@@ -708,8 +713,18 @@ def create_app():
             return jsonify({"lines": []})
         return jsonify({"lines": svc.log_tail()})
 
+    @app.before_request
+    def _req_timer():
+        g._req_t0 = time.perf_counter()
+
     @app.after_request
     def _no_store(resp):
+        t0 = getattr(g, "_req_t0", None)
+        if t0 is not None:
+            ms = (time.perf_counter() - t0) * 1000
+            if ms >= 250:  # slow requests only - /api/img hits would flood the log
+                print(f"[req] {request.method} {request.path} -> "
+                      f"{resp.status_code} in {ms:.0f}ms")
         resp.headers.setdefault("Cache-Control", "no-store")
         return resp
 
