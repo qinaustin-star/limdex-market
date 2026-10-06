@@ -317,22 +317,37 @@ class DiscordManager:
         with self._lock:
             return dict(self._state)
 
-    def connect(self, token, timeout=45):
+    def connect(self, token, timeout=45, wait=True):
         token = (token or "").strip()
         if not token:
             raise DiscordError("no Discord token configured")
         with self._lock:
-            if self._state["connected"] and self._token == token:
+            # same-token login already connected or in flight: do NOT restart
+            # it - a second connect() used to kill the running login mid-
+            # handshake and pay the whole ~9s gateway wait again
+            same_flight = (self._token == token and
+                           (self._state["connected"] or self._state["connecting"]))
+        if not same_flight:
+            self.disconnect()
+            with self._lock:
+                self._token = token
+                self._settled.clear()
+                self._state = self._blank()
+                self._state["connecting"] = True
+                self._thread = threading.Thread(target=self._run, args=(token,),
+                                                daemon=True, name="discord")
+                self._thread.start()
+        if not wait:
+            # the guard still enforces the timeout so a hung gateway login
+            # can't spin forever when the caller doesn't wait for it
+            def _guard():
+                if not self._settled.wait(timeout):
+                    self._fail("timed out connecting to Discord")
+                    self.disconnect()
+            threading.Thread(target=_guard, daemon=True,
+                             name="discord-guard").start()
+            with self._lock:
                 return dict(self._state)
-        self.disconnect()
-        with self._lock:
-            self._token = token
-            self._settled.clear()
-            self._state = self._blank()
-            self._state["connecting"] = True
-            self._thread = threading.Thread(target=self._run, args=(token,),
-                                            daemon=True, name="discord")
-            self._thread.start()
         if not self._settled.wait(timeout):
             self._fail("timed out connecting to Discord")
             self.disconnect()

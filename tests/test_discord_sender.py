@@ -28,7 +28,7 @@ class _FakeManager:
                 "user": self.user if self.connected else None,
                 "user_id": "1" if self.connected else None, "error": None}
 
-    def connect(self, token):
+    def connect(self, token, wait=True):
         if not token:
             raise dc.DiscordError("no Discord token configured")
         self.connected = True
