@@ -70,6 +70,24 @@ class TestSearch(TmpData):
         # junk matches neither names nor acronyms
         self.assertEqual(catalog.search_catalog("zx", cat), [])
 
+    def test_digit_led_acronym_and_id_search(self):
+        # normalize_item_name strips digit groups ("8brc"->"brc", "8mr"->"r",
+        # pure ids -> "") - acronym/id checks must use the raw query too
+        cat = {"8": ["8-Bit Royal Crown", "8BRC", 1, 2],
+               "9": ["8-Bit Mr. Tentacles", "8MR", 1, 2],
+               "10": ["Mister Hat", "MH", 1, 2]}
+        self.assertEqual([r["id"] for r in catalog.search_catalog("8brc", cat)],
+                         ["8"])
+        # acronym hits rank first: "8mr" must surface the acronym item even
+        # though its mangled needle name-matches other rows first
+        rows = catalog.search_catalog("8mr", cat)
+        self.assertEqual(rows[0]["id"], "9")
+        # pure-digit query hits the item id itself
+        cat2 = {"10159600649": ["8-Bit Royal Crown", "8BRC", 1, 2]}
+        self.assertEqual(
+            [r["id"] for r in catalog.search_catalog("10159600649", cat2)],
+            ["10159600649"])
+
     def test_name_index_first_id_wins(self):
         index = catalog.build_name_index(
             {"1": ["Same Name", "x", 1, 2], "2": ["Same Name", "x", 3, 4]})
