@@ -361,6 +361,22 @@ def main():
     except Exception as e:
         _fatal(f"could not start the local server on port {port}: {e}")
     threading.Thread(target=server.serve_forever, daemon=True).start()
+
+    # warm heavy lazy imports off the request path: discord.py-self alone is
+    # ~0.7s and the first catalog fetch ~0.4s of live API - run them while the
+    # window opens instead of billing them to the user's first clicks
+    def _warm_imports():
+        try:
+            import core.discord_client  # noqa: F401
+        except Exception:
+            pass
+        try:
+            from core import catalog
+            catalog.get_catalog()
+        except Exception:
+            pass
+    threading.Thread(target=_warm_imports, daemon=True).start()
+
     time.sleep(1)  # give Flask a moment before the window opens
 
     try:
