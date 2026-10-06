@@ -5,6 +5,7 @@ Discord blacklist links hardcode it), then opens the pywebview window pointing
 at it.
 """
 import ctypes
+import json
 import logging
 import os
 import sys
@@ -209,6 +210,10 @@ def _tray_image():
 
 _TRAY_SERVICES = [("poster", "Ad Poster"), ("alerts", "Trade Alerts"),
                   ("deals", "Adurite Deals"), ("dsender", "Discord Sender")]
+# Services that can start from a named save: service -> (config section, key
+# recording which save last populated the section). Drives the submenu radios.
+_TRAY_SAVED = {"poster": ("poster", "active_save"),
+               "dsender": ("discord_sender", "active_setup")}
 _tray_icon = None
 _tray_thread = None
 _tray_notified = False
@@ -250,6 +255,100 @@ def _tray_notify_once():
     try:
         _tray_icon.notify("Still running in the tray - right-click for controls",
                           "Rolimons App")
+    except Exception:
+        pass
+
+
+def _tray_saves(name):
+    """Save names a service can be started with from the tray."""
+    try:
+        if name == "poster":
+            from core import state
+            d = state.store_path("trade loops")
+            return sorted(f[:-5] for f in os.listdir(d) if f.endswith(".json"))
+        if name == "dsender":
+            from core import discord_client
+            return [s["name"] for s in discord_client.list_setups()]
+    except Exception:
+        pass
+    return []
+
+
+def _tray_marker(name):
+    """Name of the save that last populated the service's config
+    ("" = the current/unsaved setup)."""
+    try:
+        from core import config as core_config
+        section, key = _TRAY_SAVED[name]
+        return str(core_config.ensure_ready().get(section, {}).get(key) or "")
+    except Exception:
+        return ""
+
+
+def _tray_apply_offline(name, source):
+    """evaluate_js failed (dead renderer): write the save straight into
+    config so the service still starts on it. The inventory verify and the
+    UI repaint are skipped - both catch up on the next window show."""
+    try:
+        from core import config as core_config, discord_client, state
+        if source is None:
+            return "ok"
+        with core_config.config_edit() as cfg:
+            if name == "poster":
+                p = os.path.join(state.store_path("trade loops"),
+                                 discord_client.safe_setup_name(source) + ".json")
+                with open(p, encoding="utf-8") as fh:
+                    trades = json.load(fh).get("trades")
+                if not isinstance(trades, list):
+                    return "err:save is unreadable"
+                cfg["poster"]["trade_loop"] = trades
+                cfg["poster"]["active_save"] = source
+            elif name == "dsender":
+                s = discord_client.read_setup(source)
+                if not s:
+                    return "err:setup not found"
+                ds = cfg["discord_sender"]
+                for k in ("guild_id", "guild_name", "channel_id",
+                          "channel_name", "message", "attachments",
+                          "min_interval", "max_interval", "auto_stop"):
+                    if k in s:
+                        ds[k] = s[k]
+                ds["active_setup"] = source
+            else:
+                return "ok"
+            core_config.save_config(cfg)
+        return "ok"
+    except Exception as e:
+        return "err:" + str(e)
+
+
+def _tray_run(window, name, source):
+    """Apply the picked source inside the live page - the DOM stays alive
+    while hidden, so the same functions the buttons call keep every field
+    honest for when the window comes back. Polls window._trayResult for the
+    verdict: 'ok' | 'held' | 'err:...'."""
+    call = ("window._trayResult=''; trayRun(%s, %s)"
+            % (json.dumps(name), json.dumps(source)))
+    try:
+        window.evaluate_js(call)
+        for _ in range(40):
+            time.sleep(0.3)
+            verdict = window.evaluate_js("window._trayResult")
+            if verdict:
+                return str(verdict)
+        return "err:the app did not answer"
+    except Exception:
+        return _tray_apply_offline(name, source)
+
+
+def _tray_refresh_ui(window):
+    """The degraded tray path skipped the page - resync pickers on show.
+    Deliberately not loadCfg(): it resets in-progress editing buffers."""
+    try:
+        window.evaluate_js(
+            "typeof refreshLoopSel==='function'&&refreshLoopSel();"
+            "typeof dcRefreshSetups==='function'&&dcRefreshSetups();"
+            "typeof renderLoop==='function'&&renderLoop();")
     except Exception:
         pass
 
@@ -302,37 +401,99 @@ def _start_tray(window):
         # thread also makes _stop_tray join its own thread
         _gui_invoke(window, window.destroy)
 
-    menu = pystray.Menu(
-        pystray.MenuItem("Show Rolimons App", show_app, default=True),
-        pystray.Menu.SEPARATOR,
-        *[pystray.MenuItem(svc_label(name, label), svc_click(name),
-                          checked=running(name))
-          for name, label in _TRAY_SERVICES],
-        pystray.Menu.SEPARATOR,
-        pystray.MenuItem("Quit", quit_app),
-    )
-    icon = pystray.Icon("rolimons", _tray_image(), "Rolimons App", menu)
+    def notify(text):
+        try:
+            if _tray_icon:
+                _tray_icon.notify(text, "Rolimons App")
+        except Exception:
+            pass
+
+    def pick(name, source):
+        """Submenu item: apply the source (None = current setup) inside the
+        page, then start - or restart when already running, so the picked
+        save is what actually runs."""
+        def cb(icon, item):
+            verdict = _tray_run(window, name, source)
+            if verdict == "held":
+                notify("That save needs your review - open the app")
+                return
+            if verdict != "ok":
+                notify(verdict[4:] if verdict.startswith("err:") else verdict)
+                return
+            svc = registry.get(name)
+            if svc is None:
+                return
+            if svc.is_running():
+                svc.stop()
+                for _ in range(40):  # stop() is a request; the run thread exits async
+                    if not svc.is_running():
+                        break
+                    time.sleep(0.25)
+            if not svc.start():
+                notify("still stopping the previous run - try again")
+        return cb
+
+    def stop_click(name):
+        def cb(icon, item):
+            svc = registry.get(name)
+            if svc:
+                svc.stop()
+        return cb
+
+    def build_menu():
+        items = [pystray.MenuItem("Show Rolimons App", show_app, default=True),
+                 pystray.Menu.SEPARATOR]
+        for name, label in _TRAY_SERVICES:
+            if name in _TRAY_SAVED:
+                sub = [pystray.MenuItem("Stop", stop_click(name),
+                                        enabled=running(name)),
+                       pystray.Menu.SEPARATOR,
+                       pystray.MenuItem("Current setup", pick(name, None),
+                                        radio=True,
+                                        checked=lambda item, n=name:
+                                            _tray_marker(n) == "")]
+                sub += [pystray.MenuItem(s, pick(name, s), radio=True,
+                                         checked=lambda item, n=name, s=s:
+                                             _tray_marker(n) == s)
+                        for s in _tray_saves(name)]
+                items.append(pystray.MenuItem(svc_label(name, label),
+                                              pystray.Menu(*sub),
+                                              checked=running(name)))
+            else:
+                items.append(pystray.MenuItem(svc_label(name, label),
+                                              svc_click(name),
+                                              checked=running(name)))
+        items += [pystray.Menu.SEPARATOR, pystray.MenuItem("Quit", quit_app)]
+        return pystray.Menu(*items)
+
+    icon = pystray.Icon("rolimons", _tray_image(), "Rolimons App", build_menu())
     _tray_thread = threading.Thread(target=icon.run, daemon=True)
     _tray_thread.start()
     _tray_icon = icon
-    threading.Thread(target=_tray_menu_watchdog, args=(icon,), daemon=True).start()
+    threading.Thread(target=_tray_menu_watchdog, args=(icon, build_menu),
+                     daemon=True).start()
     return icon
 
 
-def _tray_menu_watchdog(icon):
-    """Rebuild the menu when service run-states change. pystray only rebuilds
-    after its own clicks, so checkmarks go stale when services are toggled
-    from the web UI. Rebuild only on state CHANGE - an unconditional rebuild
-    can destroy a menu the user currently has open."""
+def _tray_menu_watchdog(icon, build_menu):
+    """Rebuild the menu when service run-states or save lists change. pystray
+    only rebuilds after its own clicks, so checkmarks and the save radios go
+    stale when things change from the web UI. Rebuild only on state CHANGE -
+    an unconditional rebuild can destroy a menu the user currently has open."""
     last = None
     while True:
         try:
             from services.registry import registry
-            states = tuple(
-                (bool(registry.get(n) and registry.get(n).is_running()),
-                 _svc_needs_setup(n))
-                for n, _ in _TRAY_SERVICES)
+            states = []
+            for n, _ in _TRAY_SERVICES:
+                entry = [bool(registry.get(n) and registry.get(n).is_running()),
+                         _svc_needs_setup(n)]
+                if n in _TRAY_SAVED:
+                    entry += [tuple(_tray_saves(n)), _tray_marker(n)]
+                states.append(tuple(entry))
+            states = tuple(states)
             if states != last and _tray_thread.is_alive():
+                icon.menu = build_menu()
                 icon.update_menu()
             last = states
         except Exception:
@@ -439,6 +600,8 @@ def main():
         tray = _start_tray(window)
         if tray:
             window.events.closed += _stop_tray
+            # degraded tray picks skip the page; resync selectors on show
+            window.events.shown += lambda: _tray_refresh_ui(window)
             import atexit
             atexit.register(_stop_tray)
         window.events.shown += lambda: _round_corners(window)

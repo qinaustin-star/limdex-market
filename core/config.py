@@ -33,6 +33,7 @@ _DEFAULTS = {
         "webhook_url": "",
         "exclude_hold": True,
         "trade_loop": [],
+        "active_save": "",
     },
     "trade_alerts": {
         "webhook_url": "",
@@ -73,6 +74,7 @@ _DEFAULTS = {
         "max_interval": 25,
         "auto_stop": None,
         "profiles": [],
+        "active_setup": "",
     },
     "app": {"seeded": False, "webhook_url": "", "discord_user_id": "",
             "debug": False, "ui_mode": False},

@@ -119,6 +119,22 @@
   .log .ln.dim{color:var(--dim)}
   .statline{font-size:13px;margin-bottom:8px}
   .statline b.ok{color:var(--ok)} .statline b.err{color:var(--err)}
+  /* svcfoot: a service's status folded into the panel above instead of its
+     own bottom panel - statline left, last log line right, full log opens
+     underneath on click */
+  .svcfoot{display:flex;flex-wrap:wrap;align-items:baseline;gap:10px;
+    margin-top:12px;padding-top:10px;border-top:1px solid var(--line-soft)}
+  .svcfoot.head{margin-top:0}
+  .svcfoot .statline{flex:1;min-width:180px;margin:0}
+  .svcfoot .log{flex:0 0 100%;margin-top:6px}
+  .svcfoot .uicard{flex:0 0 100%;margin-top:6px}
+  .logpeek{flex:0 1 60%;min-width:0;text-align:right;background:none;border:0;
+    padding:0;margin:0;font:12px/1.5 Consolas,monospace;color:var(--dim);
+    cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .logpeek::before{content:"▸ "}
+  .logpeek.open::before{content:"▾ "}
+  .logpeek.err{color:var(--err)} .logpeek.warn{color:var(--warn)}
+  .logpeek.ok{color:var(--ok)} .logpeek.dim{color:var(--dim)}
   .uicard{background:var(--sunken);border:1px solid var(--line-strong);border-radius:8px;padding:14px}
   .uistate{display:flex;align-items:center;gap:8px;font-weight:600;font-size:14px;margin-bottom:12px}
   .uistate.off{color:var(--dim)}
@@ -369,7 +385,6 @@
         <div class="offcell singleline"><span>Daily Ads Used: <b id="adsUsed">0 / 60</b></span></div>
         <div class="offcell singleline"><label>Ad Delay: <input type="number" id="p_delay_minutes" value="24" style="width:64px" title="Minutes between ads (min 15) — autosaves"> Minutes</label></div>
       </div>
-      <h3 style="margin:12px 0 8px;text-align:center">Current trade</h3>
       <div class="offreq">
         <div class="offcell pick" id="pOffCell" role="button" tabindex="0" title="Click to add to your offer" onclick="posterFocus('offer',event)" onkeydown="cellKey(event,()=>posterFocus('offer'))"><h3>Offer</h3><div class="slots" id="offSlots"></div>
           <div class="totals"><span>Value <b id="offVal">0</b></span><span>RAP <b id="offRap">0</b></span></div></div>
@@ -411,11 +426,12 @@
       <h3 style="margin:14px 0 8px">Trade loop (<span id="loopCount">0</span>)
         <span class="hint" id="loopLive" style="font-weight:400"></span></h3>
       <div id="loopList"><div class="state"><div class="state-title">No Trades Yet</div><div class="state-msg">Generate a trade to see it here.</div></div></div>
-    </div>
-    <div class="panel">
-      <div class="statline" id="posterStat"></div>
-      <div class="log" id="posterLog">log idle</div>
-      <div class="uicard" id="posterUI" style="display:none"></div>
+      <div class="svcfoot">
+        <span class="statline" id="posterStat"></span>
+        <button class="logpeek" id="posterLogPeek" onclick="svcLogToggle('poster')" title="Show/hide the log">log idle</button>
+        <div class="log" id="posterLog" style="display:none"></div>
+        <div class="uicard" id="posterUI" style="display:none"></div>
+      </div>
     </div>
   </section>
 
@@ -443,11 +459,12 @@
         <button class="btn btn-warn" id="alertsStop" onclick="svc('alerts','stop')">Stop</button>
         <span class="hint" id="alertsSaved"></span>
       </div>
-    </div>
-    <div class="panel">
-      <div class="statline" id="alertsStat"></div>
-      <div class="log" id="alertsLog">log idle</div>
-      <div class="uicard" id="alertsUI" style="display:none"></div>
+      <div class="svcfoot">
+        <span class="statline" id="alertsStat"></span>
+        <button class="logpeek" id="alertsLogPeek" onclick="svcLogToggle('alerts')" title="Show/hide the log">log idle</button>
+        <div class="log" id="alertsLog" style="display:none"></div>
+        <div class="uicard" id="alertsUI" style="display:none"></div>
+      </div>
     </div>
   </section>
 
@@ -493,11 +510,12 @@
         <button class="btn btn-warn" id="dealsStop" onclick="svc('deals','stop')">Stop</button>
         <span class="hint" id="dealsSaved"></span>
       </div>
-    </div>
-    <div class="panel">
-      <div class="statline" id="dealsStat"></div>
-      <div class="log" id="dealsLog">log idle</div>
-      <div class="uicard" id="dealsUI" style="display:none"></div>
+      <div class="svcfoot">
+        <span class="statline" id="dealsStat"></span>
+        <button class="logpeek" id="dealsLogPeek" onclick="svcLogToggle('deals')" title="Show/hide the log">log idle</button>
+        <div class="log" id="dealsLog" style="display:none"></div>
+        <div class="uicard" id="dealsUI" style="display:none"></div>
+      </div>
     </div>
   </section>
 
@@ -538,6 +556,12 @@
         <span class="hint" id="dcMsg"></span>
         <button class="btn" id="dcBack" onclick="dcBack()" style="display:none;margin-left:auto">← Back</button>
       </div>
+      <div class="svcfoot head">
+        <span class="statline" id="dsenderStat"></span>
+        <button class="logpeek" id="dsenderLogPeek" onclick="svcLogToggle('dsender')" title="Show/hide the log">log idle</button>
+        <div class="log" id="dsenderLog" style="display:none"></div>
+        <div class="uicard" id="dsenderUI" style="display:none"></div>
+      </div>
       <div id="dcServers"><span class="hint">connect to load your servers</span></div>
       <div id="dcChannels" style="display:none"></div>
       <div id="dcComposer" style="display:none">
@@ -572,12 +596,6 @@
           </div>
         </div>
       </div>
-    </div>
-
-    <div class="panel">
-      <div class="statline" id="dsenderStat"></div>
-      <div class="log" id="dsenderLog">log idle</div>
-      <div class="uicard" id="dsenderUI" style="display:none"></div>
     </div>
   </section>
 
@@ -687,6 +705,8 @@ let cfgLoaded = false;  // loadCfg sets this; saves refuse until it is true
 let uiMode = false;
 let invCards = [], invSel = new Set(), wantSel = new Set(), wantTimer = null, wantCache = {}, wantSeq = 0;
 let loopTrades = [], customCards = [], customSel = [], presetKind = null;
+// Name of the save the working loop last came from - the tray menu radios it.
+let activeSave = "";
 let armedOff = -1, armedReq = -1;
 let outOrder = [], outTags = new Set(), loopTimer = null, tagList = [], outCache = {}, loopSeq = 0;
 let lastOfferRap = 0, lastOfferUnresolved = false;
@@ -1718,7 +1738,7 @@ function loopRobux(){
 // Nothing else (generate/edit/reorder/delay autosave) touches it.
 function setActiveLoop(){
   return fetch("/api/config",{method:"POST",headers:{"Content-Type":"application/json"},
-    body:JSON.stringify({poster:{trade_loop: loopTrades}})});
+    body:JSON.stringify({poster:{trade_loop: loopTrades, active_save: activeSave}})});
 }
 
 function outCount(){
@@ -2268,6 +2288,7 @@ function closeUnavailable(){
 
 async function commitLoop(name, trades){
   loopTrades = trades;
+  activeSave = name || "";
   renderLoop();
   const pub = await setActiveLoop();
   if(!pub.ok){
@@ -2338,6 +2359,11 @@ async function loopDeleteSave(name, fail){
   $("loopMsg").textContent = "loop deleted";
   if($("loopSel").value === name) $("loopSel").value = "";
   if($("loopSaveName").value === name) $("loopSaveName").value = "";
+  if(activeSave === name){
+    activeSave = "";
+    fetch("/api/config",{method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({poster:{active_save:""}})});
+  }
   await refreshLoopSel();
   return true;
 }
@@ -2378,6 +2404,19 @@ async function svc(name, action){
         return;
       }
       cfg = await (await fetch("/api/config?full=1")).json();
+    }
+  }
+  if(name === "dsender" && action === "start"){
+    // The service reads the composer from config, but the fields are
+    // session-only - snapshot what is on screen or Start would send whatever
+    // stale channel/message happens to be stored.
+    if(!await dcPersistComposer()){
+      flashSaved("dsender", false, "Could not save the setup");
+      return;
+    }
+    if(!dcChannel || !dcChannel.id){
+      flashSaved("dsender", false, "Pick a channel first");
+      return;
     }
   }
   const r = await fetch(`/api/${name}/${action}`,{method:"POST"});
@@ -2422,22 +2461,38 @@ async function pollSvc(name){
         ? `running ${st.loop_size ?? "?"} trade(s) — restart to apply edits` : "";
     }
     const box = $(name+"Log");
+    const peek = $(name+"LogPeek");
     const card = $(name+"UI");
     if(card) card.style.display = uiMode ? "" : "none";
-    box.style.display = uiMode ? "none" : "";
     const stat = $(name+"Stat");
     if(stat) stat.style.display = uiMode ? "none" : "";
     if(uiMode && card) renderSvcUI(name, st);
     else{
       const lines = lg.lines || [];
-      const text = lines.join("\n") || "log idle";
-      if(box.dataset.raw !== text){
-        box.dataset.raw = text;
-        // Pin to the newest line only while the reader is already there —
-        // yanking scroll every 1.5s makes the log unreadable on purpose.
-        const nearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
-        box.innerHTML = lines.length ? lines.slice(-500).map(logLine).join("") : '<span class="ln dim">log idle</span>';
-        if(nearBottom) box.scrollTop = box.scrollHeight;
+      if(peek){
+        peek.style.display = uiMode ? "none" : "";
+        const last = lines.length ? String(lines[lines.length-1]) : "log idle";
+        if(peek.dataset.raw !== last){
+          peek.dataset.raw = last;
+          peek.textContent = last;
+          peek.className = "logpeek" + logCls(last)
+            + (box && box.dataset.open === "1" ? " open" : "");
+        }
+      }
+      if(box){
+        const open = box.dataset.open === "1" && !uiMode;
+        box.style.display = open ? "" : "none";
+        if(open){
+          const text = lines.join("\n") || "log idle";
+          if(box.dataset.raw !== text){
+            box.dataset.raw = text;
+            // Pin to the newest line only while the reader is already there —
+            // yanking scroll every 1.5s makes the log unreadable on purpose.
+            const nearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
+            box.innerHTML = lines.length ? lines.slice(-500).map(logLine).join("") : '<span class="ln dim">log idle</span>';
+            if(nearBottom) box.scrollTop = box.scrollHeight;
+          }
+        }
       }
     }
     $(name+"Start").disabled = !!st.running;
@@ -2646,6 +2701,25 @@ function dcPickChannel(id){
 function dcNumOrNull(id){
   const v = $(id).value.trim();
   return v === "" ? null : Number(v);
+}
+// Start and Send once read the composer FROM CONFIG, so the whole thing -
+// channel, message, attachments, schedule - has to be pushed there first.
+// active_setup records which save last filled it; the tray menu radios it.
+async function dcPersistComposer(){
+  const d = dcCurrentSetupData();
+  const patch = {guild_id: d.guild_id, guild_name: d.guild_name,
+    channel_id: d.channel_id, channel_name: d.channel_name,
+    message: d.message, attachments: d.attachments,
+    min_interval: d.min_interval, max_interval: d.max_interval,
+    auto_stop: d.auto_stop, active_setup: dcLoadedSetup || ""};
+  try{
+    const r = await fetch("/api/config",{method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({discord_sender: patch})});
+    if(!r.ok) return false;
+    if(cfg) cfg.discord_sender = Object.assign({}, cfg.discord_sender, patch);
+    return true;
+  }catch(e){ return false; }
 }
 function dcPersistIntervals(){
   const patch = {
@@ -2994,6 +3068,8 @@ async function dcDeleteSetup(name, fail){
     dcAtts = [];
     ["dcMinInterval","dcMaxInterval","dcAutoStop"].forEach(id => { $(id).value = ""; });
     dcRenderAtts(); dcRangeHint(); dcWarn("");
+    // the deleted setup must not keep running the service from stale config
+    await dcPersistComposer();
   }
   await dcRefreshSetups();
   dcProfileMsg('deleted "' + name + '"');
@@ -3010,20 +3086,36 @@ makeSavePicker("dcSaveDD", {
 
 async function dcSendTest(){
   dcSetMsg("sending…");
+  if(!await dcPersistComposer()){
+    dcSetMsg("could not save the setup", false);
+    return;
+  }
   const r = await fetch("/api/discord/send-test",{method:"POST",
     headers:{"Content-Type":"application/json"}, body:"{}"});
   const d = await r.json().catch(()=>({}));
   dcSetMsg(r.ok ? "sent once" : (d.error || ("failed: HTTP " + r.status)), r.ok);
 }
 
+function logCls(t){
+  if(/\b(error|failed|fail|exception|traceback)\b/i.test(t)) return " err";
+  if(/\bwarn(ing)?\b/i.test(t)) return " warn";
+  if(/\b(sent|posted|ok|done|success)\b/i.test(t)) return " ok";
+  if(/^\s*(\[?[0-9]{1,2}:[0-9]{2}|\d{4}-\d{2}-\d{2})/.test(t)) return " dim";
+  return "";
+}
 function logLine(s){
   const t = String(s);
-  let cls = "";
-  if(/\b(error|failed|fail|exception|traceback)\b/i.test(t)) cls = " err";
-  else if(/\bwarn(ing)?\b/i.test(t)) cls = " warn";
-  else if(/\b(sent|posted|ok|done|success)\b/i.test(t)) cls = " ok";
-  else if(/^\s*(\[?[0-9]{1,2}:[0-9]{2}|\d{4}-\d{2}-\d{2})/.test(t)) cls = " dim";
-  return '<span class="ln'+cls+'">'+esc(t)+'</span>';
+  return '<span class="ln'+logCls(t)+'">'+esc(t)+'</span>';
+}
+function svcLogToggle(name){
+  const box = $(name+"Log"), peek = $(name+"LogPeek");
+  if(!box) return;
+  const open = box.dataset.open !== "1";
+  box.dataset.open = open ? "1" : "0";
+  box.style.display = open ? "" : "none";
+  // wipe the short-circuit so reopening renders even when nothing new logged
+  if(open) box.dataset.raw = "";
+  if(peek) peek.classList.toggle("open", open);
 }
 const SUN_ICO = '<svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
 const MOON_ICO = '<svg class="ico" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>';
@@ -3069,6 +3161,64 @@ function closeSettings(){
     if(e.key === "Escape") closeTop();
   });
 })();
+// ---- tray entry points -----------------------------------------------------
+// The pystray menu drives these through evaluate_js while the window is
+// hidden. The DOM stays alive, so running the same functions the buttons call
+// keeps every field/select honest for when the window comes back. Results
+// land on window._trayResult for the tray thread to poll.
+window._trayResult = "";
+async function trayRun(name, source){
+  try{
+    if(name === "poster"){
+      if(source){
+        const r = await fetch("/api/loops/"+encodeURIComponent(source));
+        if(!r.ok){ window._trayResult = "err:load failed (HTTP "+r.status+")"; return; }
+        const data = await r.json();
+        const trades = Array.isArray(data.trades) ? data.trades : [];
+        const check = await verifyOfferables(trades);
+        if(check.state === "unknown" || check.problems.length){
+          // same overlay the Load button raises - it is the hold state
+          showUnavailable(source, trades, check.problems || [], check.note);
+          window._trayResult = "held"; return;
+        }
+        await commitLoop(source, trades);
+        window._trayResult = "ok"; return;
+      }
+      // "Current setup" = the builder buffer if anything is on screen, else
+      // whatever trade_loop is already the service's input.
+      if(loopTrades.length){
+        const pub = await setActiveLoop();
+        window._trayResult = pub.ok ? "ok" : "err:publish failed (HTTP "+pub.status+")";
+        return;
+      }
+      const cur = (((cfg||{}).poster||{}).trade_loop) || [];
+      window._trayResult = cur.length ? "ok" : "err:the trade loop is empty";
+      return;
+    }
+    if(name === "dsender"){
+      if(source){
+        await dcLoadSetup(source);
+        if(dcLoadedSetup !== source){
+          window._trayResult = "err:setup failed to load"; return;
+        }
+        if(!await dcPersistComposer()){
+          window._trayResult = "err:could not save the setup"; return;
+        }
+      } else if(dcChannel && dcChannel.id){
+        // Composer picks made this session are the "current" state; an
+        // untouched session simply runs whatever is already in config.
+        if(!await dcPersistComposer()){
+          window._trayResult = "err:could not save the setup"; return;
+        }
+      }
+      const hasChan = !!(dcChannel && dcChannel.id)
+        || !!(((cfg||{}).discord_sender||{}).channel_id);
+      window._trayResult = hasChan ? "ok" : "err:no channel selected";
+      return;
+    }
+    window._trayResult = "ok";  // alerts/deals run config directly
+  }catch(e){ window._trayResult = "err:"+e; }
+}
 function winApi(){ return (window.pywebview && window.pywebview.api) || null; }
 function winMin(){ var a = winApi(); if(a) a.minimize(); }
 function winMax(){ var a = winApi(); if(!a) return; var r = a.toggle_maximize();
