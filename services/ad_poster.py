@@ -367,8 +367,22 @@ class AdPosterService(BaseService):
             player_id = cfg.get("player_id")
             loop = [t for t in cfg.get("trade_loop", []) or [] if isinstance(t, dict)]
             if not loop:
-                self.log("trade loop is empty - stopping")
-                return
+                # Live editing publishes mid-run: an emptied loop is usually
+                # the user rebuilding it (Edit pulls the trade out, Generate
+                # puts it back), so park instead of killing the service.
+                self.log("trade loop emptied - parked until trades are published")
+                self._stats["activity"] = "Loop emptied - waiting for trades"
+                while not loop and not self._stop_event.is_set():
+                    self.sleep(5)
+                    try:
+                        loop = [t for t in self._cfg().get("trade_loop", []) or []
+                                if isinstance(t, dict)]
+                    except Exception:
+                        loop = []
+                if self._stop_event.is_set():
+                    break
+                self.log(f"loop refilled - resuming with {len(loop)} trade(s)")
+                idx = 0  # fresh set - restart the rotation from the top
             self._stats["loop_size"] = len(loop)
             roli = cfg.get("roli_verification") or ""
             cookie = cfg.get("roblox_cookie") or ""
