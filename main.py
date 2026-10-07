@@ -138,6 +138,23 @@ def _gui_invoke(window, fn):
         fn()
 
 
+def _enable_taskbar_min(window):
+    """FormBorderStyle.None strips WS_MINIMIZEBOX/WS_SYSMENU - the taskbar
+    then can't minimize the window. OR the bits back in; on a borderless
+    window they draw no chrome. Runs on the GUI thread."""
+    def run():
+        try:
+            u32 = ctypes.windll.user32
+            hwnd = _hwnd(window)
+            style = u32.GetWindowLongW(hwnd, -16)  # GWL_STYLE
+            u32.SetWindowLongW(hwnd, -16, style | 0x80000 | 0x20000 | 0x10000)
+            # SWP_FRAMECHANGED|NOMOVE|NOSIZE|NOZORDER - re-read the style
+            u32.SetWindowPos(hwnd, 0, 0, 0, 0, 0, 0x0020 | 0x0001 | 0x0002 | 0x0004)
+        except Exception:
+            pass
+    _gui_invoke(window, run)
+
+
 def _is_minimized(window):
     try:
         return window.native.WindowState.ToString() == "Minimized"
@@ -612,6 +629,7 @@ def main():
         def _boot():
             if not _wait_for_native(window):
                 return
+            _enable_taskbar_min(window)
             _round_corners(window)
 
         # WebView2 occasionally opens on a blank page - the initial navigation
