@@ -407,8 +407,7 @@
         <button class="btn btn-warn" id="posterStop" onclick="svc('poster','stop')">Stop</button>
         <span class="hint" id="posterSaved"></span>
       </div>
-      <h3 style="margin:14px 0 8px">Trade loop (<span id="loopCount">0</span>)
-        <span class="hint" id="loopLive" style="font-weight:400"></span></h3>
+      <h3 style="margin:14px 0 8px">Trade loop (<span id="loopCount">0</span>)</h3>
       <div id="loopList"><div class="state"><div class="state-title">No Trades Yet</div><div class="state-msg">Generate a trade to see it here.</div></div></div>
     </div>
     <div class="panel">
@@ -720,7 +719,7 @@ function slotImg(url, title){
 }
 
 function cardById(id){
-  return (customCards || []).find(c=>c.id === String(id)) || null;
+  return (customCards || []).find(c=>c.id === String(id)) || outCache[String(id)] || null;
 }
 
 // Shared slot-grid pieces (builder + alerts cells): one rule for which
@@ -907,9 +906,12 @@ async function loadCfg(){
         A = cfg.adurite || {}, S = cfg.app || {}, D = cfg.discord_sender || {};
   // poster
   $("p_delay_minutes").value = P.delay_minutes ?? 24;
-  // The builder always opens empty. poster.trade_loop is the service's input
-  // (written at Start), not an editing buffer - never seed the UI from it.
+  // The loop list IS poster.trade_loop - seed it so the running loop shows
+  // and every edit below publishes straight back to it.
+  loopTrades = (P.trade_loop || []).filter(t => t && typeof t === "object");
+  activeSave = P.active_save || "";
   renderLoop();
+  backfillLoopCards();
   refreshLoopSel();
   loadTags();
   loadCustomGrid();
@@ -1715,8 +1717,19 @@ function loopRobux(){
   return Math.max(0, Number($("loopRobux").value) || 0);
 }
 
-// Manual-save only: just Start and Load write the active trade_loop.
-// Nothing else (generate/edit/reorder/delay autosave) touches it.
+// The list on screen is the service input: every edit publishes, and the
+// running service picks it up at the next post boundary (timer untouched).
+// Debounced so a burst of reorder clicks costs one write.
+let loopPubTimer = null;
+function queueLoopPublish(){
+  if(!cfgLoaded) return;
+  activeSave = "";  // manual edit diverged from whichever save was loaded
+  clearTimeout(loopPubTimer);
+  loopPubTimer = setTimeout(async ()=>{
+    const r = await setActiveLoop();
+    if(!r.ok) $("loopMsg").textContent = "live update failed: HTTP " + r.status;
+  }, 350);
+}
 function setActiveLoop(){
   return fetch("/api/config",{method:"POST",headers:{"Content-Type":"application/json"},
     body:JSON.stringify({poster:{trade_loop: loopTrades, active_save: activeSave}})});
@@ -1739,6 +1752,7 @@ async function loadTags(){
   $("loopTags").innerHTML = tagList.map(t=>
     `<button class="tagtile ${outTags.has(t.id)?"sel":""}" id="tag_${t.id}" title="${esc(t.label)}" onclick="toggleTag(${t.id})"><img alt="${esc(t.label)}" src="${esc(img(t.icon))}"></button>`).join("");
   renderOutTags();
+  if(loopTrades.length) renderLoop();  // tag icons fill seeded previews
 }
 
 function renderOutTags(){
@@ -1781,6 +1795,7 @@ async function loadCustomGrid(){
   }catch(e){ grid.innerHTML = emptyState("Inventory failed", ""+e, '<button class="btn" onclick="loadCustomGrid()">Retry</button>'); return; }
   customCards = data.cards || [];
   renderCustomGrid();
+  renderLoop();  // seeded rows resolve their icons once card data lands
 }
 
 function cardName(id){
@@ -1909,6 +1924,7 @@ function generateTrade(){
        asking_tags: out.tags});
   clearBuilder();
   renderLoop();
+  queueLoopPublish();
 }
 
 function miniIcon(url, title){
@@ -1938,6 +1954,25 @@ function loopPreview(t){
   return `${off || '<span class="hint">—</span>'}<span class="arr">→</span>${ask || '<span class="hint">anything</span>'}${t.offer_robux?`<span class="hint">+${t.offer_robux}R</span>`:""}`;
 }
 
+// Seeded loop rows render before any card data is around - one bulk catalog
+// lookup fills outCache so previews show names/icons, then re-render.
+async function backfillLoopCards(){
+  const ids = new Set();
+  for(const t of loopTrades){
+    (t.offering || []).forEach(i => { if(i !== "__RANDOM__") ids.add(String(i)); });
+    (t.asking_ids || []).forEach(i => ids.add(String(i)));
+  }
+  if(!ids.size) return;
+  try{
+    const r = await fetch("/api/catalog/lookup",{method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({ids:[...ids]})});
+    const d = await r.json();
+    (d.rows || []).forEach(c => { outCache[String(c.id)] = c; });
+    renderLoop();
+  }catch(e){}
+}
+
 function renderLoop(){
   const box = $("loopList");
   $("loopCount").textContent = loopTrades.length;
@@ -1957,11 +1992,13 @@ function moveTrade(i, d){
   if(j < 0 || j >= loopTrades.length) return;
   [loopTrades[i], loopTrades[j]] = [loopTrades[j], loopTrades[i]];
   renderLoop();
+  queueLoopPublish();
 }
 
 function removeTrade(i){
   loopTrades.splice(i, 1);
   renderLoop();
+  queueLoopPublish();
 }
 
 async function editTrade(i){
@@ -1975,6 +2012,7 @@ async function editTrade(i){
     return;
   }
   loopTrades.splice(i, 1);
+  queueLoopPublish();
   applyEditTrade(t);
 }
 
@@ -2018,6 +2056,7 @@ function searchCatalogLoop(){
       || emptyState("No matches", q ? ('Nothing matched "' + q + '".') : "Type a name to search the catalog.", '<button class="btn" onclick="clearSearch(\'loopSearch\',\'loopWantList\')">Clear search</button>');
     list.style.opacity = "1";
     renderBuilder();
+    if(loopTrades.length) renderLoop();  // outCache fills seeded asking icons
   }, 250);
 }
 
@@ -2163,6 +2202,9 @@ async function loopSubmitSave(name, replacing, fail){
     return false;
   }
   $("loopMsg").textContent = replacing ? `replaced "${name}"` : "loop saved";
+  // the save now equals the live loop - mark it as the active one for the tray
+  activeSave = name;
+  await setActiveLoop();
   refreshLoopSel();
   return true;
 }
@@ -2182,6 +2224,7 @@ async function loopSubmitRename(src, dst, fail){
   $("loopMsg").textContent = `renamed to "${dst}"`;
   const wasPicked = $("loopSel").value === src;
   if($("loopSaveName").value === src) $("loopSaveName").value = dst;
+  if(activeSave === src){ activeSave = dst; setActiveLoop(); }
   await refreshLoopSel();
   if(wasPicked) $("loopSel").value = dst;
   return true;
@@ -2271,6 +2314,7 @@ async function commitLoop(name, trades){
   loopTrades = trades;
   activeSave = name || "";
   renderLoop();
+  backfillLoopCards();
   const pub = await setActiveLoop();
   if(!pub.ok){
     $("loopMsg").textContent = `loaded locally — publish failed: HTTP ${pub.status}`;
@@ -2283,7 +2327,13 @@ function unavailLoadAnyway(){
   if(!unavailCtx) return;
   const c = unavailCtx;
   closeUnavailable();
-  if(c.mode === "single") applyEditTrade(c.trades[0]);
+  if(c.mode === "single"){
+    // same as editTrade's clean path: take it out of the loop first, or
+    // re-adding via Generate would duplicate the row
+    const ix = loopTrades.indexOf(c.trades[0]);
+    if(ix >= 0){ loopTrades.splice(ix, 1); queueLoopPublish(); }
+    applyEditTrade(c.trades[0]);
+  }
   else commitLoop(c.name, c.trades);
 }
 
@@ -2307,6 +2357,7 @@ async function unavailDeleteSave(){
     $("loopMsg").textContent = `deleted "${name}"`;
     loopTrades = [];
     renderLoop();
+    queueLoopPublish();
     refreshLoopSel();
   } else {
     $("loopMsg").textContent = `delete failed: HTTP ${r.status}`;
@@ -2436,10 +2487,6 @@ async function pollSvc(name){
     if(name === "poster"){
       const used = $("adsUsed");
       if(used) used.textContent = `${st.daily_posted ?? st.posted ?? 0} / ${st.daily_cap ?? 60}`;
-      // An edited list isn't live until restart: say what's actually running.
-      const live = $("loopLive");
-      if(live) live.textContent = st.running
-        ? `running ${st.loop_size ?? "?"} trade(s) — restart to apply edits` : "";
     }
     const box = $(name+"Log");
     const card = $(name+"UI");
