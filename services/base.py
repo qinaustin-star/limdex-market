@@ -53,6 +53,11 @@ class BaseService:
             # self.log only reaches the UI ring - without this the traceback
             # exists NOWHERE (not even app.log, via the stdout tee)
             traceback.print_exc()
+        finally:
+            # a service that dies or returns mid-cycle leaves its last
+            # activity line behind - the UI would show e.g. "Sending..."
+            # next to a STOPPED badge until the next start
+            self._stats.pop("activity", None)
         self.log(f"{self.NAME} stopped")
 
     def run(self):
