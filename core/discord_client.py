@@ -461,6 +461,11 @@ class DiscordManager:
         fut = asyncio.run_coroutine_threadsafe(coro, loop)
         try:
             return fut.result(timeout)
+        except TimeoutError:
+            # a timed-out call keeps running on the gateway loop - cancel it
+            # or later sends queue behind a wedged request
+            fut.cancel()
+            raise DiscordError(f"timed out after {timeout}s")
         except DiscordError:
             raise
         except Exception as e:
@@ -541,8 +546,13 @@ class DiscordManager:
         return groups
 
     # ---- write API ----
-    def send(self, channel_id, content, file_paths=None, timeout=120):
-        return self._call(self._send(channel_id, content, file_paths or []),
+    def send(self, channel_id, content, file_paths=None, timeout=None):
+        files = file_paths or []
+        if timeout is None:
+            # uploads need room; a bare text post answers in seconds, so a
+            # short cap fails fast instead of sitting on "Sending..." for 2 min
+            timeout = 120 if files else 45
+        return self._call(self._send(channel_id, content, files),
                           timeout=timeout)
 
     async def _send(self, channel_id, content, file_paths):
