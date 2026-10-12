@@ -2441,15 +2441,6 @@ async function svc(name, action){
       flashSaved("poster", false, "Trade loop is empty - generate or load a trade first");
       return;
     }
-    // Pre-flight: one click publishes real ads under the user's identity and
-    // burns the daily cap - the click deserves a summary first.
-    const delay = parseFloat(($("p_delay_minutes") || {}).value) || 0;
-    const used = $("adsUsed") ? $("adsUsed").textContent.trim() : "";
-    if(!await appConfirm(
-        `Start the Ad Poster?\n\nIt publishes ${loopTrades.length} trade ad(s) ` +
-        `every ~${delay} min under your Rolimons account.\nDaily ads used: ${used}.`,
-        [{label:"Cancel", value:false},
-         {label:"Start poster", value:true, cls:"btn-ok"}])) return;
     const r0 = await setActiveLoop();
     if(!r0.ok){
       flashSaved("poster", false, "Could not publish loop: HTTP "+r0.status);
