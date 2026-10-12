@@ -114,7 +114,7 @@ class SaveSystemTest(unittest.TestCase):
         self.assertIn('dcsaves-cell', html)
         self.assertIn('class="dcprof"', html)
         order = (html.index('id="dcWhoName"'),
-                 html.index('id="dcSetupSel"'),
+                 html.index('id="dcSaveDD"'),
                  html.index('id="dcServers"'))
         self.assertEqual(order, tuple(sorted(order)))
 

@@ -242,7 +242,8 @@
   .offreq{display:grid;grid-template-columns:1fr 1fr;gap:12px}
   @media(max-width:900px){.offreq{grid-template-columns:1fr}}
   .offcell{background:var(--panel2);border:1px solid var(--line-strong);border-radius:10px;padding:12px}
-  .offcell h3{margin:0 0 8px;text-align:center;font-size:14px}
+  .offcell h3, .offcell h2{margin:0 0 8px;text-align:center;font-size:14px}
+  .cellhint{text-align:center;font-size:11px;margin:-4px 0 6px}
   .offcell.singleline{display:flex;align-items:center;justify-content:center;font-size:14px}
   .offcell.pick{cursor:pointer}
   .offcell.pick:hover{border-color:var(--accent)}
@@ -370,9 +371,11 @@
         <label style="flex:1;text-align:center">Ad Delay: <input type="number" id="p_delay_minutes" value="24" style="width:64px" title="Minutes between ads (min 15) — autosaves"> Minutes</label>
       </div>
       <div class="offreq">
-        <div class="offcell pick" id="pOffCell" role="button" tabindex="0" title="Click to add to your offer" onclick="posterFocus('offer',event)" onkeydown="cellKey(event,()=>posterFocus('offer'))"><h3>Offer</h3><div class="slots" id="offSlots"></div>
+        <div class="offcell pick" id="pOffCell" role="button" tabindex="0" title="Click to add to your offer" aria-label="Click to add to your offer" onclick="posterFocus('offer',event)" onkeydown="cellKey(event,()=>posterFocus('offer'))"><h2>Offer</h2><div class="slots" id="offSlots"></div>
+          <div class="hint cellhint" id="offHint" style="display:none">click to add items</div>
           <div class="totals"><span>Value <b id="offVal">0</b></span><span>RAP <b id="offRap">0</b></span></div></div>
-        <div class="offcell pick" id="pReqCell" role="button" tabindex="0" title="Click to add to your request" onclick="posterFocus('request',event)" onkeydown="cellKey(event,()=>posterFocus('request'))"><h3>Request (<span id="outCount">0</span>/4)</h3><div class="slots" id="reqSlots"></div>
+        <div class="offcell pick" id="pReqCell" role="button" tabindex="0" title="Click to add to your request" aria-label="Click to add to your request" onclick="posterFocus('request',event)" onkeydown="cellKey(event,()=>posterFocus('request'))"><h2>Request (<span id="outCount">0</span>/4)</h2><div class="slots" id="reqSlots"></div>
+          <div class="hint cellhint" id="reqHint" style="display:none">click to add items</div>
           <div class="totals"><span>Value <b id="reqVal">0</b></span><span>RAP <b id="reqRap">0</b></span></div></div>
       </div>
       <div class="row" style="justify-content:center;align-items:center;margin:8px 0"><label>Robux <input type="number" id="loopRobux" value="0" style="width:90px" oninput="renderBuilder()"></label><button class="btn btn-primary" id="genTradeBtn" onclick="generateTrade()">Generate trade</button><span class="hint" id="genMsg"></span><span class="hint" id="robuxNote" style="color:var(--err)"></span></div>
@@ -394,11 +397,9 @@
     </div>
     <div class="panel">
       <div class="row">
-        <select id="loopSel" style="min-width:150px"><option value="">load…</option></select>
-        <button class="btn" onclick="loadLoop()">Load</button>
         <div class="ddsel combo" id="loopSaveDD">
           <input type="text" id="loopSaveName" placeholder="name a save…" autocomplete="off" style="width:150px" onkeydown="if(event.key==='Enter')saveLoop()">
-          <button type="button" class="ddsel-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="Saved loops" title="Pick a save to overwrite, rename or delete"></button>
+          <button type="button" class="ddsel-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="Saved loops" title="Pick a save to load, rename or delete"></button>
           <div class="ddsel-pop" role="listbox" aria-label="Saved loops"></div>
         </div>
         <button class="btn btn-primary" onclick="saveLoop()" title="Save this loop — a new name creates, an existing name overwrites">Save</button>
@@ -407,7 +408,7 @@
         <button class="btn btn-warn" id="posterStop" onclick="svc('poster','stop')">Stop</button>
         <span class="hint" id="posterSaved"></span>
       </div>
-      <h3 style="margin:14px 0 8px">Trade loop (<span id="loopCount">0</span>)</h3>
+      <h2 style="margin:14px 0 8px">Trade loop (<span id="loopCount">0</span>) <span class="hint" id="loopLivePill" style="font-weight:400"></span></h2>
       <div id="loopList"><div class="state"><div class="state-title">No Trades Yet</div><div class="state-msg">Generate a trade to see it here.</div></div></div>
     </div>
     <div class="panel">
@@ -421,9 +422,11 @@
   <section class="tab" id="tab-alerts">
     <div class="panel">
       <div class="offreq" style="margin-bottom:10px">
-        <div class="offcell pick" id="aInvCell" role="button" tabindex="0" title="Click to add to your inventory" onclick="alertsFocus('inv',event)" onkeydown="cellKey(event,()=>alertsFocus('inv'))"><h3>Inventory</h3><div class="slots" id="invCell" style="grid-template-columns:repeat(4,1fr)"><div class="state"><div class="state-title">Nothing Tracked</div><div class="state-msg">Search the catalog to add items.</div></div></div>
+        <div class="offcell pick" id="aInvCell" role="button" tabindex="0" title="Click to add to your inventory" aria-label="Click to add to your inventory" onclick="alertsFocus('inv',event)" onkeydown="cellKey(event,()=>alertsFocus('inv'))"><h2>Inventory</h2><div class="slots" id="invCell" style="grid-template-columns:repeat(4,1fr)"><div class="state"><div class="state-title">Nothing Tracked</div><div class="state-msg">Click the cell to add items.</div></div></div>
+          <div class="hint cellhint" id="invHint" style="display:none">click to add items</div>
           <div class="totals"><span>Value <b id="invTotV">0</b></span><span>RAP <b id="invTotR">0</b></span></div></div>
-        <div class="offcell pick" id="aWantCell" role="button" tabindex="0" title="Click to add to your wanted list" onclick="alertsFocus('want',event)" onkeydown="cellKey(event,()=>alertsFocus('want'))"><h3>Wanted</h3><div class="slots" id="wantCell" style="grid-template-columns:repeat(4,1fr)"><div class="state"><div class="state-title">Nothing Tracked</div><div class="state-msg">Search the catalog to add items.</div></div></div>
+        <div class="offcell pick" id="aWantCell" role="button" tabindex="0" title="Click to add to your wanted list" aria-label="Click to add to your wanted list" onclick="alertsFocus('want',event)" onkeydown="cellKey(event,()=>alertsFocus('want'))"><h2>Wanted</h2><div class="slots" id="wantCell" style="grid-template-columns:repeat(4,1fr)"><div class="state"><div class="state-title">Nothing Tracked</div><div class="state-msg">Click the cell to add items.</div></div></div>
+          <div class="hint cellhint" id="wantHint" style="display:none">click to add items</div>
           <div class="totals"><span>Value <b id="wantTotV">0</b></span><span>RAP <b id="wantTotR">0</b></span></div></div>
       </div>
       <div class="subtab" data-subpane="inv">
@@ -457,7 +460,7 @@
          only thing that applies the staged set. -->
     <div class="panel" id="snipePanel">
       <div class="tabs subtabs" role="tablist" style="margin:0 0 10px">
-        <button role="tab" data-subtab="selector" onclick="showSubTab('tab-deals','selector',this)">Item Selector</button>
+        <button role="tab" data-subtab="selector" onclick="showSubTab('tab-deals','selector',this)">Item Selector <span class="hint" id="snipeBarN"></span></button>
         <button role="tab" data-subtab="extension" onclick="showSubTab('tab-deals','extension',this)">Extension</button>
       </div>
       <div class="subtab" data-subpane="selector">
@@ -517,11 +520,9 @@
     </div>
     <div class="panel dcsaves-cell">
       <div class="row">
-        <select id="dcSetupSel" style="min-width:150px"><option value="">saved setups…</option></select>
-        <button class="btn" onclick="dcLoadSel()">Load</button>
         <div class="ddsel combo" id="dcSaveDD">
           <input type="text" id="dcSaveName" placeholder="name a setup…" autocomplete="off" style="width:150px" onkeydown="if(event.key==='Enter')dcSaveSetup()">
-          <button type="button" class="ddsel-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="Saved setups" title="Pick a setup to overwrite, rename or delete"></button>
+          <button type="button" class="ddsel-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="Saved setups" title="Pick a setup to load, rename or delete"></button>
           <div class="ddsel-pop" role="listbox" aria-label="Saved setups"></div>
         </div>
         <button class="btn btn-primary" onclick="dcSaveSetup()" title="Save this setup — a new name creates, an existing name overwrites">Save</button>
@@ -776,6 +777,8 @@ function renderBuilder(){
   $("offRap").textContent = fmtVal(oRap);
   $("reqVal").textContent = fmtVal(rVal);
   $("reqRap").textContent = fmtVal(rRap);
+  if($("offHint")) $("offHint").style.display = offer.some(Boolean) ? "none" : "";
+  if($("reqHint")) $("reqHint").style.display = (reqIds.length || outTags.size) ? "none" : "";
   lastOfferRap = oRap;
   lastOfferUnresolved = !!presetKind || customSel.some(x=>x === "__RANDOM__");
   const chk = robuxCheck();
@@ -921,9 +924,10 @@ async function loadCfg(){
   $("t_min_profit_percent").value = T.min_profit_percent ?? 10;
   $("s_avoid_projected_offers").checked = !!T.avoid_projected_offers;
   $("s_require_all_requested").checked = !!T.require_all_requested;
-  invSel = new Set();
-  wantSel = new Set();
+  invSel = new Set((T.inventory_ids || []).map(String));
+  wantSel = new Set((T.wanted_ids || []).map(String));
   renderPickCells();
+  backfillPickCells();
   // adurite
   $("a_min_value").value = A.min_value ?? "";
   $("a_max_value").value = A.max_value ?? "";
@@ -948,6 +952,10 @@ async function loadCfg(){
   dcRenderAtts();
   dcRefreshSetups();
   dcRangeHint();
+  // seed the composer target from config so the crumb answers "where is it
+  // sending?" even while the picker still sits on the server grid
+  dcGuild = D.guild_id ? {id: String(D.guild_id), name: D.guild_name || String(D.guild_id)} : null;
+  dcChannel = D.channel_id ? {id: String(D.channel_id), name: D.channel_name || String(D.channel_id)} : null;
   dcShowStage("servers");
   // settings
   $("s_player_id").value = P.player_id ?? "";
@@ -1175,7 +1183,7 @@ function renderPickCells(){
   if(!inv || !want) return;
   let iV = 0, iR = 0, wV = 0, wR = 0;
   inv.innerHTML = padRow([...invSel].map(id=>{
-    const c = (invCards || []).find(c=>c.id === id);
+    const c = (invCards || []).find(c=>c.id === id) || wantCache[id];
     if(c){ iV += Math.max(0, c.value || 0); iR += Math.max(0, c.rap || 0); }
     return alertSlot(id, c, "toggleInv");
   }));
@@ -1189,6 +1197,25 @@ function renderPickCells(){
   $("invTotR").textContent = fmtVal(iR);
   $("wantTotV").textContent = fmtVal(wV);
   $("wantTotR").textContent = fmtVal(wR);
+  if($("invHint")) $("invHint").style.display = invSel.size ? "none" : "";
+  if($("wantHint")) $("wantHint").style.display = wantSel.size ? "none" : "";
+}
+
+// Saved alert lists can name items that are neither in the current inventory
+// grid nor the last wanted-search - resolve their names/icons once so the
+// repopulated slots don't render as mystery tiles.
+async function backfillPickCells(){
+  const missing = [...new Set([...invSel, ...wantSel])].filter(id =>
+    !wantCache[id] && !(invCards || []).some(c => c.id === id));
+  if(!missing.length) return;
+  try{
+    const r = await fetch("/api/catalog/lookup",{method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({ids:missing})});
+    const d = await r.json();
+    (d.rows || []).forEach(c => { wantCache[String(c.id)] = c; });
+    renderPickCells();
+  }catch(e){}
 }
 
 function valRap(c){
@@ -1416,6 +1443,9 @@ function renderSnipeStats(){
   if($("snipeCount")) $("snipeCount").textContent = snipeSel.size;
   if($("snipeTotV")) $("snipeTotV").textContent = fmtVal(v);
   if($("snipeTotR")) $("snipeTotR").textContent = fmtVal(r);
+  // the count stays on the collapsed subtab bar too - a hidden selector must
+  // still answer "what am I watching?"
+  if($("snipeBarN")) $("snipeBarN").textContent = snipeSel.size ? ` (${snipeSel.size})` : "";
   syncClearBtns();
 }
 
@@ -1725,6 +1755,8 @@ function queueLoopPublish(){
   if(!cfgLoaded) return;
   activeSave = "";  // manual edit diverged from whichever save was loaded
   clearTimeout(loopPubTimer);
+  const p = $("loopSaveDD");
+  if(p && p._picker) p._picker.mark("");
   loopPubTimer = setTimeout(async ()=>{
     const r = await setActiveLoop();
     if(!r.ok) $("loopMsg").textContent = "live update failed: HTTP " + r.status;
@@ -1980,10 +2012,10 @@ function renderLoop(){
     <div class="wantrow">
       <div class="wn"><b>Trade ${i + 1}</b>
         <div class="miniprev">${loopPreview(t)}</div></div>
-      <button class="btn" onclick="moveTrade(${i},-1)">↑</button>
-      <button class="btn" onclick="moveTrade(${i},1)">↓</button>
-      <button class="btn" onclick="editTrade(${i})">Edit</button>
-      <button class="btn btn-warn" onclick="removeTrade(${i})">✕</button>
+      <button class="btn" onclick="moveTrade(${i},-1)" aria-label="Move trade ${i + 1} up" title="Move up">↑</button>
+      <button class="btn" onclick="moveTrade(${i},1)" aria-label="Move trade ${i + 1} down" title="Move down">↓</button>
+      <button class="btn" onclick="editTrade(${i})" aria-label="Edit trade ${i + 1}">Edit</button>
+      <button class="btn btn-warn" onclick="removeTrade(${i})" aria-label="Remove trade ${i + 1}" title="Remove">✕</button>
     </div>`).join("") || emptyState("No Trades Yet", "Add trades from the stations above.");
 }
 
@@ -2007,7 +2039,7 @@ async function editTrade(i){
   // Check before the splice, so cancelling leaves the loop exactly as it was.
   const check = await verifyOfferables([t]);
   if(check.state === "unknown" || check.problems.length){
-    showUnavailable($("loopSel").value, [t], check.problems || [],
+    showUnavailable(activeSave, [t], check.problems || [],
                     check.state === "unknown" ? check.note : null, "single");
     return;
   }
@@ -2093,14 +2125,15 @@ function removeOutAt(i){
   renderBuilder();
 }
 
+// The saves list lives only in the dropdown picker now - loopList is the
+// cache it renders from, activeSave is the "loaded" marker.
+let loopList = [];
 async function refreshLoopSel(){
   try{
     const r = await fetch("/api/loops");
-    const names = (await r.json()).loops || [];
-    $("loopSel").innerHTML = '<option value="">load…</option>' +
-      names.map(l=>`<option value="${esc(l.name)}">${esc(l.name)} (${l.count})</option>`).join("");
+    loopList = (await r.json()).loops || [];
     const p = $("loopSaveDD");
-    if(p && p._picker) p._picker.refresh();
+    if(p && p._picker){ p._picker.mark(activeSave); p._picker.refresh(); }
   }catch(e){}
 }
 
@@ -2173,10 +2206,10 @@ function makeSavePicker(rootId, cfg){
   root._picker = {
     refresh(){ if(pop.classList.contains("open")) render(); },
     clearIf(n){ if(picked === n) picked = ""; },
+    mark(n){ picked = n || ""; if(pop.classList.contains("open")) render(); },
   };
 }
-const loopNames = () =>
-  Array.from($("loopSel").options).map(o => o.value).filter(Boolean);
+const loopNames = () => loopList.map(l => l.name);
 
 async function saveLoop(){
   const name = $("loopSaveName").value.trim();
@@ -2222,16 +2255,14 @@ async function loopSubmitRename(src, dst, fail){
     return false;
   }
   $("loopMsg").textContent = `renamed to "${dst}"`;
-  const wasPicked = $("loopSel").value === src;
   if($("loopSaveName").value === src) $("loopSaveName").value = dst;
   if(activeSave === src){ activeSave = dst; setActiveLoop(); }
   await refreshLoopSel();
-  if(wasPicked) $("loopSel").value = dst;
   return true;
 }
 makeSavePicker("loopSaveDD", {
   names: loopNames,
-  onPick(n){ $("loopSaveName").value = n; if(loopNames().includes(n)) $("loopSel").value = n; },
+  onPick(n){ $("loopSaveName").value = n; loadLoop(n); },
   onRename: (s, d) => loopSubmitRename(s, d, t => { $("loopMsg").textContent = t; }),
   async onDelete(n){
     if(await loopDeleteSave(n, t => { $("loopMsg").textContent = t; }))
@@ -2313,6 +2344,8 @@ function closeUnavailable(){
 async function commitLoop(name, trades){
   loopTrades = trades;
   activeSave = name || "";
+  const p = $("loopSaveDD");
+  if(p && p._picker) p._picker.mark(activeSave);
   renderLoop();
   backfillLoopCards();
   const pub = await setActiveLoop();
@@ -2349,7 +2382,7 @@ function unavailRemoveBad(){
 
 async function unavailDeleteSave(){
   if(!unavailCtx) return;
-  const name = unavailCtx.name || $("loopSel").value;
+  const name = unavailCtx.name || activeSave;
   closeUnavailable();
   if(!name) return;
   const r = await fetch("/api/loops/"+encodeURIComponent(name), {method:"DELETE"});
@@ -2364,8 +2397,7 @@ async function unavailDeleteSave(){
   }
 }
 
-async function loadLoop(){
-  const name = $("loopSel").value;
+async function loadLoop(name){
   if(!name){ $("loopMsg").textContent = "pick a loop first"; return; }
   const r = await fetch("/api/loops/"+encodeURIComponent(name));
   if(!r.ok){ $("loopMsg").textContent = "load failed: HTTP "+r.status; return; }
@@ -2389,7 +2421,6 @@ async function loopDeleteSave(name, fail){
     return false;
   }
   $("loopMsg").textContent = "loop deleted";
-  if($("loopSel").value === name) $("loopSel").value = "";
   if($("loopSaveName").value === name) $("loopSaveName").value = "";
   if(activeSave === name){
     activeSave = "";
@@ -2410,6 +2441,15 @@ async function svc(name, action){
       flashSaved("poster", false, "Trade loop is empty - generate or load a trade first");
       return;
     }
+    // Pre-flight: one click publishes real ads under the user's identity and
+    // burns the daily cap - the click deserves a summary first.
+    const delay = parseFloat(($("p_delay_minutes") || {}).value) || 0;
+    const used = $("adsUsed") ? $("adsUsed").textContent.trim() : "";
+    if(!await appConfirm(
+        `Start the Ad Poster?\n\nIt publishes ${loopTrades.length} trade ad(s) ` +
+        `every ~${delay} min under your Rolimons account.\nDaily ads used: ${used}.`,
+        [{label:"Cancel", value:false},
+         {label:"Start poster", value:true, cls:"btn-ok"}])) return;
     const r0 = await setActiveLoop();
     if(!r0.ok){
       flashSaved("poster", false, "Could not publish loop: HTTP "+r0.status);
@@ -2417,26 +2457,17 @@ async function svc(name, action){
     }
   }
   if(name === "alerts" && action === "start"){
-    // picks are session-only: snapshot them so the service sees them.
-    // Nothing picked but ids already saved? Keep the saved lists - clicking
-    // Start on a blank grid must not wipe a list set up in an earlier session.
-    const saved = (((cfg || {}).trade_alerts) || {});
-    const savedInv = (saved.inventory_ids || []).length;
-    const savedWant = (saved.wanted_ids || []).length;
-    if(!invSel.size && !wantSel.size && (savedInv || savedWant)){
-      flashSaved("trade_alerts", true,
-        `using saved lists (${savedInv} inv / ${savedWant} wanted)`);
-    } else {
-      const r0 = await fetch("/api/config",{method:"POST",
-        headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({trade_alerts:{inventory_ids: [...invSel],
-                                           wanted_ids: [...wantSel]}})});
-      if(!r0.ok){
-        flashSaved("trade_alerts", false, "Could not save picks: HTTP "+r0.status);
-        return;
-      }
-      cfg = await (await fetch("/api/config?full=1")).json();
+    // picks are seeded from the saved lists at load, so what is on screen IS
+    // what runs - write them through so the service sees them.
+    const r0 = await fetch("/api/config",{method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({trade_alerts:{inventory_ids: [...invSel],
+                                         wanted_ids: [...wantSel]}})});
+    if(!r0.ok){
+      flashSaved("trade_alerts", false, "Could not save picks: HTTP "+r0.status);
+      return;
     }
+    cfg = await (await fetch("/api/config?full=1")).json();
   }
   if(name === "dsender" && action === "start"){
     // The service reads the composer from config, but the fields are
@@ -2487,6 +2518,8 @@ async function pollSvc(name){
     if(name === "poster"){
       const used = $("adsUsed");
       if(used) used.textContent = `${st.daily_posted ?? st.posted ?? 0} / ${st.daily_cap ?? 60}`;
+      const pill = $("loopLivePill");
+      if(pill) pill.textContent = st.running ? "— LIVE: edits publish to the running poster" : "";
     }
     const box = $(name+"Log");
     const card = $(name+"UI");
@@ -2619,7 +2652,8 @@ function dcShowStage(stage){
   $("dcServers").style.display = stage === "servers" ? "" : "none";
   $("dcChannels").style.display = stage === "channels" ? "" : "none";
   $("dcComposer").style.display = stage === "composer" ? "" : "none";
-  $("dcCrumb").textContent = stage === "servers" ? "Pick a server"
+  $("dcCrumb").textContent = stage === "servers"
+    ? (dcChannel ? `${dcGuild ? dcGuild.name : ""} › #${dcChannel.name}` : "Pick a server")
     : stage === "channels" ? (dcGuild ? dcGuild.name : "channels")
     : `${dcGuild ? dcGuild.name : ""} › #${dcChannel ? dcChannel.name : ""}`;
 }
@@ -2927,18 +2961,11 @@ async function dcRefreshSetups(){
   dcRenderSetups();
 }
 function dcRenderSetups(){
-  const sel = $("dcSetupSel");
-  if(!sel) return;
-  sel.innerHTML = '<option value="">saved setups…</option>'
-    + dcSetups.map(s =>
-      '<option value="' + esc(s.name) + '"'
-      + (s.name === dcLoadedSetup ? " selected" : "") + '>'
-      + esc(s.name)
-      + "</option>").join("");
+  // dcSetupSel is gone - the picker dropdown is the only list; dcLoadedSetup
+  // is the "loaded" marker on it.
   const p = $("dcSaveDD");
-  if(p && p._picker) p._picker.refresh();
+  if(p && p._picker){ p._picker.mark(dcLoadedSetup); p._picker.refresh(); }
 }
-function dcLoadSel(){ dcLoadSetup($("dcSetupSel").value); }
 function dcProfileMsg(text){
   $("dcProfileMsg").textContent = text || "";
   if(text) setTimeout(()=>{ if($("dcProfileMsg").textContent === text) $("dcProfileMsg").textContent = ""; }, 4000);
@@ -3089,7 +3116,7 @@ async function dcDeleteSetup(name, fail){
 }
 makeSavePicker("dcSaveDD", {
   names: () => dcSetups.map(s => s.name),
-  onPick(n){ $("dcSaveName").value = n; $("dcSetupSel").value = n; },
+  onPick(n){ $("dcSaveName").value = n; dcLoadSetup(n); },
   onRename: (s, d) => dcSubmitRename(s, d, dcProfileMsg),
   async onDelete(n){
     if(await dcDeleteSetup(n, dcProfileMsg)) $("dcSaveDD")._picker.clearIf(n);
