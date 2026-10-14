@@ -243,7 +243,6 @@
   @media(max-width:900px){.offreq{grid-template-columns:1fr}}
   .offcell{background:var(--panel2);border:1px solid var(--line-strong);border-radius:10px;padding:12px}
   .offcell h3, .offcell h2{margin:0 0 8px;text-align:center;font-size:14px}
-  .cellhint{text-align:center;font-size:11px;margin:-4px 0 6px}
   .offcell.singleline{display:flex;align-items:center;justify-content:center;font-size:14px}
   .offcell.pick{cursor:pointer}
   .offcell.pick:hover{border-color:var(--accent)}
@@ -372,10 +371,8 @@
       </div>
       <div class="offreq">
         <div class="offcell pick" id="pOffCell" role="button" tabindex="0" title="Click to add to your offer" aria-label="Click to add to your offer" onclick="posterFocus('offer',event)" onkeydown="cellKey(event,()=>posterFocus('offer'))"><h2>Offer</h2><div class="slots" id="offSlots"></div>
-          <div class="hint cellhint" id="offHint" style="display:none">click to add items</div>
           <div class="totals"><span>Value <b id="offVal">0</b></span><span>RAP <b id="offRap">0</b></span></div></div>
         <div class="offcell pick" id="pReqCell" role="button" tabindex="0" title="Click to add to your request" aria-label="Click to add to your request" onclick="posterFocus('request',event)" onkeydown="cellKey(event,()=>posterFocus('request'))"><h2>Request (<span id="outCount">0</span>/4)</h2><div class="slots" id="reqSlots"></div>
-          <div class="hint cellhint" id="reqHint" style="display:none">click to add items</div>
           <div class="totals"><span>Value <b id="reqVal">0</b></span><span>RAP <b id="reqRap">0</b></span></div></div>
       </div>
       <div class="row" style="justify-content:center;align-items:center;margin:8px 0"><label>Robux <input type="number" id="loopRobux" value="0" style="width:90px" oninput="renderBuilder()"></label><button class="btn btn-primary" id="genTradeBtn" onclick="generateTrade()">Generate trade</button><span class="hint" id="genMsg"></span><span class="hint" id="robuxNote" style="color:var(--err)"></span></div>
@@ -408,7 +405,7 @@
         <button class="btn btn-warn" id="posterStop" onclick="svc('poster','stop')">Stop</button>
         <span class="hint" id="posterSaved"></span>
       </div>
-      <h2 style="margin:14px 0 8px">Trade loop (<span id="loopCount">0</span>) <span class="hint" id="loopLivePill" style="font-weight:400"></span></h2>
+      <h2 style="margin:14px 0 8px">Trade loop (<span id="loopCount">0</span>)</h2>
       <div id="loopList"><div class="state"><div class="state-title">No Trades Yet</div><div class="state-msg">Generate a trade to see it here.</div></div></div>
     </div>
     <div class="panel">
@@ -422,11 +419,9 @@
   <section class="tab" id="tab-alerts">
     <div class="panel">
       <div class="offreq" style="margin-bottom:10px">
-        <div class="offcell pick" id="aInvCell" role="button" tabindex="0" title="Click to add to your inventory" aria-label="Click to add to your inventory" onclick="alertsFocus('inv',event)" onkeydown="cellKey(event,()=>alertsFocus('inv'))"><h2>Inventory</h2><div class="slots" id="invCell" style="grid-template-columns:repeat(4,1fr)"><div class="state"><div class="state-title">Nothing Tracked</div><div class="state-msg">Click the cell to add items.</div></div></div>
-          <div class="hint cellhint" id="invHint" style="display:none">click to add items</div>
+        <div class="offcell pick" id="aInvCell" role="button" tabindex="0" title="Click to add to your inventory" aria-label="Click to add to your inventory" onclick="alertsFocus('inv',event)" onkeydown="cellKey(event,()=>alertsFocus('inv'))"><h2>Inventory</h2><div class="slots" id="invCell" style="grid-template-columns:repeat(4,1fr)"><div class="state"><div class="state-title">Nothing Tracked</div><div class="state-msg">Search the catalog to add items.</div></div></div>
           <div class="totals"><span>Value <b id="invTotV">0</b></span><span>RAP <b id="invTotR">0</b></span></div></div>
-        <div class="offcell pick" id="aWantCell" role="button" tabindex="0" title="Click to add to your wanted list" aria-label="Click to add to your wanted list" onclick="alertsFocus('want',event)" onkeydown="cellKey(event,()=>alertsFocus('want'))"><h2>Wanted</h2><div class="slots" id="wantCell" style="grid-template-columns:repeat(4,1fr)"><div class="state"><div class="state-title">Nothing Tracked</div><div class="state-msg">Click the cell to add items.</div></div></div>
-          <div class="hint cellhint" id="wantHint" style="display:none">click to add items</div>
+        <div class="offcell pick" id="aWantCell" role="button" tabindex="0" title="Click to add to your wanted list" aria-label="Click to add to your wanted list" onclick="alertsFocus('want',event)" onkeydown="cellKey(event,()=>alertsFocus('want'))"><h2>Wanted</h2><div class="slots" id="wantCell" style="grid-template-columns:repeat(4,1fr)"><div class="state"><div class="state-title">Nothing Tracked</div><div class="state-msg">Search the catalog to add items.</div></div></div>
           <div class="totals"><span>Value <b id="wantTotV">0</b></span><span>RAP <b id="wantTotR">0</b></span></div></div>
       </div>
       <div class="subtab" data-subpane="inv">
@@ -460,7 +455,7 @@
          only thing that applies the staged set. -->
     <div class="panel" id="snipePanel">
       <div class="tabs subtabs" role="tablist" style="margin:0 0 10px">
-        <button role="tab" data-subtab="selector" onclick="showSubTab('tab-deals','selector',this)">Item Selector <span class="hint" id="snipeBarN"></span></button>
+        <button role="tab" data-subtab="selector" onclick="showSubTab('tab-deals','selector',this)">Item Selector</button>
         <button role="tab" data-subtab="extension" onclick="showSubTab('tab-deals','extension',this)">Extension</button>
       </div>
       <div class="subtab" data-subpane="selector">
@@ -777,8 +772,6 @@ function renderBuilder(){
   $("offRap").textContent = fmtVal(oRap);
   $("reqVal").textContent = fmtVal(rVal);
   $("reqRap").textContent = fmtVal(rRap);
-  if($("offHint")) $("offHint").style.display = offer.some(Boolean) ? "none" : "";
-  if($("reqHint")) $("reqHint").style.display = (reqIds.length || outTags.size) ? "none" : "";
   lastOfferRap = oRap;
   lastOfferUnresolved = !!presetKind || customSel.some(x=>x === "__RANDOM__");
   const chk = robuxCheck();
@@ -1197,8 +1190,6 @@ function renderPickCells(){
   $("invTotR").textContent = fmtVal(iR);
   $("wantTotV").textContent = fmtVal(wV);
   $("wantTotR").textContent = fmtVal(wR);
-  if($("invHint")) $("invHint").style.display = invSel.size ? "none" : "";
-  if($("wantHint")) $("wantHint").style.display = wantSel.size ? "none" : "";
 }
 
 // Saved alert lists can name items that are neither in the current inventory
@@ -1443,9 +1434,6 @@ function renderSnipeStats(){
   if($("snipeCount")) $("snipeCount").textContent = snipeSel.size;
   if($("snipeTotV")) $("snipeTotV").textContent = fmtVal(v);
   if($("snipeTotR")) $("snipeTotR").textContent = fmtVal(r);
-  // the count stays on the collapsed subtab bar too - a hidden selector must
-  // still answer "what am I watching?"
-  if($("snipeBarN")) $("snipeBarN").textContent = snipeSel.size ? ` (${snipeSel.size})` : "";
   syncClearBtns();
 }
 
@@ -2509,8 +2497,6 @@ async function pollSvc(name){
     if(name === "poster"){
       const used = $("adsUsed");
       if(used) used.textContent = `${st.daily_posted ?? st.posted ?? 0} / ${st.daily_cap ?? 60}`;
-      const pill = $("loopLivePill");
-      if(pill) pill.textContent = st.running ? "— LIVE: edits publish to the running poster" : "";
     }
     const box = $(name+"Log");
     const card = $(name+"UI");
