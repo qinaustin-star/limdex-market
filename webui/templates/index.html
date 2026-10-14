@@ -8,10 +8,10 @@
 /* ===== restored component layer (verbatim from 58dbd64) ===== */
 [data-theme="light"]{
     color-scheme:light;
-    --bg:#eceef2; --panel:#ffffff; --panel2:#f4f5f8; --sunken:#f7f8fa; --line:#dcdfe6;
-    --line-soft:#e6e8ee; --line-strong:#8b8d94;
+    --bg:#f5f5f7; --panel:#ffffff; --panel2:#ffffff; --sunken:#ffffff; --line:#d2d2d7;
+    --line-soft:#e6e6ea; --line-strong:#d2d2d7;
     --text:#1d1d1f; --dim:#6e6e73; --accent:#0071e3; --ok:#1f7a37; --warn:#c2410c; --err:#d70015;
-    --fill:#0071e3; --on-fill:#fff;
+    --fill:#2f8ceb; --on-fill:#fff;
     --ok-bg:#e7f5ea; --ok-line:#1f7a37; --ok-text:#146b2e;
     --warn-bg:#fdf3d9; --warn-line:#c2410c; --warn-text:#8a3a10;
     --danger-bg:#fdecec; --danger-line:#d70015; --danger-text:#a30012;
@@ -319,8 +319,8 @@
       --zone-10:#b4b5bf; --zone-10-ink:#101014;
       --hatch:rgba(214,214,220,.6);
 
-      --bg:#0e0e10; --panel:#16161a; --panel2:#1c1c21; --sunken:#101012;
-      --line:#33333a; --line-soft:#26262b; --line-strong:#4a4a52;
+      --bg:#1a1a1c; --panel:#242426; --panel2:#2a2a2d; --sunken:#151517;
+      --line:#38383a; --line-soft:#2c2c30; --line-strong:#38383a;
       --text:#f2f1ee; --dim:#b6b5ae;
       --accent:#2997ff; --fill:#1470c9; --on-fill:#fff;
       --filtration:#e0559b; --filtration-hover:#c14985;
@@ -355,10 +355,10 @@
       --zone-10:#14120f; --zone-10-ink:#fdfaf3;
       --hatch:rgba(20,18,15,.66);
 
-      --bg:#f7f3ea; --panel:#fffdf8; --panel2:#f2ece0; --sunken:#efe9dd;
-      --line:#cfc6b4; --line-soft:#e4dccb; --line-strong:#a89e8c;
-      --text:#14120f; --dim:#4a443a;
-      --accent:#0071e3; --fill:#0071e3; --on-fill:#fff;
+      --bg:#f5f5f7; --panel:#ffffff; --panel2:#ffffff; --sunken:#ffffff;
+      --line:#d2d2d7; --line-soft:#e6e6ea; --line-strong:#d2d2d7;
+      --text:#1d1d1f; --dim:#6e6e73;
+      --accent:#0071e3; --fill:#2f8ceb; --on-fill:#fff;
       --filtration:#c2417f; --filtration-hover:#c2417f;
       --ok:#2f6b41; --ok-bg:#e7f5ea; --ok-line:#1f7a37; --ok-text:#146b2e;
       --warn:#8a6d1f; --warn-bg:#fdf3d9; --warn-line:#c2410c; --warn-text:#8a3a10;
@@ -622,9 +622,11 @@
     </div>
     <div class="panel">
       <div class="row">
+        <select id="loopSel" style="min-width:150px"><option value="">load…</option></select>
+        <button class="btn" onclick="loadLoop()">Load</button>
         <div class="ddsel combo" id="loopSaveDD">
           <input type="text" id="loopSaveName" placeholder="name a save…" autocomplete="off" style="width:150px" onkeydown="if(event.key==='Enter')saveLoop()">
-          <button type="button" class="ddsel-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="Saved loops" title="Pick a save to load, rename or delete"></button>
+          <button type="button" class="ddsel-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="Saved loops" title="Pick a save to overwrite, rename or delete"></button>
           <div class="ddsel-pop" role="listbox" aria-label="Saved loops"></div>
         </div>
         <button class="btn btn-primary" onclick="saveLoop()" title="Save this loop — a new name creates, an existing name overwrites">Save</button>
@@ -743,9 +745,11 @@
     </div>
     <div class="panel dcsaves-cell">
       <div class="row">
+        <select id="dcSetupSel" style="min-width:150px"><option value="">saved setups…</option></select>
+        <button class="btn" onclick="dcLoadSel()">Load</button>
         <div class="ddsel combo" id="dcSaveDD">
           <input type="text" id="dcSaveName" placeholder="name a setup…" autocomplete="off" style="width:150px" onkeydown="if(event.key==='Enter')dcSaveSetup()">
-          <button type="button" class="ddsel-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="Saved setups" title="Pick a setup to load, rename or delete"></button>
+          <button type="button" class="ddsel-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="Saved setups" title="Pick a setup to overwrite, rename or delete"></button>
           <div class="ddsel-pop" role="listbox" aria-label="Saved setups"></div>
         </div>
         <button class="btn btn-primary" onclick="dcSaveSetup()" title="Save this setup — a new name creates, an existing name overwrites">Save</button>
@@ -2005,6 +2009,7 @@ function queueLoopPublish(){
   if(!cfgLoaded) return;
   activeSave = "";  // manual edit diverged from whichever save was loaded
   clearTimeout(loopPubTimer);
+  if($("loopSel")) $("loopSel").value = "";
   const p = $("loopSaveDD");
   if(p && p._picker) p._picker.mark("");
   loopPubTimer = setTimeout(async ()=>{
@@ -2382,6 +2387,8 @@ async function refreshLoopSel(){
   try{
     const r = await fetch("/api/loops");
     loopList = (await r.json()).loops || [];
+    $("loopSel").innerHTML = '<option value="">load…</option>' +
+      loopList.map(l=>`<option value="${esc(l.name)}"${l.name===activeSave?" selected":""}>${esc(l.name)} (${l.count})</option>`).join("");
     const p = $("loopSaveDD");
     if(p && p._picker){ p._picker.mark(activeSave); p._picker.refresh(); }
   }catch(e){}
@@ -2512,7 +2519,7 @@ async function loopSubmitRename(src, dst, fail){
 }
 makeSavePicker("loopSaveDD", {
   names: loopNames,
-  onPick(n){ $("loopSaveName").value = n; loadLoop(n); },
+  onPick(n){ $("loopSaveName").value = n; if(loopNames().includes(n)) $("loopSel").value = n; },
   onRename: (s, d) => loopSubmitRename(s, d, t => { $("loopMsg").textContent = t; }),
   async onDelete(n){
     if(await loopDeleteSave(n, t => { $("loopMsg").textContent = t; }))
@@ -2594,6 +2601,7 @@ function closeUnavailable(){
 async function commitLoop(name, trades){
   loopTrades = trades;
   activeSave = name || "";
+  if($("loopSel")) $("loopSel").value = activeSave;
   const p = $("loopSaveDD");
   if(p && p._picker) p._picker.mark(activeSave);
   renderLoop();
@@ -2648,6 +2656,7 @@ async function unavailDeleteSave(){
 }
 
 async function loadLoop(name){
+  name = name || $("loopSel").value;
   if(!name){ $("loopMsg").textContent = "pick a loop first"; return; }
   const r = await fetch("/api/loops/"+encodeURIComponent(name));
   if(!r.ok){ $("loopMsg").textContent = "load failed: HTTP "+r.status; return; }
@@ -3167,11 +3176,17 @@ async function dcRefreshSetups(){
   dcRenderSetups();
 }
 function dcRenderSetups(){
-  // dcSetupSel is gone - the picker dropdown is the only list; dcLoadedSetup
-  // is the "loaded" marker on it.
+  const sel = $("dcSetupSel");
+  if(sel) sel.innerHTML = '<option value="">saved setups…</option>'
+    + dcSetups.map(s =>
+      '<option value="' + esc(s.name) + '"'
+      + (s.name === dcLoadedSetup ? " selected" : "") + '>'
+      + esc(s.name)
+      + "</option>").join("");
   const p = $("dcSaveDD");
   if(p && p._picker){ p._picker.mark(dcLoadedSetup); p._picker.refresh(); }
 }
+function dcLoadSel(){ dcLoadSetup($("dcSetupSel").value); }
 function dcProfileMsg(text){
   $("dcProfileMsg").textContent = text || "";
   if(text) setTimeout(()=>{ if($("dcProfileMsg").textContent === text) $("dcProfileMsg").textContent = ""; }, 4000);
@@ -3322,7 +3337,7 @@ async function dcDeleteSetup(name, fail){
 }
 makeSavePicker("dcSaveDD", {
   names: () => dcSetups.map(s => s.name),
-  onPick(n){ $("dcSaveName").value = n; dcLoadSetup(n); },
+  onPick(n){ $("dcSaveName").value = n; $("dcSetupSel").value = n; },
   onRename: (s, d) => dcSubmitRename(s, d, dcProfileMsg),
   async onDelete(n){
     if(await dcDeleteSetup(n, dcProfileMsg)) $("dcSaveDD")._picker.clearIf(n);
