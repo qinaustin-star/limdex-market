@@ -47,6 +47,31 @@ def _save_stamps(stamps):
         pass
 
 
+def _state_path():
+    return state.store_path("poster_state.json")
+
+
+def _load_state():
+    try:
+        with open(_state_path(), "r", encoding="utf-8") as f:
+            d = json.load(f)
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError, TypeError):
+        return {}
+
+
+def _save_state(patch):
+    d = _load_state()
+    d.update(patch)
+    try:
+        tmp = _state_path() + f".{os.getpid()}.tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(d, f)
+        os.replace(tmp, _state_path())
+    except OSError:
+        pass
+
+
 def read_daily_count(now=None):
     """Successful posts within the trailing 24 hours (rolling window)."""
     now = now if now is not None else time.time()
@@ -236,24 +261,50 @@ class AdPosterService(BaseService):
         raw = [{"assetId": int(c["asset_id"]), "isOnHold": c["is_on_hold"]}
                for c in copies if str(c.get("asset_id") or "").isdigit()]
         self.dlog(f"post_one '{name}': {len(raw)} collectible copies fetched")
-        resolved = entry_offering(entry, raw, catalog, exclude_hold)
+        offer_robux = entry.get("offer_robux", 0) or 0
+        # Random slots/presets roll blind; with robux on the trade, reroll a few
+        # times toward RAP >= 2x robux so the 50% rule can actually be met.
+        has_random = (kind == "random4" or
+                      any(x == "__RANDOM__" for x in entry.get("offering") or []))
+        resolved, resolved_rap = None, None
+        for _ in range(8 if (offer_robux > 0 and has_random) else 1):
+            cand = entry_offering(entry, raw, catalog, exclude_hold)
+            if not cand:
+                continue
+            rap = _offer_rap(cand, catalog)
+            if (resolved is None or
+                    (rap is not None and rap > (resolved_rap or -1))):
+                resolved, resolved_rap = cand, rap
+            if resolved_rap is not None and resolved_rap >= offer_robux * 2:
+                break
         if not resolved:
             self.dlog(f"post_one '{name}': resolve FAILED "
                       f"(fixed item missing or empty pool)")
-            self.log(f"skip '{name}' - fixed item missing or empty pool")
+            self._log_once(f"resolve:{name}",
+                           f"skip '{name}' - fixed item missing or empty pool")
             return "skip"
         self.dlog(f"post_one '{name}': resolved offering={resolved}")
-        offer_robux = entry.get("offer_robux", 0) or 0
         if offer_robux > 0:
             # Rolimons' own rule (also enforced in the UI for fixed trades):
             # Robux must be <= half the offered RAP. Presets/random slots skip
             # the UI check (RAP unknown until resolve time), so enforce it here
             # against live RAP instead of letting Rolimons reject every cycle.
-            offer_rap = _offer_rap(resolved, catalog)
-            if offer_rap is not None and offer_robux > offer_rap // 2:
-                self.log(f"skip '{name}' - {offer_robux} Robux exceeds half "
-                         f"the offered RAP ({offer_rap})")
+            if resolved_rap is not None and offer_robux > resolved_rap // 2:
+                self._log_once(f"rap:{name}",
+                               f"skip '{name}' - {offer_robux} Robux exceeds "
+                               f"half the offered RAP ({resolved_rap})")
                 return "skip"
+        # Live edits publish mid-cycle: don't fire an ad the user just removed
+        # from the loop while this cycle was resolving.
+        try:
+            current = [t for t in self._cfg().get("trade_loop", [])
+                       if isinstance(t, dict)]
+        except Exception:
+            current = None
+        if current is not None and entry not in current:
+            self._log_once(f"removed:{name}",
+                           f"skip '{name}' - trade was removed from the loop")
+            return "skip"
         trade = {"name": name, "offering": resolved,
                  "offer_robux": offer_robux,
                  "asking_ids": entry.get("asking_ids", []),
@@ -261,7 +312,10 @@ class AdPosterService(BaseService):
         webhook = cfg.get("webhook_url") if cfg.get("use_webhook") else None
         ok, msg = post_trade_ad(trade, player_id, roli)
         self.dlog(f"post_one '{name}': createad ok={ok} msg={msg}")
-        self.log(f"{'posted' if ok else 'FAILED'} '{name}'{'' if ok else ' - ' + msg}")
+        if ok:
+            self.log(f"posted '{name}'")
+        else:
+            self._log_once(f"postfail:{name}", f"FAILED '{name}' - {msg}")
         self._stats["posted" if ok else "errors"] = \
             self._stats.get("posted" if ok else "errors", 0) + 1
         if ok:
@@ -270,6 +324,31 @@ class AdPosterService(BaseService):
         self.dlog(f"post_one '{name}': result webhook "
                   f"{'sent' if webhook else 'skipped (no webhook)'}")
         return "posted" if ok else "failed"
+
+    def _log_once(self, key, msg):
+        # A trade that keeps failing the same way used to log every cycle;
+        # log once per (key, message) until the reason changes.
+        last = getattr(self, "_last_log", None)
+        if last is None:
+            last = self._last_log = {}
+        if last.get(key) != msg:
+            last[key] = msg
+            self.log(msg)
+
+    def _sleep_until(self, ts):
+        last_min = None
+        while not self._stop_event.is_set():
+            remaining = ts - time.time()
+            if remaining <= 0:
+                return
+            self.sleep(min(60, remaining))
+            remaining = ts - time.time()
+            if remaining <= 0:
+                return
+            mins = max(1, int((remaining + 59) // 60))
+            if mins != last_min:
+                last_min = mins
+                self.log(f"next ad in ~{mins} min")
 
     def run(self):
         from core.catalog import get_catalog
@@ -321,7 +400,20 @@ class AdPosterService(BaseService):
         self._stats["scans"] = 0
         self._stats["daily_posted"] = read_daily_count()
         idx = 0
+        # a stop mid-wait keeps its absolute deadline: restarting before it
+        # finishes the remaining wait, restarting after it posts at once
+        resume_at = float(_load_state().get("next_post_at") or 0)
         while not self._stop_event.is_set():
+            if resume_at > time.time():
+                self._stats["activity"] = "Resuming previous wait"
+                self._stats["next_post_at"] = resume_at
+                self._sleep_until(resume_at)
+                self._stats.pop("next_post_at", None)
+                if not self._stop_event.is_set():
+                    _save_state({"next_post_at": 0})
+            resume_at = 0
+            if self._stop_event.is_set():
+                break
             self._stats["scans"] = self._stats.get("scans", 0) + 1
             trade = loop[idx % len(loop)]
             idx += 1
@@ -342,20 +434,11 @@ class AdPosterService(BaseService):
             self._stats["activity"] = (f"Waiting {delay_minutes} min until next post "
                                        f"({name} -> {result})")
             self._stats["next_post_at"] = time.time() + delay_minutes * 60
-            last_min = None
-            while not self._stop_event.is_set():
-                remaining = max(0.0, self._stats["next_post_at"] - time.time())
-                if remaining <= 0:
-                    break
-                self.sleep(min(60, remaining))
-                remaining = max(0.0, self._stats["next_post_at"] - time.time())
-                if remaining <= 0:
-                    break
-                mins = max(1, int((remaining + 59) // 60))
-                if mins != last_min:
-                    last_min = mins
-                    self.log(f"next ad in ~{mins} min")
+            _save_state({"next_post_at": self._stats["next_post_at"]})
+            self._sleep_until(self._stats["next_post_at"])
             self._stats.pop("next_post_at", None)
+            if not self._stop_event.is_set():
+                _save_state({"next_post_at": 0})
             # re-read config each cycle so edits apply without restart
             try:
                 cfg = self._cfg()

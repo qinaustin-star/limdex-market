@@ -172,7 +172,11 @@ class SaveSystemTest(unittest.TestCase):
     def test_delete_clears_the_loaded_setup(self):
         body = _fn("dcDeleteSetup")
         self.assertIn("dcLoadedSetup", body)
-        self.assertIn("dcRenderAtts()", body)
+        self.assertIn("dcPersistComposer", body)
+        # deleting a preset must not blank the live composer (message, guild,
+        # channel, attachments) - only the "which save is loaded" marker clears
+        self.assertNotIn("dcGuild = null", body)
+        self.assertNotIn('dcMessage").value = ""', body)
 
     def test_uses_the_file_routes(self):
         html = _html()

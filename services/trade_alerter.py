@@ -315,6 +315,13 @@ class TradeAlertsService(BaseService):
         self.processed_ads = set()
         self._session = None
 
+    def _remember(self, signature):
+        # the seen-set grew unbounded over long runs; past this cap the
+        # possible re-alert of an ancient trade beats a memory leak
+        if len(self.processed_ads) >= 50000:
+            self.processed_ads.clear()
+        self.processed_ads.add(signature)
+
     def _cfg(self):
         from core import config as core_config
         return core_config.ensure_ready().get("trade_alerts", {})
@@ -388,7 +395,7 @@ class TradeAlertsService(BaseService):
         if not ctx["webhook"]:
             self.log(f"no webhook - match from {trade['player_name']} "
                      f"(+{analysis['profit_percentage']:.1f}%)")
-            self.processed_ads.add(signature)
+            self._remember(signature)
             return True
         self.dlog(f"trade {trade['id']} by {trade['player_name']}: posting "
                   f"webhook (+{analysis['profit_percentage']:.1f}%)")
@@ -405,7 +412,7 @@ class TradeAlertsService(BaseService):
                      f"(+{analysis['profit_percentage']:.1f}%): {e}")
             return _skip("send failed")
         self.log(f"alerted {trade['player_name']} (+{analysis['profit_percentage']:.1f}%)")
-        self.processed_ads.add(signature)
+        self._remember(signature)
         return True
 
     def _build_ctx(self, cfg, shared):
