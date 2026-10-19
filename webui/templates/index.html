@@ -217,6 +217,7 @@
   #loopTags .tagtile{flex:1 1 0;min-width:0;width:auto;height:auto;aspect-ratio:1/1}
   .slots{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
   .slot{position:relative;aspect-ratio:1/1;background:var(--sunken);border:1px solid var(--line-strong);border-radius:var(--radius-lg);overflow:hidden;display:flex;align-items:center;justify-content:center;cursor:pointer}
+  .slot.stale{outline:2px solid var(--warn-text);outline-offset:-2px;opacity:.75}
   .slot img{width:90%;height:90%;object-fit:contain}
   /* A Roblox thumbnail url that has expired fails to load. The item grid hides
      its <img> until onload, so it already degrades to the .ph placeholder; the
@@ -649,7 +650,7 @@
   <section class="tab" id="tab-alerts">
     <div class="panel">
       <div class="offreq" style="margin-bottom:10px">
-        <div class="offcell pick" id="aInvCell" role="button" tabindex="0" title="Click to add to your inventory" aria-label="Click to add to your inventory" onclick="alertsFocus('inv',event)" onkeydown="cellKey(event,()=>alertsFocus('inv'))"><h2>Inventory</h2><div class="slots" id="invCell" style="grid-template-columns:repeat(4,1fr)"><div class="state"><div class="state-title">Nothing Tracked</div><div class="state-msg">Search the catalog to add items.</div></div></div>
+        <div class="offcell pick" id="aInvCell" role="button" tabindex="0" title="Click to add to your inventory" aria-label="Click to add to your inventory" onclick="alertsFocus('inv',event)" onkeydown="cellKey(event,()=>alertsFocus('inv'))"><h2>Inventory</h2><span class="hint" id="invStaleNote"></span><div class="slots" id="invCell" style="grid-template-columns:repeat(4,1fr)"><div class="state"><div class="state-title">Nothing Tracked</div><div class="state-msg">Search the catalog to add items.</div></div></div>
           <div class="totals"><span>Value <b id="invTotV">0</b></span><span>RAP <b id="invTotR">0</b></span></div></div>
         <div class="offcell pick" id="aWantCell" role="button" tabindex="0" title="Click to add to your wanted list" aria-label="Click to add to your wanted list" onclick="alertsFocus('want',event)" onkeydown="cellKey(event,()=>alertsFocus('want'))"><h2>Wanted</h2><div class="slots" id="wantCell" style="grid-template-columns:repeat(4,1fr)"><div class="state"><div class="state-title">Nothing Tracked</div><div class="state-msg">Search the catalog to add items.</div></div></div>
           <div class="totals"><span>Value <b id="wantTotV">0</b></span><span>RAP <b id="wantTotR">0</b></span></div></div>
@@ -871,7 +872,7 @@
       <div id="unavailBody"></div>
       <div class="row" style="margin-top:14px;justify-content:flex-end;flex-wrap:wrap;gap:8px">
         <button class="btn" onclick="closeUnavailable()">Cancel</button>
-        <button class="btn" onclick="unavailLoadAnyway()">Load anyway</button>
+        <button class="btn" id="unavailLoadBtn" onclick="unavailLoadAnyway()">Load anyway</button>
         <button class="btn btn-warn" id="unavailRemoveBtn" onclick="unavailRemoveBad()">Remove bad trades and load</button>
         <button class="btn btn-danger" id="unavailDeleteBtn" onclick="unavailDeleteSave()">Delete this save</button>
       </div>
@@ -927,6 +928,7 @@ async function getInventory(){
       const r = await fetch("/api/inventory");
       const data = await r.json();
       if(!r.ok) throw new Error(data.error || ("HTTP "+r.status));
+      afterInventoryRefresh(data.cards || []);
       return data;
     })();
     _invFlight.finally(()=>{ _invFlight = null; });
@@ -1014,13 +1016,35 @@ function renderBuilder(){
 
 function robuxCheck(){
   // Official rule: offered robux must be <= half the offered RAP.
-  // Unresolvable while presets/random slots are staged (RAP unknown).
-  if(lastOfferUnresolved) return {ok: true, skipped: true};
-  const max = Math.floor((lastOfferRap || 0) / 2);
   const want = loopRobux();
-  if(want > max)
-    return {ok: false, max, msg: `Robux must be ≤ half the offered RAP (max ${max})`};
-  return {ok: true, max};
+  // nothing staged = nothing to judge; also hushes the just-cleared builder
+  // when the previous trade's robux value is still in the box
+  const nothingStaged = !presetKind && !customSel.some(x => x != null);
+  if(want <= 0 || nothingStaged) return {ok: true};
+  if(!lastOfferUnresolved){
+    const max = Math.floor((lastOfferRap || 0) / 2);
+    if(want > max)
+      return {ok: false, max, msg: `Robux must be ≤ half the offered RAP (max ${max})`};
+    return {ok: true, max};
+  }
+  // Presets/random slots can't be summed before roll time, but the ceiling
+  // can: fixed RAP + best possible random pulls. Above that it can never post.
+  const nRnd = presetKind ? 4 : customSel.filter(x => x === "__RANDOM__").length;
+  let ceiling;
+  if(presetKind === "top4"){
+    ceiling = previewTop4().reduce((s, id)=>{
+      const c = (customCards || []).find(c => String(c.id) === String(id));
+      return s + ((c && c.rap) || 0);
+    }, 0);
+  } else {
+    const raps = (customCards || []).map(c => c.rap || 0).sort((a, b) => b - a);
+    ceiling = (lastOfferRap || 0) + raps.slice(0, nRnd).reduce((a, b) => a + b, 0);
+  }
+  const max = Math.floor(ceiling / 2);
+  if(ceiling > 0 && want > max)
+    return {ok: false, max,
+            msg: `Robux can never be covered - best possible RAP is ${ceiling} (max ${max})`};
+  return {ok: true, skipped: true};
 }
 
 function armSlot(side, i){
@@ -1399,10 +1423,35 @@ function tickSaved(section){
   }
 }
 
-function alertSlot(id, c, onToggle){
+function alertSlot(id, c, onToggle, stale){
   const title = c && c.name && !String(c.name).startsWith("ID:")
     ? c.name : "ID:"+id;
-  return `<div class="slot" title="${esc(title)} — click to remove" onclick="${onToggle}('${esc(id)}')">${slotImg(c && c.image_url, title)}</div>`;
+  return `<div class="slot${stale?" stale":""}" title="${esc(title)}${stale?" — no longer in your inventory":""} — click to remove" onclick="${onToggle}('${esc(id)}')">${slotImg(c && c.image_url, title)}</div>`;
+}
+
+// Every inventory refresh re-checks what's still owned: alert picks that were
+// sold get flagged (one-click prune), and loop rows offering sold items get a
+// warning mark - far earlier than the next save-load "outdated" modal.
+let stalePickIds = new Set(), staleLoopIds = new Set();
+function afterInventoryRefresh(cards){
+  const owned = new Set((cards || []).map(c => String(c.id)));
+  stalePickIds = new Set([...invSel].filter(id => !owned.has(String(id))));
+  staleLoopIds = new Set();
+  loopTrades.forEach(t=>{
+    if(t.kind !== "custom") return;
+    (t.offering || []).forEach(x=>{
+      const id = String(x);
+      if(id !== "__RANDOM__" && !owned.has(id)) staleLoopIds.add(id);
+    });
+  });
+  renderPickCells();
+  renderLoop();
+}
+
+function pruneSoldPicks(){
+  stalePickIds.forEach(id => invSel.delete(id));
+  stalePickIds.clear();
+  renderPickCells();
 }
 
 function renderPickCells(){
@@ -1412,8 +1461,12 @@ function renderPickCells(){
   inv.innerHTML = padRow([...invSel].map(id=>{
     const c = (invCards || []).find(c=>c.id === id) || wantCache[id];
     if(c){ iV += Math.max(0, c.value || 0); iR += Math.max(0, c.rap || 0); }
-    return alertSlot(id, c, "toggleInv");
+    return alertSlot(id, c, "toggleInv", stalePickIds.has(String(id)));
   }));
+  const sn = $("invStaleNote");
+  if(sn) sn.innerHTML = stalePickIds.size
+    ? ` ${stalePickIds.size} sold — <a href="#" onclick="pruneSoldPicks();return false">remove</a>`
+    : "";
   want.innerHTML = padRow([...wantSel].map(id=>{
     const c = wantCache[id]
       || (invCards || []).find(c=>c.id === id);
@@ -2185,6 +2238,8 @@ function clearBuilder(){
   }
   outOrder = [];
   outTags.clear();
+  $("loopRobux").value = 0;         // robux belonged to the trade just generated;
+  $("robuxNote").textContent = "";  // leaving it re-checks an empty builder
   renderCustomGrid();
   renderOutTags();  // repaints tag tiles, #outCount, and the builder
 }
@@ -2195,6 +2250,10 @@ function generateTrade(){
   if(!chk.ok){ $("genMsg").textContent = chk.msg; return; }
   if(!presetKind && !filledCount(customSel)){
     $("genMsg").textContent = "pick 1-4 input items first";
+    return;
+  }
+  if(!out.ids.length && !out.tags.length){
+    $("genMsg").textContent = "pick at least 1 item or tag you're asking for";
     return;
   }
   clearArmed();
@@ -2265,7 +2324,8 @@ function renderLoop(){
   $("loopCount").textContent = loopTrades.length;
   box.innerHTML = loopTrades.map((t, i)=>`
     <div class="wantrow">
-      <div class="wn"><b>Trade ${i + 1}</b>
+      <div class="wn"><b>Trade ${i + 1}</b>${(t.offering || []).some(x => staleLoopIds.has(String(x)))
+          ? ' <span class="hint" style="color:var(--warn-text)">⚠ offers items you no longer own</span>' : ""}
         <div class="miniprev">${loopPreview(t)}</div></div>
       <button class="btn" onclick="moveTrade(${i},-1)" aria-label="Move trade ${i + 1} up" title="Move up">↑</button>
       <button class="btn" onclick="moveTrade(${i},1)" aria-label="Move trade ${i + 1} down" title="Move down">↓</button>
@@ -2584,11 +2644,15 @@ function showUnavailable(name, trades, problems, note, mode){
       `${n === 1 ? "is" : "are"} no longer in your inventory, so a buyer cannot trade for ` +
       `${n === 1 ? "it" : "them"}.</p>` + rows;
   }
-  $("unavailTitle").textContent = note ? "Could not verify this save"
-                                       : "Some items are no longer yours";
-  // "remove the bad trades" only means something for a whole save
-  $("unavailRemoveBtn").style.display = (!note && problems.length && unavailCtx.mode !== "single") ? "" : "none";
-  $("unavailDeleteBtn").style.display = note ? "none" : "";
+  const single = unavailCtx.mode === "single";
+  $("unavailTitle").textContent = note ? ("Could not verify this " + (single ? "trade" : "save"))
+                                       : (single ? "An item is no longer yours"
+                                                 : "Some items are no longer yours");
+  $("unavailLoadBtn").textContent = single ? "Edit anyway" : "Load anyway";
+  // "remove the bad trades" only means something for a whole save; deleting the
+  // whole save from a single-trade edit modal is a foot-gun, so it hides there
+  $("unavailRemoveBtn").style.display = (!note && problems.length && !single) ? "" : "none";
+  $("unavailDeleteBtn").style.display = (note || single) ? "none" : "";
   $("unavailableOverlay").classList.add("open");
 }
 
@@ -2901,9 +2965,9 @@ function dcShowStage(stage){
   $("dcChannels").style.display = stage === "channels" ? "" : "none";
   $("dcComposer").style.display = stage === "composer" ? "" : "none";
   $("dcCrumb").textContent = stage === "servers"
-    ? (dcChannel ? `${dcGuild ? dcGuild.name : ""} › #${dcChannel.name}` : "Pick a server")
-    : stage === "channels" ? (dcGuild ? dcGuild.name : "channels")
-    : `${dcGuild ? dcGuild.name : ""} › #${dcChannel ? dcChannel.name : ""}`;
+    ? (dcChannel ? `${dcGuild ? (dcGuild.name || dcGuild.id) : ""} › #${dcChannel.name || dcChannel.id}` : "Pick a server")
+    : stage === "channels" ? (dcGuild ? (dcGuild.name || dcGuild.id) : "channels")
+    : `${dcGuild ? (dcGuild.name || dcGuild.id) : ""} › #${dcChannel ? (dcChannel.name || dcChannel.id) : ""}`;
 }
 
 function dcBack(){
@@ -3191,6 +3255,20 @@ function dcProfileMsg(text){
   $("dcProfileMsg").textContent = text || "";
   if(text) setTimeout(()=>{ if($("dcProfileMsg").textContent === text) $("dcProfileMsg").textContent = ""; }, 4000);
 }
+
+// Confirmations written straight to #loopMsg ("loaded x"/"deleted x") used to
+// sit there until the next write. Fade them like dcProfileMsg; errors stay.
+(function(){
+  const el = $("loopMsg");
+  if(!el) return;
+  let t = null;
+  new MutationObserver(()=>{
+    clearTimeout(t);
+    const txt = el.textContent;
+    if(txt && !/\b(fail|error|HTTP \d|could not|cannot)\b/i.test(txt))
+      t = setTimeout(()=>{ if(el.textContent === txt) el.textContent = ""; }, 4000);
+  }).observe(el, {childList: true, characterData: true, subtree: true});
+})();
 function dcCurrentSetupData(){
   const cur = (dcSetups.find(s => s.name === dcLoadedSetup) || {});
   return {
@@ -3221,6 +3299,7 @@ async function dcSubmitRename(src, dst, fail){
   }catch(e){ fail("rename failed: " + e); return false; }
   if(!r.ok){ fail(d.error || ("rename failed: HTTP " + r.status)); return false; }
   if(dcLoadedSetup === src) dcLoadedSetup = d.name;
+  await dcPersistComposer();  // keep config's active_setup on the new name
   if($("dcSaveName").value === src) $("dcSaveName").value = d.name;
   await dcRefreshSetups();
   dcProfileMsg('renamed to "' + d.name + '"');
@@ -3236,6 +3315,7 @@ async function dcSubmitSave(name, replacing, fail){
   }catch(e){ fail("save failed: " + e); return false; }
   if(!r.ok){ fail(d.error || ("save failed: HTTP " + r.status)); return false; }
   dcLoadedSetup = d.name;
+  await dcPersistComposer();  // keep config's active_setup on the new name
   await dcRefreshSetups();
   dcProfileMsg(replacing ? 'replaced "' + d.name + '"' : 'saved "' + d.name + '"');
   return true;
@@ -3320,15 +3400,9 @@ async function dcDeleteSetup(name, fail){
     return;
   }
   if(dcLoadedSetup === name){
-    // don't leave a deleted setup sitting in the composer
+    // deleting a preset must not touch the live composer or the running
+    // sender - only the "which save is loaded" marker goes stale
     dcLoadedSetup = "";
-    dcGuild = null; dcChannel = null;
-    $("dcMessage").value = "";
-    $("dcMsgCount").textContent = "";
-    dcAtts = [];
-    ["dcMinInterval","dcMaxInterval","dcAutoStop"].forEach(id => { $(id).value = ""; });
-    dcRenderAtts(); dcRangeHint(); dcWarn("");
-    // the deleted setup must not keep running the service from stale config
     await dcPersistComposer();
   }
   await dcRefreshSetups();
