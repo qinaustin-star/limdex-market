@@ -147,6 +147,8 @@ class TestRobuxRule(unittest.TestCase):
                  "offer_robux": robux, "asking_ids": [], "asking_tags": []}
         with mock.patch("core.inventory.fetch_collectibles",
                          return_value=self.COPIES), \
+             mock.patch.object(svc, "_cfg",
+                               return_value={"trade_loop": [entry]}), \
              mock.patch.object(ap, "post_trade_ad",
                                return_value=(True, "posted")) as post:
             return svc._post_one(entry, {"exclude_hold": True}, 7,
@@ -173,6 +175,8 @@ class TestRobuxRule(unittest.TestCase):
         self.assertEqual(ap._offer_rap([999], CATALOG), None)
         with mock.patch("core.inventory.fetch_collectibles",
                          return_value=copies), \
+             mock.patch.object(svc, "_cfg",
+                               return_value={"trade_loop": [entry]}), \
              mock.patch.object(ap, "post_trade_ad",
                                return_value=(True, "posted")) as post:
             result = svc._post_one(entry, {"exclude_hold": True}, 7,
