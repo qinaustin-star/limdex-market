@@ -607,8 +607,8 @@
       <div class="row" style="justify-content:center;align-items:center;margin:8px 0"><label>Robux <input type="number" id="loopRobux" value="0" style="width:90px" oninput="renderBuilder()"></label><button class="btn btn-primary" id="genTradeBtn" onclick="generateTrade()">Generate trade</button><span class="hint" id="genMsg"></span><span class="hint" id="robuxNote" style="color:var(--err)"></span></div>
       <div class="subtab" id="subtab-input" data-subpane="input">
       <div class="row" style="margin-bottom:8px">
-        <button class="btn" onclick="addPreset('top4')">+ Top 4</button>
-        <button class="btn" onclick="addPreset('random4')">+ Random 4</button>
+        <button class="btn" id="presetTop4Btn" onclick="addPreset('top4')">+ Top 4</button>
+        <button class="btn" id="presetRnd4Btn" onclick="addPreset('random4')">+ Random 4</button>
         <button class="btn" onclick="loadCustomGrid()">Refresh cards</button><input type="text" id="customFilter" placeholder="Filter your items by name or id…" autocomplete="off" oninput="customFilterQ=this.value;renderCustomGrid()" style="flex:1;min-width:140px;padding:8px"><select id="customSort" onchange="customSortK=this.value;renderCustomGrid()" title="Sort inventory" style="padding:8px 26px 8px 8px"><option value="">Date</option><option value="name">Name</option><option value="value">Value</option><option value="rap">RAP</option><option value="demand">Demand</option></select><span class="hint" id="customMsg"></span>
       </div>
       <div class="field">
@@ -913,7 +913,7 @@ let cfg = null;
 let cfgLoaded = false;  // loadCfg sets this; saves refuse until it is true
 let uiMode = false;
 let invCards = [], invSel = new Set(), wantSel = new Set(), wantTimer = null, wantCache = {}, wantSeq = 0;
-let loopTrades = [], customCards = [], customSel = [], presetKind = null;
+let loopTrades = [], customCards = [], customSel = [], presetKind = null, presetStash = [];
 // Name of the save the working loop last came from - the tray menu radios it.
 let activeSave = "";
 let armedOff = -1, armedReq = -1;
@@ -2175,6 +2175,12 @@ function renderCustomSlots(){
 }
 
 function clearPreset(){
+  if(presetKind){
+    // bring back whatever was staged before the preset hijacked the slots -
+    // an accidental preset click shouldn't eat the user's picks
+    customSel = presetStash;
+    presetStash = [];
+  }
   presetKind = null;
   renderPresetInd();
 }
@@ -2188,8 +2194,16 @@ function renderPresetInd(){
     el.className = "presetind";
     if(btn) btn.after(el);
   }
+  const b1 = $("presetTop4Btn"), b2 = $("presetRnd4Btn");
+  if(b1) b1.classList.toggle("btn-primary", presetKind === "top4");
+  if(b2) b2.classList.toggle("btn-primary", presetKind === "random4");
   if(!presetKind){ if(el) el.remove(); return; }
-  if(el) el.textContent = "Preset: " + (presetKind === "top4" ? "Top 4" : "Random 4") + " ✓";
+  if(el){
+    el.textContent = "Preset: " + (presetKind === "top4" ? "Top 4" : "Random 4") + " ✓  ✕";
+    el.title = "Click to remove the preset";
+    el.style.cursor = "pointer";
+    el.onclick = ()=>addPreset(presetKind);
+  }
 }
 
 function addCustomSlot(id, el){
@@ -2213,11 +2227,16 @@ function addCustomSlot(id, el){
 }
 
 function addPreset(kind){
-  presetKind = (presetKind === kind) ? null : kind;
-  customSel = [];
+  if(presetKind === kind){
+    clearPreset();
+  } else {
+    if(!presetKind) presetStash = customSel;  // keep staged items for un-pick
+    presetKind = kind;
+    customSel = [];
+    renderPresetInd();
+  }
   clearArmed();
   renderCustomGrid();
-  renderPresetInd();
   renderBuilder();
 }
 
@@ -2225,6 +2244,7 @@ function addPreset(kind){
 // the request side, so only generateTrade calls this.
 function clearBuilder(){
   customSel = [];
+  presetStash = [];
   clearPreset();
   // request-side catalog tiles carry sel/xN badges set straight on the DOM,
   // so drop those marks before wiping the state they came from.
@@ -2325,7 +2345,8 @@ function renderLoop(){
   box.innerHTML = loopTrades.map((t, i)=>`
     <div class="wantrow">
       <div class="wn"><b>Trade ${i + 1}</b>${(t.offering || []).some(x => staleLoopIds.has(String(x)))
-          ? ' <span class="hint" style="color:var(--warn-text)">⚠ offers items you no longer own</span>' : ""}
+          ? ' <span class="hint" style="color:var(--warn-text)">⚠ offers items you no longer own</span>' : ""}${!(t.asking_ids || []).length && !(t.asking_tags || []).length
+          ? ' <span class="hint" style="color:var(--err)">⚠ asks for nothing</span>' : ""}
         <div class="miniprev">${loopPreview(t)}</div></div>
       <button class="btn" onclick="moveTrade(${i},-1)" aria-label="Move trade ${i + 1} up" title="Move up">↑</button>
       <button class="btn" onclick="moveTrade(${i},1)" aria-label="Move trade ${i + 1} down" title="Move down">↓</button>
@@ -2365,6 +2386,7 @@ async function editTrade(i){
 
 function applyEditTrade(t){
   clearArmed();
+  presetStash = [];
   if(t.kind === "custom"){
     customSel = (t.offering || []).map(String);
     renderCustomGrid();
