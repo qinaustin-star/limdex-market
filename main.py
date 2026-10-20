@@ -569,6 +569,16 @@ def main():
         cfg = core_config.ensure_ready()
     except Exception as e:
         _fatal(f"config is unreadable: {e}")
+    # The trade loop is session-scoped: a relaunch starts with an empty
+    # queue rather than resurrecting whatever the poster last worked on.
+    # (poster.trade_loop stays in config while the app runs - it is the
+    # UI->service channel - it just never survives a restart.)
+    with core_config.config_edit() as _cfg:
+        _p = _cfg.get("poster") or {}
+        if _p.get("trade_loop") or _p.get("active_save"):
+            _p["trade_loop"] = []
+            _p["active_save"] = ""
+            core_config.save_config(_cfg)
     port = 5100
     print(f"Rolimons App on port {port} "
           f"(debug={'ON' if cfg.get('app', {}).get('debug') else 'off'})")
