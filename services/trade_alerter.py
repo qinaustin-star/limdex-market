@@ -216,6 +216,8 @@ def create_discord_embed(trade, analysis, inventory, wanted, require_all,
     profit_str = f"+{analysis['profit_percentage']:.1f}%"
     main_item = next((i["name"] for i in trade["offer_items"] if not i["is_tag"]),
                      trade["offer_items"][0]["name"] if trade["offer_items"] else "No items")
+    main_item_id = next((i["id"] for i in trade["offer_items"] if not i["is_tag"]),
+                        None)
     inventory_match = bool(inventory) and _inventory_match(trade, inventory, require_all)
     wanted_match = bool(wanted) and any(
         not i["is_tag"] and str(i["id"]) in wanted for i in trade["offer_items"])
@@ -261,13 +263,6 @@ def create_discord_embed(trade, analysis, inventory, wanted, require_all,
                               [("🎯 Wanted Item Offered" if wanted_match else "")] +
                               [("📋 No Filters (showing all)" if not inventory_match and not wanted_match and not inventory and not wanted else "")]) or ["None"]),
          "inline": False},
-        {"name": "Rolimon's Profile",
-         "value": f"[View Profile](https://www.rolimons.com/player/{trade['player_id']})",
-         "inline": True},
-        {"name": "Roblox Trade Link",
-         "value": f"[Send Trade](https://www.roblox.com/users/{trade['player_id']}/trade)",
-         "inline": True},
-        {"name": "Min Profit %", "value": f"{min_profit_percent}%", "inline": True},
         {"name": "Offered", "value": offered or "Nothing", "inline": True},
         {"name": "Requested", "value": requested or "Nothing", "inline": True},
         {"name": "Trade* Total Value",
@@ -279,18 +274,44 @@ def create_discord_embed(trade, analysis, inventory, wanted, require_all,
         fields.append({"name": "⚠️ Warning",
                        "value": "This trade contains projected items in the offer (value may drop)",
                        "inline": False})
+    thumbnail = "https://www.rolimons.com/favicon.ico"
+    if main_item_id:
+        try:
+            from core import thumbs as _thumbs
+            thumbs = _thumbs.fetch_thumbnails([main_item_id])
+            if thumbs:
+                thumbnail = thumbs[str(main_item_id)]
+        except Exception:
+            pass
     return {"title": title, "color": 16753920 if projected and not avoid_projected else 65280,
             "fields": fields,
-            "footer": {"text": f"Rolimon Trade Bot • {datetime.now():%Y-%m-%d %H:%M:%S}"},
-            "thumbnail": {"url": "https://www.rolimons.com/favicon.ico"}}
+            "footer": {"text": f"Rolimon Trade Bot • min +{min_profit_percent}% • {datetime.now():%Y-%m-%d %H:%M:%S}"},
+            "thumbnail": {"url": thumbnail}}
 
 
 def send_trade_alert(webhook_url, discord_user_id, trade, analysis, inventory, wanted,
                      require_all, min_profit_percent, avoid_projected):
+    import urllib.parse
+    buttons = [
+        {"type": 2, "style": 5, "label": "Send Trade",
+         "url": f"https://www.roblox.com/users/{trade['player_id']}/trade"},
+        {"type": 2, "style": 5, "label": "View Profile",
+         "url": f"https://www.rolimons.com/player/{trade['player_id']}"},
+    ]
+    # Mute targets a wanted match: it removes the id that flagged this trade,
+    # so the button only shows when the headliner is on the wanted list.
+    main = next((i for i in trade["offer_items"] if not i["is_tag"]), None)
+    if main and wanted and str(main["id"]) in wanted:
+        mute_url = (f"http://127.0.0.1:5100/api/alerts/mute"
+                    f"?item_id={main['id']}&name={urllib.parse.quote(str(main['name']))}")
+        buttons.append({"type": 2, "style": 5,
+                        "label": f"Mute {str(main['name'])[:24]}",
+                        "url": mute_url})
     payload = {
         "content": f"<@{discord_user_id}>" if discord_user_id else "",
         "embeds": [create_discord_embed(trade, analysis, inventory, wanted, require_all,
                                         min_profit_percent, avoid_projected)],
+        "components": [{"type": 1, "components": buttons}],
         "username": "Rolimon Trade Alerts",
         "avatar_url": "https://www.rolimons.com/favicon.ico",
     }
@@ -399,8 +420,15 @@ class TradeAlertsService(BaseService):
             return True
         self.dlog(f"trade {trade['id']} by {trade['player_name']}: posting "
                   f"webhook (+{analysis['profit_percentage']:.1f}%)")
+        # Ping only the bucket this match belongs to: wanted-offer alerts use
+        # ping_wanted, everything else ping_generic. Off = silent embed.
+        wanted_match = any(
+            not i["is_tag"] and str(i["id"]) in ctx["wanted"]
+            for i in trade["offer_items"])
+        ping = ctx["user_id"] if ctx[
+            "ping_wanted" if wanted_match else "ping_generic"] else ""
         try:
-            send_trade_alert(ctx["webhook"], ctx["user_id"], trade, analysis,
+            send_trade_alert(ctx["webhook"], ping, trade, analysis,
                              ctx["inventory"], ctx["wanted"], ctx["require_all"],
                              ctx["min_profit"], ctx["avoid_projected"])
         except Exception as e:
@@ -417,8 +445,11 @@ class TradeAlertsService(BaseService):
 
     def _build_ctx(self, cfg, shared):
         from core import config as core_config
+        app = shared.get("app", {}) if isinstance(shared, dict) else {}
         return {"webhook": core_config.shared_webhook(shared, "trade_alerts"),
                 "user_id": core_config.shared_mention(shared, "trade_alerts"),
+                "ping_wanted": bool(app.get("ping_wanted")),
+                "ping_generic": bool(app.get("ping_generic")),
                 "min_profit": float(cfg.get("min_profit_percent", 10)),
                 "avoid_projected": bool(cfg.get("avoid_projected_offers", True)),
                 "require_all": bool(cfg.get("require_all_requested", False)),

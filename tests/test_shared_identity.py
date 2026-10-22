@@ -29,18 +29,32 @@ class SharedIdentity(unittest.TestCase):
         cfg = core_config.ensure_ready()
         self.assertEqual(cfg["app"]["webhook_url"], "https://x/poster")
         self.assertEqual(cfg["app"]["discord_user_id"], "111")
-        self.assertEqual(core_config.shared_webhook(cfg, "adurite"),
+        # The duplicate poster copy is dropped as a migration leftover; the
+        # differing legacy values stay as real per-service overrides.
+        self.assertNotIn("webhook_url", cfg["poster"])
+        self.assertEqual(cfg["adurite"]["webhook_url"], "https://x/deals")
+        self.assertEqual(core_config.shared_webhook(cfg, "poster"),
                          "https://x/poster")
-        self.assertEqual(core_config.shared_mention(cfg, "adurite"), "111")
+        self.assertEqual(core_config.shared_webhook(cfg, "adurite"),
+                         "https://x/deals")
+        self.assertEqual(core_config.shared_mention(cfg, "adurite"), "222")
 
-    def test_app_level_wins_over_legacy(self):
+    def test_section_wins_over_shared(self):
         cfg = {"app": {"webhook_url": "https://x/shared",
                        "discord_user_id": "999"},
                "poster": {"webhook_url": "https://x/poster"},
                "trade_alerts": {"discord_user_id": "111"}}
         self.assertEqual(core_config.shared_webhook(cfg, "poster"),
+                         "https://x/poster")
+        self.assertEqual(core_config.shared_mention(cfg, "trade_alerts"), "111")
+
+    def test_shared_fallback_when_section_empty(self):
+        cfg = {"app": {"webhook_url": "https://x/shared",
+                       "discord_user_id": "999"},
+               "adurite": {"webhook_url": "", "discord_user_id": ""}}
+        self.assertEqual(core_config.shared_webhook(cfg, "adurite"),
                          "https://x/shared")
-        self.assertEqual(core_config.shared_mention(cfg, "trade_alerts"), "999")
+        self.assertEqual(core_config.shared_mention(cfg, "adurite"), "999")
 
     def test_legacy_fallback_when_app_empty(self):
         cfg = {"app": {"webhook_url": "", "discord_user_id": ""},
@@ -49,6 +63,18 @@ class SharedIdentity(unittest.TestCase):
         self.assertEqual(core_config.shared_webhook(cfg, "adurite"),
                          "https://x/deals")
         self.assertEqual(core_config.shared_mention(cfg, "adurite"), "222")
+
+    def test_ping_toggles_seed(self):
+        # Fresh config: toggles start off (no mention id to ping anyway).
+        cfg = core_config.ensure_ready(force=True)
+        self.assertFalse(cfg["app"]["ping_wanted"])
+        self.assertFalse(cfg["app"]["ping_generic"])
+        # Existing users keep their unconditional ping via True seeds.
+        with open(os.path.join(self._tmp, "config.json"), "w") as f:
+            json.dump({"app": {"discord_user_id": "999"}}, f)
+        cfg = core_config.ensure_ready()
+        self.assertTrue(cfg["app"]["ping_wanted"])
+        self.assertTrue(cfg["app"]["ping_generic"])
 
 
 if __name__ == "__main__":
