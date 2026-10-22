@@ -18,7 +18,7 @@ class SharedIdentity(unittest.TestCase):
         self.addCleanup(patcher.stop)
         self.addCleanup(shutil.rmtree, self._tmp, ignore_errors=True)
 
-    def test_migration_inherits_first_legacy_values(self):
+    def test_migration_keeps_section_webhooks(self):
         with open(os.path.join(self._tmp, "config.json"), "w") as f:
             json.dump({
                 "poster": {"webhook_url": "https://x/poster"},
@@ -27,14 +27,13 @@ class SharedIdentity(unittest.TestCase):
                 "adurite": {"webhook_url": "https://x/deals",
                             "discord_user_id": "222"}}, f)
         cfg = core_config.ensure_ready()
-        self.assertEqual(cfg["app"]["webhook_url"], "https://x/poster")
+        # Webhooks are per-service now: nothing consolidates into app.
+        self.assertFalse(cfg["app"].get("webhook_url"))
         self.assertEqual(cfg["app"]["discord_user_id"], "111")
-        # The duplicate poster copy is dropped as a migration leftover; the
-        # differing legacy values stay as real per-service overrides.
-        self.assertNotIn("webhook_url", cfg["poster"])
-        self.assertEqual(cfg["adurite"]["webhook_url"], "https://x/deals")
         self.assertEqual(core_config.shared_webhook(cfg, "poster"),
                          "https://x/poster")
+        self.assertEqual(core_config.shared_webhook(cfg, "trade_alerts"),
+                         "https://x/alerts")
         self.assertEqual(core_config.shared_webhook(cfg, "adurite"),
                          "https://x/deals")
         self.assertEqual(core_config.shared_mention(cfg, "adurite"), "222")

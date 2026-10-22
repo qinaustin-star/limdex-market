@@ -319,31 +319,21 @@ def _upgrade_loaded(cfg):
     # BEFORE writing - the defaults must never take on a user's values.
     app = dict(out.get("app") or {})
     out["app"] = app
-    if not app.get("webhook_url"):
-        for sec in ("poster", "trade_alerts", "adurite"):
-            hook = out.get(sec, {}).get("webhook_url") or ""
-            if hook:
-                app["webhook_url"] = hook
-                break
+    # No webhook->app migration: per-service webhook_url is the real setting.
     if not app.get("discord_user_id"):
         for sec in ("trade_alerts", "adurite"):
             uid = out.get(sec, {}).get("discord_user_id") or ""
             if uid:
                 app["discord_user_id"] = uid
                 break
-    # A section value that merely duplicates the shared one is the migration's
-    # leftover copy, not a user override - drop it so the shared value rules.
-    # Values that differ are real per-service overrides and stay.
+    # A section user id that merely duplicates the shared one is a leftover
+    # copy, not a user override - drop it so the shared value rules.
     for sec in ("poster", "trade_alerts", "adurite"):
         s = out.get(sec)
-        if not isinstance(s, dict):
-            continue
-        dupes = [k for k in ("webhook_url", "discord_user_id")
-                 if s.get(k) and s[k] == app.get(k)]
-        if dupes:
+        if (isinstance(s, dict) and s.get("discord_user_id")
+                and s["discord_user_id"] == app.get("discord_user_id")):
             s = dict(s)
-            for k in dupes:
-                s.pop(k)
+            s.pop("discord_user_id")
             out[sec] = s
     # Ping toggles: existing users had an unconditional ping, so seed both ON
     # when a mention id already exists; brand-new installs start silent.
