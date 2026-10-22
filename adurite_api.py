@@ -229,17 +229,27 @@ def create_discord_payload(deal, exchange_rate=0.0, discord_user_id="",
                 {"name": "🛒 Payment", "value": payments, "inline": True},
                 {"name": "👤 Seller", "value": f"`{deal['seller']}`", "inline": True},
                 {"name": "🆔 Limited ID",
-                 "value": (f"[{deal['item_id']}]({item_url}) • "
-                           f"[🚫 Blacklist](http://127.0.0.1:5100/api/blacklist"
-                           f"?item_id={deal['item_id']}"
-                           f"&name={urllib.parse.quote(deal['name'] or '')})"),
+                 "value": f"[{deal['item_id']}]({item_url})",
                  "inline": True},
             ],
             "footer": {"text": ("Adurite Alerter • " +
                                 datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S") +
                                 f" UTC  •  Rate: {exchange_rate}")},
         }],
+        "components": [{"type": 1, "components": [{
+            "type": 2, "style": 5, "label": "🚫 Blacklist this item",
+            "url": ("http://127.0.0.1:5100/api/blacklist"
+                    f"?item_id={deal['item_id']}"
+                    f"&name={urllib.parse.quote(deal['name'] or '')}")}]}],
     }
+    try:
+        from core import thumbs as _thumbs
+        thumbs = _thumbs.fetch_thumbnails([deal["item_id"]])
+        if thumbs:
+            payload["embeds"][0]["thumbnail"] = \
+                {"url": thumbs[str(deal["item_id"])]}
+    except Exception:
+        pass
     if discord_user_id:
         payload["content"] = f"<@{discord_user_id}>"
     return payload

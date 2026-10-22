@@ -194,19 +194,39 @@ def loop_missing_ids(loop, inventory_ids):
     return out
 
 
-def _describe(trade):
-    offering = [get_item_name(x) for x in trade["offering"]]
+def _fmt_val(v):
+    if not v:
+        return ""
+    if v >= 1000000:
+        return f"{v/1000000:.1f}m"
+    if v >= 1000:
+        return f"{v/1000:.1f}k"
+    return str(v)
+
+
+def _describe(trade, catalog=None):
+    def _labeled(item_id):
+        name = get_item_name(item_id)
+        if catalog:
+            from core.catalog import catalog_entry
+            entry = catalog_entry(item_id, catalog) or {}
+            val = entry.get("value") or entry.get("rap") or 0
+            if val:
+                return f"{name} ({_fmt_val(val)})"
+        return name
+    offering = [_labeled(x) for x in trade["offering"]]
     if trade.get("offer_robux", 0) > 0:
         offering.append(f"{trade['offer_robux']} Robux")
     asking = [get_item_name(x) for x in trade["asking_ids"]] + tag_names(trade["asking_tags"])
     return (", ".join(offering) or "None"), (", ".join(asking) or "None")
 
 
-def send_to_discord(webhook_url, trade, success=True):
+def send_to_discord(webhook_url, trade, success=True, player_id=None,
+                    catalog=None):
     if not webhook_url:
         return
     from datetime import datetime, timezone
-    offering, asking = _describe(trade)
+    offering, asking = _describe(trade, catalog)
     embed = {
         "title": f"{'Posted' if success else 'Failed'}: {trade['name']}",
         "color": 0x00FF00 if success else 0xFF0000,
@@ -215,8 +235,24 @@ def send_to_discord(webhook_url, trade, success=True):
         "timestamp": datetime.now(timezone.utc).isoformat(),
         "footer": {"text": "Rolimons App - Ad Poster"},
     }
+    if trade.get("offer_robux"):
+        embed["footer"]["text"] += \
+            f" - +{int(trade['offer_robux']):,} Robux offered"
     try:
-        requests.post(webhook_url, json={"embeds": [embed]}, timeout=5)
+        from core import thumbs as _thumbs
+        head = _thumbs.fetch_thumbnails(
+            [i for i in trade.get("offering", []) if isinstance(i, int)][:1])
+        if head:
+            embed["thumbnail"] = {"url": next(iter(head.values()))}
+    except Exception:
+        pass
+    payload = {"embeds": [embed], "username": "Rolimons Ad Poster"}
+    if success and player_id:
+        payload["components"] = [{"type": 1, "components": [{
+            "type": 2, "style": 5, "label": "Your Trade Ads",
+            "url": f"https://www.rolimons.com/player/{player_id}"}]}]
+    try:
+        requests.post(webhook_url, json=payload, timeout=5)
     except Exception as e:
         from core import debug as _debug
         _debug.dlog("poster", f"result webhook failed: {e}")
@@ -316,7 +352,8 @@ class AdPosterService(BaseService):
             self._stats.get("posted" if ok else "errors", 0) + 1
         if ok:
             self._stats["daily_posted"] = bump_daily_count()
-        send_to_discord(webhook, trade, success=ok)
+        send_to_discord(webhook, trade, success=ok, player_id=player_id,
+                        catalog=catalog)
         self.dlog(f"post_one '{name}': result webhook "
                   f"{'sent' if webhook else 'skipped (no webhook)'}")
         return "posted" if ok else "failed"

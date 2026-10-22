@@ -285,6 +285,9 @@ def ensure_ready(force=False):
         else:
             warnings.append("original scripts not found - defaults written")
         cfg["app"]["seeded"] = True
+    # Same upgrade pass as the on-disk path: script-seeded values (a legacy
+    # user id, say) feed the same defaults a resave would produce.
+    cfg = _upgrade_loaded(cfg)
     tmp = _unique_tmp(path)
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(cfg, f, indent=2)
@@ -311,9 +314,11 @@ def _upgrade_loaded(cfg):
     if not isinstance(cfg, dict):
         cfg = {}
     out = _deep_merge(_DEFAULTS, cfg)
-    # One shared Discord identity: first run after this change inherits the
-    # first non-empty legacy per-service value; the app-level value wins after.
-    app = out.setdefault("app", {})
+    # _deep_merge shallow-copies the outer dict: nested sections still alias
+    # _DEFAULTS, so every section touched below is replaced with its own dict
+    # BEFORE writing - the defaults must never take on a user's values.
+    app = dict(out.get("app") or {})
+    out["app"] = app
     if not app.get("webhook_url"):
         for sec in ("poster", "trade_alerts", "adurite"):
             hook = out.get(sec, {}).get("webhook_url") or ""
@@ -326,23 +331,42 @@ def _upgrade_loaded(cfg):
             if uid:
                 app["discord_user_id"] = uid
                 break
+    # A section value that merely duplicates the shared one is the migration's
+    # leftover copy, not a user override - drop it so the shared value rules.
+    # Values that differ are real per-service overrides and stay.
+    for sec in ("poster", "trade_alerts", "adurite"):
+        s = out.get(sec)
+        if not isinstance(s, dict):
+            continue
+        dupes = [k for k in ("webhook_url", "discord_user_id")
+                 if s.get(k) and s[k] == app.get(k)]
+        if dupes:
+            s = dict(s)
+            for k in dupes:
+                s.pop(k)
+            out[sec] = s
+    # Ping toggles: existing users had an unconditional ping, so seed both ON
+    # when a mention id already exists; brand-new installs start silent.
+    for k in ("ping_wanted", "ping_generic"):
+        if k not in app:
+            app[k] = bool(app.get("discord_user_id"))
     return out
 
 
 def shared_webhook(cfg, section):
-    """Effective webhook: shared app value, else the legacy per-service one."""
+    """Effective webhook: the service's own URL wins, else the shared app one."""
     if not isinstance(cfg, dict):
         return ""
-    return (cfg.get("app", {}).get("webhook_url") or ""
-            or cfg.get(section, {}).get("webhook_url") or "")
+    return (cfg.get(section, {}).get("webhook_url") or ""
+            or cfg.get("app", {}).get("webhook_url") or "")
 
 
 def shared_mention(cfg, section):
-    """Effective @mention user id: shared app value, else legacy per-service."""
+    """Effective @mention user id: the service's own, else the shared app one."""
     if not isinstance(cfg, dict):
         return ""
-    return (cfg.get("app", {}).get("discord_user_id") or ""
-            or cfg.get(section, {}).get("discord_user_id") or "")
+    return (cfg.get(section, {}).get("discord_user_id") or ""
+            or cfg.get("app", {}).get("discord_user_id") or "")
 
 
 def save_config(cfg):
