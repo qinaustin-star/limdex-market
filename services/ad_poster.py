@@ -114,10 +114,6 @@ def visible_copies(collectibles, exclude_hold):
     if not exclude_hold:
         return list(collectibles or [])
     return [c for c in collectibles or [] if not c.get("isOnHold")]
-    """Raw collectible rows minus on-hold copies when excluding holds."""
-    if not exclude_hold:
-        return list(collectibles or [])
-    return [c for c in collectibles or [] if not c.get("isOnHold")]
 
 
 def build_preset_offering(kind, collectibles, catalog, exclude_hold):

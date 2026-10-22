@@ -718,9 +718,24 @@ async function getInventory(){
   return _invFlight;
 }
 
+function copyPool(){
+  // Expand unique-asset cards into one entry per owned copy, honoring the
+  // same exclude_hold setting the poster resolves with - so the preview
+  // and the live roll draw from the same bag (dupe copies can win
+  // multiple slots).
+  const excl = !$("s_exclude_hold") || $("s_exclude_hold").checked;
+  const out = [];
+  for(const c of (customCards || [])){
+    const n = excl ? Math.max(0, (c.copies || 1) - (c.held || 0))
+                   : (c.copies || 1);
+    for(let k = 0; k < n; k++)
+      out.push({id: c.id, value: c.value || 0, rap: c.rap || 0});
+  }
+  return out;
+}
+
 function previewTop4(){
-  const scored = (customCards || []).map(c=>({id: c.id, value: c.value || 0,
-                                              rap: c.rap || 0}));
+  const scored = copyPool();
   scored.sort((a, b)=>(b.value - a.value) || (b.rap - a.rap));
   return scored.slice(0, 4).map(s=>s.id);
 }
@@ -817,7 +832,14 @@ function robuxCheck(){
       return s + ((c && c.rap) || 0);
     }, 0);
   } else {
-    const raps = (customCards || []).map(c => c.rap || 0).sort((a, b) => b - a);
+    // Best possible roll is per-copy too - but copies already staged as
+    // fixed items are reserved, so they leave the rollable pool first.
+    const pool = copyPool();
+    for(const id of customSel.filter(x => x != null && x !== "__RANDOM__")){
+      const i = pool.findIndex(p => String(p.id) === String(id));
+      if(i >= 0) pool.splice(i, 1);
+    }
+    const raps = pool.map(p => p.rap).sort((a, b) => b - a);
     ceiling = (lastOfferRap || 0) + raps.slice(0, nRnd).reduce((a, b) => a + b, 0);
   }
   const max = Math.floor(ceiling / 2);
