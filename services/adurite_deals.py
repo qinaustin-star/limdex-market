@@ -26,8 +26,11 @@ class DealsService(BaseService):
         # An empty target list means "no snipe": run the value/rate filters over
         # every valued item rather than watching nothing.
         snipe_mode = bool(cfg.get("snipe_mode", True)) and bool(snipe_ids)
+        app = shared.get("app", {}) if isinstance(shared, dict) else {}
         return {"webhook": core_config.shared_webhook(shared, "adurite"),
                 "user_id": core_config.shared_mention(shared, "adurite"),
+                "ping_wanted": bool(app.get("ping_wanted")),
+                "ping_generic": bool(app.get("ping_generic")),
                 "max_rate": float(cfg.get("max_rate", 10.0) or 0),
                 "toggles": cfg.get("payment_toggles", {}),
                 "snipe_mode": snipe_mode,
@@ -68,8 +71,12 @@ class DealsService(BaseService):
                 self.log(f"no webhook - {deal['name']} ${deal['price']:.2f} "
                          f"(${deal['rate']:.4f}/1k {deal['rate_basis']})")
             else:
-                payload = create_discord_payload(deal, exchange_rate,
-                                                 ctx["user_id"])
+                # Sniped targets ping via the wanted toggle, market deals via
+                # the generic one - same buckets as the trade alerter.
+                ping = ctx["user_id"] if ctx[
+                    "ping_wanted" if deal.get("sniped") else "ping_generic"] \
+                    else ""
+                payload = create_discord_payload(deal, exchange_rate, ping)
                 send_discord_alert(ctx["webhook"], payload)
                 self.log(f"alerted {deal['name']} ${deal['price']:.2f} "
                          f"(${deal['rate']:.4f}/1k {deal['rate_basis']})")

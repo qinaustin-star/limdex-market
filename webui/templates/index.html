@@ -177,6 +177,10 @@
   .cbadge.rare + .invcopies{top:22px}
   .qbadge{position:absolute;top:2px;right:4px;font-size:11px;color:var(--text);background:rgba(0,0,0,.55);border-radius:var(--radius-md);padding:0 4px}
   .iclock{width:11px;height:11px;margin-left:2px;vertical-align:-1px}
+  .ic{width:1em;height:1em;vertical-align:-.12em;flex-shrink:0}
+  .slot .ic{width:22px;height:22px;color:var(--dim)}
+  .btn .ic{width:12px;height:12px}
+  .invcard .ph .ic{color:var(--dim)}
   .iclock circle,.iclock path{stroke:#fff;stroke-width:2.2;fill:none;stroke-linecap:round}
   .ranksvg{width:60%;height:60%}
   .invcard.allheld{opacity:.5}
@@ -831,12 +835,23 @@
       <div class="field"><label for="s_player_id">Roblox Player ID</label><input type="number" id="s_player_id"></div>
       <div class="field"><label for="s_webhook_url">Shared Discord Webhook</label>
         <div class="row"><input type="password" id="s_webhook_url" placeholder="https://discord.com/api/webhooks/..." style="flex:1" spellcheck="false" autocomplete="off">
-        <button class="btn btn-danger" onclick="clearWebhook()" title="Remove the stored webhook (blank keeps the current one)">Clear</button></div>
+        <button class="btn btn-danger" onclick="clearWebhook('app','s_webhook_url')" title="Remove the stored webhook (blank keeps the current one)">Clear</button></div>
+      </div>
+      <div class="field"><label>Per-service Webhooks</label>
+        <div class="hint" style="margin-bottom:6px">Alerts post to that service's own channel. Blank falls back to the shared webhook above.</div>
+        <div class="row"><span class="hint" style="width:95px;flex-shrink:0">Trade Alerts</span><input type="password" id="s_wh_trade_alerts" placeholder="webhook for the alerts channel…" style="flex:1" spellcheck="false" autocomplete="off">
+        <button class="btn btn-danger" onclick="clearWebhook('trade_alerts','s_wh_trade_alerts')" title="Remove this override (falls back to the shared webhook)">Clear</button></div>
+        <div class="row"><span class="hint" style="width:95px;flex-shrink:0">Trade Ads</span><input type="password" id="s_wh_poster" placeholder="webhook for the ads channel…" style="flex:1" spellcheck="false" autocomplete="off">
+        <button class="btn btn-danger" onclick="clearWebhook('poster','s_wh_poster')" title="Remove this override (falls back to the shared webhook)">Clear</button></div>
+        <div class="row"><span class="hint" style="width:95px;flex-shrink:0">Adurite Deals</span><input type="password" id="s_wh_adurite" placeholder="webhook for the deals channel…" style="flex:1" spellcheck="false" autocomplete="off">
+        <button class="btn btn-danger" onclick="clearWebhook('adurite','s_wh_adurite')" title="Remove this override (falls back to the shared webhook)">Clear</button></div>
       </div>
       <div class="field"><label for="s_discord_user_id">Discord User ID</label><input type="text" id="s_discord_user_id"></div>
+      <div class="field"><label class="check"><input type="checkbox" id="s_ping_wanted"><span>Ping me on wanted-item / sniped-target matches</span></label></div>
+      <div class="field"><label class="check"><input type="checkbox" id="s_ping_generic"><span>Ping me on other matches</span></label></div>
       <div class="field"><label for="s_discord_token">Discord User Token</label>
         <input type="password" id="s_discord_token" placeholder="paste your account token…" spellcheck="false" autocomplete="off"></div>
-      <div class="field"><label class="check"><input type="checkbox" id="s_use_webhook"><span>Log Activity to the Shared Discord Webhook</span></label></div>
+      <div class="field"><label class="check"><input type="checkbox" id="s_use_webhook"><span>Log Activity to the Discord Webhook</span></label></div>
       <div class="field"><label class="check"><input type="checkbox" id="s_debug"><span>Debug Mode — Verbose Logging to app.log</span></label></div>
       <div class="field"><label class="check"><input type="checkbox" id="s_ui_mode"><span>UI Mode — Status Cards Instead of Raw Logs</span></label></div>
     </details>
@@ -911,6 +926,18 @@
 "use strict";
 const $ = id => document.getElementById(id);
 const iclockSVG = '<svg class="iclock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>';
+// Lucide icons (ISC) - stroke=currentColor so they follow the theme like the sun/moon.
+const IC_SVG = p => `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
+const IC = {
+  dice: IC_SVG('<rect width="12" height="12" x="2" y="10" rx="2" ry="2"/><path d="m17.92 14 3.5-3.5a2.24 2.24 0 0 0 0-3l-5-4.92a2.24 2.24 0 0 0-3 0L10 6"/><path d="M6 18h.01"/><path d="M10 14h.01"/><path d="M15 6h.01"/><path d="M18 9h.01"/>'),
+  warn: IC_SVG('<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>'),
+  gem:  IC_SVG('<path d="M6 3h12l4 6-10 13L2 9Z"/><path d="M11 3 8 9l4 13 4-13-3-6"/><path d="M2 9h20"/>'),
+  x:    IC_SVG('<path d="M18 6 6 18"/><path d="m6 6 12 12"/>'),
+  up:   IC_SVG('<path d="m5 12 7-7 7 7"/><path d="M12 19V5"/>'),
+  down: IC_SVG('<path d="M12 5v14"/><path d="m19 12-7 7-7-7"/>'),
+  plus: IC_SVG('<path d="M5 12h14"/><path d="M12 5v14"/>'),
+  check:IC_SVG('<path d="M20 6 9 17l-5-5"/>'),
+};
 const rankSVG = n => {
   const medals = {1: ["#fff6c9", "#d4af37", "#8a6d1c"],
                   2: ["#ffffff", "#c0c0c0", "#6e7a8a"],
@@ -968,7 +995,7 @@ function previewTop4(){
   return scored.slice(0, 4).map(s=>s.id);
 }
 
-// Generic missing-image mark. (🎲 stays reserved for the literal "Random" slots.)
+// Generic missing-image mark. (IC.dice stays reserved for "Random" slots.)
 const IMG_PH = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-4.5-4.5L6 21"/></svg>';
 function slotImg(url, title){
   return url ? `<img alt="" src="${esc(img(url))}" onerror="this.classList.add('imgfail')">`
@@ -982,7 +1009,7 @@ function cardById(id){
 // Shared slot-grid pieces (builder + alerts cells): one rule for which
 // slots render. Filled tiles + dashed empties padded to a full row of 4.
 function emptySlotHTML(attrs, label){
-  return `<div class="slot empty"${attrs ? " "+attrs : ""}><span>${label || "＋"}</span></div>`;
+  return `<div class="slot empty"${attrs ? " "+attrs : ""}><span>${label || IC.plus}</span></div>`;
 }
 function padRow(tiles){
   const cells = tiles.slice();
@@ -1003,10 +1030,10 @@ function renderBuilder(){
     const s = offer[i];
     if(presetKind === "top4")
       return `<div class="slot" title="Top 4 rank #${i+1} (live ranking)">${rankSVG(i+1)}</div>`;
-    if(!s) return emptySlotHTML(`onclick="armSlot('off',${i})"`, armedOff===i?"SELECT":"＋");
+    if(!s) return emptySlotHTML(`onclick="armSlot('off',${i})"`, armedOff===i?"SELECT":IC.plus);
     if(s.rnd) return presetKind
-      ? `<div class="slot" title="Random (re-rolled every post)"><span>🎲</span></div>`
-      : `<div class="slot" title="Random (re-rolled every post) — click to remove" onclick="removeBuilderSlot(${i})"><span>🎲</span></div>`;
+      ? `<div class="slot" title="Random (re-rolled every post)"><span>${IC.dice}</span></div>`
+      : `<div class="slot" title="Random (re-rolled every post) — click to remove" onclick="removeBuilderSlot(${i})"><span>${IC.dice}</span></div>`;
     const c = cardById(s.id);
     if(c){ oVal += Math.max(0, c.value || 0); oRap += Math.max(0, c.rap || 0); }
     if(presetKind)
@@ -1025,7 +1052,7 @@ function renderBuilder(){
     }
     const tg = tagQ.shift();
     if(tg === undefined)
-      return emptySlotHTML(`onclick="armSlot('req',${i})"`, armedReq===i?"SELECT":"＋");
+      return emptySlotHTML(`onclick="armSlot('req',${i})"`, armedReq===i?"SELECT":IC.plus);
     const t = tagList.find(t=>t.id === tg) || {};
     return `<div class="slot" title="#${esc(t.label || tg)} — click to remove" onclick="toggleTag(${tg})">${slotImg(t.icon, t.label)}</div>`;
   }).join("");
@@ -1243,7 +1270,12 @@ async function loadCfg(){
   // settings
   $("s_player_id").value = P.player_id ?? "";
   $("s_webhook_url").value = S.webhook_url || "";
+  $("s_wh_trade_alerts").value = T.webhook_url || "";
+  $("s_wh_poster").value = P.webhook_url || "";
+  $("s_wh_adurite").value = A.webhook_url || "";
   $("s_discord_user_id").value = S.discord_user_id || "";
+  $("s_ping_wanted").checked = !!S.ping_wanted;
+  $("s_ping_generic").checked = !!S.ping_generic;
   $("s_use_webhook").checked = !!P.use_webhook;
   $("s_exclude_hold").checked = P.exclude_hold !== false;
   $("s_debug").checked = !!S.debug;
@@ -1313,14 +1345,17 @@ function parseCookies(section){
   catch(e){ flashSaved(section, false, "Cookies must be valid JSON"); return null; }
 }
 
-// Blank means "keep stored" for secrets, so clearing the shared webhook gets
-// its own call: explicit null, which the server honors for this one key.
-async function clearWebhook(){
-  if(!await confirmDestructive("Remove the stored webhook? Trades will stop being announced.")) return;
+// Blank means "keep stored" for secrets, so clearing a webhook gets its own
+// call: explicit null, which the server honors for webhook_url keys.
+async function clearWebhook(section, inputId){
+  const msg = section === "app"
+    ? "Remove the stored webhook? Trades will stop being announced."
+    : "Remove this override? That service falls back to the shared webhook.";
+  if(!await confirmDestructive(msg)) return;
   const r = await fetch("/api/config",{method:"POST",headers:{"Content-Type":"application/json"},
-    body:JSON.stringify({app:{webhook_url: null}})});
+    body:JSON.stringify({[section]:{webhook_url: null}})});
   if(r.ok){
-    $("s_webhook_url").value = "";
+    $(inputId).value = "";
     cfg = await (await fetch("/api/config?full=1")).json();
     flashSaved("settings", true, "Webhook cleared");
   }
@@ -1367,13 +1402,18 @@ async function saveCfg(section){
       poster:{roli_verification: $("s_roli_verification").value.trim(),
               player_id: Number($("s_player_id").value) || null,
               use_webhook: $("s_use_webhook").checked,
+              webhook_url: $("s_wh_poster").value.trim(),
               exclude_hold: $("s_exclude_hold").checked},
       trade_alerts:{avoid_projected_offers: $("s_avoid_projected_offers").checked,
-                    require_all_requested: $("s_require_all_requested").checked},
+                    require_all_requested: $("s_require_all_requested").checked,
+                    webhook_url: $("s_wh_trade_alerts").value.trim()},
       app:{webhook_url: $("s_webhook_url").value.trim(),
            discord_user_id: $("s_discord_user_id").value.trim(),
+           ping_wanted: $("s_ping_wanted").checked,
+           ping_generic: $("s_ping_generic").checked,
            debug: $("s_debug").checked, ui_mode: $("s_ui_mode").checked},
-      adurite:{cookies},
+      adurite:{cookies,
+               webhook_url: $("s_wh_adurite").value.trim()},
       discord_sender:{token: $("s_discord_token").value.trim()},
     };
   }
@@ -1449,7 +1489,7 @@ function wireAutosave(){
 function tickSaved(section){
   const d = new Date(), p = n => String(n).padStart(2,"0");
   for(const t of autoTicks[section] || []){
-    t.textContent = `✓ ${p(d.getHours())}:${p(d.getMinutes())}`;
+    t.innerHTML = `${IC.check} ${p(d.getHours())}:${p(d.getMinutes())}`;
     clearTimeout(t._t);
     t._t = setTimeout(()=>{ t.textContent = ""; }, 2500);
   }
@@ -1545,7 +1585,7 @@ function demandMark(c){
   return `<span class="demand" title="Demand: ${DEMAND_NAMES[lvl]}">${cells}</span>`;
 }
 function projMark(c){
-  return c.projected ? `<span class="proj" title="Projected — value may be inflated">⚠</span>` : "";
+  return c.projected ? `<span class="proj" title="Projected — value may be inflated">${IC.warn}</span>` : "";
 }
 function cardMarks(c){ return demandMark(c) + projMark(c); }
 
@@ -1617,7 +1657,7 @@ function renderInvGrid(){
         ${c.image_url?`<img alt="" decoding="async" src="${esc(img(c.image_url))}" onload="this.classList.add('on');const p=this.parentElement.querySelector('.ph');if(p)p.style.display='none';">`:""}
         <div class="ph">${IMG_PH}</div>
       </div>
-      ${c.rare?`<div class="cbadge rare" title="Rare">◆</div>`:""}
+      ${c.rare?`<div class="cbadge rare" title="Rare">${IC.gem}</div>`:""}
       ${c.copies>1?`<div class="invcopies">${c.copies}x</div>`:""}
       <div class="invname" title="${esc(c.name)}">${esc(c.name)}</div>
       <div class="invmeta">${valRap(c)}${cardMarks(c)}</div>
@@ -1643,7 +1683,7 @@ function searchCard(c, onclick, sel, qty, prefix){
       ${c.image_url?`<img alt="" decoding="async" src="${esc(img(c.image_url))}" onload="this.classList.add('on');const p=this.parentElement.querySelector('.ph');if(p)p.style.display='none';">`:""}
       <div class="ph">${IMG_PH}</div>
     </div>
-    ${c.rare?`<div class="cbadge rare" title="Rare">◆</div>`:""}
+    ${c.rare?`<div class="cbadge rare" title="Rare">${IC.gem}</div>`:""}
     ${qty?`<div class="qbadge">x${qty}</div>`:""}
     <div class="invname" title="${esc(c.name)}">${esc(c.name)}</div>
     <div class="invmeta">${valRap(c)}${cardMarks(c)}</div>
@@ -2186,14 +2226,14 @@ function renderCustomGrid(){
         ${c.image_url?`<img alt="" decoding="async" src="${esc(img(c.image_url))}" onload="this.classList.add('on');const p=this.parentElement.querySelector('.ph');if(p)p.style.display='none';">`:""}
         <div class="ph">${IMG_PH}</div>
       </div>
-      ${c.rare?`<div class="cbadge rare" title="Rare">◆</div>`:""}
+      ${c.rare?`<div class="cbadge rare" title="Rare">${IC.gem}</div>`:""}
       ${c.copies>1?`<div class="invcopies">${c.copies}x</div>`:""}
       <div class="invname" title="${esc(c.name)}">${esc(c.name)}</div>
       <div class="invmeta">${valRap(c)}${cardMarks(c)}</div>
     </div>`).join("") + (customFilterQ ? "" : `
     <div class="invcard" id="cc___RANDOM__" title="Click to add — re-rolls every post" onclick="addCustomSlot('__RANDOM__',this)">
       <div class="invimg">
-        <div class="ph">🎲</div>
+        <div class="ph">${IC.dice}</div>
       </div>
       <div class="invname">+ Random</div>
     </div>`) || (customCards.length
@@ -2231,7 +2271,7 @@ function renderPresetInd(){
   if(b2) b2.classList.toggle("btn-primary", presetKind === "random4");
   if(!presetKind){ if(el) el.remove(); return; }
   if(el){
-    el.textContent = "Preset: " + (presetKind === "top4" ? "Top 4" : "Random 4") + " ✓  ✕";
+    el.innerHTML = "Preset: " + (presetKind === "top4" ? "Top 4" : "Random 4") + " " + IC.check + " " + IC.x;
     el.title = "Click to remove the preset";
     el.style.cursor = "pointer";
     el.onclick = ()=>addPreset(presetKind);
@@ -2352,9 +2392,9 @@ function loopPreview(t){
     }).join("");
   }
   else if(t.kind === "random4")
-    off = Array(4).fill('<span class="mini" title="Random — re-rolled every post">🎲</span>').join("");
+    off = Array(4).fill('<span class="mini" title="Random — re-rolled every post">' + IC.dice + '</span>').join("");
   else off = (t.offering || []).map(x=>{
-    if(x === "__RANDOM__") return `<span class="mini" title="Random">🎲</span>`;
+    if(x === "__RANDOM__") return `<span class="mini" title="Random">${IC.dice}</span>`;
     const c = cardById(x);
     return c && c.image_url ? miniIcon(c.image_url, c.name)
                            : ph(c ? c.name : "ID:"+x);
@@ -2397,13 +2437,13 @@ function renderLoop(){
   box.innerHTML = loopTrades.map((t, i)=>`
     <div class="wantrow">
       <div class="wn"><b>Trade ${i + 1}</b>${(t.offering || []).some(x => staleLoopIds.has(String(x)))
-          ? ' <span class="hint" style="color:var(--warn-text)">⚠ offers items you no longer own</span>' : ""}${!(t.asking_ids || []).length && !(t.asking_tags || []).length
-          ? ' <span class="hint" style="color:var(--err)">⚠ asks for nothing</span>' : ""}
+          ? ` <span class="hint" style="color:var(--warn-text)">${IC.warn} offers items you no longer own</span>` : ""}${!(t.asking_ids || []).length && !(t.asking_tags || []).length
+          ? ` <span class="hint" style="color:var(--err)">${IC.warn} asks for nothing</span>` : ""}
         <div class="miniprev">${loopPreview(t)}</div></div>
-      <button class="btn" onclick="moveTrade(${i},-1)" aria-label="Move trade ${i + 1} up" title="Move up">↑</button>
-      <button class="btn" onclick="moveTrade(${i},1)" aria-label="Move trade ${i + 1} down" title="Move down">↓</button>
+      <button class="btn" onclick="moveTrade(${i},-1)" aria-label="Move trade ${i + 1} up" title="Move up">${IC.up}</button>
+      <button class="btn" onclick="moveTrade(${i},1)" aria-label="Move trade ${i + 1} down" title="Move down">${IC.down}</button>
       <button class="btn" onclick="editTrade(${i})" aria-label="Edit trade ${i + 1}">Edit</button>
-      <button class="btn btn-warn" onclick="removeTrade(${i})" aria-label="Remove trade ${i + 1}" title="Remove">✕</button>
+      <button class="btn btn-warn" onclick="removeTrade(${i})" aria-label="Remove trade ${i + 1}" title="Remove">${IC.x}</button>
     </div>`).join("") || emptyState("No Trades Yet", "Add trades from the stations above.");
 }
 

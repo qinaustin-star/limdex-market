@@ -58,12 +58,12 @@ def _is_masked(value):
 def _keep_secret(section, key, value):
     """True when an incoming value must NOT overwrite what is stored: blank or
     a mask echo. Prevents a settings save from wiping a cookie or token.
-    Explicit JSON null clears the shared Discord webhook only (its Clear
-    button sends null); every other secret keeps blank-means-unchanged."""
+    Explicit JSON null clears webhook URLs (their Clear buttons send null);
+    every other secret keeps blank-means-unchanged."""
     if key not in SECRET_KEYS.get(section, ()):
         return False
     if value is None:
-        return not (section == "app" and key == "webhook_url")
+        return key != "webhook_url"
     if isinstance(value, str) and not value.strip():
         return True
     # empty dict = the cookie jar field was blank; keep what is stored
@@ -348,6 +348,52 @@ def create_app():
             from core import debug as _debug
             _debug.dlog("server", f"blacklisted {label} via discord link")
         msg = "Blacklisted." if was_new else "Already blacklisted."
+        return (f"<!doctype html><meta charset='utf-8'>"
+                f"<body style='{_BL_PAGE}'>"
+                f"✓ {msg} <b>{_esc(name or str(item_id))}</b> — you can close this tab."
+                f"</body>")
+
+    @app.get("/api/alerts/mute")
+    def alerts_mute_confirm():
+        """The Discord 'Mute' button lands here. Read-only: it renders a
+        confirm form, so a link preview can never mute anything."""
+        from html import escape as _esc
+        try:
+            item_id = int(request.args.get("item_id", ""))
+        except (TypeError, ValueError):
+            return "<h3>Missing or invalid item_id.</h3>", 400
+        name = str(request.args.get("name") or "").strip()
+        label = f"{name} ({item_id})" if name else f"item {item_id}"
+        return (f"<!doctype html><meta charset='utf-8'>"
+                f"<body style='{_BL_PAGE}'>"
+                f"<form method='post' action='/api/alerts/mute'>"
+                f"<input type='hidden' name='item_id' value='{item_id}'>"
+                f"<input type='hidden' name='name' value='{_esc(name)}'>"
+                f"<p>Stop alerting on offers of <b>{_esc(label)}</b>?</p>"
+                f"<button type='submit' style='padding:8px 16px;font:inherit'>"
+                f"Mute it</button></form></body>")
+
+    @app.post("/api/alerts/mute")
+    def alerts_mute_item():
+        """Drops the item from trade_alerts.wanted_ids. POST only."""
+        from html import escape as _esc
+        form = request.form or {}
+        try:
+            item_id = int(form.get("item_id", ""))
+        except (TypeError, ValueError):
+            return "<h3>Missing or invalid item_id.</h3>", 400
+        name = str(form.get("name") or "").strip()
+        label = f"{name} ({item_id})" if name else f"item {item_id}"
+        with core_config.config_edit() as cfg:
+            ta = cfg.setdefault("trade_alerts", {})
+            wanted = [int(i) for i in (ta.get("wanted_ids") or [])]
+            was_listed = item_id in wanted
+            if was_listed:
+                ta["wanted_ids"] = [i for i in wanted if i != item_id]
+                core_config.save_config(cfg)
+            from core import debug as _debug
+            _debug.dlog("server", f"muted {label} via discord link")
+        msg = "Muted." if was_listed else "Not on the wanted list."
         return (f"<!doctype html><meta charset='utf-8'>"
                 f"<body style='{_BL_PAGE}'>"
                 f"✓ {msg} <b>{_esc(name or str(item_id))}</b> — you can close this tab."
