@@ -37,6 +37,11 @@ HEADERS = {
     "Sec-Fetch-User": "?1",
     "Connection": "keep-alive",
 }
+TAG_TILES = {"Upgrade": (234, 88, 12), "Downgrade": (59, 130, 246),
+           "Adds": (34, 197, 94), "Demand": (16, 185, 129),
+           "Rares": (234, 179, 8), "Robux": (22, 163, 74),
+           "Rap": (20, 184, 166), "Wishlist": (168, 85, 247),
+           "Projecteds": (107, 114, 128), "Any": (100, 116, 139)}
 SPECIAL_TAGS = {
     1: "Demand", 2: "Rares", 3: "Robux", 4: "Any",
     5: "Upgrade", 6: "Downgrade", 7: "Rap", 8: "Wishlist",
@@ -431,7 +436,14 @@ def render_trade_card(trade, wanted=(), inventory=()):
             if i >= len(shown):
                 continue
             it = shown[i]
-            pic = None if it["is_tag"] else _img_for(it["id"])
+            if it["is_tag"]:
+                tile = TAG_TILES.get(str(it["name"]), (71, 85, 105))
+                d.rounded_rectangle([x, y, x + cell, y + cell], radius=10, fill=tile)
+                tw = d.textlength(str(it["name"]).upper(), font=fb)
+                d.text((x + (cell - tw) / 2, y + cell // 2 - 9), str(it["name"]).upper(),
+                       font=fb, fill=(245, 245, 250))
+                continue
+            pic = _img_for(it["id"])
             if pic:
                 pic.thumbnail((cell - 12, cell - 12))
                 im.paste(pic, (x + (cell - pic.width) // 2,
@@ -455,7 +467,10 @@ def render_trade_card(trade, wanted=(), inventory=()):
 
     _side(trade["offer_items"], pad, "Offering",
           trade["offer_value"], trade["offer_rap"], wanted, "*")
-    _side(trade["request_items"], pad + col_w + 40, "Requesting",
+    req_cells = trade["request_items"] + [
+        {"name": t, "id": 0, "is_tag": True, "is_projected": False,
+         "value": 0, "rap": 0} for t in trade.get("request_tags", [])]
+    _side(req_cells, pad + col_w + 40, "Requesting",
           trade["request_value"], trade["request_rap"], inventory, "+")
     out = io.BytesIO()
     im.save(out, "PNG")
