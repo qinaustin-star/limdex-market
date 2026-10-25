@@ -4,6 +4,7 @@ Port of Adurite Alerter/Alerter.py pure logic. Network access is injected in
 tests; the curl_cffi import stays lazy so unit tests do not require it.
 """
 import time
+import io
 import urllib.parse
 from datetime import datetime, timezone
 
