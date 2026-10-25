@@ -517,12 +517,12 @@ def render_trade_card(trade, wanted=(), inventory=(), totals=True,
                 ly = y + cell + 12 + j * 18
                 d.text((bx + labw - d.textlength(lab, font=fl), ly), lab,
                        font=fl, fill=(150, 153, 164))
-                d.text((nx, ly), num, font=fg, fill=(88, 205, 105))
+                d.text((nx, ly - 2), num, font=fg, fill=(88, 205, 105))
             if robux:
                 ly = y + cell + 12 + 2 * 18
                 ri = _robux_img().resize((14, 14))
                 im.paste(ri, (int(bx + labw - 16), ly + 1), ri)
-                d.text((nx, ly), nums[2], font=fg, fill=(240, 240, 245))
+                d.text((nx, ly - 2), nums[2], font=fg, fill=(240, 240, 245))
 
     _side(trade["offer_items"], pad, "Offering",
           trade["offer_value"], trade["offer_rap"], wanted, None,
