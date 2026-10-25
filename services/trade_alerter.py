@@ -413,7 +413,8 @@ def _avatar_for(player_id):
         return None
 
 
-def render_trade_card(trade, wanted=(), inventory=(), totals=True):
+def render_trade_card(trade, wanted=(), inventory=(), totals=True,
+                      header=True, badge="", match=""):
     """Rolimons trade-ad card -> PNG bytes (mirrors rolimons.com/trades)."""
     from PIL import Image, ImageDraw, ImageFont
     try:
@@ -425,25 +426,35 @@ def render_trade_card(trade, wanted=(), inventory=(), totals=True):
         fb = fl = fs = fg = ImageFont.load_default()
     cell, gap, pad = 120, 10, 18
     col_w = 4 * cell + 3 * gap
-    W, H = pad * 2 + col_w * 2 + 40, pad + 46 + 30 + cell + 44 + pad
+    hh = 46 if header else 0
+    tot_h = 44 if totals else 10
+    W = pad * 2 + col_w * 2 + 40
+    H = pad + hh + 30 + cell + tot_h + pad
     im = Image.new("RGB", (W, H), (28, 30, 38))
     d = ImageDraw.Draw(im)
-    av = _avatar_for(trade.get("player_id"))
-    if av:
-        av = av.resize((38, 38))
-        im.paste(av, (pad, pad), av)
-    d.text((pad + 48, pad + 2), str(trade["player_name"]), font=fb, fill=(240, 240, 245))
-    age = max(0, int(time.time() - (trade.get("timestamp") or time.time())))
-    when = f"{age // 60} minutes ago" if age >= 60 else f"{age} seconds ago"
-    d.text((pad + 48, pad + 24), when, font=fs, fill=(145, 148, 158))
+    if header:
+        av = _avatar_for(trade.get("player_id"))
+        if av:
+            av = av.resize((38, 38))
+            im.paste(av, (pad, pad), av)
+        d.text((pad + 48, pad + 2), str(trade["player_name"]),
+               font=fb, fill=(240, 240, 245))
+        age = max(0, int(time.time() - (trade.get("timestamp") or time.time())))
+        when = f"{age // 60} minutes ago" if age >= 60 else f"{age} seconds ago"
+        if match:
+            when += f" - {match}"
+        d.text((pad + 48, pad + 24), when, font=fs, fill=(145, 148, 158))
+    if badge:
+        bw = d.textlength(badge, font=fb)
+        d.text((W - pad - bw, pad + 10), badge, font=fb, fill=(88, 205, 105))
 
     def _side(items, x0, heading, value, rap, match_ids=(), mark=None, totals=True):
-        d.text((x0 + (col_w - d.textlength(heading, font=fb)) / 2, pad + 50),
+        d.text((x0 + (col_w - d.textlength(heading, font=fb)) / 2, pad + hh + 4),
                heading, font=fb, fill=(232, 234, 240))
         extra = max(0, len(items) - 4)
         shown = items if not extra else items[:3] + [items[-1]]
         for i in range(4):
-            x, y = x0 + i * (cell + gap), pad + 80
+            x, y = x0 + i * (cell + gap), pad + hh + 34
             d.rounded_rectangle([x, y, x + cell, y + cell], radius=10, fill=(38, 41, 51))
             if i >= len(shown):
                 continue
@@ -537,7 +548,8 @@ def _cv2_trade(trade, analysis, inventory, wanted, min_profit, avoid_projected,
     match = " ".join(x for x in
                      ["Inventory" if inv_m else "", "Wanted" if wan_m else ""]
                      if x) or "Deal"
-    inner = []
+    inner = ([{"type": 10, "content": ping.rstrip()}]
+                if ping else [])
     if card_name:
         inner.append({"type": 12, "items": [{"media": {"url": "attachment://" + card_name}}]})
     if not card_name:
@@ -552,13 +564,11 @@ def _cv2_trade(trade, analysis, inventory, wanted, min_profit, avoid_projected,
             f"-# Value {trade['offer_value']:,} - RAP {trade['offer_rap']:,}{robux}"},
                   {"type": 10, "content":
             f"-# Value {trade['request_value']:,} - RAP {trade['request_rap']:,}{tags}"}]
-    inner += [
-        {"type": 14},
-        {"type": 10, "content":
-            (ping + f"Profit: **{profit:+.1f}%**  -  diff: "
-             f"**{analysis['value_difference']:+,.0f}** value / "
-             f"**{analysis['rap_difference']:+,.0f}** rap"
-             + (" - contains projected" if projected and not avoid_projected else ""))}]
+    inner += [{"type": 10, "content":
+        (ping + f"Profit: **{profit:+.1f}%**  -  diff: "
+         f"**{analysis["value_difference"]:+,.0f}** value / "
+         f"**{analysis["rap_difference"]:+,.0f}** rap"
+         + (" - contains projected" if projected and not avoid_projected else ""))}]
     buttons = [
         {"type": 2, "style": 5, "label": "Rolimons Profile",
          "url": f"https://www.rolimons.com/player/{trade['player_id']}"},
@@ -611,7 +621,14 @@ def send_trade_alert(webhook_url, discord_user_id, trade, analysis, inventory, w
                "avatar_url": "https://www.rolimons.com/favicon.ico"}
     files = None
     try:
-        png = render_trade_card(trade, wanted, inventory)
+        inv_m = _inventory_match(trade, inventory, require_all)
+        wan_m = any(not i["is_tag"] and str(i["id"]) in wanted
+                    for i in trade["offer_items"])
+        _match = " ".join(x for x in ["Inventory" if inv_m else "",
+                                      "Wanted" if wan_m else ""] if x)
+        png = render_trade_card(
+            trade, wanted, inventory,
+            badge=f"{analysis['profit_percentage']:+.1f}%", match=_match)
         if png:
             embed["image"] = {"url": "attachment://trade.png"}
             embed["fields"] = [f for f in embed["fields"]

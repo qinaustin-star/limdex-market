@@ -246,18 +246,53 @@ def send_to_discord(webhook_url, trade, success=True, player_id=None,
             embed["thumbnail"] = {"url": next(iter(head.values()))}
     except Exception:
         pass
+    if bot_channel:
+        try:
+            import time as _t
+            from services.trade_alerter import render_trade_card
+            def _mk(ids):
+                return [{"id": i, "name": str(i), "value": 0, "rap": 0,
+                         "is_tag": False, "is_projected": False}
+                        for i in ids if isinstance(i, int)]
+            tag_items = [{"id": 0, "name": t, "value": 0, "rap": 0,
+                          "is_tag": True, "is_projected": False}
+                         for t in trade.get("asking_tags", [])]
+            pseudo = {"player_name": "Your ad", "player_id": player_id or 0,
+                      "timestamp": _t.time(),
+                      "offer_items": _mk(trade.get("offering") or
+                                         trade.get("offering_ids", [])),
+                      "request_items": _mk(trade.get("asking_ids", []) or
+                                           trade.get("asking", [])) + tag_items,
+                      "offer_value": 0, "offer_rap": 0,
+                      "request_value": 0, "request_rap": 0}
+            png = render_trade_card(pseudo, totals=False)
+            inner = []
+            files = None
+            if png:
+                inner.append({"type": 12, "items":
+                              [{"media": {"url": "attachment://ad.png"}}]})
+                files = {"files[0]": ("ad.png", png, "image/png")}
+            if success and player_id:
+                inner.append({"type": 1, "components": [{
+                    "type": 2, "style": 5, "label": "Your Trade Ads",
+                    "url": f"https://www.rolimons.com/player/{player_id}"}]})
+            payload = {"flags": 32768,
+                       "components": [{"type": 17,
+                                       "accent_color": 0x00C853 if success else 0xFF5252,
+                                       "components": inner}]}
+            from core import discord_bot
+            discord_bot.post(bot_token, bot_channel, payload, files)
+        except Exception as e:
+            from core import debug as _debug
+            _debug.dlog("poster", f"bot post failed: {e}")
+        return
     payload = {"embeds": [embed], "username": "Rolimons Ad Poster"}
     if success and player_id:
         payload["components"] = [{"type": 1, "components": [{
             "type": 2, "style": 5, "label": "Your Trade Ads",
             "url": f"https://www.rolimons.com/player/{player_id}"}]}]
     try:
-        if bot_channel:
-            from core import discord_bot
-            discord_bot.post(bot_token, bot_channel, payload,
-                             payload.pop("_files", None))
-        else:
-            requests.post(webhook_url, json=payload, timeout=5)
+        requests.post(webhook_url, json=payload, timeout=5)
     except Exception as e:
         from core import debug as _debug
         _debug.dlog("poster", f"result webhook failed: {e}")
