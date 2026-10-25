@@ -507,18 +507,21 @@ def render_trade_card(trade, wanted=(), inventory=(), totals=True,
             nums = [f"{value:,}", f"{rap:,}"]
             if robux:
                 nums.append(f"{robux:,}")
+            labw = max(d.textlength(l, font=fl) for l in ("Value", "RAP"))
             numw = max(d.textlength(n, font=fg) for n in nums)
-            nx = x0 + cw - numw
+            bw = labw + 8 + numw
+            bx = x0 + (cw - bw) / 2
+            nx = bx + labw + 8
             for j, (lab, num) in enumerate(
                     [("Value", nums[0]), ("RAP", nums[1])]):
                 ly = y + cell + 12 + j * 18
-                d.text((x0, ly), lab, font=fl, fill=(150, 153, 164))
+                d.text((bx, ly), lab, font=fl, fill=(150, 153, 164))
                 d.text((nx + numw - d.textlength(num, font=fg), ly), num,
                        font=fg, fill=(88, 205, 105))
             if robux:
                 ly = y + cell + 12 + 2 * 18
                 ri = _robux_img().resize((14, 14))
-                im.paste(ri, (x0, ly + 1), ri)
+                im.paste(ri, (int(bx), ly + 1), ri)
                 d.text((nx + numw - d.textlength(nums[2], font=fg), ly),
                        nums[2], font=fg, fill=(240, 240, 245))
 
