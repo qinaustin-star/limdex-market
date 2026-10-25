@@ -90,9 +90,17 @@ class DealsService(BaseService):
                             files = {"files[0]": ("deal.png", png, "image/png")}
                     except Exception:
                         files = None
+                cv2 = None
+                if ctx["bot_token"] and ctx["bot_channel"]:
+                    try:
+                        from adurite_api import _cv2_deal
+                        cv2 = _cv2_deal(deal, exchange_rate, ctx["user_id"])
+                    except Exception:
+                        cv2 = None
                 send_discord_alert(ctx["webhook"], payload,
                                    bot_token=ctx["bot_token"],
-                                   bot_channel=ctx["bot_channel"], files=files)
+                                   bot_channel=ctx["bot_channel"],
+                                   files=files, cv2=cv2)
                 self.log(f"alerted {deal['name']} ${deal['price']:.2f} "
                          f"(${deal['rate']:.4f}/1k {deal['rate_basis']})")
             self.active_alerts.add(deal["combo_key"])

@@ -304,11 +304,49 @@ def render_deal_card(deal):
     return out.getvalue()
 
 
+def _cv2_deal(deal, exchange_rate=0.0, user_id=""):
+    """Adurite deal as a Components V2 container: item thumb section,
+    stat lines, blacklist button."""
+    import urllib.parse
+    url = ""
+    try:
+        from core import thumbs as _th
+        url = _th.fetch_thumbnails([deal["item_id"]]).get(str(deal["item_id"]), "")
+    except Exception:
+        pass
+    ping = f"<@{user_id}> " if user_id else ""
+    inner = [
+        {"type": 9, "components": [{"type": 10, "content":
+            f"{ping}**{deal['name']}**{(' (' + deal['alias'] + ')') if deal.get('alias') else ''}\n"
+            f"-# [roblox.com/catalog/{deal['item_id']}](https://www.roblox.com/catalog/{deal['item_id']})"}],
+         "accessory": {"type": 11, "media": {"url": url}} if url else None,
+         "components2": None},
+        {"type": 14},
+        {"type": 10, "content":
+            (f"**${deal['price']:.2f}** - {deal['value']:,} value - {deal['rap']:,} rap\n"
+             f"-# ${deal['rate']:.4f}/1k {deal.get('rate_basis','Value')} - "
+             f"{'  '.join('`'+p+'`' for p in deal['payment_labels'])} - "
+             f"by {deal['seller']}")}]
+    inner[0] = {"type": 9,
+                "components": [{"type": 10, "content": inner[0]["components"][0]["content"]}],
+                "accessory": {"type": 11, "media": {"url": url}} if url else
+                {"type": 2, "style": 5, "label": "Item",
+                 "url": f"https://www.roblox.com/catalog/{deal['item_id']}"}}
+    inner.append({"type": 1, "components": [{
+        "type": 2, "style": 5, "label": "Blacklist this item",
+        "url": ("http://127.0.0.1:5100/api/blacklist"
+                f"?item_id={deal['item_id']}&name={urllib.parse.quote(str(deal['name']))}")}]})
+    color = 0xFF6B00 if deal.get("sniped") else 0x57F287
+    return {"flags": 32768,
+            "allowed_mentions": {"users": [user_id] if user_id else []},
+            "components": [{"type": 17, "accent_color": color, "components": inner}]}
+
+
 def send_discord_alert(webhook_url, payload, post=None,
-                       bot_token="", bot_channel="", files=None):
+                       bot_token="", bot_channel="", files=None, cv2=None):
     if bot_token and bot_channel:
         from core import discord_bot
-        ok, status, _ = discord_bot.post(bot_token, bot_channel, payload, files)
+        ok, status, _ = discord_bot.post(bot_token, bot_channel, cv2 or payload, files)
         class _R:
             def raise_for_status(self):
                 if not ok:

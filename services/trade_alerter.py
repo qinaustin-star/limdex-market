@@ -477,6 +477,94 @@ def render_trade_card(trade, wanted=(), inventory=()):
     return out.getvalue()
 
 
+
+
+def _cv2_gallery(items, thumbs):
+    """Media-gallery row of item thumbnails (max 10); None when empty."""
+    imgs = [{"media": {"url": thumbs[str(i["id"])]}}
+            for i in items if not i["is_tag"] and thumbs.get(str(i["id"]))]
+    return {"type": 12, "items": imgs[:10]} if imgs else None
+
+
+def _cv2_trade(trade, analysis, inventory, wanted, min_profit, avoid_projected,
+               user_id, card_name=None):
+    """Whole-card Components V2 message: avatar/name section, Offering and
+    Requesting thumbnail galleries (the cells), totals, action buttons."""
+    import urllib.parse
+    thumbs = {}
+    ids = [i["id"] for i in trade["offer_items"] + trade["request_items"]
+           if not i["is_tag"]]
+    try:
+        from core import thumbs as _thumbs
+        thumbs = _thumbs.fetch_thumbnails(ids)
+    except Exception:
+        pass
+    avatar = ""
+    try:
+        r = requests.get("https://thumbnails.roblox.com/v1/users/avatar-headshot",
+                         params={"userIds": trade["player_id"], "size": "48x48",
+                                 "format": "Png", "isCircular": "false"},
+                         timeout=8)
+        avatar = (r.json().get("data") or [{}])[0].get("imageUrl") or ""
+    except Exception:
+        pass
+    projected = any(i.get("is_projected") for i in trade["offer_items"])
+    profit = analysis["profit_percentage"]
+    ping = f"<@{user_id}> " if user_id else ""
+    inv_m = _inventory_match(trade, inventory, False)
+    wan_m = any(not i["is_tag"] and str(i["id"]) in wanted
+                for i in trade["offer_items"])
+    match = " ".join(x for x in
+                     ["Inventory" if inv_m else "", "Wanted" if wan_m else ""]
+                     if x) or "Deal"
+    inner = [
+        {"type": 9, "components": [{"type": 10, "content":
+            (f"{ping}**{trade['player_name']}** - Good Deal {profit:+.1f}% - {match}\n"
+             f"-# rolimons.com/player/{trade['player_id']}")}],
+         "accessory": {"type": 11, "media": {"url": avatar}} if avatar
+                      else {"type": 2, "style": 5, "label": "Profile",
+                            "url": f"https://www.rolimons.com/player/{trade['player_id']}"}},
+        {"type": 14}]
+    if card_name:
+        inner.append({"type": 12, "items": [{"media": {"url": "attachment://" + card_name}}]})
+    if not card_name:
+        inner += [{"type": 10, "content": "### Offering"}]
+        g = _cv2_gallery(trade["offer_items"], thumbs)
+        inner.append(g or {"type": 10, "content": "-# (no item images)"})
+    robux = (f" + Robux {format_value(int(trade['offer_robux'] * 0.7))} after tax"
+             if trade.get("offer_robux") else "")
+    tags = f" - Tags: {', '.join(trade['request_tags'])}" if trade["request_tags"] else ""
+    if not card_name:
+        inner += [{"type": 10, "content":
+            f"-# Value {trade['offer_value']:,} - RAP {trade['offer_rap']:,}{robux}"},
+                  {"type": 10, "content":
+            f"-# Value {trade['request_value']:,} - RAP {trade['request_rap']:,}{tags}"}]
+    inner += [
+        {"type": 14},
+        {"type": 10, "content":
+            (f"**{analysis['value_difference']:+,.0f}** value - "
+             f"**{analysis['rap_difference']:+,.0f}** rap - **{profit:+.1f}%**"
+             + (" - contains projected" if projected and not avoid_projected else ""))}]
+    buttons = [
+        {"type": 2, "style": 5, "label": "Send Trade",
+         "url": f"https://www.roblox.com/users/{trade['player_id']}/trade"},
+        {"type": 2, "style": 5, "label": "Rolimons Profile",
+         "url": f"https://www.rolimons.com/player/{trade['player_id']}"}]
+    main = next((i for i in trade["offer_items"] if not i["is_tag"]), None)
+    if main and wanted and str(main["id"]) in wanted:
+        buttons.append({"type": 2, "style": 5,
+                        "label": f"Mute {str(main['name'])[:20]}",
+                        "url": (f"http://127.0.0.1:5100/api/alerts/mute"
+                                f"?item_id={main['id']}&name="
+                                f"{urllib.parse.quote(str(main['name']))}")})
+    inner.append({"type": 1, "components": buttons})
+    return {"flags": 32768,
+            "allowed_mentions": {"users": [user_id] if user_id else []},
+            "components": [{"type": 17, "accent_color":
+                            16753920 if projected and not avoid_projected else 3066993,
+                            "components": inner}]}
+
+
 def send_trade_alert(webhook_url, discord_user_id, trade, analysis, inventory, wanted,
                      require_all, min_profit_percent, avoid_projected,
                      bot_token="", bot_channel=""):
@@ -519,10 +607,20 @@ def send_trade_alert(webhook_url, discord_user_id, trade, analysis, inventory, w
     except Exception:
         files = None
 
+    cv2_payload = None
+    if bot_channel and bot_token:
+        try:
+            cv2_payload = _cv2_trade(trade, analysis, inventory, wanted,
+                                     min_profit_percent, avoid_projected,
+                                     discord_user_id,
+                                     "trade.png" if files else None)
+        except Exception:
+            cv2_payload = None
     from core import discord_bot
     def _post():
         if bot_channel:
-            ok, status, _ = discord_bot.post(bot_token, bot_channel, payload, files)
+            ok, status, _ = discord_bot.post(bot_token, bot_channel,
+                                             cv2_payload or payload, files)
             class _R:  # keep the existing retry/raise flow shape
                 status_code = status
                 def raise_for_status(self):
