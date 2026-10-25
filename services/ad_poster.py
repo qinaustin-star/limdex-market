@@ -254,7 +254,8 @@ def send_to_discord(webhook_url, trade, success=True, player_id=None,
     try:
         if bot_channel:
             from core import discord_bot
-            discord_bot.post(bot_token, bot_channel, payload)
+            discord_bot.post(bot_token, bot_channel, payload,
+                             payload.pop("_files", None))
         else:
             requests.post(webhook_url, json=payload, timeout=5)
     except Exception as e:

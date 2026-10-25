@@ -109,6 +109,21 @@ class DiscordSenderService(BaseService):
             self._stats["activity"] = "Sending message…"
             try:
                 discord_client.manager.send(channel_id, message, files)
+                try:
+                    shared = core_config.ensure_ready()
+                    tok = shared.get("app", {}).get("bot_token") or ""
+                    ch = (cfg.get("confirm_channel_id")
+                          or shared.get("app", {}).get("bot_channel_id")
+                          or (shared.get("trade_alerts") or {}).get("channel_id") or "")
+                    if tok and ch:
+                        from core import discord_bot
+                        discord_bot.post(tok, ch, {"embeds": [{
+                            "title": "Discord Sender: message sent",
+                            "color": 3447003,
+                            "description": "channel {0} - {1} attachment(s)".format(
+                                channel_id, len(files) if files else 0)}]})
+                except Exception:
+                    pass
                 self._stats["sent"] += 1
                 self.log(f"sent #{self._stats['sent']}"
                          + (f" with {len(files)} attachment(s)" if files else ""))

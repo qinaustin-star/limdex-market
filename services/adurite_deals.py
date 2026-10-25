@@ -80,9 +80,19 @@ class DealsService(BaseService):
                     "ping_wanted" if deal.get("sniped") else "ping_generic"] \
                     else ""
                 payload = create_discord_payload(deal, exchange_rate, ping)
+                files = None
+                if ctx["bot_token"] and ctx["bot_channel"]:
+                    try:
+                        from adurite_api import render_deal_card
+                        png = render_deal_card(deal)
+                        if png:
+                            payload["embeds"][0]["image"] =                                 {"url": "attachment://deal.png"}
+                            files = {"files[0]": ("deal.png", png, "image/png")}
+                    except Exception:
+                        files = None
                 send_discord_alert(ctx["webhook"], payload,
-                            bot_token=ctx["bot_token"],
-                            bot_channel=ctx["bot_channel"])
+                                   bot_token=ctx["bot_token"],
+                                   bot_channel=ctx["bot_channel"], files=files)
                 self.log(f"alerted {deal['name']} ${deal['price']:.2f} "
                          f"(${deal['rate']:.4f}/1k {deal['rate_basis']})")
             self.active_alerts.add(deal["combo_key"])

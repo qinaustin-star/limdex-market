@@ -255,11 +255,59 @@ def create_discord_payload(deal, exchange_rate=0.0, discord_user_id="",
     return payload
 
 
+def _img_for(item_id):
+    try:
+        from PIL import Image
+        from core import thumbs as _thumbs, imgcache as _img
+        url = _thumbs.fetch_thumbnails([item_id]).get(str(item_id))
+        path = _img.get(url) if url else None
+        if path:
+            im = Image.open(path); im.load()
+            return im.convert("RGBA")
+    except Exception:
+        return None
+
+
+def render_deal_card(deal):
+    # item thumbnail + stat rows -> PNG bytes
+    from PIL import Image, ImageDraw, ImageFont
+    try:
+        fb = ImageFont.truetype("segoeuib.ttf", 18)
+        fl = ImageFont.truetype("segoeui.ttf", 12)
+        fg = ImageFont.truetype("segoeuib.ttf", 14)
+    except OSError:
+        fb = fl = fg = ImageFont.load_default()
+    pad, W, H = 16, 520, 190
+    im = Image.new("RGB", (W, H), (28, 30, 38))
+    d = ImageDraw.Draw(im)
+    pic = _img_for(deal["item_id"])
+    if pic:
+        d.rounded_rectangle([pad, pad, pad + 150, pad + 150], radius=10, fill=(38, 41, 51))
+        pic.thumbnail((140, 140))
+        im.paste(pic, (pad + (150 - pic.width) // 2, pad + (150 - pic.height) // 2), pic)
+    x = pad + 165
+    d.text((x, pad), str(deal["name"])[:38], font=fb, fill=(245, 245, 250))
+    rows = [("Price", f"${0:.2f}".format(deal["price"])),
+            ("Value", "{0:,}".format(deal["value"]) if deal.get("value") else "N/A"),
+            ("RAP", "{0:,}".format(deal["rap"])),
+            ("Rate", "${0:.4f}/1k {1}".format(deal["rate"], deal.get("rate_basis", "Value"))),
+            ("Payment", "  ".join(deal["payment_labels"])),
+            ("Seller", str(deal["seller"]))]
+    y = pad + 30
+    for label, val in rows:
+        d.text((x, y), label, font=fl, fill=(150, 153, 164))
+        d.text((x + 70, y), val, font=fg, fill=(88, 205, 105) if label in ("Value", "RAP") else (235, 237, 242))
+        y += 22
+    out = io.BytesIO()
+    im.save(out, "PNG")
+    return out.getvalue()
+
+
 def send_discord_alert(webhook_url, payload, post=None,
-                       bot_token="", bot_channel=""):
+                       bot_token="", bot_channel="", files=None):
     if bot_token and bot_channel:
         from core import discord_bot
-        ok, status, _ = discord_bot.post(bot_token, bot_channel, payload)
+        ok, status, _ = discord_bot.post(bot_token, bot_channel, payload, files)
         class _R:
             def raise_for_status(self):
                 if not ok:
