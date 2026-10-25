@@ -37,6 +37,17 @@ HEADERS = {
     "Sec-Fetch-User": "?1",
     "Connection": "keep-alive",
 }
+_robux_icon = None
+def _robux_img():
+    global _robux_icon
+    if _robux_icon is None:
+        from PIL import Image
+        import os
+        p = os.path.join(os.path.dirname(os.path.dirname(
+            os.path.abspath(__file__))), "webui", "robux_icon.png")
+        _robux_icon = Image.open(p).convert("RGBA")
+    return _robux_icon
+
 _tag_memo = {}
 def _tag_img(name):
     """Real Rolimons tag tile (tradetag{name}-420.png), memoized."""
@@ -430,7 +441,7 @@ def render_trade_card(trade, wanted=(), inventory=(), totals=True,
     col_w = n * cell + (n - 1) * gap
     col_w2 = n2 * cell + (n2 - 1) * gap
     hh = 46 if header else 0
-    tot_h = 44 if totals else 10
+    tot_h = (66 if trade.get("offer_robux") else 44) if totals else 10
     W = pad * 2 + col_w + col_w2 + 40
     H = pad + hh + 30 + cell + tot_h + pad
     im = Image.new("RGB", (W, H), (28, 30, 38))
@@ -442,14 +453,13 @@ def render_trade_card(trade, wanted=(), inventory=(), totals=True,
             im.paste(av, (pad, pad), av)
         d.text((pad + 48, pad + 2), str(trade["player_name"]),
                font=fb, fill=(240, 240, 245))
-        if match:
-            d.text((pad + 48, pad + 24), match, font=fs, fill=(145, 148, 158))
+
     if badge:
         bw = d.textlength(badge, font=fb)
         d.text((W - pad - bw, pad + 10), badge, font=fb, fill=(88, 205, 105))
 
     def _side(items, x0, heading, value, rap, match_ids=(), mark=None, totals=True,
-              cw=None):
+              cw=None, robux=0):
         cw = cw or col_w
         d.text((x0 + (cw - d.textlength(heading, font=fb)) / 2, pad + hh + 4),
                heading, font=fb, fill=(232, 234, 240))
@@ -494,24 +504,34 @@ def render_trade_card(trade, wanted=(), inventory=(), totals=True,
                 d.ellipse([x + cell - 26, y + 6, x + cell - 6, y + 26], fill=(18, 19, 25))
                 d.text((x + cell - 21, y + 6), mark, font=fg, fill=col)
         if totals:
+            nums = [f"{value:,}", f"{rap:,}"]
+            if robux:
+                nums.append(f"{robux:,}")
+            numw = max(d.textlength(n, font=fg) for n in nums)
+            nx = x0 + cw - numw
             for j, (lab, num) in enumerate(
-                    [("Value", f"{value:,}"), ("RAP", f"{rap:,}")]):
-                lw = d.textlength(lab + " ", font=fl)
-                nw = d.textlength(num, font=fg)
-                lx = x0 + (cw - lw - nw) / 2
+                    [("Value", nums[0]), ("RAP", nums[1])]):
                 ly = y + cell + 12 + j * 18
-                d.text((lx, ly), lab + " ", font=fl, fill=(150, 153, 164))
-                d.text((lx + lw, ly), num, font=fg, fill=(88, 205, 105))
+                d.text((x0, ly), lab, font=fl, fill=(150, 153, 164))
+                d.text((nx + numw - d.textlength(num, font=fg), ly), num,
+                       font=fg, fill=(88, 205, 105))
+            if robux:
+                ly = y + cell + 12 + 2 * 18
+                ri = _robux_img().resize((14, 14))
+                im.paste(ri, (x0, ly + 1), ri)
+                d.text((nx + numw - d.textlength(nums[2], font=fg), ly),
+                       nums[2], font=fg, fill=(240, 240, 245))
 
     _side(trade["offer_items"], pad, "Offering",
-          trade["offer_value"], trade["offer_rap"], wanted, "*")
+          trade["offer_value"], trade["offer_rap"], wanted, None,
+          robux=trade.get("offer_robux") or 0)
     have_tags = {i["name"] for i in trade["request_items"] if i["is_tag"]}
     req_cells = trade["request_items"] + [
         {"name": t, "id": 0, "is_tag": True, "is_projected": False,
          "value": 0, "rap": 0} for t in trade.get("request_tags", [])
         if t not in have_tags]
     _side(req_cells, pad + col_w + 40, "Requesting",
-          trade["request_value"], trade["request_rap"], inventory, "+")
+          trade["request_value"], trade["request_rap"], inventory, None)
     out = io.BytesIO()
     im.save(out, "PNG")
     return out.getvalue()
@@ -562,35 +582,7 @@ def _cv2_trade(trade, analysis, inventory, wanted, min_profit, avoid_projected,
     if card_name:
         inner.append({"type": 12, "items": [{"media": {"url": "attachment://" + card_name}}]})
     if not card_name:
-        inner += [{"type": 10, "content": "### Offering"}]
-        g = _cv2_gallery(trade["offer_items"], thumbs)
-        inner.append(g or {"type": 10, "content": "-# (no item images)"})
-    robux = (f" + Robux {format_value(int(trade['offer_robux'] * 0.7))} after tax"
-             if trade.get("offer_robux") else "")
-    tags = f" - Tags: {', '.join(trade['request_tags'])}" if trade["request_tags"] else ""
-    if not card_name:
-        inner += [{"type": 10, "content":
-            f"-# Value {trade['offer_value']:,} - RAP {trade['offer_rap']:,}{robux}"},
-                  {"type": 10, "content":
-            f"-# Value {trade['request_value']:,} - RAP {trade['request_rap']:,}{tags}"}]
-    inner += [{"type": 10, "content":
-        (ping + f"Profit: **{profit:+.1f}%**  -  diff: "
-         f"**{analysis["value_difference"]:+,.0f}** value / "
-         f"**{analysis["rap_difference"]:+,.0f}** rap"
-         + (" - contains projected" if projected and not avoid_projected else ""))}]
-    buttons = [
-        {"type": 2, "style": 5, "label": "Rolimons Profile",
-         "url": f"https://www.rolimons.com/player/{trade['player_id']}"},
-        {"type": 2, "style": 5, "label": "Send Trade",
-         "url": f"https://www.roblox.com/users/{trade['player_id']}/trade"}]
-    main = next((i for i in trade["offer_items"] if not i["is_tag"]), None)
-    if main and wanted and str(main["id"]) in wanted:
-        buttons.append({"type": 2, "style": 5,
-                        "label": f"Mute {str(main['name'])[:20]}",
-                        "url": (f"http://127.0.0.1:5100/api/alerts/mute"
-                                f"?item_id={main['id']}&name="
-                                f"{urllib.parse.quote(str(main['name']))}")})
-    inner.append({"type": 1, "components": buttons})
+        inner.append({"type": 1, "components": buttons})
     return {"flags": 32768,
             "allowed_mentions": {"users": [user_id] if user_id else []},
             "components": [{"type": 17, "accent_color":
