@@ -45,7 +45,7 @@ def _tag_img(name):
     try:
         from PIL import Image
         url = f"https://www.rolimons.com/images/tradetag{name.lower()}-420.png"
-        r = requests.get(url, timeout=8)
+        r = requests.get(url, headers={"User-Agent": BROWSER_UA}, timeout=8)
         im = Image.open(io.BytesIO(r.content)) if r.ok else None
         if im:
             im.load()
@@ -425,12 +425,13 @@ def render_trade_card(trade, wanted=(), inventory=(), totals=True,
     except OSError:
         fb = fl = fs = fg = ImageFont.load_default()
     cell, gap, pad = 120, 10, 18
-    n = max(4, len(trade["offer_items"]) + (1 if trade.get("offer_robux") else 0),
-            len(trade["request_items"]) + len(trade.get("request_tags", [])))
+    n = max(4, len(trade["offer_items"]) + (1 if trade.get("offer_robux") else 0))
+    n2 = max(4, len(trade["request_items"]))
     col_w = n * cell + (n - 1) * gap
+    col_w2 = n2 * cell + (n2 - 1) * gap
     hh = 46 if header else 0
     tot_h = 44 if totals else 10
-    W = pad * 2 + col_w * 2 + 40
+    W = pad * 2 + col_w + col_w2 + 40
     H = pad + hh + 30 + cell + tot_h + pad
     im = Image.new("RGB", (W, H), (28, 30, 38))
     d = ImageDraw.Draw(im)
@@ -447,11 +448,13 @@ def render_trade_card(trade, wanted=(), inventory=(), totals=True,
         bw = d.textlength(badge, font=fb)
         d.text((W - pad - bw, pad + 10), badge, font=fb, fill=(88, 205, 105))
 
-    def _side(items, x0, heading, value, rap, match_ids=(), mark=None, totals=True):
-        d.text((x0 + (col_w - d.textlength(heading, font=fb)) / 2, pad + hh + 4),
+    def _side(items, x0, heading, value, rap, match_ids=(), mark=None, totals=True,
+              cw=None):
+        cw = cw or col_w
+        d.text((x0 + (cw - d.textlength(heading, font=fb)) / 2, pad + hh + 4),
                heading, font=fb, fill=(232, 234, 240))
         shown = items
-        for i in range(len(shown)):
+        for i in range(max(4, len(shown))):
             x, y = x0 + i * (cell + gap), pad + hh + 34
             d.rounded_rectangle([x, y, x + cell, y + cell], radius=10, fill=(38, 41, 51))
             if i >= len(shown):
@@ -489,16 +492,18 @@ def render_trade_card(trade, wanted=(), inventory=(), totals=True,
                     [("Value", f"{value:,}"), ("RAP", f"{rap:,}")]):
                 lw = d.textlength(lab + " ", font=fl)
                 nw = d.textlength(num, font=fg)
-                lx = x0 + (col_w - lw - nw) / 2
+                lx = x0 + (cw - lw - nw) / 2
                 ly = y + cell + 12 + j * 18
                 d.text((lx, ly), lab + " ", font=fl, fill=(150, 153, 164))
                 d.text((lx + lw, ly), num, font=fg, fill=(88, 205, 105))
 
     _side(trade["offer_items"], pad, "Offering",
           trade["offer_value"], trade["offer_rap"], wanted, "*")
+    have_tags = {i["name"] for i in trade["request_items"] if i["is_tag"]}
     req_cells = trade["request_items"] + [
         {"name": t, "id": 0, "is_tag": True, "is_projected": False,
-         "value": 0, "rap": 0} for t in trade.get("request_tags", [])]
+         "value": 0, "rap": 0} for t in trade.get("request_tags", [])
+        if t not in have_tags]
     _side(req_cells, pad + col_w + 40, "Requesting",
           trade["request_value"], trade["request_rap"], inventory, "+")
     out = io.BytesIO()

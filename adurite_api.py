@@ -283,10 +283,11 @@ def render_deal_card(deal):
     d = ImageDraw.Draw(im)
     pic = _img_for(deal["item_id"])
     if pic:
-        d.rounded_rectangle([pad, pad, pad + 150, pad + 150], radius=10, fill=(38, 41, 51))
+        bx = W - pad - 150
+        d.rounded_rectangle([bx, pad, bx + 150, pad + 150], radius=10, fill=(38, 41, 51))
         pic.thumbnail((140, 140))
-        im.paste(pic, (pad + (150 - pic.width) // 2, pad + (150 - pic.height) // 2), pic)
-    x = pad + 165
+        im.paste(pic, (bx + (150 - pic.width) // 2, pad + (150 - pic.height) // 2), pic)
+    x = pad
     d.text((x, pad), str(deal["name"])[:38], font=fb, fill=(245, 245, 250))
     rows = [("Price", f"${0:.2f}".format(deal["price"])),
             ("Value", "{0:,}".format(deal["value"]) if deal.get("value") else "N/A"),
@@ -323,10 +324,8 @@ def _cv2_deal(deal, exchange_rate=0.0, user_id=""):
          "components2": None},
         {"type": 14}]
     inner[0]["components"].append({"type": 10, "content":
-        (f"`Price` **${deal['price']:.2f}**   `Rate` **${deal['rate']:.4f}/1k "
-         f"{deal.get('rate_basis','Value')}**\n"
-         f"`Value` **{deal['value']:,}**   `RAP` **{deal['rap']:,}**\n"
-         f"{'  '.join('`'+p+'`' for p in deal['payment_labels'])} - by {deal['seller']}")})
+        (f"**${deal['price']:.2f}** - {deal['value']:,} val - {deal['rap']:,} rap\n"
+         f"-# ${deal['rate']:.4f}/1k - {' '.join(deal['payment_labels'])} - {deal['seller']}")})
     inner[0] = {"type": 9,
                 "components": inner[0]["components"],
                 "accessory": {"type": 11, "media": {"url": url}} if url else
