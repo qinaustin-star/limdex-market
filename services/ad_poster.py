@@ -265,7 +265,7 @@ def send_to_discord(webhook_url, trade, success=True, player_id=None,
                                            trade.get("asking", [])) + tag_items,
                       "offer_value": 0, "offer_rap": 0,
                       "request_value": 0, "request_rap": 0}
-            png = render_trade_card(pseudo, totals=False)
+            png = render_trade_card(pseudo)
             inner = []
             files = None
             if png:
