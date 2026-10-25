@@ -24,7 +24,7 @@ SECRET_KEYS = {
     "trade_alerts": ("webhook_url",),
     "adurite": ("webhook_url", "cookies"),
     "discord_sender": ("token",),
-    "app": ("webhook_url",),
+    "app": ("webhook_url", "bot_token"),
 }
 
 

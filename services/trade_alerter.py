@@ -478,7 +478,8 @@ def render_trade_card(trade, wanted=(), inventory=()):
 
 
 def send_trade_alert(webhook_url, discord_user_id, trade, analysis, inventory, wanted,
-                     require_all, min_profit_percent, avoid_projected):
+                     require_all, min_profit_percent, avoid_projected,
+                     bot_token="", bot_channel=""):
     import urllib.parse
     embed = create_discord_embed(trade, analysis, inventory, wanted, require_all,
                                  min_profit_percent, avoid_projected)
@@ -493,8 +494,18 @@ def send_trade_alert(webhook_url, discord_user_id, trade, analysis, inventory, w
         mute = (f"http://127.0.0.1:5100/api/alerts/mute"
                 f"?item_id={main['id']}&name={urllib.parse.quote(str(main['name']))}")
         embed["description"] += f" - [Mute {str(main['name'])[:24]}]({mute})"
+        payload["components"][0]["components"].append(
+            {"type": 2, "style": 5, "label": f"Mute {str(main['name'])[:20]}",
+             "url": mute})
     payload = {"content": f"<@{discord_user_id}>" if discord_user_id else "",
-               "embeds": [embed], "username": "Rolimon Trade Alerts",
+               "embeds": [embed],
+               # channel webhooks strip components; the bot path renders them
+               "components": [{"type": 1, "components": [
+                   {"type": 2, "style": 5, "label": "Send Trade",
+                    "url": f"https://www.roblox.com/users/{trade['player_id']}/trade"},
+                   {"type": 2, "style": 5, "label": "Rolimons Profile",
+                    "url": f"https://www.rolimons.com/player/{trade['player_id']}"}]}],
+               "username": "Rolimon Trade Alerts",
                "avatar_url": "https://www.rolimons.com/favicon.ico"}
     files = None
     try:
@@ -508,7 +519,16 @@ def send_trade_alert(webhook_url, discord_user_id, trade, analysis, inventory, w
     except Exception:
         files = None
 
+    from core import discord_bot
     def _post():
+        if bot_channel:
+            ok, status, _ = discord_bot.post(bot_token, bot_channel, payload, files)
+            class _R:  # keep the existing retry/raise flow shape
+                status_code = status
+                def raise_for_status(self):
+                    if not ok:
+                        raise requests.HTTPError(f"discord {status}")
+            return _R()
         if files:
             return requests.post(webhook_url, data={"payload_json": json.dumps(payload)},
                                  files=files, timeout=15)
@@ -631,7 +651,8 @@ class TradeAlertsService(BaseService):
         try:
             send_trade_alert(ctx["webhook"], ping, trade, analysis,
                              ctx["inventory"], ctx["wanted"], ctx["require_all"],
-                             ctx["min_profit"], ctx["avoid_projected"])
+                             ctx["min_profit"], ctx["avoid_projected"],
+                             ctx.get("bot_token"), ctx.get("bot_channel"))
         except Exception as e:
             # one dead webhook used to abort the whole scan batch (and the
             # trade stayed unprocessed, so it blocked every later ad each
@@ -656,6 +677,9 @@ class TradeAlertsService(BaseService):
                 "require_all": bool(cfg.get("require_all_requested", False)),
                 "include_requesting_adds": bool(cfg.get("include_requesting_adds", True)),
                 "max_side_ratio": float(cfg.get("max_side_ratio") or 0),
+                "bot_token": shared.get("app", {}).get("bot_token") or "",
+                "bot_channel": (cfg.get("channel_id")
+                                or shared.get("app", {}).get("bot_channel_id") or ""),
                 "inventory": {str(i) for i in cfg.get("inventory_ids", []) or []},
                 "wanted": {str(i) for i in cfg.get("wanted_ids", []) or []},
                 "filters": _filters_normalize(cfg.get("value_filters"))}

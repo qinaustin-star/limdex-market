@@ -625,6 +625,8 @@
         <button class="btn btn-danger" onclick="clearWebhook('adurite','s_wh_adurite')" title="Remove the stored webhook (blank keeps the current one)">Clear</button></div>
       </div>
       <div class="field"><label for="s_discord_user_id">Discord User ID</label><input type="text" id="s_discord_user_id"></div>
+      <div class="field"><label for="s_bot_token">Discord Bot Token</label><input type="password" id="s_bot_token" placeholder="leave blank to use webhooks" spellcheck="false" autocomplete="off"></div>
+      <div class="field"><label for="s_bot_channel_id">Bot Alert Channel ID</label><input type="text" id="s_bot_channel_id" placeholder="right-click channel - Copy Channel ID"></div>
       <div class="field"><label class="check"><input type="checkbox" id="s_ping_wanted"><span>Ping me on wanted-item / sniped-target matches</span></label></div>
       <div class="field"><label class="check"><input type="checkbox" id="s_ping_generic"><span>Ping me on other matches</span></label></div>
       <div class="field"><label for="s_discord_token">Discord User Token</label>
@@ -1078,6 +1080,7 @@ async function loadCfg(){
   $("s_wh_poster").value = P.webhook_url || "";
   $("s_wh_adurite").value = A.webhook_url || "";
   $("s_discord_user_id").value = S.discord_user_id || "";
+  $("s_bot_channel_id").value = S.bot_channel_id || "";
   $("s_ping_wanted").checked = !!S.ping_wanted;
   $("s_ping_generic").checked = !!S.ping_generic;
   $("s_use_webhook").checked = !!P.use_webhook;
@@ -1212,6 +1215,8 @@ async function saveCfg(section){
                     max_side_ratio: Number($("s_max_side_ratio").value) || 0,
                     webhook_url: $("s_wh_trade_alerts").value.trim()},
       app:{discord_user_id: $("s_discord_user_id").value.trim(),
+           bot_token: $("s_bot_token").value.trim(),
+           bot_channel_id: $("s_bot_channel_id").value.trim(),
            ping_wanted: $("s_ping_wanted").checked,
            ping_generic: $("s_ping_generic").checked,
            debug: $("s_debug").checked, ui_mode: $("s_ui_mode").checked},
