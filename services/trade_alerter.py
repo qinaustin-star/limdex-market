@@ -304,28 +304,11 @@ def create_discord_embed(trade, analysis, inventory, wanted, require_all,
         title = f"🎯 Good Deal {profit_str} with {main_item} by {trade['player_name']}"
     else:
         title = f"Good Deal {profit_str} with {main_item} by {trade['player_name']}"
-    offered = ""
-    for item in trade["offer_items"][:4]:
-        if item["is_tag"]:
-            offered += f"{item['name']}\n"
-        else:
-            prefix = ("🎯 " if str(item["id"]) in wanted
-                      else "⚠️ " if item.get("is_projected") else "")
-            offered += f"{prefix}{item['name']} ({format_value(item['value'])})\n"
-    if trade["offer_robux"]:
-        offered += f"Robux ({format_value(int(trade['offer_robux'] * 0.7))} after tax)\n"
-    requested = ""
-    for item in trade["request_items"][:4]:
-        if item["is_tag"]:
-            requested += f"{item['name']}\n"
-        else:
-            mark = "✅ " if str(item["id"]) in inventory else ""
-            requested += f"{mark}{item['name']} ({format_value(item['value'])})\n"
     if trade["request_tags"]:
-        requested += f"\nTags: {', '.join(trade['request_tags'])}"
+        fields.append({"name": "Tags", "value": ", ".join(trade["request_tags"]),
+                       "inline": False})
     projected = any(item.get("is_projected") for item in trade["offer_items"])
     fields = [
-        {"name": "Item", "value": main_item, "inline": True},
         {"name": "Value Difference",
          "value": f"+{format_value(value_diff)}" if value_diff >= 0 else format_value(value_diff),
          "inline": True},
@@ -337,12 +320,6 @@ def create_discord_embed(trade, analysis, inventory, wanted, require_all,
          "value": " | ".join(([("✅ Inventory Match" if inventory_match else "")] +
                               [("🎯 Wanted Item Offered" if wanted_match else "")] +
                               [("📋 No Filters (showing all)" if not inventory_match and not wanted_match and not inventory and not wanted else "")]) or ["None"]),
-         "inline": False},
-        {"name": "Offered", "value": offered or "Nothing", "inline": True},
-        {"name": "Requested", "value": requested or "Nothing", "inline": True},
-        {"name": "Trade* Total Value",
-         "value": (f"Offered: {format_value(trade['offer_value'] + (trade['offer_robux'] * 0.7 if trade['offer_robux'] else 0))}\n"
-                   f"Requested: {format_value(trade['request_value'])}"),
          "inline": False},
     ]
     if projected and not avoid_projected:
