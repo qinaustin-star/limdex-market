@@ -537,7 +537,7 @@ def _cv2_trade(trade, analysis, inventory, wanted, min_profit, avoid_projected,
     match = " ".join(x for x in
                      ["Inventory" if inv_m else "", "Wanted" if wan_m else ""]
                      if x) or "Deal"
-    inner = [{"type": 10, "content": f"{ping}**{trade['player_name']}** wants to trade"}]
+    inner = []
     if card_name:
         inner.append({"type": 12, "items": [{"media": {"url": "attachment://" + card_name}}]})
     if not card_name:
@@ -555,7 +555,7 @@ def _cv2_trade(trade, analysis, inventory, wanted, min_profit, avoid_projected,
     inner += [
         {"type": 14},
         {"type": 10, "content":
-            (f"Profit: **{profit:+.1f}%**  -  diff: "
+            (ping + f"Profit: **{profit:+.1f}%**  -  diff: "
              f"**{analysis['value_difference']:+,.0f}** value / "
              f"**{analysis['rap_difference']:+,.0f}** rap"
              + (" - contains projected" if projected and not avoid_projected else ""))}]

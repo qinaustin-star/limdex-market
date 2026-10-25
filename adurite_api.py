@@ -317,8 +317,7 @@ def _cv2_deal(deal, exchange_rate=0.0, user_id=""):
     ping = f"<@{user_id}> " if user_id else ""
     inner = [
         {"type": 9, "components": [{"type": 10, "content":
-            f"{ping}**{deal['name']}**{(' (' + deal['alias'] + ')') if deal.get('alias') else ''}\n"
-            f"-# [roblox.com/catalog/{deal['item_id']}](https://www.roblox.com/catalog/{deal['item_id']})"}],
+            f"{ping}**{deal['name']}**{(' (' + deal['alias'] + ')') if deal.get('alias') else ''}"}],
          "accessory": {"type": 11, "media": {"url": url}} if url else None,
          "components2": None},
         {"type": 14},
@@ -335,9 +334,12 @@ def _cv2_deal(deal, exchange_rate=0.0, user_id=""):
     adurl = ("https://adurite.com/?autosearch=" +
              urllib.parse.quote(deal["name"]) +
              f"&autoclick={deal['item_id']}&autoprice={deal['price']}")
-    inner.append({"type": 1, "components": [
-        {"type": 2, "style": 5, "label": "View on Adurite", "url": adurl},
-        {"type": 2, "style": 5, "label": "Blacklist this item",
+    inner.insert(1, {"type": 1, "components": [
+        {"type": 2, "style": 5, "label": "Roblox Catalog",
+         "url": f"https://www.roblox.com/catalog/{deal['item_id']}"},
+        {"type": 2, "style": 5, "label": "View on Adurite", "url": adurl}]})
+    inner.append({"type": 1, "components": [{
+        "type": 2, "style": 5, "label": "Blacklist this item",
         "url": ("http://127.0.0.1:5100/api/blacklist"
                 f"?item_id={deal['item_id']}&name={urllib.parse.quote(str(deal['name']))}")}]})
     color = 0xFF6B00 if deal.get("sniped") else 0x57F287
