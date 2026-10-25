@@ -45,7 +45,7 @@ def _tag_img(name):
     try:
         from PIL import Image
         url = f"https://www.rolimons.com/images/tradetag{name.lower()}-420.png"
-        r = requests.get(url, headers={"User-Agent": BROWSER_UA}, timeout=8)
+        r = requests.get(url, timeout=8)
         im = Image.open(io.BytesIO(r.content)) if r.ok else None
         if im:
             im.load()
@@ -462,15 +462,21 @@ def render_trade_card(trade, wanted=(), inventory=(), totals=True,
             it = shown[i]
             if it["is_tag"]:
                 pic = _tag_img(str(it["name"]))
+                robux = it.get("robux_amt")
                 if pic:
-                    pic.thumbnail((cell - 6, cell - 34))
-                    im.paste(pic, (x + (cell - pic.width) // 2,
-                                   y + (cell - pic.height - 24) // 2), pic)
+                    if robux:
+                        pic.thumbnail((cell - 6, cell - 34))
+                        im.paste(pic, (x + (cell - pic.width) // 2,
+                                       y + 8), pic)
+                    else:
+                        pic.thumbnail((cell - 6, cell - 6))
+                        im.paste(pic, (x + (cell - pic.width) // 2,
+                                       y + (cell - pic.height) // 2), pic)
                 else:
                     d.text((x + 8, y + cell // 2 - 6), str(it["name"])[:12],
                            font=fl, fill=(185, 189, 200))
-                if it.get("robux_amt"):
-                    amt = f"R$ {it['robux_amt']:,}"
+                if robux:
+                    amt = f"R$ {robux:,}"
                     tw = d.textlength(amt, font=fs)
                     d.text((x + (cell - tw) / 2, y + cell - 26), amt,
                            font=fs, fill=(88, 205, 105))
