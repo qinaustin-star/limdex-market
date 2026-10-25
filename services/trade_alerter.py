@@ -7,6 +7,7 @@ my_inventory.txt / wanted_items.txt. Name helpers stay for catalog search
 and the one-time txt -> id migration.
 """
 import json
+import math
 import re
 import time
 from collections import Counter
@@ -95,7 +96,7 @@ def _item_entry(item_id, item_details):
     info = item_details.get(str(item_id), [])
     if len(info) < 4:
         return None
-    return {"name": info[0], "value": info[3] or info[2] or 0,
+    return {"name": info[0], "value": info[3] if (info[3] or 0) > 0 else info[2] or 0,
             "rap": info[2] or 0, "id": item_id, "is_tag": False,
             "is_projected": len(info) > 7 and info[7] == 1}
 
@@ -141,6 +142,8 @@ def process_trade_ads(trade_ads, item_details, stats=None):
                      "offer_robux": offer_data.get("robux") if offer_data else None,
                      "request_items": request_items, "request_value": request_value,
                      "request_rap": request_rap, "request_tags": request_tags,
+                     "requesting_adds": ("Adds" in request_tags or any(
+                         i["is_tag"] and i["id"] == 10 for i in request_items)),
                      "scraped_at": datetime.now().isoformat()}
             if any(not item["is_tag"] for item in request_items):
                 processed.append(trade)
@@ -199,14 +202,71 @@ def _inventory_match(trade, inventory, require_all):
     return bool(owned)
 
 
-def should_alert_trade(trade, inventory, wanted, require_all, avoid_projected):
+def _filters_normalize(raw):
+    """config value_filters -> {id_str: (min|None, max|None)}; drops malformed."""
+    def _num(x):
+        if x is None or (isinstance(x, str) and not x.strip()):
+            return None
+        if isinstance(x, bool):
+            raise ValueError
+        x = float(x)
+        if not math.isfinite(x) or x < 0:
+            raise ValueError
+        return x
+    out = {}
+    for k, v in (raw.items() if isinstance(raw, dict) else ()):
+        if not isinstance(v, dict):
+            continue
+        try:
+            lo, hi = _num(v.get("min")), _num(v.get("max"))
+        except (TypeError, ValueError, OverflowError):
+            continue
+        if (lo is None and hi is None) or (lo is not None and hi is not None
+                                         and lo > hi):
+            continue
+        out[str(k)] = (lo, hi)
+    return out
+
+
+def _range_ok(trade, inventory, wanted, filters):
+    """Per-item value-range gate. filters = {id_str: (min|None, max|None)}.
+
+    A single filtered item in the trade checks the total on the opposite
+    side: a filtered *wanted* item being offered means their request_value
+    must be in range; a filtered *inventory* item being requested means their
+    offer_value must be in range. Two or more filtered items anywhere in the
+    trade bypass the gate entirely."""
+    if not filters:
+        return True
+    offer_ids = {str(i["id"]) for i in trade["offer_items"] if not i["is_tag"]}
+    request_ids = {str(i["id"]) for i in trade["request_items"] if not i["is_tag"]}
+    present = (offer_ids | request_ids) & set(filters) & (inventory | wanted)
+    if len(present) != 1:
+        return True
+    fid = next(iter(present))
+    lo, hi = filters[fid]
+    totals = []
+    if fid in offer_ids and fid in wanted:
+        totals.append(trade["request_value"])
+    if fid in request_ids and fid in inventory:
+        totals.append(trade["offer_value"])
+    return all((lo is None or t >= lo) and (hi is None or t <= hi)
+               for t in totals)
+
+
+def should_alert_trade(trade, inventory, wanted, require_all, avoid_projected,
+                       filters=None, include_requesting_adds=True):
+    if not include_requesting_adds and trade.get("requesting_adds"):
+        return False
     if avoid_projected and any(item.get("is_projected") for item in trade["offer_items"]):
         return False
     if not inventory and not wanted:
         return True
-    return _inventory_match(trade, inventory, require_all) or any(
-        not item["is_tag"] and str(item["id"]) in wanted
-        for item in trade["offer_items"])
+    if not (_inventory_match(trade, inventory, require_all) or any(
+            not item["is_tag"] and str(item["id"]) in wanted
+            for item in trade["offer_items"])):
+        return False
+    return _range_ok(trade, inventory, wanted, filters)
 
 
 def create_discord_embed(trade, analysis, inventory, wanted, require_all,
@@ -399,7 +459,9 @@ class TradeAlertsService(BaseService):
                       f"skip (already processed)")
             return _skip("already seen")
         if not should_alert_trade(trade, ctx["inventory"], ctx["wanted"],
-                                  ctx["require_all"], ctx["avoid_projected"]):
+                                  ctx["require_all"], ctx["avoid_projected"],
+                                  ctx.get("filters"),
+                                  ctx.get("include_requesting_adds", True)):
             self.dlog(f"trade {trade['id']} by {trade['player_name']}: "
                       f"skip (filters: offer_value={trade['offer_value']} "
                       f"request_value={trade['request_value']})")
@@ -453,8 +515,10 @@ class TradeAlertsService(BaseService):
                 "min_profit": float(cfg.get("min_profit_percent", 10)),
                 "avoid_projected": bool(cfg.get("avoid_projected_offers", True)),
                 "require_all": bool(cfg.get("require_all_requested", False)),
+                "include_requesting_adds": bool(cfg.get("include_requesting_adds", True)),
                 "inventory": {str(i) for i in cfg.get("inventory_ids", []) or []},
-                "wanted": {str(i) for i in cfg.get("wanted_ids", []) or []}}
+                "wanted": {str(i) for i in cfg.get("wanted_ids", []) or []},
+                "filters": _filters_normalize(cfg.get("value_filters"))}
 
     def run(self):
         cfg = self._cfg()
@@ -464,7 +528,9 @@ class TradeAlertsService(BaseService):
         ctx = self._build_ctx(cfg, shared)
         self.log(f"inventory: {len(ctx['inventory'])} item(s), "
                  f"wanted: {len(ctx['wanted'])} item(s), "
-                 f"min profit: {ctx['min_profit']}%")
+                 f"min profit: {ctx['min_profit']}%"
+                 + (f", range filters: {len(ctx['filters'])}"
+                    if ctx["filters"] else ""))
         if ctx["webhook"]:
             try:
                 requests.post(ctx["webhook"], json={

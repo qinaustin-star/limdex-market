@@ -27,6 +27,33 @@ def _function_body(name):
     return html[start:end]
 
 
+class AlertRangeUiTest(unittest.TestCase):
+    def test_opening_from_grid_does_not_select_item(self):
+        self.assertNotIn(".add(", _function_body("filterFromGrid"))
+
+    def test_numeric_validity_is_checked_before_blank_handling(self):
+        body = _function_body("saveFilter")
+        self.assertLess(body.index(".validity"), body.index("Number(mn)"))
+
+    def test_filter_is_committed_only_after_successful_persistence(self):
+        body = _function_body("saveFilter")
+        self.assertLess(body.index("await persistPicks"), body.index("valueFilters ="))
+        self.assertIn("catch", body)
+        self.assertIn("filterErr", body)
+
+    def test_removing_picks_refreshes_result_badges(self):
+        for name in ("toggleWant", "toggleInv", "pruneSoldPicks"):
+            with self.subTest(name=name):
+                self.assertIn("refreshFilterBadges", _function_body(name))
+
+    def test_filter_dialog_supports_keyboard_and_announces_errors(self):
+        html = _html()
+        self.assertIn('aria-keyshortcuts="F2 Shift+F10"', html)
+        self.assertIn('id="filterErr" role="status" aria-live="polite"', html)
+        self.assertIn("filterReturnFocus", _function_body("closeFilter"))
+        self.assertIn('e.key === "Tab"', _function_body("filterDialogKey"))
+
+
 class SnipeTotalsTest(unittest.TestCase):
     def test_picker_refreshes_totals_after_async_cache_fill(self):
         """Extension-loaded ids land in snipeCache asynchronously.

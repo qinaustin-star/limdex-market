@@ -41,10 +41,12 @@ _DEFAULTS = {
         "min_profit_percent": 10,
         "avoid_projected_offers": True,
         "require_all_requested": False,
+        "include_requesting_adds": True,
         "inventory_txt": "",
         "wanted_txt": "",
         "inventory_ids": [],
         "wanted_ids": [],
+        "value_filters": {},
     },
     "adurite": {
         "webhook_url": "",

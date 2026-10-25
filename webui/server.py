@@ -390,6 +390,9 @@ def create_app():
             was_listed = item_id in wanted
             if was_listed:
                 ta["wanted_ids"] = [i for i in wanted if i != item_id]
+                inv = {int(i) for i in (ta.get("inventory_ids") or [])}
+                if item_id not in inv:
+                    (ta.get("value_filters") or {}).pop(str(item_id), None)
                 core_config.save_config(cfg)
             from core import debug as _debug
             _debug.dlog("server", f"muted {label} via discord link")

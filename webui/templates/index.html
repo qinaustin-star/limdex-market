@@ -78,7 +78,7 @@
   .subtab{display:none}
   .subtab.on{display:block;animation:fadeIn var(--dur-base) var(--ease-out)}
   .panel{background:var(--panel);border:1px solid var(--line-strong);border-radius:var(--radius-lg);padding:var(--space-4);margin-bottom:var(--space-3);box-shadow:var(--shadow-1),var(--edge-hi)}
-  .setgroup{background:var(--panel2);border:1px solid var(--line-strong);border-radius:var(--radius-lg);padding:0 var(--space-4) var(--space-4);margin-bottom:var(--space-3)}
+  .setgroup{background:var(--panel2);border:1px solid var(--line-strong);border-radius:var(--radius-lg);padding:10px var(--space-4);margin-bottom:var(--space-3)}
   .setgroup h3{margin:0 0 10px;font-size:14px}
   .setgroup h3 .hint{font-weight:400}
   .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
@@ -135,6 +135,12 @@
   @media(max-width:900px){.grid2{grid-template-columns:1fr}}
   .field{display:flex;flex-direction:column;gap:4px;margin-bottom:10px}
   .field input,.field select{width:100%}
+  #tab-settings .field{flex-direction:row;align-items:center;gap:10px;margin-bottom:6px}
+  #tab-settings .field>label{flex:0 0 240px;min-width:0}
+  #tab-settings .field>label.check{flex:1}
+  #tab-settings .field>input,#tab-settings .field>select,#tab-settings .field>.row{flex:1;min-width:0}
+  #tab-settings .field:has(textarea){flex-direction:column;align-items:stretch}
+  #tab-settings .field:has(textarea)>label{flex:none}
   /* save-picker dropdown: the list items carry their own rename/delete */
   .ddsel{position:relative;display:inline-flex}
   .ddsel-btn{display:inline-flex;align-items:center;
@@ -220,6 +226,7 @@
   .invimg .ph{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--dim);font-size:24px}
   .invcopies{position:absolute;top:2px;left:4px;font-size:11px;color:var(--text);background:rgba(0,0,0,.55);border-radius:4px;padding:0 4px}
   .cbadge{position:absolute;top:6px;right:6px;font-size:12px;line-height:1;font-family:inherit;filter:drop-shadow(0 1px 2px rgba(0,0,0,.7));pointer-events:none;z-index:2}
+  .fbadge{position:absolute;bottom:4px;right:4px;font-size:13px;line-height:1;color:var(--accent);background:var(--sunken);border-radius:4px;padding:2px;pointer-events:none;z-index:2;display:flex}
   .cbadge.rare{left:4px;right:auto}
   .cbadge.rare + .invcopies{top:22px}
   .qbadge{position:absolute;top:2px;right:4px;font-size:11px;color:var(--text);background:rgba(0,0,0,.55);border-radius:4px;padding:0 4px}
@@ -228,6 +235,7 @@
   .slot .ic{width:22px;height:22px;color:var(--dim)}
   .btn .ic{width:12px;height:12px}
   .invcard .ph .ic{color:var(--dim)}
+  .fbadge .ic{width:1em;height:1em;color:inherit}
   .iclock circle,.iclock path{stroke:#fff;stroke-width:2.2;fill:none;stroke-linecap:round}
   .ranksvg{width:60%;height:60%}
   .invcard.allheld{opacity:.5}
@@ -349,7 +357,7 @@
   .subtab{padding-top:10px}
   #snipePanel:not(:has(.subtab.on)){padding-top:var(--space-2);padding-bottom:var(--space-2)}
   #snipePanel .subtabs{padding-top:0;margin-bottom:0}
-  .setgroup>summary{cursor:pointer;font-weight:600;font-size:14px;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:8px;margin:0 calc(var(--space-4)*-1);padding:var(--space-4)}
+  .setgroup>summary{cursor:pointer;font-weight:600;font-size:14px;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:8px;margin:0;padding:2px 0}
   .setgroup>summary::-webkit-details-marker{display:none}
   .setgroup>summary::after{content:"\25BE";color:var(--dim);font-size:12px;transition:transform var(--dur-fast) var(--ease-out)}
   .setgroup[open]>summary::after{transform:rotate(180deg)}
@@ -455,6 +463,7 @@
         <button class="btn btn-ok" id="alertsStart" onclick="svc('alerts','start')">Start alerts</button>
         <button class="btn btn-warn" id="alertsStop" onclick="svc('alerts','stop')">Stop</button>
         <span class="hint" id="alertsSaved"></span>
+        <span class="hint" id="alertFilterHint" style="margin-left:auto">Right-click or press F2 on an item to set a value range</span>
       </div>
     </div>
     <div class="panel">
@@ -632,6 +641,8 @@
       <summary>Trade Alerts</summary>
       <div class="field"><label class="check"><input type="checkbox" id="s_avoid_projected_offers"><span>Avoid Projected Offers</span></label></div>
       <div class="field"><label class="check"><input type="checkbox" id="s_require_all_requested"><span>Require All Requested Items Owned</span></label></div>
+      <div class="field"><label class="check"><input type="checkbox" id="s_include_requesting_adds" aria-describedby="s_adds_hint"><span>Include Trades Requesting Adds</span></label>
+        <span class="hint" id="s_adds_hint">Off skips trades requesting Adds, even when ranges pass.</span></div>
     </details>
     <details class="setgroup">
       <summary>Rolimons Credentials</summary>
@@ -673,6 +684,23 @@
     </div>
   </div>
 
+  <!-- ============ ITEM RANGE FILTER (trade alerts) ============ -->
+  <div class="modal-back" id="filterModal" onkeydown="filterDialogKey(event)">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="filterTitle" aria-describedby="filterSub" tabindex="-1" style="width:min(420px,94vw)">
+      <div class="modal-top"><h2 id="filterTitle">Value range</h2>
+        <button class="btn" onclick="closeFilter()" title="Close" aria-label="Close">&#x2715;</button></div>
+      <div class="hint" id="filterSub" style="margin-bottom:10px"></div>
+      <div class="field"><label for="fMin">Min (blank = no limit)</label><input type="number" id="fMin" name="minimum_value" min="0" step="any" autocomplete="off" aria-describedby="filterErr"></div>
+      <div class="field"><label for="fMax">Max (blank = no limit)</label><input type="number" id="fMax" name="maximum_value" min="0" step="any" autocomplete="off" aria-describedby="filterErr"></div>
+      <div class="hint" id="filterErr" role="status" aria-live="polite" style="color:var(--warn-text)"></div>
+      <div class="row" style="margin-top:12px;justify-content:flex-end;gap:8px">
+        <button class="btn btn-warn" onclick="clearFilter()" style="margin-right:auto">Clear filter</button>
+        <button class="btn" onclick="closeFilter()">Cancel</button>
+        <button class="btn btn-primary" id="filterSave" onclick="saveFilter()">Save</button>
+      </div>
+    </div>
+  </div>
+
   <!-- ============ ATTACHMENT VIEWER ============ -->
   <div class="modal-back" id="attViewer">
     <div class="modal" role="dialog" aria-modal="true" aria-labelledby="attViewerName" style="width:auto;max-width:min(1000px,94vw)">
@@ -706,6 +734,7 @@ const IC = {
   down: IC_SVG('<path d="M12 5v14"/><path d="m19 12-7 7-7-7"/>'),
   plus: IC_SVG('<path d="M5 12h14"/><path d="M12 5v14"/>'),
   check:IC_SVG('<path d="M20 6 9 17l-5-5"/>'),
+  filter:IC_SVG('<polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/>'),
 };
 // Generic missing-image mark. (IC.dice stays reserved for "Random" slots.)
 const IMG_PH = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-4.5-4.5L6 21"/></svg>';
@@ -721,6 +750,7 @@ let cfg = null;
 let cfgLoaded = false;  // loadCfg sets this; saves refuse until it is true
 let uiMode = false;
 let invCards = [], invSel = new Set(), wantSel = new Set(), wantTimer = null, wantCache = {}, wantSeq = 0;
+let valueFilters = {};  // trade_alerts.value_filters: item id -> {min, max}
 let loopTrades = [], customCards = [], customSel = [], presetKind = null, presetStash = [];
 // Name of the save the working loop last came from - the tray menu radios it.
 let activeSave = "";
@@ -1003,8 +1033,10 @@ async function loadCfg(){
   $("t_min_profit_percent").value = T.min_profit_percent ?? 10;
   $("s_avoid_projected_offers").checked = !!T.avoid_projected_offers;
   $("s_require_all_requested").checked = !!T.require_all_requested;
+  $("s_include_requesting_adds").checked = T.include_requesting_adds !== false;
   invSel = new Set((T.inventory_ids || []).map(String));
   wantSel = new Set((T.wanted_ids || []).map(String));
+  valueFilters = T.value_filters || {};
   renderPickCells();
   backfillPickCells();
   // adurite
@@ -1172,6 +1204,7 @@ async function saveCfg(section){
               webhook_url: $("s_wh_poster").value.trim()},
       trade_alerts:{avoid_projected_offers: $("s_avoid_projected_offers").checked,
                     require_all_requested: $("s_require_all_requested").checked,
+                    include_requesting_adds: $("s_include_requesting_adds").checked,
                     webhook_url: $("s_wh_trade_alerts").value.trim()},
       app:{discord_user_id: $("s_discord_user_id").value.trim(),
            ping_wanted: $("s_ping_wanted").checked,
@@ -1260,10 +1293,18 @@ function wireAutosave(){
     }
 }
 
+function filterRangeText(f){
+  return (f.min == null ? "0" : fmtVal(f.min)) + "–" + (f.max == null ? "∞" : fmtVal(f.max));
+}
+function filterBadge(id){
+  const f = valueFilters[String(id)];
+  return f ? `<span class="fbadge" title="Range ${esc(filterRangeText(f))} — right-click to edit">${IC.filter}</span>` : "";
+}
 function alertSlot(id, c, onToggle, stale){
   const title = c && c.name && !String(c.name).startsWith("ID:")
     ? c.name : "ID:"+id;
-  return `<div class="slot${stale?" stale":""}" title="${esc(title)}${stale?" — no longer in your inventory":""} — click to remove" onclick="${onToggle}('${esc(id)}')">${slotImg(c && c.image_url, title)}</div>`;
+  const f = valueFilters[String(id)];
+  return `<div class="slot${stale?" stale":""}" id="${onToggle === "toggleInv" ? "ai_" : "aw_"}${esc(id)}" role="button" tabindex="0" aria-label="${esc(title)}${f?" - range "+esc(filterRangeText(f)):""}" aria-describedby="alertFilterHint" aria-keyshortcuts="F2 Shift+F10" onkeydown="alertCardKey(event)" title="${esc(title)}${stale?" - no longer in your inventory":""}${f?" - range "+esc(filterRangeText(f)):""} - click to remove, right-click for range filter" onclick="${onToggle}('${esc(id)}')" oncontextmenu="openFilter('${esc(id)}',null,this);return false">${slotImg(c && c.image_url, title)}${filterBadge(id)}</div>`;
 }
 
 // Every inventory refresh re-checks what's still owned: alert picks that were
@@ -1286,7 +1327,11 @@ function afterInventoryRefresh(cards){
 }
 
 function pruneSoldPicks(){
-  stalePickIds.forEach(id => invSel.delete(id));
+  stalePickIds.forEach(id => {
+    invSel.delete(id);
+    if(!wantSel.has(id)) delete valueFilters[id];
+    refreshFilterBadges(id);
+  });
   stalePickIds.clear();
   renderPickCells();
 }
@@ -1416,7 +1461,7 @@ function renderInvGrid(){
   const grid = $("invGrid");
   const cards = invSlice(invCards, invFilterQ, invSortK);
   grid.innerHTML = cards.map(c=>`
-    <div class="invcard ${invSel.has(c.id)?"sel":""} ${(c.held && c.held>=c.copies)?"allheld":""}" id="ic_${esc(c.id)}" onclick="toggleInv('${esc(c.id)}',this)">
+    <div class="invcard ${invSel.has(c.id)?"sel":""} ${(c.held && c.held>=c.copies)?"allheld":""}" id="ic_${esc(c.id)}" role="button" tabindex="0" aria-describedby="alertFilterHint" aria-keyshortcuts="F2 Shift+F10" onkeydown="alertCardKey(event)" onclick="toggleInv('${esc(c.id)}',this)" oncontextmenu="filterFromGrid('inv','${esc(c.id)}',this);return false">
       ${c.held?`<div class="cbadge" title="${c.held} on hold">${c.held}x${iclockSVG}</div>`:""}
       <div class="invimg">
         ${c.image_url?`<img alt="" decoding="async" src="${esc(img(c.image_url))}" onload="this.classList.add('on');const p=this.parentElement.querySelector('.ph');if(p)p.style.display='none';">`:""}
@@ -1426,6 +1471,7 @@ function renderInvGrid(){
       ${c.copies>1?`<div class="invcopies">${c.copies}x</div>`:""}
       <div class="invname" title="${esc(c.name)}">${esc(c.name)}</div>
       <div class="invmeta">${valRap(c)}${cardMarks(c)}</div>
+      ${filterBadge(c.id)}
     </div>`).join("") || (invCards.length
       ? emptyState("No items match", "Clear the filter to see your whole inventory.")
       : emptyState("No collectibles yet", "Connect the extension so it can sync your inventory, then reload.", '<button class="btn" onclick="loadInvGrid()">Reload inventory</button>'));
@@ -1435,15 +1481,17 @@ function toggleInv(id, el){
   id = String(id);
   if(invSel.has(id)) invSel.delete(id);
   else invSel.add(id);
+  if(!invSel.has(id) && !wantSel.has(id)) delete valueFilters[id];
   if(el && el.classList) el.classList.toggle("sel", invSel.has(id));
   const card = document.getElementById("ic_"+id);
   if(card && card !== el) card.classList.toggle("sel", invSel.has(id));
+  refreshFilterBadges(id);
   renderPickCells();
 }
 
-function searchCard(c, onclick, sel, qty, prefix){
+function searchCard(c, onclick, sel, qty, prefix, onctx){
   const dead = !onclick || onclick === "void(0)";
-  return `<div class="invcard${sel?" sel":""}${dead?" static":""}" id="${prefix || "sc_"}${esc(c.id)}"${dead?"":` onclick="${onclick}"`}>
+  return `<div class="invcard${sel?" sel":""}${dead?" static":""}" id="${prefix || "sc_"}${esc(c.id)}"${dead?"":` onclick="${onclick}"`}${onctx?` role="button" tabindex="0" aria-describedby="alertFilterHint" aria-keyshortcuts="F2 Shift+F10" onkeydown="alertCardKey(event)" oncontextmenu="${onctx};return false"`:""}>
     <div class="invimg">
       ${c.image_url?`<img alt="" decoding="async" src="${esc(img(c.image_url))}" onload="this.classList.add('on');const p=this.parentElement.querySelector('.ph');if(p)p.style.display='none';">`:""}
       <div class="ph">${IMG_PH}</div>
@@ -1452,6 +1500,7 @@ function searchCard(c, onclick, sel, qty, prefix){
     ${qty?`<div class="qbadge">x${qty}</div>`:""}
     <div class="invname" title="${esc(c.name)}">${esc(c.name)}</div>
     <div class="invmeta">${valRap(c)}${cardMarks(c)}</div>
+    ${onctx?filterBadge(c.id):""}
   </div>`;
 }
 
@@ -1474,7 +1523,8 @@ async function searchCatalog(){
   const rows = data.rows || [];
   for(const c of rows) wantCache[String(c.id)] = c;
   list.innerHTML = rows.map(c=>searchCard(c, `toggleWant('${esc(c.id)}',this)`,
-                                          wantSel.has(c.id), 0, "wl_")).join("")
+                                          wantSel.has(c.id), 0, "wl_",
+                                          `filterFromGrid('want','${esc(c.id)}',this)`)).join("")
     || emptyState("No matches", `Nothing matched "${q}".`, '<button class="btn" onclick="clearSearch(\'wantSearch\',\'wantList\')">Clear search</button>');
   list.style.opacity = "1";
 }
@@ -1483,11 +1533,159 @@ function toggleWant(id, el){
   id = String(id);
   if(wantSel.has(id)) wantSel.delete(id);
   else wantSel.add(id);
+  if(!invSel.has(id) && !wantSel.has(id)) delete valueFilters[id];
   if(el && el.classList && el.classList.contains("invcard"))
     el.classList.toggle("sel", wantSel.has(id));
   const card = document.getElementById("wl_"+id);
   if(card && card !== el) card.classList.toggle("sel", wantSel.has(id));
+  refreshFilterBadges(id);
   renderPickCells();
+}
+
+/* Range filter: one {min, max} per item id, stored in
+   trade_alerts.value_filters. Inventory picks check the offer total, wanted
+   picks check the request total (see services/trade_alerter.py _range_ok). */
+let pendingFilterId = null, pendingFilterList = null, filterReturnFocus = null, filterSaving = false;
+function itemLabel(id){
+  const c = wantCache[id] || (invCards || []).find(c=>c.id === String(id));
+  return c && c.name && !String(c.name).startsWith("ID:") ? c.name : "ID:"+id;
+}
+function openFilter(id, list = null, source = document.activeElement){
+  if(filterSaving) return;
+  pendingFilterId = String(id);
+  pendingFilterList = list;
+  filterReturnFocus = source;
+  const f = valueFilters[pendingFilterId] || {};
+  $("fMin").value = f.min ?? "";
+  $("fMax").value = f.max ?? "";
+  $("filterErr").textContent = "";
+  $("fMin").removeAttribute("aria-invalid");
+  $("fMax").removeAttribute("aria-invalid");
+  const sides = [];
+  if(wantSel.has(pendingFilterId) || list === "want") sides.push("request total");
+  if(invSel.has(pendingFilterId) || list === "inv") sides.push("offer total");
+  $("filterTitle").textContent = "Value range — " + itemLabel(pendingFilterId);
+  $("filterSub").textContent = sides.length
+    ? "Checks the " + sides.join(" or ") + ". 2+ filtered items ignore ranges."
+    : "Save adds this item filtered.";
+  $("filterModal").classList.add("open");
+  $("fMin").focus();
+}
+function closeFilter(){
+  if(filterSaving) return;
+  pendingFilterId = null;
+  pendingFilterList = null;
+  $("filterModal").classList.remove("open");
+  const source = filterReturnFocus;
+  filterReturnFocus = null;
+  const target = source && (source.isConnected ? source : $(source.id));
+  if(target) target.focus();
+}
+function alertCardKey(e){
+  if(e.key === "F2" || e.key === "ContextMenu" || (e.shiftKey && e.key === "F10")){
+    e.preventDefault();
+    e.stopPropagation();
+    e.currentTarget.dispatchEvent(new MouseEvent("contextmenu", {bubbles:true, cancelable:true}));
+  } else if(e.key === "Enter" || e.key === " "){
+    e.preventDefault();
+    e.stopPropagation();
+    e.currentTarget.click();
+  }
+}
+function filterDialogKey(e){
+  if(e.key === "Enter" && e.target.matches("input")){
+    e.preventDefault();
+    saveFilter();
+  }
+  if(e.key === "Tab"){
+    const dialog = $("filterModal").querySelector(".modal");
+    const controls = [...dialog.querySelectorAll("button:not(:disabled),input:not(:disabled)")];
+    const next = e.shiftKey ? controls.at(-1) : controls[0];
+    if(!controls.length || !controls.includes(document.activeElement) ||
+       (e.shiftKey && document.activeElement === controls[0]) ||
+       (!e.shiftKey && document.activeElement === controls.at(-1))){
+      e.preventDefault();
+      (next || dialog).focus();
+    }
+  }
+}
+function refreshFilterBadges(id){
+  for(const el of [document.getElementById("ic_"+id), document.getElementById("wl_"+id)]){
+    if(!el) continue;
+    const old = el.querySelector(".fbadge");
+    if(old) old.remove();
+    el.classList.toggle("sel", (el.id.startsWith("ic_") ? invSel : wantSel).has(String(id)));
+    if(valueFilters[id]) el.insertAdjacentHTML("beforeend", filterBadge(id));
+  }
+}
+async function persistPicks(inventory = invSel, wanted = wantSel, filters = valueFilters){
+  return await fetch("/api/config",{method:"POST",
+    headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({trade_alerts:{inventory_ids: [...inventory],
+                                       wanted_ids: [...wanted],
+                                       value_filters: filters}})});
+}
+async function saveFilter(){
+  const id = pendingFilterId;
+  if(id == null || filterSaving) return;
+  const invalid = [$("fMin"), $("fMax")].find(input => !input.validity.valid);
+  if(invalid){
+    $("filterErr").textContent = "Enter a non-negative number, or leave the field blank.";
+    invalid.setAttribute("aria-invalid", "true");
+    invalid.focus();
+    return;
+  }
+  const mn = $("fMin").value.trim(), mx = $("fMax").value.trim();
+  const lo = mn === "" ? null : Number(mn), hi = mx === "" ? null : Number(mx);
+  const err = $("filterErr");
+  if((lo !== null && (!Number.isFinite(lo) || lo < 0)) ||
+     (hi !== null && (!Number.isFinite(hi) || hi < 0))){
+    err.textContent = "Bounds must be non-negative numbers."; return;
+  }
+  if(lo !== null && hi !== null && lo > hi){
+    err.textContent = "Minimum must be less than or equal to maximum.";
+    $("fMin").setAttribute("aria-invalid", "true");
+    $("fMin").focus();
+    return;
+  }
+  const inventory = new Set(invSel), wanted = new Set(wantSel), filters = {...valueFilters};
+  if(pendingFilterList === "inv") inventory.add(id);
+  if(pendingFilterList === "want") wanted.add(id);
+  if(lo === null && hi === null) delete filters[id];
+  else filters[id] = {min: lo, max: hi};
+  filterSaving = true;
+  err.textContent = "";
+  const controls = $("filterModal").querySelectorAll("button,input");
+  controls.forEach(el => { el.disabled = true; });
+  $("filterSave").textContent = "Saving\u2026";
+  $("filterModal").querySelector(".modal").focus();
+  try{
+    const r = await persistPicks(inventory, wanted, filters);
+    if(!r.ok) throw new Error("HTTP "+r.status);
+    invSel = inventory;
+    wantSel = wanted;
+    valueFilters = filters;
+  }catch(e){
+    err.textContent = "Could not save filter ("+e.message+"). Try Save again.";
+    return;
+  }finally{
+    filterSaving = false;
+    controls.forEach(el => { el.disabled = false; });
+    $("filterSave").textContent = "Save";
+    $("filterSave").focus();
+  }
+  renderPickCells();
+  refreshFilterBadges(id);
+  closeFilter();
+}
+function clearFilter(){
+  if(filterSaving) return;
+  // blank bounds = no filter; saveFilter deletes the entry
+  $("fMin").value = ""; $("fMax").value = "";
+  return saveFilter();
+}
+function filterFromGrid(list, id, source = document.activeElement){
+  openFilter(id, list, source);
 }
 
 // ---- Deals-tab snipe section (Trade Alerts subtab pattern) ----
@@ -2620,10 +2818,7 @@ async function svc(name, action){
   if(name === "alerts" && action === "start"){
     // picks are seeded from the saved lists at load, so what is on screen IS
     // what runs - write them through so the service sees them.
-    const r0 = await fetch("/api/config",{method:"POST",
-      headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({trade_alerts:{inventory_ids: [...invSel],
-                                         wanted_ids: [...wantSel]}})});
+    const r0 = await persistPicks();
     if(!r0.ok){
       flashSaved("trade_alerts", false, "Could not save picks: HTTP "+r0.status);
       return;
@@ -3354,6 +3549,7 @@ function closeSettings(){
     var el = open[open.length - 1];
     if(el.id === "unavailableOverlay") closeUnavailable();
     else if(el.id === "attViewer") dcCloseViewer();
+    else if(el.id === "filterModal") closeFilter();
     else closeSettings();
   }
   document.querySelectorAll(".modal-back").forEach(function(b){

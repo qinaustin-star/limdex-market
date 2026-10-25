@@ -51,6 +51,20 @@ class TestConfigMasking(unittest.TestCase):
         self.assertEqual(body["trade_alerts"]["min_profit_percent"], 10)
         self.assertTrue(body["app"]["debug"] is False)
 
+    def test_adds_defaults_on_and_persists_off_with_ranges(self):
+        self.assertTrue(self._get("/api/config")["trade_alerts"]["include_requesting_adds"])
+        filters = {"101": {"min": 30000, "max": None}}
+        response = self._post({"trade_alerts": {
+            "include_requesting_adds": False, "value_filters": filters}})
+        self.assertEqual(response.status_code, 200)
+        saved = core_config.ensure_ready()["trade_alerts"]
+        self.assertFalse(saved["include_requesting_adds"])
+        self.assertEqual(saved["value_filters"], filters)
+        self._post({"trade_alerts": {"value_filters": {}}})
+        saved = core_config.ensure_ready()["trade_alerts"]
+        self.assertEqual(saved["value_filters"], {})
+        self.assertFalse(saved["include_requesting_adds"])
+
     def test_empty_secret_stays_empty_not_masked(self):
         body = self._get("/api/config")
         self.assertEqual(body["poster"]["webhook_url"], "")
