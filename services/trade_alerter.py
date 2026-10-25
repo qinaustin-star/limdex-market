@@ -6,6 +6,7 @@ behavior change is list input: inventory/wanted come from config id sets
 my_inventory.txt / wanted_items.txt. Name helpers stay for catalog search
 and the one-time txt -> id migration.
 """
+import io
 import json
 import math
 import re
@@ -254,8 +255,21 @@ def _range_ok(trade, inventory, wanted, filters):
                for t in totals)
 
 
+def _side_ratio_ok(trade, inventory, wanted, max_side_ratio):
+    # adds cap: checked side total can't exceed N% of the matched item(s)
+    if not max_side_ratio or max_side_ratio <= 0:
+        return True
+    wv = sum(i["value"] for i in trade["offer_items"]
+             if not i["is_tag"] and str(i["id"]) in wanted)
+    iv = sum(i["value"] for i in trade["request_items"]
+             if not i["is_tag"] and str(i["id"]) in inventory)
+    return not ((wv and trade["request_value"] > wv * max_side_ratio / 100) or
+                (iv and trade["offer_value"] > iv * max_side_ratio / 100))
+
+
 def should_alert_trade(trade, inventory, wanted, require_all, avoid_projected,
-                       filters=None, include_requesting_adds=True):
+                       filters=None, include_requesting_adds=True,
+                       max_side_ratio=0):
     if not include_requesting_adds and trade.get("requesting_adds"):
         return False
     if avoid_projected and any(item.get("is_projected") for item in trade["offer_items"]):
@@ -266,7 +280,8 @@ def should_alert_trade(trade, inventory, wanted, require_all, avoid_projected,
             not item["is_tag"] and str(item["id"]) in wanted
             for item in trade["offer_items"])):
         return False
-    return _range_ok(trade, inventory, wanted, filters)
+    return (_range_ok(trade, inventory, wanted, filters)
+            and _side_ratio_ok(trade, inventory, wanted, max_side_ratio))
 
 
 def create_discord_embed(trade, analysis, inventory, wanted, require_all,
@@ -349,41 +364,139 @@ def create_discord_embed(trade, analysis, inventory, wanted, require_all,
             "thumbnail": {"url": thumbnail}}
 
 
+def _img_for(item_id):
+    try:
+        from PIL import Image
+        from core import thumbs as _thumbs, imgcache as _img
+        url = _thumbs.fetch_thumbnails([item_id]).get(str(item_id))
+        path = _img.get(url) if url else None
+        if path:
+            im = Image.open(path); im.load()
+            return im.convert("RGBA")
+    except Exception:
+        return None
+
+
+def _avatar_for(player_id):
+    try:
+        r = requests.get("https://thumbnails.roblox.com/v1/users/avatar-headshot",
+                         params={"userIds": player_id, "size": "48x48",
+                                 "format": "Png", "isCircular": "false"}, timeout=8)
+        url = (r.json().get("data") or [{}])[0].get("imageUrl")
+        from PIL import Image
+        from core import imgcache as _img
+        path = _img.get(url) if url else None
+        if path:
+            im = Image.open(path); im.load()
+            return im.convert("RGBA")
+    except Exception:
+        return None
+
+
+def render_trade_card(trade):
+    """Rolimons trade-ad card -> PNG bytes (mirrors rolimons.com/trades)."""
+    from PIL import Image, ImageDraw, ImageFont
+    try:
+        fb = ImageFont.truetype("segoeuib.ttf", 16)
+        fl = ImageFont.truetype("segoeui.ttf", 12)
+        fs = ImageFont.truetype("segoeui.ttf", 11)
+        fg = ImageFont.truetype("segoeuib.ttf", 14)
+    except OSError:
+        fb = fl = fs = fg = ImageFont.load_default()
+    cell, gap, pad = 120, 10, 18
+    col_w = 4 * cell + 3 * gap
+    W, H = pad * 2 + col_w * 2 + 40, pad + 46 + 30 + cell + 44 + pad
+    im = Image.new("RGB", (W, H), (28, 30, 38))
+    d = ImageDraw.Draw(im)
+    av = _avatar_for(trade.get("player_id"))
+    if av:
+        av = av.resize((38, 38))
+        im.paste(av, (pad, pad), av)
+    d.text((pad + 48, pad + 2), str(trade["player_name"]), font=fb, fill=(240, 240, 245))
+    age = max(0, int(time.time() - (trade.get("timestamp") or time.time())))
+    when = f"{age // 60} minutes ago" if age >= 60 else f"{age} seconds ago"
+    d.text((pad + 48, pad + 24), when, font=fs, fill=(145, 148, 158))
+
+    def _side(items, x0, heading, value, rap):
+        d.text((x0 + (col_w - d.textlength(heading, font=fb)) / 2, pad + 50),
+               heading, font=fb, fill=(232, 234, 240))
+        extra = max(0, len(items) - 4)
+        shown = items if not extra else items[:3] + [items[-1]]
+        for i in range(4):
+            x, y = x0 + i * (cell + gap), pad + 80
+            d.rounded_rectangle([x, y, x + cell, y + cell], radius=10, fill=(38, 41, 51))
+            if i >= len(shown):
+                continue
+            it = shown[i]
+            pic = None if it["is_tag"] else _img_for(it["id"])
+            if pic:
+                pic.thumbnail((cell - 12, cell - 12))
+                im.paste(pic, (x + (cell - pic.width) // 2,
+                               y + (cell - pic.height) // 2), pic)
+            else:
+                d.text((x + 8, y + cell // 2 - 6), str(it["name"])[:12],
+                       font=fl, fill=(185, 189, 200))
+            if i == len(shown) - 1 and extra:
+                d.rounded_rectangle([x + cell - 36, y + cell - 26,
+                                     x + cell - 5, y + cell - 5], radius=6, fill=(18, 19, 25))
+                d.text((x + cell - 32, y + cell - 24), f"+{extra}",
+                       font=fg, fill=(115, 205, 130))
+        d.text((x0, y + cell + 12), "Value", font=fl, fill=(150, 153, 164))
+        d.text((x0 + 44, y + cell + 12), f"{value:,}", font=fg, fill=(88, 205, 105))
+        d.text((x0, y + cell + 30), "RAP", font=fl, fill=(150, 153, 164))
+        d.text((x0 + 44, y + cell + 30), f"{rap:,}", font=fg, fill=(88, 205, 105))
+
+    _side(trade["offer_items"], pad, "Offering",
+          trade["offer_value"], trade["offer_rap"])
+    _side(trade["request_items"], pad + col_w + 40, "Requesting",
+          trade["request_value"], trade["request_rap"])
+    out = io.BytesIO()
+    im.save(out, "PNG")
+    return out.getvalue()
+
+
 def send_trade_alert(webhook_url, discord_user_id, trade, analysis, inventory, wanted,
                      require_all, min_profit_percent, avoid_projected):
     import urllib.parse
-    buttons = [
-        {"type": 2, "style": 5, "label": "Send Trade",
-         "url": f"https://www.roblox.com/users/{trade['player_id']}/trade"},
-        {"type": 2, "style": 5, "label": "View Profile",
-         "url": f"https://www.rolimons.com/player/{trade['player_id']}"},
-    ]
-    # Mute targets a wanted match: it removes the id that flagged this trade,
-    # so the button only shows when the headliner is on the wanted list.
+    embed = create_discord_embed(trade, analysis, inventory, wanted, require_all,
+                                 min_profit_percent, avoid_projected)
+    embed["author"] = {"name": str(trade["player_name"]),
+                       "url": f"https://www.rolimons.com/player/{trade['player_id']}"}
+    embed["url"] = f"https://www.rolimons.com/player/{trade['player_id']}"
+    # Discord strips button components on channel webhooks -> links in embed.
+    embed["description"] = (f"[Send Trade](https://www.roblox.com/users/{trade['player_id']}/trade)"
+                            f" - [Rolimons Profile](https://www.rolimons.com/player/{trade['player_id']})")
     main = next((i for i in trade["offer_items"] if not i["is_tag"]), None)
     if main and wanted and str(main["id"]) in wanted:
-        mute_url = (f"http://127.0.0.1:5100/api/alerts/mute"
-                    f"?item_id={main['id']}&name={urllib.parse.quote(str(main['name']))}")
-        buttons.append({"type": 2, "style": 5,
-                        "label": f"Mute {str(main['name'])[:24]}",
-                        "url": mute_url})
-    payload = {
-        "content": f"<@{discord_user_id}>" if discord_user_id else "",
-        "embeds": [create_discord_embed(trade, analysis, inventory, wanted, require_all,
-                                        min_profit_percent, avoid_projected)],
-        "components": [{"type": 1, "components": buttons}],
-        "username": "Rolimon Trade Alerts",
-        "avatar_url": "https://www.rolimons.com/favicon.ico",
-    }
-    response = requests.post(webhook_url, json=payload, timeout=10)
+        mute = (f"http://127.0.0.1:5100/api/alerts/mute"
+                f"?item_id={main['id']}&name={urllib.parse.quote(str(main['name']))}")
+        embed["description"] += f" - [Mute {str(main['name'])[:24]}]({mute})"
+    payload = {"content": f"<@{discord_user_id}>" if discord_user_id else "",
+               "embeds": [embed], "username": "Rolimon Trade Alerts",
+               "avatar_url": "https://www.rolimons.com/favicon.ico"}
+    files = None
+    try:
+        png = render_trade_card(trade)
+        if png:
+            embed["image"] = {"url": "attachment://trade.png"}
+            files = {"files[0]": ("trade.png", png, "image/png")}
+    except Exception:
+        files = None
+
+    def _post():
+        if files:
+            return requests.post(webhook_url, data={"payload_json": json.dumps(payload)},
+                                 files=files, timeout=15)
+        return requests.post(webhook_url, json=payload, timeout=10)
+
+    response = _post()
     if response.status_code == 429:
         try:
             wait = float(response.json().get("retry_after", 1.0))
         except (ValueError, TypeError, AttributeError):
-            # non-JSON 429 (Cloudflare fronting Discord): fixed backoff
-            wait = 2.0
+            wait = 2.0  # non-JSON 429 (Cloudflare fronting Discord): fixed backoff
         time.sleep(min(wait, 30))
-        response = requests.post(webhook_url, json=payload, timeout=10)
+        response = _post()
     response.raise_for_status()
     return True
 
@@ -461,7 +574,8 @@ class TradeAlertsService(BaseService):
         if not should_alert_trade(trade, ctx["inventory"], ctx["wanted"],
                                   ctx["require_all"], ctx["avoid_projected"],
                                   ctx.get("filters"),
-                                  ctx.get("include_requesting_adds", True)):
+                                  ctx.get("include_requesting_adds", True),
+                                  ctx.get("max_side_ratio", 0)):
             self.dlog(f"trade {trade['id']} by {trade['player_name']}: "
                       f"skip (filters: offer_value={trade['offer_value']} "
                       f"request_value={trade['request_value']})")
@@ -516,6 +630,7 @@ class TradeAlertsService(BaseService):
                 "avoid_projected": bool(cfg.get("avoid_projected_offers", True)),
                 "require_all": bool(cfg.get("require_all_requested", False)),
                 "include_requesting_adds": bool(cfg.get("include_requesting_adds", True)),
+                "max_side_ratio": float(cfg.get("max_side_ratio") or 0),
                 "inventory": {str(i) for i in cfg.get("inventory_ids", []) or []},
                 "wanted": {str(i) for i in cfg.get("wanted_ids", []) or []},
                 "filters": _filters_normalize(cfg.get("value_filters"))}

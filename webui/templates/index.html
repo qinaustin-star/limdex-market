@@ -641,6 +641,9 @@
       <summary>Trade Alerts</summary>
       <div class="field"><label class="check"><input type="checkbox" id="s_avoid_projected_offers"><span>Avoid Projected Offers</span></label></div>
       <div class="field"><label class="check"><input type="checkbox" id="s_require_all_requested"><span>Require All Requested Items Owned</span></label></div>
+      <div class="field"><label for="s_max_side_ratio">Max Checked-Side %</label>
+        <input type="number" id="s_max_side_ratio" min="0" step="any">
+        <span class="hint">Checked side total can't exceed this % of the matched item. 0 = off.</span></div>
       <div class="field"><label class="check"><input type="checkbox" id="s_include_requesting_adds" aria-describedby="s_adds_hint"><span>Include Trades Requesting Adds</span></label>
         <span class="hint" id="s_adds_hint">Off skips trades requesting Adds, even when ranges pass.</span></div>
     </details>
@@ -1034,6 +1037,7 @@ async function loadCfg(){
   $("s_avoid_projected_offers").checked = !!T.avoid_projected_offers;
   $("s_require_all_requested").checked = !!T.require_all_requested;
   $("s_include_requesting_adds").checked = T.include_requesting_adds !== false;
+  $("s_max_side_ratio").value = T.max_side_ratio ?? 150;
   invSel = new Set((T.inventory_ids || []).map(String));
   wantSel = new Set((T.wanted_ids || []).map(String));
   valueFilters = T.value_filters || {};
@@ -1205,6 +1209,7 @@ async function saveCfg(section){
       trade_alerts:{avoid_projected_offers: $("s_avoid_projected_offers").checked,
                     require_all_requested: $("s_require_all_requested").checked,
                     include_requesting_adds: $("s_include_requesting_adds").checked,
+                    max_side_ratio: Number($("s_max_side_ratio").value) || 0,
                     webhook_url: $("s_wh_trade_alerts").value.trim()},
       app:{discord_user_id: $("s_discord_user_id").value.trim(),
            ping_wanted: $("s_ping_wanted").checked,

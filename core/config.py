@@ -42,6 +42,7 @@ _DEFAULTS = {
         "avoid_projected_offers": True,
         "require_all_requested": False,
         "include_requesting_adds": True,
+        "max_side_ratio": 150,
         "inventory_txt": "",
         "wanted_txt": "",
         "inventory_ids": [],
