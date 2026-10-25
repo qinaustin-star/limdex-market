@@ -332,8 +332,12 @@ def _cv2_deal(deal, exchange_rate=0.0, user_id=""):
                 "accessory": {"type": 11, "media": {"url": url}} if url else
                 {"type": 2, "style": 5, "label": "Item",
                  "url": f"https://www.roblox.com/catalog/{deal['item_id']}"}}
-    inner.append({"type": 1, "components": [{
-        "type": 2, "style": 5, "label": "Blacklist this item",
+    adurl = ("https://adurite.com/?autosearch=" +
+             urllib.parse.quote(deal["name"]) +
+             f"&autoclick={deal['item_id']}&autoprice={deal['price']}")
+    inner.append({"type": 1, "components": [
+        {"type": 2, "style": 5, "label": "View on Adurite", "url": adurl},
+        {"type": 2, "style": 5, "label": "Blacklist this item",
         "url": ("http://127.0.0.1:5100/api/blacklist"
                 f"?item_id={deal['item_id']}&name={urllib.parse.quote(str(deal['name']))}")}]})
     color = 0xFF6B00 if deal.get("sniped") else 0x57F287
