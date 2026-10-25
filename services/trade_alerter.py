@@ -304,11 +304,28 @@ def create_discord_embed(trade, analysis, inventory, wanted, require_all,
         title = f"🎯 Good Deal {profit_str} with {main_item} by {trade['player_name']}"
     else:
         title = f"Good Deal {profit_str} with {main_item} by {trade['player_name']}"
+    offered = ""
+    for item in trade["offer_items"][:4]:
+        if item["is_tag"]:
+            offered += f"{item['name']}\n"
+        else:
+            prefix = ("\U0001f3af " if str(item["id"]) in wanted
+                      else "\u26a0\ufe0f " if item.get("is_projected") else "")
+            offered += f"{prefix}{item['name']} ({format_value(item['value'])})\n"
+    if trade["offer_robux"]:
+        offered += f"Robux ({format_value(int(trade['offer_robux'] * 0.7))} after tax)\n"
+    requested = ""
+    for item in trade["request_items"][:4]:
+        if item["is_tag"]:
+            requested += f"{item['name']}\n"
+        else:
+            mark = "\u2705 " if str(item["id"]) in inventory else ""
+            requested += f"{mark}{item['name']} ({format_value(item['value'])})\n"
     if trade["request_tags"]:
-        fields.append({"name": "Tags", "value": ", ".join(trade["request_tags"]),
-                       "inline": False})
+        requested += f"\nTags: {', '.join(trade['request_tags'])}"
     projected = any(item.get("is_projected") for item in trade["offer_items"])
     fields = [
+        {"name": "Item", "value": main_item, "inline": True},
         {"name": "Value Difference",
          "value": f"+{format_value(value_diff)}" if value_diff >= 0 else format_value(value_diff),
          "inline": True},
@@ -316,12 +333,21 @@ def create_discord_embed(trade, analysis, inventory, wanted, require_all,
          "value": f"+{format_value(rap_diff)}" if rap_diff >= 0 else format_value(rap_diff),
          "inline": True},
         {"name": "Profit %", "value": profit_str, "inline": True},
+        {"name": "Offered", "value": offered or "Nothing", "inline": True},
+        {"name": "Requested", "value": requested or "Nothing", "inline": True},
         {"name": "Match Type",
          "value": " | ".join(([("✅ Inventory Match" if inventory_match else "")] +
                               [("🎯 Wanted Item Offered" if wanted_match else "")] +
                               [("📋 No Filters (showing all)" if not inventory_match and not wanted_match and not inventory and not wanted else "")]) or ["None"]),
          "inline": False},
+        {"name": "Trade* Total Value",
+         "value": (f"Offered: {format_value(trade['offer_value'] + (trade['offer_robux'] * 0.7 if trade['offer_robux'] else 0))}\n"
+                   f"Requested: {format_value(trade['request_value'])}"),
+         "inline": False},
     ]
+    if trade["request_tags"]:
+        fields.append({"name": "Tags", "value": ", ".join(trade["request_tags"]),
+                       "inline": False})
     if projected and not avoid_projected:
         fields.append({"name": "⚠️ Warning",
                        "value": "This trade contains projected items in the offer (value may drop)",
@@ -370,7 +396,7 @@ def _avatar_for(player_id):
         return None
 
 
-def render_trade_card(trade):
+def render_trade_card(trade, wanted=(), inventory=()):
     """Rolimons trade-ad card -> PNG bytes (mirrors rolimons.com/trades)."""
     from PIL import Image, ImageDraw, ImageFont
     try:
@@ -394,7 +420,7 @@ def render_trade_card(trade):
     when = f"{age // 60} minutes ago" if age >= 60 else f"{age} seconds ago"
     d.text((pad + 48, pad + 24), when, font=fs, fill=(145, 148, 158))
 
-    def _side(items, x0, heading, value, rap):
+    def _side(items, x0, heading, value, rap, match_ids=(), mark=None):
         d.text((x0 + (col_w - d.textlength(heading, font=fb)) / 2, pad + 50),
                heading, font=fb, fill=(232, 234, 240))
         extra = max(0, len(items) - 4)
@@ -413,6 +439,10 @@ def render_trade_card(trade):
             else:
                 d.text((x + 8, y + cell // 2 - 6), str(it["name"])[:12],
                        font=fl, fill=(185, 189, 200))
+            if mark and not it["is_tag"] and str(it["id"]) in match_ids:
+                col = (255, 190, 60) if mark == "*" else (88, 205, 105)
+                d.ellipse([x + cell - 26, y + 6, x + cell - 6, y + 26], fill=(18, 19, 25))
+                d.text((x + cell - 21, y + 6), mark, font=fg, fill=col)
             if i == len(shown) - 1 and extra:
                 d.rounded_rectangle([x + cell - 36, y + cell - 26,
                                      x + cell - 5, y + cell - 5], radius=6, fill=(18, 19, 25))
@@ -424,9 +454,9 @@ def render_trade_card(trade):
         d.text((x0 + 44, y + cell + 30), f"{rap:,}", font=fg, fill=(88, 205, 105))
 
     _side(trade["offer_items"], pad, "Offering",
-          trade["offer_value"], trade["offer_rap"])
+          trade["offer_value"], trade["offer_rap"], wanted, "*")
     _side(trade["request_items"], pad + col_w + 40, "Requesting",
-          trade["request_value"], trade["request_rap"])
+          trade["request_value"], trade["request_rap"], inventory, "+")
     out = io.BytesIO()
     im.save(out, "PNG")
     return out.getvalue()
@@ -453,9 +483,12 @@ def send_trade_alert(webhook_url, discord_user_id, trade, analysis, inventory, w
                "avatar_url": "https://www.rolimons.com/favicon.ico"}
     files = None
     try:
-        png = render_trade_card(trade)
+        png = render_trade_card(trade, wanted, inventory)
         if png:
             embed["image"] = {"url": "attachment://trade.png"}
+            embed["fields"] = [f for f in embed["fields"]
+                               if f["name"] not in ("Item", "Offered",
+                                                    "Requested", "Trade* Total Value")]
             files = {"files[0]": ("trade.png", png, "image/png")}
     except Exception:
         files = None
