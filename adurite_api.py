@@ -321,12 +321,12 @@ def _cv2_deal(deal, exchange_rate=0.0, user_id=""):
             f"{(' (' + deal['alias'] + ')') if deal.get('alias') else ''}"}],
          "accessory": {"type": 11, "media": {"url": url}} if url else None,
          "components2": None},
-        {"type": 14},
-        {"type": 10, "content":
-            (f"**${deal['price']:.2f}** - {deal['value']:,} value - {deal['rap']:,} rap\n"
-             f"-# ${deal['rate']:.4f}/1k {deal.get('rate_basis','Value')} - "
-             f"{'  '.join('`'+p+'`' for p in deal['payment_labels'])} - "
-             f"by {deal['seller']}")}]
+        {"type": 14}]
+    inner[0]["components"].append({"type": 10, "content":
+        (f"`Price` **${deal['price']:.2f}**   `Rate` **${deal['rate']:.4f}/1k "
+         f"{deal.get('rate_basis','Value')}**\n"
+         f"`Value` **{deal['value']:,}**   `RAP` **{deal['rap']:,}**\n"
+         f"{'  '.join('`'+p+'`' for p in deal['payment_labels'])} - by {deal['seller']}")})
     inner[0] = {"type": 9,
                 "components": inner[0]["components"],
                 "accessory": {"type": 11, "media": {"url": url}} if url else

@@ -425,7 +425,9 @@ def render_trade_card(trade, wanted=(), inventory=(), totals=True,
     except OSError:
         fb = fl = fs = fg = ImageFont.load_default()
     cell, gap, pad = 120, 10, 18
-    col_w = 4 * cell + 3 * gap
+    n = max(4, len(trade["offer_items"]) + (1 if trade.get("offer_robux") else 0),
+            len(trade["request_items"]) + len(trade.get("request_tags", [])))
+    col_w = n * cell + (n - 1) * gap
     hh = 46 if header else 0
     tot_h = 44 if totals else 10
     W = pad * 2 + col_w * 2 + 40
@@ -439,11 +441,8 @@ def render_trade_card(trade, wanted=(), inventory=(), totals=True,
             im.paste(av, (pad, pad), av)
         d.text((pad + 48, pad + 2), str(trade["player_name"]),
                font=fb, fill=(240, 240, 245))
-        age = max(0, int(time.time() - (trade.get("timestamp") or time.time())))
-        when = f"{age // 60} minutes ago" if age >= 60 else f"{age} seconds ago"
         if match:
-            when += f" - {match}"
-        d.text((pad + 48, pad + 24), when, font=fs, fill=(145, 148, 158))
+            d.text((pad + 48, pad + 24), match, font=fs, fill=(145, 148, 158))
     if badge:
         bw = d.textlength(badge, font=fb)
         d.text((W - pad - bw, pad + 10), badge, font=fb, fill=(88, 205, 105))
@@ -451,9 +450,8 @@ def render_trade_card(trade, wanted=(), inventory=(), totals=True,
     def _side(items, x0, heading, value, rap, match_ids=(), mark=None, totals=True):
         d.text((x0 + (col_w - d.textlength(heading, font=fb)) / 2, pad + hh + 4),
                heading, font=fb, fill=(232, 234, 240))
-        extra = max(0, len(items) - 4)
-        shown = items if not extra else items[:3] + [items[-1]]
-        for i in range(4):
+        shown = items
+        for i in range(len(shown)):
             x, y = x0 + i * (cell + gap), pad + hh + 34
             d.rounded_rectangle([x, y, x + cell, y + cell], radius=10, fill=(38, 41, 51))
             if i >= len(shown):
@@ -462,12 +460,17 @@ def render_trade_card(trade, wanted=(), inventory=(), totals=True,
             if it["is_tag"]:
                 pic = _tag_img(str(it["name"]))
                 if pic:
-                    pic.thumbnail((cell - 6, cell - 6))
+                    pic.thumbnail((cell - 6, cell - 34))
                     im.paste(pic, (x + (cell - pic.width) // 2,
-                                   y + (cell - pic.height) // 2), pic)
+                                   y + (cell - pic.height - 24) // 2), pic)
                 else:
                     d.text((x + 8, y + cell // 2 - 6), str(it["name"])[:12],
                            font=fl, fill=(185, 189, 200))
+                if it.get("robux_amt"):
+                    amt = f"R$ {it['robux_amt']:,}"
+                    tw = d.textlength(amt, font=fs)
+                    d.text((x + (cell - tw) / 2, y + cell - 26), amt,
+                           font=fs, fill=(88, 205, 105))
                 continue
             pic = _img_for(it["id"])
             if pic:
@@ -481,11 +484,6 @@ def render_trade_card(trade, wanted=(), inventory=(), totals=True,
                 col = (255, 190, 60) if mark == "\u2605" else (88, 205, 105)
                 d.ellipse([x + cell - 26, y + 6, x + cell - 6, y + 26], fill=(18, 19, 25))
                 d.text((x + cell - 21, y + 6), mark, font=fg, fill=col)
-            if i == len(shown) - 1 and extra:
-                d.rounded_rectangle([x + cell - 36, y + cell - 26,
-                                     x + cell - 5, y + cell - 5], radius=6, fill=(18, 19, 25))
-                d.text((x + cell - 32, y + cell - 24), f"+{extra}",
-                       font=fg, fill=(115, 205, 130))
         if totals:
             for j, (lab, num) in enumerate(
                     [("Value", f"{value:,}"), ("RAP", f"{rap:,}")]):
@@ -628,7 +626,7 @@ def send_trade_alert(webhook_url, discord_user_id, trade, analysis, inventory, w
                                       "Wanted" if wan_m else ""] if x)
         png = render_trade_card(
             trade, wanted, inventory,
-            badge=f"{analysis['profit_percentage']:+.1f}%", match=_match)
+            match=_match)
         if png:
             embed["image"] = {"url": "attachment://trade.png"}
             embed["fields"] = [f for f in embed["fields"]
