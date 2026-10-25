@@ -28,6 +28,9 @@ class DealsService(BaseService):
         snipe_mode = bool(cfg.get("snipe_mode", True)) and bool(snipe_ids)
         app = shared.get("app", {}) if isinstance(shared, dict) else {}
         return {"webhook": core_config.shared_webhook(shared, "adurite"),
+            "bot_token": shared.get("app", {}).get("bot_token") or "",
+            "bot_channel": (cfg.get("channel_id")
+                            or shared.get("app", {}).get("bot_channel_id") or ""),
                 "user_id": core_config.shared_mention(shared, "adurite"),
                 "ping_wanted": bool(app.get("ping_wanted")),
                 "ping_generic": bool(app.get("ping_generic")),
@@ -77,7 +80,9 @@ class DealsService(BaseService):
                     "ping_wanted" if deal.get("sniped") else "ping_generic"] \
                     else ""
                 payload = create_discord_payload(deal, exchange_rate, ping)
-                send_discord_alert(ctx["webhook"], payload)
+                send_discord_alert(ctx["webhook"], payload,
+                            bot_token=ctx["bot_token"],
+                            bot_channel=ctx["bot_channel"])
                 self.log(f"alerted {deal['name']} ${deal['price']:.2f} "
                          f"(${deal['rate']:.4f}/1k {deal['rate_basis']})")
             self.active_alerts.add(deal["combo_key"])

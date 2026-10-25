@@ -255,7 +255,16 @@ def create_discord_payload(deal, exchange_rate=0.0, discord_user_id="",
     return payload
 
 
-def send_discord_alert(webhook_url, payload, post=None):
+def send_discord_alert(webhook_url, payload, post=None,
+                       bot_token="", bot_channel=""):
+    if bot_token and bot_channel:
+        from core import discord_bot
+        ok, status, _ = discord_bot.post(bot_token, bot_channel, payload)
+        class _R:
+            def raise_for_status(self):
+                if not ok:
+                    raise requests.HTTPError(f"discord {status}")
+        return _R()
     post = post or requests.post
     response = post(webhook_url, json=payload, timeout=10)
     response.raise_for_status()

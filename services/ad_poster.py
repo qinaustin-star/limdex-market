@@ -222,8 +222,8 @@ def _describe(trade, catalog=None):
 
 
 def send_to_discord(webhook_url, trade, success=True, player_id=None,
-                    catalog=None):
-    if not webhook_url:
+                    catalog=None, bot_token="", bot_channel=""):
+    if not webhook_url and not bot_channel:
         return
     from datetime import datetime, timezone
     offering, asking = _describe(trade, catalog)
@@ -252,7 +252,11 @@ def send_to_discord(webhook_url, trade, success=True, player_id=None,
             "type": 2, "style": 5, "label": "Your Trade Ads",
             "url": f"https://www.rolimons.com/player/{player_id}"}]}]
     try:
-        requests.post(webhook_url, json=payload, timeout=5)
+        if bot_channel:
+            from core import discord_bot
+            discord_bot.post(bot_token, bot_channel, payload)
+        else:
+            requests.post(webhook_url, json=payload, timeout=5)
     except Exception as e:
         from core import debug as _debug
         _debug.dlog("poster", f"result webhook failed: {e}")
@@ -353,6 +357,8 @@ class AdPosterService(BaseService):
         if ok:
             self._stats["daily_posted"] = bump_daily_count()
         send_to_discord(webhook, trade, success=ok, player_id=player_id,
+                            bot_token=cfg.get("bot_token"),
+                            bot_channel=cfg.get("bot_channel"),
                         catalog=catalog)
         self.dlog(f"post_one '{name}': result webhook "
                   f"{'sent' if webhook else 'skipped (no webhook)'}")
@@ -389,7 +395,10 @@ class AdPosterService(BaseService):
         from core import config as core_config
         full = core_config.ensure_ready()
         self._debug_cfg = full
-        cfg = dict(cfg, webhook_url=core_config.shared_webhook(full, "poster"))
+        cfg = dict(cfg, webhook_url=core_config.shared_webhook(full, "poster"),
+               bot_token=full.get("app", {}).get("bot_token") or "",
+               bot_channel=(cfg.get("channel_id")
+                            or full.get("app", {}).get("bot_channel_id") or ""))
         player_id = cfg.get("player_id")
         roli = cfg.get("roli_verification") or ""
         cookie = cfg.get("roblox_cookie") or ""
@@ -477,7 +486,10 @@ class AdPosterService(BaseService):
                 cfg = self._cfg()
                 full = core_config.ensure_ready()
                 self._debug_cfg = full
-                cfg = dict(cfg, webhook_url=core_config.shared_webhook(full, "poster"))
+                cfg = dict(cfg, webhook_url=core_config.shared_webhook(full, "poster"),
+               bot_token=full.get("app", {}).get("bot_token") or "",
+               bot_channel=(cfg.get("channel_id")
+                            or full.get("app", {}).get("bot_channel_id") or ""))
             except Exception as e:
                 self.log(f"config re-read failed ({e}) - keeping last good values")
             player_id = cfg.get("player_id")
