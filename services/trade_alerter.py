@@ -583,8 +583,7 @@ def _cv2_trade(trade, analysis, inventory, wanted, min_profit, avoid_projected,
                 if ping else [])
     if card_name:
         inner.append({"type": 12, "items": [{"media": {"url": "attachment://" + card_name}}]})
-    if not card_name:
-        inner.append({"type": 1, "components": buttons})
+    inner.append({"type": 1, "components": buttons})
     return {"flags": 32768,
             "allowed_mentions": {"users": [user_id] if user_id else []},
             "components": [{"type": 17, "accent_color":
