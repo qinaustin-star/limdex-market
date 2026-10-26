@@ -583,6 +583,11 @@ def _cv2_trade(trade, analysis, inventory, wanted, min_profit, avoid_projected,
                 if ping else [])
     if card_name:
         inner.append({"type": 12, "items": [{"media": {"url": "attachment://" + card_name}}]})
+    buttons = [
+        {"type": 2, "style": 5, "label": "Rolimons Profile",
+         "url": f"https://www.rolimons.com/player/{trade['player_id']}"},
+        {"type": 2, "style": 5, "label": "Send Trade",
+         "url": f"https://www.roblox.com/users/{trade['player_id']}/trade"}]
     inner.append({"type": 1, "components": buttons})
     return {"flags": 32768,
             "allowed_mentions": {"users": [user_id] if user_id else []},
