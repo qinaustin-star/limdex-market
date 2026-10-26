@@ -87,7 +87,7 @@ class DestructiveActionGuardTest(unittest.TestCase):
     """Clears that destroy persisted data or a credential must confirm first."""
 
     def test_guarded_clears_call_the_shared_helper(self):
-        for name in ("clearSnipeSel", "clearDealsExtension", "clearWebhook"):
+        for name in ("clearSnipeSel", "clearDealsExtension"):
             self.assertIn(
                 "confirmDestructive",
                 _function_body(name),
@@ -96,7 +96,7 @@ class DestructiveActionGuardTest(unittest.TestCase):
 
     def test_guard_actually_stops_the_action(self):
         """The confirm must gate the work, not merely appear in the source."""
-        for name in ("clearSnipeSel", "clearDealsExtension", "clearWebhook"):
+        for name in ("clearSnipeSel", "clearDealsExtension"):
             body = _function_body(name)
             self.assertIn(
                 "return",
@@ -107,7 +107,7 @@ class DestructiveActionGuardTest(unittest.TestCase):
     def test_guard_is_awaited(self):
         """A promise is always truthy, so an un-awaited guard never blocks and
         the Clear silently does nothing."""
-        for name in ("clearSnipeSel", "clearDealsExtension", "clearWebhook"):
+        for name in ("clearSnipeSel", "clearDealsExtension"):
             self.assertIn(
                 "await confirmDestructive", _function_body(name),
                 "%s does not await the confirm, so it can never cancel" % name,

@@ -1133,9 +1133,6 @@ function parseCookies(section){
   catch(e){ flashSaved(section, false, "Cookies must be valid JSON"); return null; }
 }
 
-  else flashSaved("settings", false, "Clear failed: HTTP "+r.status);
-}
-
 async function saveCfg(section){
   // saving over a failed startup load would write blank DOM defaults (null
   // player id, flipped toggles) over real settings: refuse instead
