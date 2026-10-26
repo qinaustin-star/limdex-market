@@ -418,10 +418,10 @@ def _start_tray(window):
         # thread also makes _stop_tray join its own thread
         _gui_invoke(window, window.destroy)
 
-    def notify(text):
+    def notify(text, title="Rolimons App"):
         try:
             if _tray_icon:
-                _tray_icon.notify(text, "Rolimons App")
+                _tray_icon.notify(text, title)
         except Exception:
             pass
 
@@ -432,10 +432,12 @@ def _start_tray(window):
         def cb(icon, item):
             verdict = _tray_run(window, name, source)
             if verdict == "held":
-                notify("That save needs your review - open the app")
+                notify(f"The '{name}' save needs your review - open the app",
+                       f"Rolimons App - {name}")
                 return
             if verdict != "ok":
-                notify(verdict[4:] if verdict.startswith("err:") else verdict)
+                msg = verdict[4:] if verdict.startswith("err:") else verdict
+                notify(f"{name}: {msg}", f"Rolimons App - {name}")
                 return
             svc = registry.get(name)
             if svc is None:
@@ -447,7 +449,8 @@ def _start_tray(window):
                         break
                     time.sleep(0.25)
             if not svc.start():
-                notify("still stopping the previous run - try again")
+                notify(f"{name} is still stopping the previous run - try again",
+                       f"Rolimons App - {name}")
         return cb
 
     def stop_click(name):
