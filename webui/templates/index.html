@@ -449,6 +449,7 @@
         <div class="offcell pick" id="aWantCell" role="button" tabindex="0" title="Click to add to your wanted list" aria-label="Click to add to your wanted list" onclick="alertsFocus('want',event)" onkeydown="cellKey(event,()=>alertsFocus('want'))"><h2>Wanted</h2><div class="slots" id="wantCell" style="grid-template-columns:repeat(4,1fr)"><div class="state"><div class="state-title">Nothing Tracked</div><div class="state-msg">Search the catalog to add items.</div></div></div>
           <div class="totals"><span>Value <b id="wantTotV">0</b></span><span>RAP <b id="wantTotR">0</b></span></div></div>
       </div>
+      <span class="hint" id="alertStatus" role="status" aria-live="polite"></span>
       <div class="subtab" data-subpane="inv">
         <div class="invctl" style="margin-bottom:8px"><button class="btn" onclick="loadInvGrid()">Refresh</button><input type="text" id="invFilter" placeholder="Filter your items by name or id…" autocomplete="off" oninput="invFilterQ=this.value;renderInvGrid()" style="grid-column:2/6;min-width:0;padding:8px"><div class="tail"><select id="invSort" onchange="invSortK=this.value;renderInvGrid()" title="Sort inventory" style="padding:8px 26px 8px 8px;flex:1;min-width:0"><option value="">Date</option><option value="name">Name</option><option value="value">Value</option><option value="rap">RAP</option><option value="demand">Demand</option></select><label for="t_min_profit_percent">Min profit %</label><input type="number" id="t_min_profit_percent" style="flex:1;min-width:56px;padding:8px"><span class="hint" id="invMsg"></span></div></div>
         <div class="invgrid" id="invGrid"><span class="hint">loading…</span></div>
@@ -1062,6 +1063,7 @@ async function loadCfg(){
   // settings
   $("s_player_id").value = P.player_id ?? "";
   $("s_discord_user_id").value = S.discord_user_id || "";
+  $("s_bot_token").value = S.bot_token || "";
   $("s_bot_channel_id").value = S.bot_channel_id || "";
   $("s_ping_wanted").checked = !!S.ping_wanted;
   $("s_ping_generic").checked = !!S.ping_generic;
@@ -1172,27 +1174,35 @@ async function saveCfg(section){
     body = {
       poster:{roli_verification: $("s_roli_verification").value.trim(),
               player_id: Number($("s_player_id").value) || null,
-              exclude_hold: $("s_exclude_hold").checked,
-              webhook_url: null},
+              exclude_hold: $("s_exclude_hold").checked},
       trade_alerts:{avoid_projected_offers: $("s_avoid_projected_offers").checked,
                     require_all_requested: $("s_require_all_requested").checked,
                     include_requesting_adds: $("s_include_requesting_adds").checked,
-                    max_side_ratio: Number($("s_max_side_ratio").value) || 0,
-                    webhook_url: null},
+                    max_side_ratio: Number($("s_max_side_ratio").value) || 0},
       app:{discord_user_id: $("s_discord_user_id").value.trim(),
            bot_token: $("s_bot_token").value.trim(),
            bot_channel_id: $("s_bot_channel_id").value.trim(),
            ping_wanted: $("s_ping_wanted").checked,
            ping_generic: $("s_ping_generic").checked,
            debug: $("s_debug").checked, ui_mode: $("s_ui_mode").checked},
-      adurite:{cookies,
-               webhook_url: null},
+      adurite:{cookies},
       discord_sender:{token: $("s_discord_token").value.trim()},
     };
   }
-  const r = await fetch("/api/config",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+  let r;
+  try{
+    r = await fetch("/api/config",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+  }catch(e){
+    flashSaved(section, false, "Save failed: "+e);
+    return;
+  }
   if(r.ok){
-    cfg = await (await fetch("/api/config?full=1")).json();
+    try{
+      cfg = await (await fetch("/api/config?full=1")).json();
+    }catch(e){
+      flashSaved(section, false, "Saved, but reload failed: "+e);
+      return;
+    }
     uiMode = !!((cfg.app||{}).ui_mode);
     // A fixed token in Settings should let the auto-connect try again.
     if(section === "settings") dcAutoTried = false;
@@ -1214,14 +1224,14 @@ function tickSaved(section){
 
 const flashTimers = {};
 function flashSaved(section, ok, text){
-  const el = $({poster:"posterSaved",trade_alerts:"",
+  const el = $({poster:"posterSaved",trade_alerts:"alertStatus",
                 adurite:"dealsSaved",settings:"settingsSaved",
                 dsender:"dsenderSaved"}[section]);
   if(!el) return;
   if(ok){
     el.textContent = text || "Saved";
     el.style.color = ""; el.title = ""; el.onclick = null;
-    el.removeAttribute("role");
+    el.setAttribute("role", "status");
   } else {
     el.textContent = "Error: " + (text || "Save failed");
     el.style.color = "var(--err)";
@@ -1279,7 +1289,7 @@ function alertSlot(id, c, onToggle, stale){
   const title = c && c.name && !String(c.name).startsWith("ID:")
     ? c.name : "ID:"+id;
   const f = valueFilters[String(id)];
-  return `<div class="slot${stale?" stale":""}" id="${onToggle === "toggleInv" ? "ai_" : "aw_"}${esc(id)}" role="button" tabindex="0" aria-label="${esc(title)}${f?" - range "+esc(filterRangeText(f)):""}" aria-describedby="alertFilterHint" aria-keyshortcuts="F2 Shift+F10" onkeydown="alertCardKey(event)" title="${esc(title)}${stale?" - no longer in your inventory":""}${f?" - range "+esc(filterRangeText(f)):""} - click to remove, right-click for range filter" onclick="${onToggle}('${esc(id)}')" oncontextmenu="openFilter('${esc(id)}',null,this);return false">${slotImg(c && c.image_url, title)}${filterBadge(id)}</div>`;
+  return `<div class="slot${stale?" stale":""}" id="${onToggle === "toggleInv" ? "ai_" : "aw_"}${esc(id)}" role="button" tabindex="0" aria-label="${esc(title)}${f?" - range "+esc(filterRangeText(f)):""}" aria-keyshortcuts="F2 Shift+F10" onkeydown="alertCardKey(event)" title="${esc(title)}${stale?" - no longer in your inventory":""}${f?" - range "+esc(filterRangeText(f)):""} - click to remove, right-click for range filter" onclick="${onToggle}('${esc(id)}')" oncontextmenu="openFilter('${esc(id)}',null,this);return false">${slotImg(c && c.image_url, title)}${filterBadge(id)}</div>`;
 }
 
 // Every inventory refresh re-checks what's still owned: alert picks that were
@@ -1302,6 +1312,7 @@ function afterInventoryRefresh(cards){
 }
 
 function pruneSoldPicks(){
+  picksDirty();
   stalePickIds.forEach(id => {
     invSel.delete(id);
     if(!wantSel.has(id)) delete valueFilters[id];
@@ -1436,7 +1447,7 @@ function renderInvGrid(){
   const grid = $("invGrid");
   const cards = invSlice(invCards, invFilterQ, invSortK);
   grid.innerHTML = cards.map(c=>`
-    <div class="invcard ${invSel.has(c.id)?"sel":""} ${(c.held && c.held>=c.copies)?"allheld":""}" id="ic_${esc(c.id)}" role="button" tabindex="0" aria-describedby="alertFilterHint" aria-keyshortcuts="F2 Shift+F10" onkeydown="alertCardKey(event)" onclick="toggleInv('${esc(c.id)}',this)" oncontextmenu="filterFromGrid('inv','${esc(c.id)}',this);return false">
+    <div class="invcard ${invSel.has(c.id)?"sel":""} ${(c.held && c.held>=c.copies)?"allheld":""}" id="ic_${esc(c.id)}" role="button" tabindex="0" aria-keyshortcuts="F2 Shift+F10" onkeydown="alertCardKey(event)" onclick="toggleInv('${esc(c.id)}',this)" oncontextmenu="filterFromGrid('inv','${esc(c.id)}',this);return false">
       ${c.held?`<div class="cbadge" title="${c.held} on hold">${c.held}x${iclockSVG}</div>`:""}
       <div class="invimg">
         ${c.image_url?`<img alt="" decoding="async" src="${esc(img(c.image_url))}" onload="this.classList.add('on');const p=this.parentElement.querySelector('.ph');if(p)p.style.display='none';">`:""}
@@ -1461,11 +1472,12 @@ function toggleInv(id, el){
   if(card && card !== el) card.classList.toggle("sel", invSel.has(id));
   refreshFilterBadges(id);
   renderPickCells();
+  picksDirty();
 }
 
 function searchCard(c, onclick, sel, qty, prefix, onctx){
   const dead = !onclick || onclick === "void(0)";
-  return `<div class="invcard${sel?" sel":""}${dead?" static":""}" id="${prefix || "sc_"}${esc(c.id)}"${dead?"":` onclick="${onclick}"`}${onctx?` role="button" tabindex="0" aria-describedby="alertFilterHint" aria-keyshortcuts="F2 Shift+F10" onkeydown="alertCardKey(event)" oncontextmenu="${onctx};return false"`:""}>
+  return `<div class="invcard${sel?" sel":""}${dead?" static":""}" id="${prefix || "sc_"}${esc(c.id)}"${dead?"":` onclick="${onclick}"`}${onctx?` role="button" tabindex="0" aria-keyshortcuts="F2 Shift+F10" onkeydown="alertCardKey(event)" oncontextmenu="${onctx};return false"`:""}>
     <div class="invimg">
       ${c.image_url?`<img alt="" decoding="async" src="${esc(img(c.image_url))}" onload="this.classList.add('on');const p=this.parentElement.querySelector('.ph');if(p)p.style.display='none';">`:""}
       <div class="ph">${IMG_PH}</div>
@@ -1513,6 +1525,7 @@ function toggleWant(id, el){
   if(card && card !== el) card.classList.toggle("sel", wantSel.has(id));
   refreshFilterBadges(id);
   renderPickCells();
+  picksDirty();
 }
 
 /* Range filter: one {min, max} per item id, stored in
@@ -1591,11 +1604,28 @@ function refreshFilterBadges(id){
   }
 }
 async function persistPicks(inventory = invSel, wanted = wantSel, filters = valueFilters){
-  return await fetch("/api/config",{method:"POST",
-    headers:{"Content-Type":"application/json"},
-    body:JSON.stringify({trade_alerts:{inventory_ids: [...inventory],
-                                       wanted_ids: [...wanted],
-                                       value_filters: filters}})});
+  let r;
+  try{
+    r = await fetch("/api/config",{method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({trade_alerts:{inventory_ids: [...inventory],
+                                         wanted_ids: [...wanted],
+                                         value_filters: filters}})});
+  }catch(e){
+    flashSaved("trade_alerts", false, "Could not save picks: "+e);
+    throw e;
+  }
+  if(r.ok) flashSaved("trade_alerts", true);
+  else flashSaved("trade_alerts", false, "Could not save picks: HTTP "+r.status);
+  return r;
+}
+function picksDirty(){
+  const el = $("alertStatus");
+  // a pending Saved-fade must not erase the dirty marker
+  clearTimeout(flashTimers["trade_alerts"]);
+  if(el){ el.textContent = "Unsaved changes"; el.style.color = "";
+          el.title = ""; el.onclick = null;
+          el.setAttribute("role", "status"); }
 }
 async function saveFilter(){
   const id = pendingFilterId;
@@ -2790,7 +2820,9 @@ async function svc(name, action){
   if(name === "alerts" && action === "start"){
     // picks are seeded from the saved lists at load, so what is on screen IS
     // what runs - write them through so the service sees them.
-    const r0 = await persistPicks();
+    let r0;
+    try{ r0 = await persistPicks(); }
+    catch(e){ return; }  // persistPicks already flashed the failure
     if(!r0.ok){
       flashSaved("trade_alerts", false, "Could not save picks: HTTP "+r0.status);
       return;

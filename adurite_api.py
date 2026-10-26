@@ -3,10 +3,10 @@
 Port of Adurite Alerter/Alerter.py pure logic. Network access is injected in
 tests; the curl_cffi import stays lazy so unit tests do not require it.
 """
+import math
+import re
 import time
-import io
 import urllib.parse
-from datetime import datetime, timezone
 
 import requests
 
@@ -42,9 +42,27 @@ def _cf_get(*args, **kwargs):
 def _as_number(value):
     try:
         number = float(value)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return None
-    return number
+    return number if math.isfinite(number) else None
+
+
+_MD_SPECIALS = "\\`*_~|[]()>#<"
+def _md_escape(text, limit=80):
+    """Single-line, markdown-inert version of untrusted listing text:
+    control chars stripped, Discord formatting metachars backslash-escaped.
+    The bound counts OUTPUT chars and never splits an escape pair (a trailing
+    backslash would itself escape the next markdown char)."""
+    s = re.sub(r"[\x00-\x1f\x7f]", " ", str(text or ""))
+    out = []
+    used = 0
+    for c in s:
+        chunk = "\\" + c if c in _MD_SPECIALS else c
+        if used + len(chunk) > limit:
+            break
+        out.append(chunk)
+        used += len(chunk)
+    return "".join(out)
 
 
 def fetch_valued_items(fetcher=None, snipe_mode=True, snipe_ids=(),
@@ -205,122 +223,31 @@ def find_deals(listings, valued_items, max_rate, payment_toggles, log=None):
     return list(candidates.values())
 
 
-def create_discord_payload(deal, exchange_rate=0.0, discord_user_id="",
-                           roblox_username=""):
-    item_url = f"https://www.roblox.com/catalog/{deal['item_id']}"
-    adurite_url = ("https://adurite.com/?autosearch=" +
-                   urllib.parse.quote(deal["name"]) +
-                   f"&autoclick={deal['item_id']}&autoprice={deal['price']}"
-                   f"&autouser={urllib.parse.quote(roblox_username or '')}")
-    payments = "  ".join(f"`{p}`" for p in deal["payment_labels"])
-    value = f"`{deal['value']:,}`" if deal["value"] else "`N/A (RAP-based)`"
-    payload = {
-        "embeds": [{
-            "title": f"{'🎯  ' if deal.get('sniped') else '🔥  '}{deal['name']}"
-                     f"{' (' + deal['alias'] + ')' if deal.get('alias') else ''}",
-            "url": adurite_url,
-            "color": 0xFF6B00 if deal.get("sniped") else 0x57F287,
-            "fields": [
-                {"name": "💵 Price", "value": f"`${deal['price']:.2f}`", "inline": True},
-                {"name": "📈 Value", "value": value, "inline": True},
-                {"name": "📉 RAP", "value": f"`{deal['rap']:,}`", "inline": True},
-                {"name": "⚡ Rate",
-                 "value": f"`${deal['rate']:.4f}` / 1k {deal.get('rate_basis', 'Value')}",
-                 "inline": True},
-                {"name": "🛒 Payment", "value": payments, "inline": True},
-                {"name": "👤 Seller", "value": f"`{deal['seller']}`", "inline": True},
-                {"name": "🆔 Limited ID",
-                 "value": f"[{deal['item_id']}]({item_url})",
-                 "inline": True},
-            ],
-            "footer": {"text": ("Adurite Alerter • " +
-                                datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S") +
-                                f" UTC  •  Rate: {exchange_rate}")},
-        }],
-        "components": [{"type": 1, "components": [{
-            "type": 2, "style": 5, "label": "🚫 Blacklist this item",
-            "url": ("http://127.0.0.1:5100/api/blacklist"
-                    f"?item_id={deal['item_id']}"
-                    f"&name={urllib.parse.quote(deal['name'] or '')}")}]}],
-    }
-    try:
-        from core import thumbs as _thumbs
-        thumbs = _thumbs.fetch_thumbnails([deal["item_id"]])
-        if thumbs:
-            payload["embeds"][0]["thumbnail"] = \
-                {"url": thumbs[str(deal["item_id"])]}
-    except Exception:
-        pass
-    if discord_user_id:
-        payload["content"] = f"<@{discord_user_id}>"
-    return payload
-
-
-def _img_for(item_id):
-    try:
-        from PIL import Image
-        from core import thumbs as _thumbs, imgcache as _img
-        url = _thumbs.fetch_thumbnails([item_id]).get(str(item_id))
-        path = _img.get(url) if url else None
-        if path:
-            im = Image.open(path); im.load()
-            return im.convert("RGBA")
-    except Exception:
-        return None
-
-
-def render_deal_card(deal):
-    # item thumbnail + stat rows -> PNG bytes
-    from PIL import Image, ImageDraw, ImageFont
-    try:
-        fb = ImageFont.truetype("segoeuib.ttf", 18)
-        fl = ImageFont.truetype("segoeui.ttf", 12)
-        fg = ImageFont.truetype("segoeuib.ttf", 14)
-    except OSError:
-        fb = fl = fg = ImageFont.load_default()
-    pad, W, H = 16, 520, 190
-    im = Image.new("RGB", (W, H), (28, 30, 38))
-    d = ImageDraw.Draw(im)
-    pic = _img_for(deal["item_id"])
-    if pic:
-        bx = W - pad - 150
-        d.rounded_rectangle([bx, pad, bx + 150, pad + 150], radius=10, fill=(38, 41, 51))
-        pic.thumbnail((140, 140))
-        im.paste(pic, (bx + (150 - pic.width) // 2, pad + (150 - pic.height) // 2), pic)
-    x = pad
-    d.text((x, pad), str(deal["name"])[:38], font=fb, fill=(245, 245, 250))
-    rows = [("Price", f"${0:.2f}".format(deal["price"])),
-            ("Value", "{0:,}".format(deal["value"]) if deal.get("value") else "N/A"),
-            ("RAP", "{0:,}".format(deal["rap"])),
-            ("Rate", "${0:.4f}/1k {1}".format(deal["rate"], deal.get("rate_basis", "Value"))),
-            ("Payment", "  ".join(deal["payment_labels"])),
-            ("Seller", str(deal["seller"]))]
-    y = pad + 30
-    for label, val in rows:
-        d.text((x, y), label, font=fl, fill=(150, 153, 164))
-        d.text((x + 70, y), val, font=fg, fill=(88, 205, 105) if label in ("Value", "RAP") else (235, 237, 242))
-        y += 22
-    out = io.BytesIO()
-    im.save(out, "PNG")
-    return out.getvalue()
-
-
 def _cv2_deal(deal, exchange_rate=0.0, user_id=""):
     """Adurite deal as a Components V2 container: item thumb section,
-    stat lines, blacklist button."""
+    stat lines, blacklist button. A missing item thumbnail is a build
+    failure, not a degraded card."""
     import urllib.parse
-    url = ""
     try:
         from core import thumbs as _th
-        url = _th.fetch_thumbnails([deal["item_id"]]).get(str(deal["item_id"]), "")
+        url = _th.fetch_thumbnails([deal["item_id"]]).get(
+            str(deal["item_id"]), "")
     except Exception:
-        pass
+        url = ""
+    if not url:
+        raise RuntimeError(f"item thumbnail unavailable: {deal['item_id']}")
     ping = f"<@{user_id}> " if user_id else ""
+    name = _md_escape(deal["name"])
+    alias = _md_escape(deal.get("alias"))
+    seller = _md_escape(deal["seller"])
+    # code spans render backslashes literally - strip backticks out of the
+    # label before it is wrapped in `code`, don't try to escape inside it
+    pays = [_md_escape(p, 24).replace("`", "") for p in deal["payment_labels"]]
     inner = [
         {"type": 9, "components": [{"type": 10, "content":
-            f"{ping}**[{deal['name']}](https://www.roblox.com/catalog/{deal['item_id']})**"
-            f"{(' (' + deal['alias'] + ')') if deal.get('alias') else ''}"}],
-         "accessory": {"type": 11, "media": {"url": url}} if url else None,
+            f"{ping}**[{name}](https://www.roblox.com/catalog/{deal['item_id']})**"
+            f"{(' (' + alias + ')') if alias else ''}"}],
+         "accessory": {"type": 11, "media": {"url": url}},
          "components2": None},
         {"type": 14}]
     _val = deal["value"] if (deal.get("value") or -1) > 0 else deal["rap"]
@@ -328,14 +255,12 @@ def _cv2_deal(deal, exchange_rate=0.0, user_id=""):
     inner[0]["components"].append({"type": 10, "content":
         (f"**${deal['price']:.2f}** - {_val:,} {_vlab}\n"
          f"-# ${deal['rate']:.4f}/1k {_vlab}\n"
-         f"-# {'  '.join('`'+p+'`' for p in deal['payment_labels'])}"
-         + (f"\n-# Seller: {deal['seller']}" if len(deal["payment_labels"]) > 2
-            else f" - Seller: {deal['seller']}"))})
+         f"-# {'  '.join('`'+p+'`' for p in pays)}"
+         + (f"\n-# Seller: {seller}" if len(pays) > 2
+            else f" - Seller: {seller}"))})
     inner[0] = {"type": 9,
                 "components": inner[0]["components"],
-                "accessory": {"type": 11, "media": {"url": url}} if url else
-                {"type": 2, "style": 5, "label": "Item",
-                 "url": f"https://www.roblox.com/catalog/{deal['item_id']}"}}
+                "accessory": {"type": 11, "media": {"url": url}}}
     adurl = ("https://adurite.com/?autosearch=" +
              urllib.parse.quote(deal["name"]) +
              f"&autoclick={deal['item_id']}&autoprice={deal['price']}")
@@ -346,21 +271,23 @@ def _cv2_deal(deal, exchange_rate=0.0, user_id=""):
                  f"?item_id={deal['item_id']}&name={urllib.parse.quote(str(deal['name']))}")}]})
     color = 0xFF6B00 if deal.get("sniped") else 0x57F287
     return {"flags": 32768,
-            "allowed_mentions": {"users": [user_id] if user_id else []},
+            "allowed_mentions": {"parse": [],
+                                 "users": [user_id] if user_id else []},
             "components": [{"type": 17, "accent_color": color, "components": inner}]}
 
 
 def send_discord_alert(webhook_url, payload, post=None,
                        bot_token="", bot_channel="", files=None, cv2=None):
-    if bot_token and bot_channel:
-        from core import discord_bot
-        ok, status, _ = discord_bot.post(bot_token, bot_channel, cv2 or payload, files)
-        class _R:
-            def raise_for_status(self):
-                if not ok:
-                    raise requests.HTTPError(f"discord {status}")
-        return _R()
-    post = post or requests.post
-    response = post(webhook_url, json=payload, timeout=10)
-    response.raise_for_status()
+    """Bot-channel delivery only; webhook_url/post/payload are kept for
+    signature compatibility and never used. cv2 is required - there is no
+    legacy fallback. True on a delivered post, HTTPError when Discord
+    rejects it, False when credentials or the CV2 payload are missing."""
+    if not cv2:
+        raise ValueError("cv2 payload required - no legacy fallback exists")
+    if not (bot_token and bot_channel):
+        return False
+    from core import discord_bot
+    ok, status, _ = discord_bot.post(bot_token, bot_channel, cv2, files)
+    if not ok:
+        raise requests.HTTPError(f"discord {status}")
     return True

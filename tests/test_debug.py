@@ -109,7 +109,7 @@ class TestAlerterCtx(unittest.TestCase):
         self.assertTrue(ctx["require_all"])
         self.assertEqual(ctx["inventory"], {"101"})
         self.assertEqual(ctx["wanted"], {"202"})
-        self.assertEqual(ctx["webhook"], "hook")
+        self.assertNotIn("webhook", ctx)
         self.assertEqual(ctx["user_id"], "7")
 
 

@@ -1,5 +1,6 @@
 """Per-item value-range filters in should_alert_trade / _range_ok."""
 import unittest
+from unittest import mock
 
 from services.trade_alerter import (should_alert_trade, _range_ok,
                                    _filters_normalize, process_trade_ads,
@@ -193,10 +194,13 @@ class ParsedTradeTest(unittest.TestCase):
             {"101": ["Offered", "", 50000, 50000],
              "102": ["Requested", "", 30000, 30000]})
         ctx = service._build_ctx(
-            {"wanted_ids": [101], "include_requesting_adds": False}, {})
+            {"wanted_ids": [101], "include_requesting_adds": False},
+            {"app": {"bot_token": "t", "bot_channel_id": "c"}})
         self.assertFalse(service._handle_trade(trade, ctx))
         ctx["include_requesting_adds"] = True
-        self.assertTrue(service._handle_trade(trade, ctx))
+        with mock.patch("services.trade_alerter.send_trade_alert",
+                        return_value=True):
+            self.assertTrue(service._handle_trade(trade, ctx))
 
 
 if __name__ == "__main__":

@@ -74,6 +74,12 @@ class SharedIdentity(unittest.TestCase):
         cfg = core_config.ensure_ready()
         self.assertTrue(cfg["app"]["ping_wanted"])
         self.assertTrue(cfg["app"]["ping_generic"])
+        # An explicit saved False is never overridden.
+        with open(os.path.join(self._tmp, "config.json"), "w") as f:
+            json.dump({"app": {"discord_user_id": "999",
+                               "ping_wanted": False}}, f)
+        cfg = core_config.ensure_ready(force=True)
+        self.assertFalse(cfg["app"]["ping_wanted"])
 
 
 if __name__ == "__main__":

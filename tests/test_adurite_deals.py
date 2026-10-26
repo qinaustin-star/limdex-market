@@ -141,11 +141,13 @@ class TestDeals(unittest.TestCase):
     def test_payload_mentions_and_titles_snipes(self):
         (deal,) = aa.find_deals([self._listing(101, 5)], self.VALUED, 10.0,
                                 self.TOGGLES)
-        payload = aa.create_discord_payload(deal, 1.5, "123", "buyer")
-        self.assertEqual(payload["content"], "<@123>")
-        self.assertTrue(payload["embeds"][0]["title"].startswith("🎯"))
-        no_mention = aa.create_discord_payload(deal)
-        self.assertNotIn("content", no_mention)
+        with mock.patch("core.thumbs.fetch_thumbnails",
+                        return_value={"101": "https://img/t.png"}):
+            payload = aa._cv2_deal(deal, 1.5, "123")
+            self.assertEqual(payload["allowed_mentions"]["users"], ["123"])
+            self.assertEqual(payload["flags"], 32768)
+            no_mention = aa._cv2_deal(deal, 1.5)
+            self.assertEqual(no_mention["allowed_mentions"]["users"], [])
 
 
 class TestValuedRetry(unittest.TestCase):
@@ -175,7 +177,7 @@ class TestValuedRetry(unittest.TestCase):
         shared = {"app": {"webhook_url": "hook", "discord_user_id": "7"}}
         ctx = svc._build_ctx(cfg, shared)
         self.assertEqual(ctx["max_rate"], 5.0)
-        self.assertEqual(ctx["webhook"], "hook")
+        self.assertNotIn("webhook", ctx)
         self.assertEqual(ctx["user_id"], "7")
         self.assertEqual(ctx["snipe_ids"], ["101"])
         self.assertEqual(ctx["interval"], 3.0)
@@ -188,14 +190,25 @@ class TestServiceHandle(unittest.TestCase):
                           "sniped": False}}
         listing = {"limited_id": 101, "numeric_price": 5,
                    "seller_name": "seller", "stripe": True, "alias": ""}
-        ctx = {"webhook": "", "user_id": "", "max_rate": 10.0,
-               "toggles": {"stripe": True}}
-        self.assertEqual(len(svc._handle_market([listing], 1.0, valued, ctx)), 1)
+        ctx = {"bot_token": "", "bot_channel": "", "user_id": "",
+               "max_rate": 10.0, "toggles": {"stripe": True},
+               "ping_wanted": False, "ping_generic": False}
+        # missing bot credentials: logged skip, not delivered, not deduped -
+        # the same listing is retried next cycle
         self.assertEqual(svc._handle_market([listing], 1.0, valued, ctx), [])
-        self.assertEqual(svc.status()["deals"], 1)
-        self.assertIn("no webhook", svc.log_tail(2)[0])
-        svc._handle_market([], 1.0, valued, ctx)
-        self.assertEqual(len(svc._handle_market([listing], 1.0, valued, ctx)), 1)
+        self.assertTrue(any("no bot token/channel" in l
+                            for l in svc.log_tail(5)))
+        self.assertEqual(svc._handle_market([listing], 1.0, valued, ctx), [])
+        ctx["bot_token"] = "t"
+        ctx["bot_channel"] = "c"
+        with mock.patch.object(deals, "_cv2_deal", return_value={}), \
+             mock.patch.object(deals, "send_discord_alert", return_value=True):
+            self.assertEqual(len(svc._handle_market([listing], 1.0, valued, ctx)), 1)
+            self.assertEqual(svc._handle_market([listing], 1.0, valued, ctx), [])
+        # found-deals stat counts each cycle's qualifying deals; only the
+        # delivered send counts as an alert
+        self.assertEqual(svc.status()["deals"], 3)
+        self.assertEqual(svc.status()["alerts"], 1)
 
 
 if __name__ == "__main__":

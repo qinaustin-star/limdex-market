@@ -50,20 +50,23 @@ def _robux_img():
 
 _tag_memo = {}
 def _tag_img(name):
-    """Real Rolimons tag tile (tradetag{name}-420.png), memoized."""
+    """Real Rolimons tag tile (tradetag{name}-420.png), memoized on success
+    only - a failed fetch retries on the next render instead of sticking."""
     if name in _tag_memo:
         return _tag_memo[name]
+    im = None
     try:
         from PIL import Image
         url = f"https://www.rolimons.com/images/tradetag{name.lower()}-420.png"
         r = requests.get(url, timeout=8)
-        im = Image.open(io.BytesIO(r.content)) if r.ok else None
-        if im:
+        if r.ok:
+            im = Image.open(io.BytesIO(r.content))
             im.load()
             im = im.convert("RGBA")
     except Exception:
-        im = None
-    _tag_memo[name] = im
+        return None
+    if im is not None:
+        _tag_memo[name] = im
     return im
 SPECIAL_TAGS = {
     1: "Demand", 2: "Rares", 3: "Robux", 4: "Any",
@@ -312,87 +315,6 @@ def should_alert_trade(trade, inventory, wanted, require_all, avoid_projected,
             and _side_ratio_ok(trade, inventory, wanted, max_side_ratio))
 
 
-def create_discord_embed(trade, analysis, inventory, wanted, require_all,
-                         min_profit_percent, avoid_projected):
-    value_diff = analysis["value_difference"]
-    rap_diff = analysis["rap_difference"]
-    profit_str = f"+{analysis['profit_percentage']:.1f}%"
-    main_item = next((i["name"] for i in trade["offer_items"] if not i["is_tag"]),
-                     trade["offer_items"][0]["name"] if trade["offer_items"] else "No items")
-    main_item_id = next((i["id"] for i in trade["offer_items"] if not i["is_tag"]),
-                        None)
-    inventory_match = bool(inventory) and _inventory_match(trade, inventory, require_all)
-    wanted_match = bool(wanted) and any(
-        not i["is_tag"] and str(i["id"]) in wanted for i in trade["offer_items"])
-    if inventory_match and wanted_match:
-        title = f"🎯💰 Good Deal {profit_str} with {main_item} by {trade['player_name']}"
-    elif inventory_match:
-        title = f"💰 Good Deal {profit_str} with {main_item} by {trade['player_name']}"
-    elif wanted_match:
-        title = f"🎯 Good Deal {profit_str} with {main_item} by {trade['player_name']}"
-    else:
-        title = f"Good Deal {profit_str} with {main_item} by {trade['player_name']}"
-    offered = ""
-    for item in trade["offer_items"][:4]:
-        if item["is_tag"]:
-            offered += f"{item['name']}\n"
-        else:
-            prefix = ("\U0001f3af " if str(item["id"]) in wanted
-                      else "\u26a0\ufe0f " if item.get("is_projected") else "")
-            offered += f"{prefix}{item['name']} ({format_value(item['value'])})\n"
-    if trade["offer_robux"]:
-        offered += f"Robux ({format_value(int(trade['offer_robux'] * 0.7))} after tax)\n"
-    requested = ""
-    for item in trade["request_items"][:4]:
-        if item["is_tag"]:
-            requested += f"{item['name']}\n"
-        else:
-            mark = "\u2705 " if str(item["id"]) in inventory else ""
-            requested += f"{mark}{item['name']} ({format_value(item['value'])})\n"
-    if trade["request_tags"]:
-        requested += f"\nTags: {', '.join(trade['request_tags'])}"
-    projected = any(item.get("is_projected") for item in trade["offer_items"])
-    fields = [
-        {"name": "Item", "value": main_item, "inline": True},
-        {"name": "Value Difference",
-         "value": f"+{format_value(value_diff)}" if value_diff >= 0 else format_value(value_diff),
-         "inline": True},
-        {"name": "RAP Difference",
-         "value": f"+{format_value(rap_diff)}" if rap_diff >= 0 else format_value(rap_diff),
-         "inline": True},
-        {"name": "Profit %", "value": profit_str, "inline": True},
-        {"name": "Offered", "value": offered or "Nothing", "inline": True},
-        {"name": "Requested", "value": requested or "Nothing", "inline": True},
-        {"name": "Match Type",
-         "value": " | ".join(([("✅ Inventory Match" if inventory_match else "")] +
-                              [("🎯 Wanted Item Offered" if wanted_match else "")] +
-                              [("📋 No Filters (showing all)" if not inventory_match and not wanted_match and not inventory and not wanted else "")]) or ["None"]),
-         "inline": False},
-        {"name": "Trade* Total Value",
-         "value": (f"Offered: {format_value(trade['offer_value'] + (trade['offer_robux'] * 0.7 if trade['offer_robux'] else 0))}\n"
-                   f"Requested: {format_value(trade['request_value'])}"),
-         "inline": False},
-    ]
-    if trade["request_tags"]:
-        fields.append({"name": "Tags", "value": ", ".join(trade["request_tags"]),
-                       "inline": False})
-    if projected and not avoid_projected:
-        fields.append({"name": "⚠️ Warning",
-                       "value": "This trade contains projected items in the offer (value may drop)",
-                       "inline": False})
-    thumbnail = "https://www.rolimons.com/favicon.ico"
-    if main_item_id:
-        try:
-            from core import thumbs as _thumbs
-            thumbs = _thumbs.fetch_thumbnails([main_item_id])
-            if thumbs:
-                thumbnail = thumbs[str(main_item_id)]
-        except Exception:
-            pass
-    return {"title": title, "color": 16753920 if projected and not avoid_projected else 65280,
-            "fields": fields,
-            "footer": {"text": f"Rolimon Trade Bot • min +{min_profit_percent}% • {datetime.now():%Y-%m-%d %H:%M:%S}"},
-            "thumbnail": {"url": thumbnail}}
 
 
 def _img_for(item_id):
@@ -426,29 +348,46 @@ def _avatar_for(player_id):
 
 def render_trade_card(trade, wanted=(), inventory=(), totals=True,
                       header=True, badge="", match=""):
-    """Rolimons trade-ad card -> PNG bytes (mirrors rolimons.com/trades)."""
+    """Rolimons trade-ad card -> PNG bytes (mirrors rolimons.com/trades).
+
+    Fixed 4 cells per side - items and tags share the grid, numeric Robux is
+    a totals row under its own side, never a tile. Missing required art
+    (item, tag, or avatar for a real player) aborts the render: callers log
+    and skip rather than post a degraded name-only card."""
     from PIL import Image, ImageDraw, ImageFont
     try:
         fb = ImageFont.truetype("segoeuib.ttf", 16)
         fl = ImageFont.truetype("segoeui.ttf", 12)
-        fs = ImageFont.truetype("segoeui.ttf", 11)
         fg = ImageFont.truetype("segoeuib.ttf", 14)
     except OSError:
-        fb = fl = fs = fg = ImageFont.load_default()
+        fb = fl = fg = ImageFont.load_default()
+    offer = trade["offer_items"]
+    seen = {str(i["name"]).lower() for i in trade["request_items"] if i["is_tag"]}
+    request = list(trade["request_items"])
+    for t in trade.get("request_tags", []):
+        if str(t).lower() in seen:
+            continue
+        seen.add(str(t).lower())
+        request.append({"name": t, "id": 0, "is_tag": True,
+                        "is_projected": False, "value": 0, "rap": 0})
+    if len(offer) > 4 or len(request) > 4:
+        raise ValueError("trade card is limited to 4 cells per side")
     cell, gap, pad = 120, 10, 18
-    n = max(4, len(trade["offer_items"]) + (1 if trade.get("offer_robux") else 0))
-    n2 = max(4, len(trade["request_items"]))
-    col_w = n * cell + (n - 1) * gap
-    col_w2 = n2 * cell + (n2 - 1) * gap
+    col_w = 4 * cell + 3 * gap
     hh = 46 if header else 0
-    tot_h = (66 if trade.get("offer_robux") else 44) if totals else 10
-    W = pad * 2 + col_w + col_w2 + 40
+    offer_robux = trade.get("offer_robux") or 0
+    request_robux = trade.get("request_robux") or 0
+    tot_h = (66 if (offer_robux or request_robux) else 44) if totals else 10
+    W = pad * 2 + col_w + 40 + col_w
     H = pad + hh + 30 + cell + tot_h + pad
     im = Image.new("RGB", (W, H), (28, 30, 38))
     d = ImageDraw.Draw(im)
     if header:
-        av = _avatar_for(trade.get("player_id"))
-        if av:
+        pid = trade.get("player_id") or 0
+        if pid:
+            av = _avatar_for(pid)
+            if av is None:
+                raise RuntimeError(f"avatar art unavailable for player {pid}")
             av = av.resize((38, 38))
             im.paste(av, (pad, pad), av)
         d.text((pad + 48, pad + 2), str(trade["player_name"]),
@@ -463,42 +402,27 @@ def render_trade_card(trade, wanted=(), inventory=(), totals=True,
         cw = cw or col_w
         d.text((x0 + (cw - d.textlength(heading, font=fb)) / 2, pad + hh + 4),
                heading, font=fb, fill=(232, 234, 240))
-        shown = items
-        for i in range(max(4, len(shown))):
+        for i in range(4):
             x, y = x0 + i * (cell + gap), pad + hh + 34
             d.rounded_rectangle([x, y, x + cell, y + cell], radius=10, fill=(38, 41, 51))
-            if i >= len(shown):
+            if i >= len(items):
                 continue
-            it = shown[i]
+            it = items[i]
             if it["is_tag"]:
                 pic = _tag_img(str(it["name"]))
-                robux = it.get("robux_amt")
-                if pic:
-                    if robux:
-                        pic.thumbnail((cell - 6, cell - 34))
-                        im.paste(pic, (x + (cell - pic.width) // 2,
-                                       y + 8), pic)
-                    else:
-                        pic.thumbnail((cell - 6, cell - 6))
-                        im.paste(pic, (x + (cell - pic.width) // 2,
-                                       y + (cell - pic.height) // 2), pic)
-                else:
-                    d.text((x + 8, y + cell // 2 - 6), str(it["name"])[:12],
-                           font=fl, fill=(185, 189, 200))
-                if robux:
-                    amt = f"R$ {robux:,}"
-                    tw = d.textlength(amt, font=fs)
-                    d.text((x + (cell - tw) / 2, y + cell - 26), amt,
-                           font=fs, fill=(88, 205, 105))
-                continue
-            pic = _img_for(it["id"])
-            if pic:
-                pic.thumbnail((cell - 12, cell - 12))
+                if pic is None:
+                    raise RuntimeError(f"tag art unavailable: {it['name']}")
+                pic = pic.copy()  # never mutate the memoized tile
+                pic.thumbnail((cell - 6, cell - 6))
                 im.paste(pic, (x + (cell - pic.width) // 2,
                                y + (cell - pic.height) // 2), pic)
-            else:
-                d.text((x + 8, y + cell // 2 - 6), str(it["name"])[:12],
-                       font=fl, fill=(185, 189, 200))
+                continue
+            pic = _img_for(it["id"])
+            if pic is None:
+                raise RuntimeError(f"item art unavailable: {it['id']}")
+            pic.thumbnail((cell - 12, cell - 12))
+            im.paste(pic, (x + (cell - pic.width) // 2,
+                           y + (cell - pic.height) // 2), pic)
             if mark and not it["is_tag"] and str(it["id"]) in match_ids:
                 col = (255, 190, 60) if mark == "\u2605" else (88, 205, 105)
                 d.ellipse([x + cell - 26, y + 6, x + cell - 6, y + 26], fill=(18, 19, 25))
@@ -524,16 +448,11 @@ def render_trade_card(trade, wanted=(), inventory=(), totals=True,
                 im.paste(ri, (int(bx + labw - 16), ly + 1), ri)
                 d.text((nx, ly - 2), nums[2], font=fg, fill=(240, 240, 245))
 
-    _side(trade["offer_items"], pad, "Offering",
-          trade["offer_value"], trade["offer_rap"], wanted, None,
-          robux=trade.get("offer_robux") or 0)
-    have_tags = {i["name"] for i in trade["request_items"] if i["is_tag"]}
-    req_cells = trade["request_items"] + [
-        {"name": t, "id": 0, "is_tag": True, "is_projected": False,
-         "value": 0, "rap": 0} for t in trade.get("request_tags", [])
-        if t not in have_tags]
-    _side(req_cells, pad + col_w + 40, "Requesting",
-          trade["request_value"], trade["request_rap"], inventory, None)
+    _side(offer, pad, "Offering", trade["offer_value"], trade["offer_rap"],
+          wanted, None, totals=totals, cw=col_w, robux=offer_robux)
+    _side(request, pad + col_w + 40, "Requesting", trade["request_value"],
+          trade["request_rap"], inventory, None, totals=totals, cw=col_w,
+          robux=request_robux)
     out = io.BytesIO()
     im.save(out, "PNG")
     return out.getvalue()
@@ -541,56 +460,26 @@ def render_trade_card(trade, wanted=(), inventory=(), totals=True,
 
 
 
-def _cv2_gallery(items, thumbs):
-    """Media-gallery row of item thumbnails (max 10); None when empty."""
-    imgs = [{"media": {"url": thumbs[str(i["id"])]}}
-            for i in items if not i["is_tag"] and thumbs.get(str(i["id"]))]
-    return {"type": 12, "items": imgs[:10]} if imgs else None
-
-
 def _cv2_trade(trade, analysis, inventory, wanted, min_profit, avoid_projected,
                user_id, card_name=None):
-    """Whole-card Components V2 message: avatar/name section, Offering and
-    Requesting thumbnail galleries (the cells), totals, action buttons."""
-    import urllib.parse
-    thumbs = {}
-    ids = [i["id"] for i in trade["offer_items"] + trade["request_items"]
-           if not i["is_tag"]]
-    try:
-        from core import thumbs as _thumbs
-        thumbs = _thumbs.fetch_thumbnails(ids)
-    except Exception:
-        pass
-    avatar = ""
-    try:
-        r = requests.get("https://thumbnails.roblox.com/v1/users/avatar-headshot",
-                         params={"userIds": trade["player_id"], "size": "48x48",
-                                 "format": "Png", "isCircular": "false"},
-                         timeout=8)
-        avatar = (r.json().get("data") or [{}])[0].get("imageUrl") or ""
-    except Exception:
-        pass
+    """Whole-card Components V2 alert: mention text, the rendered card as a
+    media gallery, action buttons. card_name is required - an alert without
+    its rendered card is never sent."""
+    if not card_name:
+        raise ValueError("card_name required - the rendered card must "
+                         "accompany every alert")
     projected = any(i.get("is_projected") for i in trade["offer_items"])
-    profit = analysis["profit_percentage"]
-    ping = f"<@{user_id}> " if user_id else ""
-    inv_m = _inventory_match(trade, inventory, False)
-    wan_m = any(not i["is_tag"] and str(i["id"]) in wanted
-                for i in trade["offer_items"])
-    match = " ".join(x for x in
-                     ["Inventory" if inv_m else "", "Wanted" if wan_m else ""]
-                     if x) or "Deal"
-    inner = ([{"type": 10, "content": ping.rstrip()}]
-                if ping else [])
-    if card_name:
-        inner.append({"type": 12, "items": [{"media": {"url": "attachment://" + card_name}}]})
-    buttons = [
+    inner = ([{"type": 10, "content": f"<@{user_id}>"}] if user_id else [])
+    inner.append({"type": 12, "items":
+                  [{"media": {"url": "attachment://" + card_name}}]})
+    inner.append({"type": 1, "components": [
         {"type": 2, "style": 5, "label": "Rolimons Profile",
          "url": f"https://www.rolimons.com/player/{trade['player_id']}"},
         {"type": 2, "style": 5, "label": "Send Trade",
-         "url": f"https://www.roblox.com/users/{trade['player_id']}/trade"}]
-    inner.append({"type": 1, "components": buttons})
-    return {"flags": 32768, "content": f"<@{user_id}>" if user_id else "",
-            "allowed_mentions": {"users": [user_id] if user_id else []},
+         "url": f"https://www.roblox.com/users/{trade['player_id']}/trade"}]})
+    return {"flags": 32768,
+            "allowed_mentions": {"parse": [],
+                                 "users": [user_id] if user_id else []},
             "components": [{"type": 17, "accent_color":
                             16753920 if projected and not avoid_projected else 3066993,
                             "components": inner}]}
@@ -599,86 +488,40 @@ def _cv2_trade(trade, analysis, inventory, wanted, min_profit, avoid_projected,
 def send_trade_alert(webhook_url, discord_user_id, trade, analysis, inventory, wanted,
                      require_all, min_profit_percent, avoid_projected,
                      bot_token="", bot_channel=""):
-    import urllib.parse
-    embed = create_discord_embed(trade, analysis, inventory, wanted, require_all,
-                                 min_profit_percent, avoid_projected)
-    embed["author"] = {"name": str(trade["player_name"]),
-                       "url": f"https://www.rolimons.com/player/{trade['player_id']}"}
-    embed["url"] = f"https://www.rolimons.com/player/{trade['player_id']}"
-    # Discord strips button components on channel webhooks -> links in embed.
-    embed["description"] = (f"[Rolimons Profile](https://www.rolimons.com/player/{trade['player_id']})"
-                            f" - [Send Trade](https://www.roblox.com/users/{trade['player_id']}/trade)")
-    main = next((i for i in trade["offer_items"] if not i["is_tag"]), None)
-    if main and wanted and str(main["id"]) in wanted:
-        mute = (f"http://127.0.0.1:5100/api/alerts/mute"
-                f"?item_id={main['id']}&name={urllib.parse.quote(str(main['name']))}")
-        embed["description"] += f" - [Mute {str(main['name'])[:24]}]({mute})"
-        payload["components"][0]["components"].append(
-            {"type": 2, "style": 5, "label": f"Mute {str(main['name'])[:20]}",
-             "url": mute})
-    payload = {"content": f"<@{discord_user_id}>" if discord_user_id else "",
-               "embeds": [embed],
-               # channel webhooks strip components; the bot path renders them
-               "components": [{"type": 1, "components": [
-                   {"type": 2, "style": 5, "label": "Send Trade",
-                    "url": f"https://www.roblox.com/users/{trade['player_id']}/trade"},
-                   {"type": 2, "style": 5, "label": "Rolimons Profile",
-                    "url": f"https://www.rolimons.com/player/{trade['player_id']}"}]}],
-               "username": "Rolimon Trade Alerts",
-               "avatar_url": "https://www.rolimons.com/favicon.ico"}
-    files = None
-    try:
-        inv_m = _inventory_match(trade, inventory, require_all)
-        wan_m = any(not i["is_tag"] and str(i["id"]) in wanted
-                    for i in trade["offer_items"])
-        _match = " ".join(x for x in ["Inventory" if inv_m else "",
-                                      "Wanted" if wan_m else ""] if x)
-        png = render_trade_card(
-            trade, wanted, inventory,
-            match=_match)
-        if png:
-            embed["image"] = {"url": "attachment://trade.png"}
-            embed["fields"] = [f for f in embed["fields"]
-                               if f["name"] not in ("Item", "Offered",
-                                                    "Requested", "Trade* Total Value")]
-            files = {"files[0]": ("trade.png", png, "image/png")}
-    except Exception:
-        files = None
+    """Post the alert through the Discord bot (Components V2 + rendered card).
 
-    cv2_payload = None
-    if bot_channel and bot_token:
-        try:
-            cv2_payload = _cv2_trade(trade, analysis, inventory, wanted,
-                                     min_profit_percent, avoid_projected,
-                                     discord_user_id,
-                                     "trade.png" if files else None)
-        except Exception:
-            cv2_payload = None
+    webhook_url is kept for signature compatibility and never used. Render
+    and post failures propagate so the caller logs them; returns False only
+    when bot credentials are missing, True on a delivered post."""
+    if not (bot_token and bot_channel):
+        return False
+    inv_m = _inventory_match(trade, inventory, require_all)
+    wan_m = any(not i["is_tag"] and str(i["id"]) in wanted
+                for i in trade["offer_items"])
+    _match = " ".join(x for x in ["Inventory" if inv_m else "",
+                                  "Wanted" if wan_m else ""] if x)
+    png = render_trade_card(trade, wanted, inventory, match=_match)
+    if not png:
+        raise RuntimeError("trade card render produced no image")
+    files = {"files[0]": ("trade.png", png, "image/png")}
+    payload = _cv2_trade(trade, analysis, inventory, wanted,
+                         min_profit_percent, avoid_projected,
+                         discord_user_id, "trade.png")
     from core import discord_bot
-    def _post():
-        if bot_channel:
-            ok, status, _ = discord_bot.post(bot_token, bot_channel,
-                                             cv2_payload or payload, files)
-            class _R:  # keep the existing retry/raise flow shape
-                status_code = status
-                def raise_for_status(self):
-                    if not ok:
-                        raise requests.HTTPError(f"discord {status}")
-            return _R()
-        if files:
-            return requests.post(webhook_url, data={"payload_json": json.dumps(payload)},
-                                 files=files, timeout=15)
-        return requests.post(webhook_url, json=payload, timeout=10)
-
-    response = _post()
-    if response.status_code == 429:
+    ok, status, wait = discord_bot.post(bot_token, bot_channel, payload, files)
+    if status == 429:
+        # single retry, using the retry_after the post helper parsed - a bad
+        # or non-finite value falls back to a fixed backoff, never stalls
         try:
-            wait = float(response.json().get("retry_after", 1.0))
-        except (ValueError, TypeError, AttributeError):
-            wait = 2.0  # non-JSON 429 (Cloudflare fronting Discord): fixed backoff
-        time.sleep(min(wait, 30))
-        response = _post()
-    response.raise_for_status()
+            wait = float(wait)
+        except (TypeError, ValueError, OverflowError):
+            wait = 2.0
+        if not math.isfinite(wait):
+            wait = 2.0
+        time.sleep(min(max(wait, 0.0), 30))
+        ok, status, wait = discord_bot.post(bot_token, bot_channel, payload, files)
+    if not ok:
+        raise requests.HTTPError(f"discord post failed: HTTP {status}")
     return True
 
 
@@ -770,33 +613,38 @@ class TradeAlertsService(BaseService):
             self.dlog(f"trade {trade['id']} by {trade['player_name']}: "
                       f"skip (profit {analysis['profit_percentage']:.1f}% < min {ctx['min_profit']}%)")
             return _skip("below min profit")
-        if not ctx["webhook"]:
-            self.log(f"no webhook - match from {trade['player_name']} "
+        if not (ctx.get("bot_token") and ctx.get("bot_channel")):
+            self.log(f"no bot token/channel - match from {trade['player_name']} "
                      f"(+{analysis['profit_percentage']:.1f}%)")
-            self._remember(signature)
-            return True
+            return _skip("no bot credentials")
         self.dlog(f"trade {trade['id']} by {trade['player_name']}: posting "
-                  f"webhook (+{analysis['profit_percentage']:.1f}%)")
+                  f"alert (+{analysis['profit_percentage']:.1f}%)")
         # Ping only the bucket this match belongs to: wanted-offer alerts use
-        # ping_wanted, everything else ping_generic. Off = silent embed.
+        # ping_wanted, everything else ping_generic. Off = silent card.
         wanted_match = any(
             not i["is_tag"] and str(i["id"]) in ctx["wanted"]
             for i in trade["offer_items"])
         ping = ctx["user_id"] if ctx[
             "ping_wanted" if wanted_match else "ping_generic"] else ""
         try:
-            send_trade_alert(ctx["webhook"], ping, trade, analysis,
-                             ctx["inventory"], ctx["wanted"], ctx["require_all"],
-                             ctx["min_profit"], ctx["avoid_projected"],
-                             ctx.get("bot_token"), ctx.get("bot_channel"))
+            delivered = send_trade_alert("", ping, trade, analysis,
+                                         ctx["inventory"], ctx["wanted"],
+                                         ctx["require_all"], ctx["min_profit"],
+                                         ctx["avoid_projected"],
+                                         ctx.get("bot_token"),
+                                         ctx.get("bot_channel"))
         except Exception as e:
-            # one dead webhook used to abort the whole scan batch (and the
-            # trade stayed unprocessed, so it blocked every later ad each
-            # scan). Log it, count it, keep going - retried next scan.
+            # one failed post must not abort the whole scan batch (and the
+            # trade stays unprocessed, so it is retried next scan). Log it,
+            # count it, keep going.
             self._stats["errors"] = self._stats.get("errors", 0) + 1
             self.log(f"alert send FAILED for {trade['player_name']} "
                      f"(+{analysis['profit_percentage']:.1f}%): {e}")
             return _skip("send failed")
+        if not delivered:
+            self.log(f"alert send skipped for {trade['player_name']} "
+                     f"(missing bot credentials)")
+            return _skip("send skipped")
         self.log(f"alerted {trade['player_name']} (+{analysis['profit_percentage']:.1f}%)")
         self._remember(signature)
         return True
@@ -804,8 +652,7 @@ class TradeAlertsService(BaseService):
     def _build_ctx(self, cfg, shared):
         from core import config as core_config
         app = shared.get("app", {}) if isinstance(shared, dict) else {}
-        return {"webhook": core_config.shared_webhook(shared, "trade_alerts"),
-                "user_id": core_config.shared_mention(shared, "trade_alerts"),
+        return {"user_id": core_config.shared_mention(shared, "trade_alerts"),
                 "ping_wanted": bool(app.get("ping_wanted", True)),
                 "ping_generic": bool(app.get("ping_generic", True)),
                 "min_profit": float(cfg.get("min_profit_percent", 10)),
@@ -831,24 +678,13 @@ class TradeAlertsService(BaseService):
                  f"min profit: {ctx['min_profit']}%"
                  + (f", range filters: {len(ctx['filters'])}"
                     if ctx["filters"] else ""))
-        if ctx["webhook"]:
-            try:
-                requests.post(ctx["webhook"], json={
-                    "content": f"<@{ctx['user_id']}>" if ctx["user_id"] else "",
-                    "embeds": [{"title": "🤖 Rolimon Trade Bot Started!",
-                                "description": "I'll ping you for every good trade deal I find!",
-                                "color": 65280}],
-                    "username": "Rolimon Trade Alerts",
-                    "avatar_url": "https://www.rolimons.com/favicon.ico"}, timeout=10)
-            except Exception as e:
-                self.log(f"startup message failed: {e}")
-        else:
-            self.log("no webhook_url - matches will only be logged")
+        if not (ctx["bot_token"] and ctx["bot_channel"]):
+            self.log("no bot token/channel - matches will only be logged")
         self._stats.update({"scans": 0, "alerts": 0, "errors": 0})
         while not self._stop_event.is_set():
             try:
                 # settings truly apply live: rebuild the whole context every
-                # scan (threshold, filters, lists, webhook) — no restart needed
+                # scan (threshold, filters, lists, bot config) — no restart needed
                 shared = core_config.ensure_ready()
                 self._debug_cfg = shared
                 ctx = self._build_ctx(self._cfg(), shared)

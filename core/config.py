@@ -31,12 +31,14 @@ _DEFAULTS = {
         "delay_minutes": 24,
         "use_webhook": True,
         "webhook_url": "",
+        "channel_id": "",
         "exclude_hold": True,
         "trade_loop": [],
         "active_save": "",
     },
     "trade_alerts": {
         "webhook_url": "",
+        "channel_id": "",
         "discord_user_id": "",
         "min_profit_percent": 10,
         "avoid_projected_offers": True,
@@ -51,6 +53,7 @@ _DEFAULTS = {
     },
     "adurite": {
         "webhook_url": "",
+        "channel_id": "",
         "discord_user_id": "",
         "min_value": 20000,
         "max_value": 100000,
@@ -80,6 +83,7 @@ _DEFAULTS = {
         "active_setup": "",
     },
     "app": {"seeded": False, "webhook_url": "", "discord_user_id": "",
+            "bot_token": "", "bot_channel_id": "",
             "debug": False, "ui_mode": False},
 }
 

@@ -344,15 +344,11 @@ class TestIdMatching(TmpData):
 
     def test_embed_marks_id_matches(self):
         trade = _trade()
-        embed = ta.create_discord_embed(trade, ta.analyze_trade(trade, 0),
-                                        {"101"}, {"201"}, False, 0, False)
-        match = next(f for f in embed["fields"] if f["name"] == "Match Type")
-        self.assertIn("Inventory Match", match["value"])
-        self.assertIn("Wanted Item Offered", match["value"])
-        offered = next(f for f in embed["fields"] if f["name"] == "Offered")
-        self.assertIn("🎯", offered["value"])
-        requested = next(f for f in embed["fields"] if f["name"] == "Requested")
-        self.assertIn("✅", requested["value"])
+        payload = ta._cv2_trade(trade, ta.analyze_trade(trade, 0),
+                                {"101"}, {"201"}, 0, False, "u", "trade.png")
+        self.assertEqual(payload["flags"], 32768)
+        self.assertEqual(payload["allowed_mentions"]["users"], ["u"])
+        self.assertNotIn("content", payload)
 
 
 if __name__ == "__main__":

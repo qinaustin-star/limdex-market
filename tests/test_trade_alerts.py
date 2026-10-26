@@ -1,5 +1,6 @@
 """Tests for services.trade_alerter (no network)."""
 import unittest
+from unittest import mock
 
 from services import trade_alerter as ta
 
@@ -86,8 +87,10 @@ class TestProjectedIndex(unittest.TestCase):
         trade["offer_items"] = [
             {"name": "Crimson Destiny Turban", "value": 60000, "rap": 222744,
              "id": 20641998, "is_tag": False, "is_projected": True}]
-        self.assertFalse(ta.should_alert_trade(trade, set(), {"x"},
+        self.assertFalse(ta.should_alert_trade(trade, set(), {"20641998"},
                                                False, True))
+        self.assertTrue(ta.should_alert_trade(trade, set(), {"20641998"},
+                                              False, False))
 
 
 class TestFilters(unittest.TestCase):
@@ -108,21 +111,32 @@ class TestFilters(unittest.TestCase):
 
     def test_embed_shows_inventory_match_type(self):
         trade = _trade()
-        embed = ta.create_discord_embed(trade, ta.analyze_trade(trade, 0),
-                                        {"1"}, set(), False, 0, False)
-        match = next(field for field in embed["fields"] if field["name"] == "Match Type")
-        self.assertIn("Inventory Match", match["value"])
+        payload = ta._cv2_trade(trade, ta.analyze_trade(trade, 0),
+                                {"1"}, set(), 0, False, "7", "trade.png")
+        self.assertEqual(payload["flags"], 32768)
+        self.assertEqual(payload["allowed_mentions"]["users"], ["7"])
+        self.assertNotIn("content", payload)
+        self.assertNotIn("embeds", payload)
 
 
 class TestHandle(unittest.TestCase):
     def test_no_webhook_logs_and_dedups(self):
         svc = ta.TradeAlertsService()
         trade = _trade()
-        ctx = {"webhook": "", "user_id": "", "min_profit": 0,
-               "avoid_projected": False, "require_all": False,
-               "inventory": {"1"}, "wanted": set()}
-        self.assertTrue(svc._handle_trade(trade, ctx))
+        ctx = {"bot_token": "", "bot_channel": "", "user_id": "",
+               "min_profit": 0, "avoid_projected": False,
+               "require_all": False, "inventory": {"1"}, "wanted": set(),
+               "ping_wanted": True, "ping_generic": True, "filters": {},
+               "include_requesting_adds": True, "max_side_ratio": 0}
+        # no bot credentials: clean skip, nothing remembered - the trade is
+        # eligible again next scan instead of being silently deduped
         self.assertFalse(svc._handle_trade(trade, ctx))
+        self.assertFalse(svc._handle_trade(trade, ctx))
+        ctx["bot_token"] = "t"
+        ctx["bot_channel"] = "c"
+        with mock.patch.object(ta, "send_trade_alert", return_value=True):
+            self.assertTrue(svc._handle_trade(trade, ctx))
+            self.assertFalse(svc._handle_trade(trade, ctx))
 
 
 if __name__ == "__main__":

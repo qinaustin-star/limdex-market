@@ -12,9 +12,10 @@ from collections import Counter
 
 import requests
 
+from core import config as core_config
 from core import state
-from rolimons_api import (fetch_item_names, get_item_name, load_item_names_cache,
-                          post_trade_ad, roli_verification_expiry, tag_names)
+from rolimons_api import (fetch_item_names, load_item_names_cache,
+                          post_trade_ad, roli_verification_expiry)
 from services.base import BaseService
 
 
@@ -194,136 +195,86 @@ def loop_missing_ids(loop, inventory_ids):
     return out
 
 
-def _fmt_val(v):
-    if not v:
-        return ""
-    if v >= 1000000:
-        return f"{v/1000000:.1f}m"
-    if v >= 1000:
-        return f"{v/1000:.1f}k"
-    return str(v)
-
-
-def _describe(trade, catalog=None):
-    def _labeled(item_id):
-        name = get_item_name(item_id)
-        if catalog:
-            from core.catalog import catalog_entry
-            entry = catalog_entry(item_id, catalog) or {}
-            val = entry.get("value") or entry.get("rap") or 0
-            if val:
-                return f"{name} ({_fmt_val(val)})"
-        return name
-    offering = [_labeled(x) for x in trade["offering"]]
-    if trade.get("offer_robux", 0) > 0:
-        offering.append(f"{trade['offer_robux']} Robux")
-    asking = [get_item_name(x) for x in trade["asking_ids"]] + tag_names(trade["asking_tags"])
-    return (", ".join(offering) or "None"), (", ".join(asking) or "None")
-
-
 def send_to_discord(webhook_url, trade, success=True, player_id=None,
                     catalog=None, bot_token="", bot_channel=""):
-    if not webhook_url and not bot_channel:
-        return
-    from datetime import datetime, timezone
-    offering, asking = _describe(trade, catalog)
-    embed = {
-        "title": f"{'Posted' if success else 'Failed'}: {trade['name']}",
-        "color": 0x00FF00 if success else 0xFF0000,
-        "fields": [{"name": "Offering", "value": offering, "inline": True},
-                   {"name": "Asking", "value": asking, "inline": True}],
-        "timestamp": datetime.now(timezone.utc).isoformat(),
-        "footer": {"text": "Rolimons App - Ad Poster"},
-    }
-    if trade.get("offer_robux"):
-        embed["footer"]["text"] += \
-            f" - +{int(trade['offer_robux']):,} Robux offered"
+    """Post the ad-result card through the Discord bot. webhook_url is kept
+    for signature compatibility and never used. Returns True on a delivered
+    post; False (with a visible log line) on skip or failure."""
+    if not (bot_token and bot_channel):
+        print("[poster] notification skipped - no bot token/channel")
+        return False
     try:
-        from core import thumbs as _thumbs
-        head = _thumbs.fetch_thumbnails(
-            [i for i in trade.get("offering", []) if isinstance(i, int)][:1])
-        if head:
-            embed["thumbnail"] = {"url": next(iter(head.values()))}
-    except Exception:
-        pass
-    if bot_channel:
-        try:
-            import time as _t
-            from services.trade_alerter import render_trade_card
-            _det = {}
-            try:
-                from rolimons_api import get_item_details as _gd
-                _det = _gd() or {}
-            except Exception:
-                pass
-            def _mk(ids):
-                out = []
-                for i in ids:
-                    if not isinstance(i, int):
-                        continue
-                    d = _det.get(str(i), [])
-                    v = d[3] if len(d) > 3 and (d[3] or 0) > 0 else                         (d[2] if len(d) > 2 else 0)
-                    out.append({"id": i, "name": d[0] if d else str(i),
-                                "value": v, "rap": v, "is_tag": False,
-                                "is_projected": False})
-                return out
-            tag_items = [{"id": 0, "name": t, "value": 0, "rap": 0,
-                          "is_tag": True, "is_projected": False}
-                         for t in trade.get("asking_tags", [])]
-            _off = _mk(trade.get("offering") or trade.get("offering_ids", []))
-            _req = _mk(trade.get("asking_ids", []) or trade.get("asking", []))
-            _ov = sum(i["value"] for i in _off)
-            _rv = sum(i["value"] for i in _req)
-            try:
-                pname = requests.get(
-                    f"https://users.roblox.com/v1/users/{player_id}",
-                    timeout=8).json().get("name") or "Your ad"
-            except Exception:
-                pname = "Your ad"
-            pseudo = {"player_name": pname, "player_id": player_id or 0,
-                      "timestamp": _t.time(),
-                      "offer_items": _off, "request_items": _req + tag_items,
-                      "offer_value": _ov, "offer_rap": _ov,
-                      "offer_robux": trade.get("offer_robux") or 0,
-                      "request_value": _rv, "request_rap": _rv}
-            png = render_trade_card(pseudo)
-            inner = []
-            files = None
-            if png:
-                inner.append({"type": 12, "items":
-                              [{"media": {"url": "attachment://ad.png"}}]})
-                files = {"files[0]": ("ad.png", png, "image/png")}
-            if success and player_id:
-                inner.append({"type": 1, "components": [{
-                    "type": 2, "style": 5, "label": "Your Trade Ads",
-                    "url": f"https://www.rolimons.com/player/{player_id}"}]})
-            payload = {"flags": 32768,
-                       "components": [{"type": 17,
-                                       "accent_color": 0x00C853 if success else 0xFF5252,
-                                       "components": inner}]}
-            from core import discord_bot
-            discord_bot.post(bot_token, bot_channel, payload, files)
-        except Exception as e:
-            from core import debug as _debug
-            _debug.dlog("poster", f"bot post failed: {e}")
-        return
-    payload = {"embeds": [embed], "username": "Rolimons Ad Poster"}
-    if success and player_id:
-        payload["components"] = [{"type": 1, "components": [{
-            "type": 2, "style": 5, "label": "Your Trade Ads",
-            "url": f"https://www.rolimons.com/player/{player_id}"}]}]
-    try:
-        requests.post(webhook_url, json=payload, timeout=5)
+        import time as _t
+        from core.catalog import catalog_entry, get_catalog
+        from rolimons_api import TAG_NAMES
+        from services.trade_alerter import render_trade_card
+        cat = catalog if catalog is not None else get_catalog()
+
+        def _mk(ids):
+            out = []
+            for i in ids:
+                if not isinstance(i, int):
+                    continue
+                e = catalog_entry(i, cat)
+                if e is None:
+                    raise RuntimeError(f"catalog has no entry for item {i}")
+                val = e["value"] if e["value"] > 0 else e["rap"]
+                out.append({"id": i, "name": e["name"], "value": val,
+                            "rap": e["rap"], "is_tag": False,
+                            "is_projected": bool(e.get("projected"))})
+            return out
+        tag_items = [{"id": 0, "name": TAG_NAMES[t].title(), "value": 0,
+                      "rap": 0, "is_tag": True, "is_projected": False}
+                     for t in trade.get("asking_tags", []) if t in TAG_NAMES]
+        _off = _mk(trade.get("offering") or trade.get("offering_ids", []))
+        _req = _mk(trade.get("asking_ids", []) or trade.get("asking", []))
+        if player_id:
+            r = requests.get(f"https://users.roblox.com/v1/users/{player_id}",
+                             timeout=8)
+            r.raise_for_status()
+            pname = r.json().get("name")
+            if not pname:
+                raise RuntimeError(f"username lookup failed for {player_id}")
+        else:
+            pname = "Your ad"
+        pseudo = {"player_name": pname, "player_id": player_id or 0,
+                  "timestamp": _t.time(),
+                  "offer_items": _off, "request_items": _req + tag_items,
+                  "offer_value": sum(i["value"] for i in _off),
+                  "offer_rap": sum(i["rap"] for i in _off),
+                  "offer_robux": trade.get("offer_robux") or 0,
+                  "request_value": sum(i["value"] for i in _req),
+                  "request_rap": sum(i["rap"] for i in _req)}
+        png = render_trade_card(pseudo)  # raises on missing art
+        if not png:
+            raise RuntimeError("ad card render produced no image")
+        inner = [{"type": 12, "items":
+                  [{"media": {"url": "attachment://ad.png"}}]}]
+        files = {"files[0]": ("ad.png", png, "image/png")}
+        if success and player_id:
+            inner.append({"type": 1, "components": [{
+                "type": 2, "style": 5, "label": "Your Trade Ads",
+                "url": f"https://www.rolimons.com/player/{player_id}"}]})
+        payload = {"flags": 32768,
+                   "allowed_mentions": {"parse": []},
+                   "components": [{"type": 17,
+                                   "accent_color": 0x00C853 if success else 0xFF5252,
+                                   "components": inner}]}
+        from core import discord_bot
+        ok, status, _ = discord_bot.post(bot_token, bot_channel, payload, files)
+        if not ok:
+            print(f"[poster] notification post failed: HTTP {status}")
+            return False
+        return True
     except Exception as e:
-        from core import debug as _debug
-        _debug.dlog("poster", f"result webhook failed: {e}")
+        print(f"[poster] notification failed: {e}")
+        return False
 
 
 class AdPosterService(BaseService):
     NAME = "poster"
 
     def _cfg(self):
-        from core import config as core_config
         return core_config.ensure_ready().get("poster", {})
 
     def status(self):
@@ -402,7 +353,6 @@ class AdPosterService(BaseService):
                  "offer_robux": offer_robux,
                  "asking_ids": entry.get("asking_ids", []),
                  "asking_tags": entry.get("asking_tags", [])}
-        webhook = cfg.get("webhook_url") if cfg.get("use_webhook") else None
         ok, msg = post_trade_ad(trade, player_id, roli)
         self.dlog(f"post_one '{name}': createad ok={ok} msg={msg}")
         if ok:
@@ -413,19 +363,28 @@ class AdPosterService(BaseService):
             self._stats.get("posted" if ok else "errors", 0) + 1
         if ok:
             self._stats["daily_posted"] = bump_daily_count()
-        _full = None
+        # notification config: fresh read through the config helper - the file
+        # may have been edited since this cycle resolved, and a bare open()
+        # leaves a handle behind
+        # notification outcome never changes the ad's own result/count and a
+        # failed notification must never repost an ad that already went live
         try:
-            _full = json.load(open(state.store_path("config.json"),
-                                   encoding="utf-8"))
+            _full = core_config.ensure_ready()
         except Exception:
-            pass
-        send_to_discord(webhook, trade, success=ok, player_id=player_id,
-                            bot_token=(_full or {}).get("app", {}).get("bot_token"),
-                            bot_channel=cfg.get("channel_id") or
-                                (_full or {}).get("app", {}).get("bot_channel_id"),
-                        catalog=catalog)
-        self.dlog(f"post_one '{name}': result webhook "
-                  f"{'sent' if webhook else 'skipped (no webhook)'}")
+            _full = {}
+        try:
+            notified = send_to_discord(
+                "", trade, success=ok, player_id=player_id,
+                bot_token=(_full or {}).get("app", {}).get("bot_token"),
+                bot_channel=cfg.get("channel_id") or
+                    (_full or {}).get("app", {}).get("bot_channel_id"),
+                catalog=catalog)
+        except Exception as e:
+            notified = False
+            self.log(f"notification for '{name}' raised: {e}")
+        if not notified:
+            self.log(f"notification for '{name}' skipped/failed "
+                     f"(the ad itself {'posted' if ok else 'failed'})")
         return "posted" if ok else "failed"
 
     def _log_once(self, key, msg):
@@ -456,10 +415,9 @@ class AdPosterService(BaseService):
     def run(self):
         from core.catalog import get_catalog
         cfg = self._cfg()
-        from core import config as core_config
         full = core_config.ensure_ready()
         self._debug_cfg = full
-        cfg = dict(cfg, webhook_url=core_config.shared_webhook(full, "poster"),
+        cfg = dict(cfg,
                bot_token=full.get("app", {}).get("bot_token") or "",
                bot_channel=(cfg.get("channel_id")
                             or full.get("app", {}).get("bot_channel_id") or ""))
@@ -468,7 +426,7 @@ class AdPosterService(BaseService):
         cookie = cfg.get("roblox_cookie") or ""
         self.dlog(f"start: player_id={player_id} "
                   f"delay={cfg.get('delay_minutes')} "
-                  f"webhook={'set' if cfg.get('webhook_url') else 'none'} "
+                  f"bot={'set' if cfg.get('bot_token') and cfg.get('bot_channel') else 'none'} "
                   f"roli={'set' if roli else 'MISSING'} "
                   f"exclude_hold={cfg.get('exclude_hold', True)}")
         if not player_id:
@@ -550,7 +508,7 @@ class AdPosterService(BaseService):
                 cfg = self._cfg()
                 full = core_config.ensure_ready()
                 self._debug_cfg = full
-                cfg = dict(cfg, webhook_url=core_config.shared_webhook(full, "poster"),
+                cfg = dict(cfg,
                bot_token=full.get("app", {}).get("bot_token") or "",
                bot_channel=(cfg.get("channel_id")
                             or full.get("app", {}).get("bot_channel_id") or ""))
