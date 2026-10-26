@@ -413,9 +413,16 @@ class AdPosterService(BaseService):
             self._stats.get("posted" if ok else "errors", 0) + 1
         if ok:
             self._stats["daily_posted"] = bump_daily_count()
+        _full = None
+        try:
+            _full = json.load(open(state.store_path("config.json"),
+                                   encoding="utf-8"))
+        except Exception:
+            pass
         send_to_discord(webhook, trade, success=ok, player_id=player_id,
-                            bot_token=cfg.get("bot_token"),
-                            bot_channel=cfg.get("bot_channel"),
+                            bot_token=(_full or {}).get("app", {}).get("bot_token"),
+                            bot_channel=cfg.get("channel_id") or
+                                (_full or {}).get("app", {}).get("bot_channel_id"),
                         catalog=catalog)
         self.dlog(f"post_one '{name}': result webhook "
                   f"{'sent' if webhook else 'skipped (no webhook)'}")
