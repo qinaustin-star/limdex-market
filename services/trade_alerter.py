@@ -589,7 +589,7 @@ def _cv2_trade(trade, analysis, inventory, wanted, min_profit, avoid_projected,
         {"type": 2, "style": 5, "label": "Send Trade",
          "url": f"https://www.roblox.com/users/{trade['player_id']}/trade"}]
     inner.append({"type": 1, "components": buttons})
-    return {"flags": 32768,
+    return {"flags": 32768, "content": f"<@{user_id}>" if user_id else "",
             "allowed_mentions": {"users": [user_id] if user_id else []},
             "components": [{"type": 17, "accent_color":
                             16753920 if projected and not avoid_projected else 3066993,
@@ -806,8 +806,8 @@ class TradeAlertsService(BaseService):
         app = shared.get("app", {}) if isinstance(shared, dict) else {}
         return {"webhook": core_config.shared_webhook(shared, "trade_alerts"),
                 "user_id": core_config.shared_mention(shared, "trade_alerts"),
-                "ping_wanted": bool(app.get("ping_wanted")),
-                "ping_generic": bool(app.get("ping_generic")),
+                "ping_wanted": bool(app.get("ping_wanted", True)),
+                "ping_generic": bool(app.get("ping_generic", True)),
                 "min_profit": float(cfg.get("min_profit_percent", 10)),
                 "avoid_projected": bool(cfg.get("avoid_projected_offers", True)),
                 "require_all": bool(cfg.get("require_all_requested", False)),
