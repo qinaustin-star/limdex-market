@@ -250,21 +250,42 @@ def send_to_discord(webhook_url, trade, success=True, player_id=None,
         try:
             import time as _t
             from services.trade_alerter import render_trade_card
+            _det = {}
+            try:
+                from rolimons_api import get_item_details as _gd
+                _det = _gd() or {}
+            except Exception:
+                pass
             def _mk(ids):
-                return [{"id": i, "name": str(i), "value": 0, "rap": 0,
-                         "is_tag": False, "is_projected": False}
-                        for i in ids if isinstance(i, int)]
+                out = []
+                for i in ids:
+                    if not isinstance(i, int):
+                        continue
+                    d = _det.get(str(i), [])
+                    v = d[3] if len(d) > 3 and (d[3] or 0) > 0 else                         (d[2] if len(d) > 2 else 0)
+                    out.append({"id": i, "name": d[0] if d else str(i),
+                                "value": v, "rap": v, "is_tag": False,
+                                "is_projected": False})
+                return out
             tag_items = [{"id": 0, "name": t, "value": 0, "rap": 0,
                           "is_tag": True, "is_projected": False}
                          for t in trade.get("asking_tags", [])]
-            pseudo = {"player_name": "Your ad", "player_id": player_id or 0,
+            _off = _mk(trade.get("offering") or trade.get("offering_ids", []))
+            _req = _mk(trade.get("asking_ids", []) or trade.get("asking", []))
+            _ov = sum(i["value"] for i in _off)
+            _rv = sum(i["value"] for i in _req)
+            try:
+                pname = requests.get(
+                    f"https://users.roblox.com/v1/users/{player_id}",
+                    timeout=8).json().get("name") or "Your ad"
+            except Exception:
+                pname = "Your ad"
+            pseudo = {"player_name": pname, "player_id": player_id or 0,
                       "timestamp": _t.time(),
-                      "offer_items": _mk(trade.get("offering") or
-                                         trade.get("offering_ids", [])),
-                      "request_items": _mk(trade.get("asking_ids", []) or
-                                           trade.get("asking", [])) + tag_items,
-                      "offer_value": 0, "offer_rap": 0,
-                      "request_value": 0, "request_rap": 0}
+                      "offer_items": _off, "request_items": _req + tag_items,
+                      "offer_value": _ov, "offer_rap": _ov,
+                      "offer_robux": trade.get("offer_robux") or 0,
+                      "request_value": _rv, "request_rap": _rv}
             png = render_trade_card(pseudo)
             inner = []
             files = None

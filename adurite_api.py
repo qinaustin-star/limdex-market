@@ -323,9 +323,14 @@ def _cv2_deal(deal, exchange_rate=0.0, user_id=""):
          "accessory": {"type": 11, "media": {"url": url}} if url else None,
          "components2": None},
         {"type": 14}]
+    _val = deal["value"] if (deal.get("value") or -1) > 0 else deal["rap"]
+    _vlab = "Value" if (deal.get("value") or -1) > 0 else "RAP"
     inner[0]["components"].append({"type": 10, "content":
-        (f"**${deal['price']:.2f}** - {deal['value']:,} val - {deal['rap']:,} rap\n"
-         f"-# ${deal['rate']:.4f}/1k - {' '.join(deal['payment_labels'])} - {deal['seller']}")})
+        (f"**${deal['price']:.2f}** - {_val:,} {_vlab}\n"
+         f"-# ${deal['rate']:.4f}/1k {_vlab}\n"
+         f"-# {'  '.join('`'+p+'`' for p in deal['payment_labels'])}"
+         + (f"\n-# Seller: {deal['seller']}" if len(deal["payment_labels"]) > 2
+            else f" - Seller: {deal['seller']}"))})
     inner[0] = {"type": 9,
                 "components": inner[0]["components"],
                 "accessory": {"type": 11, "media": {"url": url}} if url else
