@@ -610,6 +610,806 @@
     <details class="setgroup">
       <summary>Shared / Identity</summary>
       <div class="field"><label for="s_player_id">Roblox Player ID</label><input type="number" id="s_player_id"></div>
+                        <div class="field"><label for="s_discord_user_id">Discord User ID</label><input type="text" id="s_discord_user_id"></div>
+      <div class="field"><label for="s_bot_token">Discord Bot Token</label><input type="password" id="s_bot_token" placeholder="Discord bot token" spellcheck="false" autocomplete="off"></div>
+      <div class="field"><label for="s_bot_channel_id">Bot Alert Channel ID</label><input type="text" id="s_bot_channel_id" placeholder="right-click channel - Copy Channel ID"></div>
+      <div class="field"><label class="check"><input type="checkbox" id="s_ping_wanted"><span>Ping me on wanted-item / sniped-target matches</span></label></div>
+      <div class="field"><label class="check"><input type="checkbox" id="s_ping_generic"><span>Ping me on other matches</span></label></div>
+      <div class="field"><label for="s_discord_token">Discord User Token</label>
+        <input type="password" id="s_discord_token" placeholder="paste your account token…" spellcheck="false" autocomplete="off"></div>
+      <div class="field"><label class="check"><input type="checkbox" id="s_debug"><span>Debug Mode — Verbose Logging to app.log</span></label></div>
+      <div class="field"><label class="check"><input type="checkbox" id="s_ui_mode"><span>UI Mode — Status Cards Instead of Raw Logs</span></label></div>
+    </details>
+    <details class="setgroup">
+      <summary>Ad Poster</summary>
+      <div class="field"><label class="check"><input type="checkbox" id="s_exclude_hold"><span>Exclude On-Hold Items From Presets + Random Slots</span></label></div>
+    </details>
+    <details class="setgroup">
+      <summary>Trade Alerts</summary>
+      <div class="field"><label class="check"><input type="checkbox" id="s_avoid_projected_offers"><span>Avoid Projected Offers</span></label></div>
+      <div class="field"><label class="check"><input type="checkbox" id="s_require_all_requested"><span>Require All Requested Items Owned</span></label></div>
+      <div class="field"><label class="check"><input type="checkbox" id="s_include_requesting_adds" aria-describedby="s_adds_hint"><span>Include Trades Requesting Adds</span></label>
+        <span class="hint" id="s_adds_hint">Off skips trades requesting Adds, even when ranges pass.</span></div>
+      <div class="field"><label for="s_max_side_ratio">Max Checked-Side %</label>
+        <input type="number" id="s_max_side_ratio" min="0" step="any">
+        <span class="hint">Checked side total can't exceed this % of the matched item. 0 = off.</span></div>
+    </details>
+    <details class="setgroup">
+      <summary>Rolimons Credentials</summary>
+      <div class="field"><label for="s_roli_verification">_RoliVerification (JWT)</label>
+        <textarea id="s_roli_verification" class="secret" spellcheck="false" autocomplete="off" style="min-height:70px" title="Stored credential — shown masked"></textarea>
+        <span class="hint" id="roliExpiry"></span>
+      </div>
+    </details>
+    <details class="setgroup">
+      <summary>Adurite</summary>
+      <div class="field"><label for="s_cookies">Cookies (JSON)</label><textarea id="s_cookies" class="secret" spellcheck="false" autocomplete="off" style="min-height:110px" title="Stored credential — shown masked"></textarea></div>
+      <div class="field"><label for="s_blacklist_ids">Blacklist</label>
+        <textarea id="s_blacklist_ids" spellcheck="false" placeholder="e.g. 1028606, 1031429"></textarea>
+        <span class="hint" id="blackSaved"></span></div>
+    </details>
+    <div class="row" style="margin-top:12px;justify-content:space-between">
+      <button class="btn btn-ghost" onclick="closeSettings()">Close</button>
+      <span class="hint" id="settingsSaved"></span>
+      <button class="btn btn-primary" onclick="saveCfg('settings')">Save settings</button>
+    </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ UNAVAILABLE ITEMS (load-time guard) ============ -->
+  <div class="modal-back" id="unavailableOverlay">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="unavailTitle" style="width:min(620px,94vw)">
+      <div class="modal-top">
+        <h2 id="unavailTitle">Some items are no longer yours</h2>
+        <button class="btn" onclick="closeUnavailable()" title="Close" aria-label="Close">&#x2715;</button>
+      </div>
+      <div id="unavailBody"></div>
+      <div class="row" style="margin-top:14px;justify-content:flex-end;flex-wrap:wrap;gap:8px">
+        <button class="btn" onclick="closeUnavailable()">Cancel</button>
+        <button class="btn" id="unavailLoadBtn" onclick="unavailLoadAnyway()">Load anyway</button>
+        <button class="btn btn-warn" id="unavailRemoveBtn" onclick="unavailRemoveBad()">Remove bad trades and load</button>
+        <button class="btn btn-danger" id="unavailDeleteBtn" onclick="unavailDeleteSave()">Delete this save</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ ITEM RANGE FILTER (trade alerts) ============ -->
+  <div class="modal-back" id="filterModal" onkeydown="filterDialogKey(event)">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="filterTitle" aria-describedby="filterSub" tabindex="-1" style="width:min(420px,94vw)">
+      <div class="modal-top"><h2 id="filterTitle">Value range</h2>
+        <button class="btn" onclick="closeFilter()" title="Close" aria-label="Close">&#x2715;</button></div>
+      <div class="hint" id="filterSub" style="margin-bottom:10px"></div>
+      <div class="field"><label for="fMin">Min (blank = no limit)</label><input type="number" id="fMin" name="minimum_value" min="0" step="any" autocomplete="off" aria-describedby="filterErr"></div>
+      <div class="field"><label for="fMax">Max (blank = no limit)</label><input type="number" id="fMax" name="maximum_value" min="0" step="any" autocomplete="off" aria-describedby="filterErr"></div>
+      <div class="hint" id="filterErr" role="status" aria-live="polite" style="color:var(--warn-text)"></div>
+      <div class="row" style="margin-top:12px;justify-content:flex-end;gap:8px">
+        <button class="btn btn-warn" onclick="clearFilter()" style="margin-right:auto">Clear filter</button>
+        <button class="btn" onclick="closeFilter()">Cancel</button>
+        <button class="btn btn-primary" id="filterSave" onclick="saveFilter()">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ ATTACHMENT VIEWER ============ -->
+  <div class="modal-back" id="attViewer">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="attViewerName" style="width:auto;max-width:min(1000px,94vw)">
+      <div class="modal-top">
+        <h2 id="attViewerName">Attachment</h2>
+        <button class="btn" onclick="dcCloseViewer()" title="Close" aria-label="Close">&#x2715;</button>
+      </div>
+      <div class="row" style="align-items:center;justify-content:center;gap:8px;flex-wrap:nowrap">
+        <button class="btn" id="attPrev" onclick="dcStepViewer(-1)" title="Previous" aria-label="Previous">&#x2039;</button>
+        <img id="attViewerImg" alt="" style="max-width:100%;max-height:70vh;object-fit:contain;border-radius:6px;background:var(--sunken)">
+        <button class="btn" id="attNext" onclick="dcStepViewer(1)" title="Next" aria-label="Next">&#x203A;</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="connlost" id="connLost" style="display:none" role="alert">Connection lost — the app server stopped responding. Restart the app.</div>
+</main>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const iclockSVG = '<svg class="iclock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>';
+// Lucide icons (ISC) - stroke=currentColor so they follow the theme like the sun/moon.
+const IC_SVG = p => `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
+const IC = {
+  dice: IC_SVG('<rect width="12" height="12" x="2" y="10" rx="2" ry="2"/><path d="m17.92 14 3.5-3.5a2.24 2.24 0 0 0 0-3l-5-4.92a2.24 2.24 0 0 0-3 0L10 6"/><path d="M6 18h.01"/><path d="M10 14h.01"/><path d="M15 6h.01"/><path d="M18 9h.01"/>'),
+  warn: IC_SVG('<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>'),
+  gem:  IC_SVG('<path d="M6 3h12l4 6-10 13L2 9Z"/><path d="M11 3 8 9l4 13 4-13-3-6"/><path d="M2 9h20"/>'),
+  x:    IC_SVG('<path d="M18 6 6 18"/><path d="m6 6 12 12"/>'),
+  up:   IC_SVG('<path d="m5 12 7-7 7 7"/><path d="M12 19V5"/>'),
+  down: IC_SVG('<path d="M12 5v14"/><path d="m19 12-7 7-7-7"/>'),
+  plus: IC_SVG('<path d="M5 12h14"/><path d="M12 5v14"/>'),
+  check:IC_SVG('<path d="M20 6 9 17l-5-5"/>'),
+  filter:IC_SVG('<polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/>'),
+};
+// Generic missing-image mark. (IC.dice stays reserved for "Random" slots.)
+const IMG_PH = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-4.5-4.5L6 21"/></svg>';
+const rankSVG = n => {
+  const medals = {1: ["#fff6c9", "#d4af37", "#8a6d1c"],
+                  2: ["#ffffff", "#c0c0c0", "#6e7a8a"],
+                  3: ["#ffd9b3", "#cd7f32", "#7a4a1e"]};
+  const m = medals[n] || ["#3a4350", "#232a33", "#0e1116"];
+  const ink = n <= 3 ? "#231a05" : "#fff";
+  return `<svg class="ranksvg" viewBox="0 0 24 24"><defs><radialGradient id="rg${n}" cx="35%" cy="30%" r="80%"><stop offset="0%" stop-color="${m[0]}"/><stop offset="55%" stop-color="${m[1]}"/><stop offset="100%" stop-color="${m[2]}"/></radialGradient></defs><circle cx="12" cy="12" r="10" fill="url(#rg${n})"/><circle cx="12" cy="12" r="10" fill="none" stroke="rgba(255,255,255,.65)" stroke-width="1.2"/><text x="12" y="16.5" text-anchor="middle" font-size="12" font-weight="bold" fill="${ink}">${n}</text></svg>`;
+};
+let cfg = null;
+let cfgLoaded = false;  // loadCfg sets this; saves refuse until it is true
+let uiMode = false;
+let invCards = [], invSel = new Set(), wantSel = new Set(), wantTimer = null, wantCache = {}, wantSeq = 0;
+let valueFilters = {};  // trade_alerts.value_filters: item id -> {min, max}
+let loopTrades = [], customCards = [], customSel = [], presetKind = null, presetStash = [];
+// Name of the save the working loop last came from - the tray menu radios it.
+let activeSave = "";
+let armedOff = -1, armedReq = -1;
+let outOrder = [], outTags = new Set(), loopTimer = null, tagList = [], outCache = {}, loopSeq = 0;
+let lastOfferRap = 0, lastOfferUnresolved = false;
+// one in-flight /api/inventory shared by concurrent loaders (startup fires
+// two); sequential refreshes still fetch fresh
+let _invFlight = null;
+async function getInventory(){
+  if(!_invFlight){
+    _invFlight = (async ()=>{
+      const r = await fetch("/api/inventory");
+      const data = await r.json();
+      if(!r.ok) throw new Error(data.error || ("HTTP "+r.status));
+      afterInventoryRefresh(data.cards || []);
+      return data;
+    })();
+    _invFlight.finally(()=>{ _invFlight = null; });
+  }
+  return _invFlight;
+}
+
+function copyPool(){
+  // Expand unique-asset cards into one entry per owned copy, honoring the
+  // same exclude_hold setting the poster resolves with - so the preview
+  // and the live roll draw from the same bag (dupe copies can win
+  // multiple slots).
+  const excl = !$("s_exclude_hold") || $("s_exclude_hold").checked;
+  const out = [];
+  for(const c of (customCards || [])){
+    const n = excl ? Math.max(0, (c.copies || 1) - (c.held || 0))
+                   : (c.copies || 1);
+    for(let k = 0; k < n; k++)
+      out.push({id: c.id, value: c.value || 0, rap: c.rap || 0});
+  }
+  return out;
+}
+
+function previewTop4(){
+  const scored = copyPool();
+  scored.sort((a, b)=>(b.value - a.value) || (b.rap - a.rap));
+  return scored.slice(0, 4).map(s=>s.id);
+}
+
+function slotImg(url, title){
+  return url ? `<img alt="" src="${esc(img(url))}" onerror="this.classList.add('imgfail')">`
+             : `<span title="${esc(title || "")}">${IMG_PH}</span>`;
+}
+
+function cardById(id){
+  return (customCards || []).find(c=>c.id === String(id)) || outCache[String(id)] || null;
+}
+
+// Shared slot-grid pieces (builder + alerts cells): one rule for which
+// slots render. Filled tiles + dashed empties padded to a full row of 4.
+function emptySlotHTML(attrs, label){
+  return `<div class="slot empty"${attrs ? " "+attrs : ""}><span>${label || IC.plus}</span></div>`;
+}
+function padRow(tiles){
+  const cells = tiles.slice();
+  const need = cells.length ? (4 - (cells.length % 4)) % 4 : 4;
+  for(let k = 0; k < need; k++) cells.push(emptySlotHTML());
+  return cells.join("");
+}
+
+function renderBuilder(){
+  const off = $("offSlots"), req = $("reqSlots");
+  if(!off || !req) return;
+  let offer = [], oVal = 0, oRap = 0;
+  if(presetKind === "top4") offer = previewTop4().map(id=>({id}));
+  else if(presetKind === "random4") offer = [{rnd: 1}, {rnd: 1}, {rnd: 1}, {rnd: 1}];
+  else offer = customSel.map(id=>id == null ? null
+    : id === "__RANDOM__" ? {rnd: 1} : {id: String(id)});
+  off.innerHTML = [0, 1, 2, 3].map(i=>{
+    const s = offer[i];
+    if(presetKind === "top4")
+      return `<div class="slot" title="Top 4 rank #${i+1} (live ranking)">${rankSVG(i+1)}</div>`;
+    if(!s) return emptySlotHTML(`onclick="armSlot('off',${i})"`, armedOff===i?"SELECT":IC.plus);
+    if(s.rnd) return presetKind
+      ? `<div class="slot" title="Random (re-rolled every post)"><span>${IC.dice}</span></div>`
+      : `<div class="slot" title="Random (re-rolled every post) — click to remove" onclick="removeBuilderSlot(${i})"><span>${IC.dice}</span></div>`;
+    const c = cardById(s.id);
+    if(c){ oVal += Math.max(0, c.value || 0); oRap += Math.max(0, c.rap || 0); }
+    if(presetKind)
+      return `<div class="slot" title="${esc(c ? c.name : "ID:"+s.id)}">${slotImg(c && c.image_url, c ? c.name : s.id)}</div>`;
+    return `<div class="slot" title="${esc(c ? c.name : "ID:"+s.id)} — click to remove" onclick="removeBuilderSlot(${i})">${slotImg(c && c.image_url, c ? c.name : s.id)}</div>`;
+  }).join("");
+  const reqIds = [...outOrder];
+  const tagQ = [...outTags];
+  let rVal = 0, rRap = 0;
+  req.innerHTML = [0, 1, 2, 3].map(i=>{
+    const id = i < reqIds.length ? reqIds[i] : undefined;
+    if(id != null){
+      const c = outCache[id];
+      if(c){ rVal += Math.max(0, c.value || 0); rRap += Math.max(0, c.rap || 0); }
+      return `<div class="slot" title="${esc(c ? c.name : "ID:"+id)} — click to remove" onclick="removeOutAt(${i})">${slotImg(c && c.image_url, c ? c.name : id)}</div>`;
+    }
+    const tg = tagQ.shift();
+    if(tg === undefined)
+      return emptySlotHTML(`onclick="armSlot('req',${i})"`, armedReq===i?"SELECT":IC.plus);
+    const t = tagList.find(t=>t.id === tg) || {};
+    return `<div class="slot" title="#${esc(t.label || tg)} — click to remove" onclick="toggleTag(${tg})">${slotImg(t.icon, t.label)}</div>`;
+  }).join("");
+  $("offVal").textContent = fmtVal(oVal);
+  $("offRap").textContent = fmtVal(oRap);
+  $("reqVal").textContent = fmtVal(rVal);
+  $("reqRap").textContent = fmtVal(rRap);
+  lastOfferRap = oRap;
+  lastOfferUnresolved = !!presetKind || customSel.some(x=>x === "__RANDOM__");
+  const chk = robuxCheck();
+  $("robuxNote").textContent = chk.ok ? "" : chk.msg;
+}
+
+function robuxCheck(){
+  // Official rule: offered robux must be <= half the offered RAP.
+  const want = loopRobux();
+  // nothing staged = nothing to judge; also hushes the just-cleared builder
+  // when the previous trade's robux value is still in the box
+  const nothingStaged = !presetKind && !customSel.some(x => x != null);
+  if(want <= 0 || nothingStaged) return {ok: true};
+  if(!lastOfferUnresolved){
+    const max = Math.floor((lastOfferRap || 0) / 2);
+    if(want > max)
+      return {ok: false, max, msg: `Robux must be ≤ half the offered RAP (max ${max})`};
+    return {ok: true, max};
+  }
+  // Presets/random slots can't be summed before roll time, but the ceiling
+  // can: fixed RAP + best possible random pulls. Above that it can never post.
+  const nRnd = presetKind ? 4 : customSel.filter(x => x === "__RANDOM__").length;
+  let ceiling;
+  if(presetKind === "top4"){
+    ceiling = previewTop4().reduce((s, id)=>{
+      const c = (customCards || []).find(c => String(c.id) === String(id));
+      return s + ((c && c.rap) || 0);
+    }, 0);
+  } else {
+    // Best possible roll is per-copy too - but copies already staged as
+    // fixed items are reserved, so they leave the rollable pool first.
+    const pool = copyPool();
+    for(const id of customSel.filter(x => x != null && x !== "__RANDOM__")){
+      const i = pool.findIndex(p => String(p.id) === String(id));
+      if(i >= 0) pool.splice(i, 1);
+    }
+    const raps = pool.map(p => p.rap).sort((a, b) => b - a);
+    ceiling = (lastOfferRap || 0) + raps.slice(0, nRnd).reduce((a, b) => a + b, 0);
+  }
+  const max = Math.floor(ceiling / 2);
+  if(ceiling > 0 && want > max)
+    return {ok: false, max,
+            msg: `Robux can never be covered - best possible RAP is ${ceiling} (max ${max})`};
+  return {ok: true, skipped: true};
+}
+
+function armSlot(side, i){
+  if(side === "off") armedOff = (armedOff === i) ? -1 : i;
+  else armedReq = (armedReq === i) ? -1 : i;
+  renderBuilder();
+}
+
+function clearArmed(){
+  armedOff = -1;
+  armedReq = -1;
+}
+
+function filledCount(arr){
+  return (arr || []).filter(x=>x != null).length;
+}
+
+function fillSlot(arr, i, val){
+  while(arr.length <= i) arr.push(null);
+  arr[i] = val;
+}
+
+function firstHole(arr){
+  return (arr || []).findIndex(x=>x == null);
+}
+
+function removeBuilderSlot(i){
+  const id = customSel[i];
+  customSel[i] = null;
+  clearArmed();
+  const card = id && document.getElementById("cc_"+id);
+  if(card) card.classList.remove("sel");
+  renderCustomSlots();
+  renderBuilder();
+}
+function esc(s){
+  return String(s==null?"":s).replace(/[&<>"']/g, c =>
+    ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+// CDN url -> local disk-cached copy (/api/img). Foreign hosts pass
+// through untouched so it is safe to wrap every remote url.
+function img(u){
+  if(/rbxcdn\.com|cdn\.discordapp\.com/.test(u||"")){
+    imgWarm(u);
+    return "/api/img?u="+encodeURIComponent(u);
+  }
+  return u;
+}
+// Pre-heat the disk cache for urls about to render: the server fetches
+// with a 16-wide pool (past the browser's 6-conn cap), so <img> requests
+// land on warm disk instead of cold network. Debounced per render pass.
+let _imgWarmQ = new Set(), _imgWarmT = null;
+function imgWarm(u){
+  _imgWarmQ.add(u);
+  clearTimeout(_imgWarmT);
+  _imgWarmT = setTimeout(()=>{
+    const urls = [..._imgWarmQ]; _imgWarmQ.clear();
+    fetch("/api/img/warm",{method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({urls})}).catch(()=>{});
+  },60);
+}
+
+function showTab(name, btn){
+  document.querySelectorAll(".tab").forEach(t=>t.classList.remove("on"));
+  $("tab-"+name).classList.add("on");
+  // .subtabs rows are also .tabs: only clear the top row, or switching tabs
+  // silently unmarks the open subtab while its pane stays visible.
+  document.querySelectorAll(".tabs:not(.subtabs) button").forEach(b=>{b.classList.remove("on");b.setAttribute("aria-selected","false");});
+  btn.classList.add("on");
+  btn.setAttribute("aria-selected","true");
+}
+
+function showSubTab(tab, name, btn){
+  const scope = document.getElementById(tab);
+  const pane = scope.querySelector(`[data-subpane="${name}"]`);
+  const wasOn = pane.classList.contains("on");
+  scope.querySelectorAll(".subtab").forEach(t=>t.classList.remove("on"));
+  scope.querySelectorAll(".subtabs button").forEach(b=>{b.classList.remove("on");b.setAttribute("aria-selected","false");});
+  if(!wasOn){
+    pane.classList.add("on");
+    btn.classList.add("on");
+    btn.setAttribute("aria-selected","true");
+  }
+}
+
+// Click-the-cell focus: the trade cells are the side selector - clicking a
+// cell shows its picker pane, clicking the active cell collapses it. A slot
+// click bubbling up is an item action, not a collapse request, so those
+// only ever (re)focus their side.
+function _cellFocus(scopeId, paneName, cellIds, focusId, ev){
+  const scope = document.getElementById(scopeId);
+  const off = $(focusId).classList.contains("active")
+              && !(ev && ev.target.closest(".slot"));
+  scope.querySelectorAll(".subtab").forEach(t=>t.classList.toggle("on", !off && t.dataset.subpane === paneName));
+  for(const id of cellIds) $(id).classList.toggle("active", !off && id === focusId);
+}
+function cellKey(e, fn){ if(e.key === "Enter" || e.key === " "){ e.preventDefault(); fn(); } }
+function posterFocus(side, ev){
+  const on = side === "offer";
+  _cellFocus("tab-poster", on ? "input" : "output", ["pOffCell","pReqCell"], on ? "pOffCell" : "pReqCell", ev);
+}
+function alertsFocus(side, ev){
+  const on = side === "inv";
+  _cellFocus("tab-alerts", on ? "inv" : "want", ["aInvCell","aWantCell"], on ? "aInvCell" : "aWantCell", ev);
+}
+
+async function loadCfg(){
+  try{
+    const r = await fetch("/api/config?full=1");
+    cfg = await r.json();
+  }catch(e){ console.error("could not load config: " + e); return; }
+  const P = cfg.poster || {}, T = cfg.trade_alerts || {},
+        A = cfg.adurite || {}, S = cfg.app || {}, D = cfg.discord_sender || {};
+  // poster
+  $("p_delay_minutes").value = P.delay_minutes ?? 24;
+  // The loop list IS poster.trade_loop - seed it so the running loop shows
+  // and every edit below publishes straight back to it.
+  loopTrades = (P.trade_loop || []).filter(t => t && typeof t === "object");
+  activeSave = P.active_save || "";
+  renderLoop();
+  backfillLoopCards();
+  refreshLoopSel();
+  loadTags();
+  loadCustomGrid();
+  searchCatalogLoop();
+  searchCatalog();
+  // trade alerts
+  $("t_min_profit_percent").value = T.min_profit_percent ?? 10;
+  $("s_avoid_projected_offers").checked = !!T.avoid_projected_offers;
+  $("s_require_all_requested").checked = !!T.require_all_requested;
+  $("s_include_requesting_adds").checked = T.include_requesting_adds !== false;
+  $("s_max_side_ratio").value = T.max_side_ratio ?? 150;
+  invSel = new Set((T.inventory_ids || []).map(String));
+  wantSel = new Set((T.wanted_ids || []).map(String));
+  valueFilters = T.value_filters || {};
+  renderPickCells();
+  backfillPickCells();
+  // adurite
+  $("a_min_value").value = A.min_value ?? "";
+  $("a_max_value").value = A.max_value ?? "";
+  $("a_max_rate").value = A.max_rate ?? "";
+  $("a_poll_interval").value = A.poll_interval ?? 2;
+  snipeSel = new Set((A.snipe_item_ids || []).map(String));
+  extLoaded = new Set((A.ext_loaded_ids || []).map(String));
+  stagedInfo = A.pending_app_export || { ids: [], saved_at: null };
+  $("appExportInfo").textContent = stagedStatText();
+  renderStagedFilters();
+  renderSnipeStats();
+  renderStagedPane();
+  resolveStagedThumbs();
+  pickerSearch();
+  $("s_blacklist_ids").value = (A.blacklist_ids || []).join(", ");
+  renderPayToggles(A.payment_toggles || {});
+  // discord sender
+  $("s_discord_token").value = D.token || "";
+  $("dcMinInterval").value = D.min_interval ?? "";
+  $("dcMaxInterval").value = D.max_interval ?? "";
+  $("dcAutoStop").value = D.auto_stop ?? "";
+  dcRenderAtts();
+  dcRefreshSetups();
+  dcRangeHint();
+  // seed the composer target from config so the crumb answers "where is it
+  // sending?" even while the picker still sits on the server grid
+  dcGuild = D.guild_id ? {id: String(D.guild_id), name: D.guild_name || String(D.guild_id)} : null;
+  dcChannel = D.channel_id ? {id: String(D.channel_id), name: D.channel_name || String(D.channel_id)} : null;
+  dcShowStage("servers");
+  // settings
+  $("s_player_id").value = P.player_id ?? "";
+  $("s_discord_user_id").value = S.discord_user_id || "";
+  $("s_bot_channel_id").value = S.bot_channel_id || "";
+  $("s_ping_wanted").checked = !!S.ping_wanted;
+  $("s_ping_generic").checked = !!S.ping_generic;
+  $("s_exclude_hold").checked = P.exclude_hold !== false;
+  $("s_debug").checked = !!S.debug;
+  $("s_ui_mode").checked = !!S.ui_mode;
+  uiMode = !!S.ui_mode;
+  $("s_roli_verification").value = P.roli_verification || "";
+  $("s_cookies").value = JSON.stringify(A.cookies || {}, null, 2);
+  renderRoliExpiry();
+  loadInvGrid();
+  cfgLoaded = true;
+  const ws = $("wantSearch");
+  if(ws && !ws.dataset.wired){
+    ws.dataset.wired = "1";
+    ws.addEventListener("input", ()=>{
+      clearTimeout(wantTimer);
+      wantTimer = setTimeout(searchCatalog, 250);
+    });
+  }
+  const ls = $("loopSearch");
+  if(ls && !ls.dataset.wired){
+    ls.dataset.wired = "1";
+    ls.addEventListener("input", searchCatalogLoop);
+  }
+  const ss = $("snipeSearch");
+  if(ss && !ss.dataset.wired){
+    ss.dataset.wired = "1";
+    ss.addEventListener("input", ()=>{
+      clearTimeout(snipeTimer);
+      snipeTimer = setTimeout(pickerSearch, 250);
+    });
+  }
+  const st = $("stagedSearch");
+  if(st && !st.dataset.wired){
+    st.dataset.wired = "1";
+    st.addEventListener("input", ()=>{
+      clearTimeout(stagedTimer);
+      stagedTimer = setTimeout(renderStagedPane, 250);
+    });
+  }
+}
+
+const PAY_KEYS = [["stripe","Stripe"],["paypal","PayPal"],["card","Card"],["applepay","Apple Pay"],["aduritepay","Adurite Pay"]];
+function renderPayToggles(toggles){
+  $("a_payRow").innerHTML = PAY_KEYS.map(([k,label])=>
+    `<label class="check"><input type="checkbox" id="pay_${k}" ${toggles[k]?"checked":""} onchange="saveCfg('adurite')"><span>${label}</span></label>`).join("");
+}
+
+function renderSeedStatus(){ /* header seed notice removed */ }
+function renderRoliExpiry(){
+  const jwt = ($("s_roli_verification").value||"").split(".");
+  $("roliExpiry").textContent = "";
+  try{
+    if(jwt.length === 3){
+      const payload = JSON.parse(atob(jwt[1].replace(/-/g,"+").replace(/_/g,"/")));
+      if(payload.exp){
+        const d = new Date(payload.exp*1000);
+        const days = Math.round((payload.exp*1000 - Date.now())/86400000);
+        $("roliExpiry").textContent = `expires ${d.toISOString().slice(0,10)} (${days} days)`;
+      }
+    }
+  }catch(e){}
+}
+
+function parseCookies(section){
+  try{ return JSON.parse($("s_cookies").value || "{}"); }
+  // window.alert is a no-op inside pywebview: report inline or it vanishes.
+  catch(e){ flashSaved(section, false, "Cookies must be valid JSON"); return null; }
+}
+
+  else flashSaved("settings", false, "Clear failed: HTTP "+r.status);
+}
+
+async function saveCfg(section){
+  // saving over a failed startup load would write blank DOM defaults (null
+  // player id, flipped toggles) over real settings: refuse instead
+  if(!cfgLoaded && !cfg){
+    flashSaved(section, false, "Config not loaded - press Reload first");
+    return;
+  }
+  let body;
+  if(section === "poster"){
+    // Manual-save only: the working list is never written here.
+    // Only Load (loop file -> active loop) persists trade_loop.
+    // The service floors the delay at 15: clamp here so the box shows the
+    // real value instead of a "5" the loop will never honor.
+    const delay = Math.max(15, Number($("p_delay_minutes").value) || 15);
+    $("p_delay_minutes").value = delay;
+    body = {poster:{delay_minutes: delay}};
+  } else if(section === "trade_alerts"){
+    body = {trade_alerts:{
+      min_profit_percent: Number($("t_min_profit_percent").value) || 0,
+    }};
+  } else if(section === "adurite"){
+    const cookies = parseCookies(section);
+    if(cookies === null) return;
+    body = {adurite:{
+      min_value: Number($("a_min_value").value) || 0,
+      max_value: Number($("a_max_value").value) || null,
+      max_rate: Number($("a_max_rate").value) || 10,
+      poll_interval: Number($("a_poll_interval").value) || 2,
+      snipe_mode: snipeSel.size > 0,
+      blacklist_ids: $("s_blacklist_ids").value.split(",").map(s=>Number(s.trim())).filter(n=>Number.isFinite(n) && n > 0),
+      payment_toggles: Object.fromEntries(PAY_KEYS.map(([k])=>[k, $("pay_"+k).checked])),
+      cookies,
+    }};
+  } else {
+    const cookies = parseCookies(section);
+    if(cookies === null) return;
+    body = {
+      poster:{roli_verification: $("s_roli_verification").value.trim(),
+              player_id: Number($("s_player_id").value) || null,
+              exclude_hold: $("s_exclude_hold").checked,
+              webhook_url: null},
+      trade_alerts:{avoid_projected_offers: $("s_avoid_projected_offers").checked,
+                    require_all_requested: $("s_require_all_requested").checked,
+                    include_requesting_adds: $("s_include_requesting_adds").checked,
+                    max_side_ratio: Number($("s_max_side_ratio").value) || 0,
+                    webhook_url: null},
+      app:{discord_user_id: $("s_discord_user_id").value.trim(),
+           bot_token: $("s_bot_token").value.trim(),
+           bot_channel_id: $("s_bot_channel_id").value.trim(),
+           ping_wanted: $("s_ping_wanted").checked,
+           ping_generic: $("s_ping_generic").checked,
+           debug: $("s_debug").checked, ui_mode: $("s_ui_mode").checked},
+      adurite:{cookies,
+               webhook_url: null},
+      discord_sender:{token: $("s_discord_token").value.trim()},
+    };
+  }
+  const r = await fetch("/api/config",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+  if(r.ok){
+    cfg = await (await fetch("/api/config?full=1")).json();
+    uiMode = !!((cfg.app||{}).ui_mode);
+    // A fixed token in Settings should let the auto-connect try again.
+    if(section === "settings") dcAutoTried = false;
+    flashSaved(section, true);
+    tickSaved(section);
+  }
+  else flashSaved(section, false, "Save failed: HTTP "+r.status);
+}
+
+const autoTicks = {};
+function tickSaved(section){
+  const d = new Date(), p = n => String(n).padStart(2,"0");
+  for(const t of autoTicks[section] || []){
+    t.innerHTML = `${IC.check} ${p(d.getHours())}:${p(d.getMinutes())}`;
+    clearTimeout(t._t);
+    t._t = setTimeout(()=>{ t.textContent = ""; }, 2500);
+  }
+}
+
+const flashTimers = {};
+function flashSaved(section, ok, text){
+  const el = $({poster:"posterSaved",trade_alerts:"",
+                adurite:"dealsSaved",settings:"settingsSaved",
+                dsender:"dsenderSaved"}[section]);
+  if(!el) return;
+  if(ok){
+    el.textContent = text || "Saved";
+    el.style.color = ""; el.title = ""; el.onclick = null;
+    el.removeAttribute("role");
+  } else {
+    el.textContent = "Error: " + (text || "Save failed");
+    el.style.color = "var(--err)";
+    el.title = "Stays until fixed — click to dismiss";
+    el.setAttribute("role", "alert");
+    el.onclick = () => { el.textContent = ""; el.onclick = null; };
+  }
+  clearTimeout(flashTimers[section]);
+  // Only success fades. An error that self-erases in 3s is missed at the
+  // exact moment it matters (a failed Start is read once, minutes later).
+  if(ok) flashTimers[section] = setTimeout(()=>{ el.textContent = ""; }, 3000);
+}
+
+const saveTimers = {};
+function autoSaveSoon(section){
+  clearTimeout(saveTimers[section]);
+  saveTimers[section] = setTimeout(()=>saveCfg(section), 800);
+}
+
+function wireAutosave(){
+  const immediate = [
+    ["poster", ["p_delay_minutes"]],
+    ["trade_alerts", ["t_min_profit_percent"]],
+    ["adurite", ["a_min_value","a_max_value","a_max_rate","a_poll_interval"]],
+  ];
+  for(const [section, ids] of immediate)
+    for(const id of ids){
+      const el = $(id);
+      if(!el) continue;
+      // Autosave used to flash "saved" in the Start/Stop row two panels away;
+      // tick next to the field that actually caused it.
+      const tick = document.createElement("span");
+      tick.className = "hint autotick";
+      (el.closest("label") || el).insertAdjacentElement("afterend", tick);
+      (autoTicks[section] = autoTicks[section] || []).push(tick);
+      el.addEventListener("change", ()=>saveCfg(section));
+    }
+  // snipe picker persists itself on every toggle (persistSel); blacklist
+  // textarea autosaves like the old snipe textarea did
+  for(const [section, ids] of [["adurite", ["s_blacklist_ids"]]])
+    for(const id of ids){
+      const el = $(id);
+      if(el) el.addEventListener("input", ()=>autoSaveSoon(section));
+    }
+}
+
+function filterRangeText(f){
+  return (f.min == null ? "0" : fmtVal(f.min)) + "–" + (f.max == null ? "∞" : fmtVal(f.max));
+}
+function filterBadge(id){
+  const f = valueFilters[String(id)];
+  return f ? `<span class="fbadge" title="Range ${esc(filterRangeText(f))} — right-click to edit">${IC.filter}</span>` : "";
+}
+function alertSlot(id, c, onToggle, stale){
+  const title = c && c.name && !String(c.name).startsWith("ID:")
+    ? c.name : "ID:"+id;
+  const f = valueFilters[String(id)];
+  return `<div class="slot${stale?" stale":""}" id="${onToggle === "toggleInv" ? "ai_" : "aw_"}${esc(id)}" role="button" tabindex="0" aria-label="${esc(title)}${f?" - range "+esc(filterRangeText(f)):""}" aria-describedby="alertFilterHint" aria-keyshortcuts="F2 Shift+F10" onkeydown="alertCardKey(event)" title="${esc(title)}${stale?" - no longer in your inventory":""}${f?" - range "+esc(filterRangeText(f)):""} - click to remove, right-click for range filter" onclick="${onToggle}('${esc(id)}')" oncontextmenu="openFilter('${esc(id)}',null,this);return false">${slotImg(c && c.image_url, title)}${filterBadge(id)}</div>`;
+}
+
+// Every inventory refresh re-checks what's still owned: alert picks that were
+// sold get flagged (one-click prune), and loop rows offering sold items get a
+// warning mark - far earlier than the next save-load "outdated" modal.
+let stalePickIds = new Set(), staleLoopIds = new Set();
+function afterInventoryRefresh(cards){
+  const owned = new Set((cards || []).map(c => String(c.id)));
+  stalePickIds = new Set([...invSel].filter(id => !owned.has(String(id))));
+  staleLoopIds = new Set();
+  loopTrades.forEach(t=>{
+    if(t.kind !== "custom") return;
+    (t.offering || []).forEach(x=>{
+      const id = String(x);
+      if(id !== "__RANDOM__" && !owned.has(id)) staleLoopIds.add(id);
+    });
+  });
+  renderPickCells();
+  renderLoop();
+}
+
+function pruneSoldPicks(){
+  stalePickIds.forEach(id => {
+    invSel.delete(id);
+    if(!wantSel.has(id)) delete valueFilters[id];
+    refreshFilterBadges(id);
+  });
+  stalePickIds.clear();
+  renderPickCells();
+}
+
+function renderPickCells(){
+  const inv = $("invCell"), want = $("wantCell");
+  if(!inv || !want) return;
+  let iV = 0, iR = 0, wV = 0, wR = 0;
+  inv.innerHTML = padRow([...invSel].map(id=>{
+    const c = (invCards || []).find(c=>c.id === id) || wantCache[id];
+    if(c){ iV += Math.max(0, c.value || 0); iR += Math.max(0, c.rap || 0); }
+    return alertSlot(id, c, "toggleInv", stalePickIds.has(String(id)));
+  }));
+  const sn = $("invStaleNote");
+  if(sn) sn.innerHTML = stalePickIds.size
+    ? ` ${stalePickIds.size} sold — <a href="#" onclick="pruneSoldPicks();return false">remove</a>`
+    : "";
+  want.innerHTML = padRow([...wantSel].map(id=>{
+    const c = wantCache[id]
+      || (invCards || []).find(c=>c.id === id);
+    if(c){ wV += Math.max(0, c.value || 0); wR += Math.max(0, c.rap || 0); }
+    return alertSlot(id, c, "toggleWant");
+  }));
+  $("invTotV").textContent = fmtVal(iV);
+  $("invTotR").textContent = fmtVal(iR);
+  $("wantTotV").textContent = fmtVal(wV);
+  $("wantTotR").textContent = fmtVal(wR);
+}
+
+// Saved alert lists can name items that are neither in the current inventory
+// grid nor the last wanted-search - resolve their names/icons once so the
+// repopulated slots don't render as mystery tiles.
+async function backfillPickCells(){
+  const missing = [...new Set([...invSel, ...wantSel])].filter(id =>
+    !wantCache[id] && !(invCards || []).some(c => c.id === id));
+  if(!missing.length) return;
+  try{
+    const r = await fetch("/api/catalog/lookup",{method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({ids:missing})});
+    const d = await r.json();
+    (d.rows || []).forEach(c => { wantCache[String(c.id)] = c; });
+    renderPickCells();
+  }catch(e){}
+}
+
+function valRap(c){
+  return (c.value || 0) > 0 ? `Value ${fmtVal(c.value)}` : `RAP ${fmtVal(c.rap)}`;
+}
+
+const DEMAND_NAMES = ["terrible","low","normal","high","amazing"];
+function demLvl(c){
+  let lvl = c.demand;
+  if(typeof lvl === "string") lvl = DEMAND_NAMES.indexOf(lvl.toLowerCase());
+  return (typeof lvl === "number" && lvl >= 0 && lvl <= 4) ? lvl : -1;
+}
+function demandMark(c){
+  const lvl = demLvl(c);
+  if(lvl < 0) return "";
+  const cells = [1,2,3,4,5].map(i=>`<i class="${i<=lvl+1?"f":""}"></i>`).join("");
+  return `<span class="demand" title="Demand: ${DEMAND_NAMES[lvl]}">${cells}</span>`;
+}
+function projMark(c){
+  return c.projected ? `<span class="proj" title="Projected — value may be inflated">${IC.warn}</span>` : "";
+}
+function cardMarks(c){ return demandMark(c) + projMark(c); }
+
+let invFilterQ = "", invSortK = "", customFilterQ = "", customSortK = "";
+function invMatch(c, q){
+  q = (q||"").trim().toLowerCase();
+  return !q || (c.name||"").toLowerCase().includes(q) || String(c.id).includes(q);
+}
+function invSortFn(k){
+  return (a,b)=> k === "value" ? (b.value||0)-(a.value||0)
+    : k === "rap" ? (b.rap||0)-(a.rap||0)
+    : k === "demand" ? demLvl(b)-demLvl(a)
+    : k === "name" ? (a.name||"").localeCompare(b.name||"") : 0;
+}
+function invSlice(cards, q, k){
+  const out = (cards||[]).filter(c=>invMatch(c,q));
+  if(k) out.sort(invSortFn(k));
+  return out;
+}
+
+function fmtVal(v){
+  if(v === null || v === undefined) return "0";
+  if(v < 0) return "—";
+  if(!v) return "0";
+  if(v >= 1000000) return (v/1000000).toFixed(1)+"m";
+  if(v >= 1000) return (v/1000).toFixed(1)+"k";
+  return String(v);
+}
+
+function emptyState(title, msg, action){
+  return `<div class="state"><div class="state-title">${esc(title)}</div>`
+    + `<div class="state-msg">${esc(msg)}</div>${action||""}</div>`;
+}
+function skeletonGrid(n){
+  return Array.from({length:n},()=>`<div class="sk-card"><div class="sk-img"></div>`
+    + `<div class="sk-line w80"></div><div class="sk-line w60"></div></div>`).join("");
 }
 // Row-list variant: .sk-card tiles are sized by a grid container, so they
 // stretch to giant squares in plain stacked lists like the channel picker.
@@ -649,7 +1449,6 @@ function renderInvGrid(){
       ${c.copies>1?`<div class="invcopies">${c.copies}x</div>`:""}
       <div class="invname" title="${esc(c.name)}">${esc(c.name)}</div>
       <div class="invmeta">${valRap(c)}${cardMarks(c)}</div>
-
     </div>`).join("") || (invCards.length
       ? emptyState("No items match", "Clear the filter to see your whole inventory.")
       : emptyState("No collectibles yet", "Connect the extension so it can sync your inventory, then reload.", '<button class="btn" onclick="loadInvGrid()">Reload inventory</button>'));
@@ -678,7 +1477,6 @@ function searchCard(c, onclick, sel, qty, prefix, onctx){
     ${qty?`<div class="qbadge">x${qty}</div>`:""}
     <div class="invname" title="${esc(c.name)}">${esc(c.name)}</div>
     <div class="invmeta">${valRap(c)}${cardMarks(c)}</div>
-
   </div>`;
 }
 
@@ -793,7 +1591,6 @@ function refreshFilterBadges(id){
     const old = el.querySelector(".fbadge");
     if(old) old.remove();
     el.classList.toggle("sel", (el.id.startsWith("ic_") ? invSel : wantSel).has(String(id)));
-
   }
 }
 async function persistPicks(inventory = invSel, wanted = wantSel, filters = valueFilters){
