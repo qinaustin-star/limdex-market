@@ -310,7 +310,7 @@
   .miniprev .rk4, .slot.rk4{box-shadow:0 0 0 2px #6b7280}
   .presetind{display:inline-block;font-size:12px;color:var(--ok-text);background:var(--ok-bg);border:1px solid var(--ok-line);border-radius:12px;padding:2px 10px;margin-left:8px}
   .dcgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px}
-  .dcguild{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 6px;background:var(--panel2);border:1px solid var(--line-strong);border-radius:10px;cursor:pointer;text-align:center}
+  .dcguild{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 6px;background:var(--panel2);border:1px solid var(--line-strong);border-radius:10px;cursor:pointer;text-align:center;font:inherit;color:var(--text)}
   .dcguild:hover{border-color:var(--accent)}
   .dcguild img,.dcguild .dcph{width:48px;height:48px;border-radius:50%;object-fit:cover;background:var(--sunken);display:flex;align-items:center;justify-content:center;font-weight:700;color:var(--dim);font-size:18px}
   .dcguild>span{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:96px}
@@ -319,11 +319,13 @@
   .dcfolder>summary::before{content:"\25B8 ";color:var(--dim)}
   .dcfolder[open]>summary::before{content:"\25BE "}
   .dcfolder .dcbody{padding:0 10px 10px}
-  .dcchan{display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:8px;cursor:pointer;font-size:13px}
+  .dcchan{display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:8px;cursor:pointer;font-size:13px;font:inherit;width:100%;text-align:left;color:var(--text);background:transparent;border:0}
   .dcchan:hover{background:var(--panel2)}
   .dcchan .hash{color:var(--dim)}
-  .dcatt{display:inline-flex;align-items:center;gap:6px;background:var(--panel2);border:1px solid var(--line-strong);border-radius:8px;padding:3px 8px;font-size:12px;margin:0 6px 6px 0}
+  .dcatt{display:inline-flex;align-items:center;gap:6px;background:var(--panel2);border:1px solid var(--line-strong);border-radius:8px;padding:3px 8px;font-size:12px;margin:0 6px 6px 0;max-width:100%;min-width:0}
   .dcatt img{width:28px;height:28px;object-fit:cover;border-radius:4px}
+  .dcatt>span{flex:1;min-width:0;overflow-wrap:anywhere}
+  .dcatt img,.dcatt button{flex:none}
   .dcatt button{background:none;border:none;color:var(--err);cursor:pointer;font-size:14px;padding:0}
   /* focus ring */
   :focus-visible{outline:2px solid var(--accent);outline-offset:1px;border-radius:var(--radius-sm)}
@@ -441,7 +443,7 @@
     </div>
     <div class="panel">
       <div class="statline" id="posterStat"></div>
-      <div class="log" id="posterLog">log idle</div>
+      <details><summary class="hint">Activity details</summary><div class="log" id="posterLog">log idle</div></details>
       <div class="uicard" id="posterUI" style="display:none"></div>
     </div>
   </section>
@@ -477,7 +479,7 @@
     </div>
     <div class="panel">
       <div class="statline" id="alertsStat"></div>
-      <div class="log" id="alertsLog">log idle</div>
+      <details><summary class="hint">Activity details</summary><div class="log" id="alertsLog">log idle</div></details>
       <div class="uicard" id="alertsUI" style="display:none"></div>
     </div>
   </section>
@@ -492,9 +494,11 @@
       <div class="tabs subtabs" role="tablist" style="margin:0 0 10px">
         <button role="tab" data-subtab="selector" onclick="showSubTab('tab-deals','selector',this)">Item Selector</button>
         <button role="tab" data-subtab="extension" onclick="showSubTab('tab-deals','extension',this)">Extension</button>
+        <span class="hint" id="extStagedHint"></span>
+        <span class="hint" id="dealsMode" role="status" aria-live="polite"></span>
       </div>
       <div class="subtab" data-subpane="selector">
-        <div class="row"><input type="text" id="snipeSearch" placeholder="Search the Rolimons catalog… (name, acronym or ID)" autocomplete="off" style="flex:1"><button class="btn" onclick="clearSearch('snipeSearch','snipeList')" title="Clear search" aria-label="Clear search">×</button><span class="hint" id="snipeSaved"></span></div>
+        <div class="row"><input type="text" id="snipeSearch" placeholder="Search the Rolimons catalog… (name, acronym or ID)" autocomplete="off" aria-label="Search the Rolimons catalog" style="flex:1"><button class="btn" onclick="clearSearch('snipeSearch','snipeList')" title="Clear search" aria-label="Clear search">×</button><span class="hint" id="snipeSaved"></span></div>
         <div class="statline" style="margin-top:8px">Selected: <b id="snipeCount">0</b> item(s) — Value <b id="snipeTotV">0</b> · RAP <b id="snipeTotR">0</b>
           <button class="btn btn-danger" id="snipeClearBtn" style="margin-left:10px;padding:2px 10px" onclick="clearSnipeSel()" disabled>Clear</button></div>
         <div class="invgrid" id="snipeList" style="margin-top:8px"><span class="hint">searching…</span></div>
@@ -502,7 +506,8 @@
       <div class="subtab" data-subpane="extension">
         <div class="statline" id="appExportInfo"></div>
         <div class="statline" id="stagedFiltersInfo" style="display:none"></div>
-        <div class="row"><input type="text" id="stagedSearch" placeholder="Filter staged items (name, acronym or ID)…" autocomplete="off" style="flex:1"><button class="btn" onclick="stagedFilterClear()" title="Clear filter">×</button></div>
+        <span class="hint" id="exportSkipped" role="status" aria-live="polite"></span>
+        <div class="row"><input type="text" id="stagedSearch" placeholder="Filter staged items (name, acronym or ID)…" autocomplete="off" aria-label="Filter staged items by name, acronym or ID" style="flex:1"><button class="btn" onclick="stagedFilterClear()" title="Clear filter" aria-label="Clear filter">×</button></div>
         <div class="invgrid" id="stagedCell" style="margin-top:8px"><div class="state"><div class="state-title">Nothing Staged</div><div class="state-msg">Use the extension's App Export, then press Load.</div></div></div>
         <div class="row" style="margin-top:8px">
           <button class="btn btn-primary" id="btn-load-app-export" onclick="loadAppExport()">Load</button>
@@ -527,7 +532,7 @@
     </div>
     <div class="panel">
       <div class="statline" id="dealsStat"></div>
-      <div class="log" id="dealsLog">log idle</div>
+      <details><summary class="hint">Activity details</summary><div class="log" id="dealsLog">log idle</div></details>
       <div class="uicard" id="dealsUI" style="display:none"></div>
     </div>
   </section>
@@ -544,29 +549,34 @@
         </div>
       </div>
       <div class="row" id="dcTokenRow" style="margin-top:10px">
-        <input type="password" id="dcToken" placeholder="paste your Discord token…" spellcheck="false" autocomplete="off" style="flex:1" onkeydown="if(event.key==='Enter')dcSaveToken()">
+        <input type="password" id="dcToken" placeholder="paste your Discord token…" spellcheck="false" autocomplete="off" aria-label="Discord token" style="flex:1" onkeydown="if(event.key==='Enter')dcSaveToken()">
         <button class="btn btn-primary" onclick="dcSaveToken()">Save & connect</button>
       </div>
     </div>
     <div class="panel dcsaves-cell">
       <div class="row">
+        <label for="dcSetupSel">Load saved setup</label>
         <select id="dcSetupSel" style="min-width:150px"><option value="">saved setups…</option></select>
         <button class="btn" onclick="dcLoadSel()">Load</button>
+        <label for="dcSaveName">Save current composer as</label>
         <div class="ddsel combo" id="dcSaveDD">
           <input type="text" id="dcSaveName" placeholder="name a setup…" autocomplete="off" style="width:150px" onkeydown="if(event.key==='Enter')dcSaveSetup()">
-          <button type="button" class="ddsel-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="Saved setups" title="Pick a setup to overwrite, rename or delete"></button>
+          <button type="button" class="ddsel-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="Saved setups" title="Pick a setup to overwrite, rename or delete">Manage saved setups</button>
           <div class="ddsel-pop" role="listbox" aria-label="Saved setups"></div>
         </div>
         <button class="btn btn-primary" onclick="dcSaveSetup()" title="Save this setup — a new name creates, an existing name overwrites">Save</button>
-        <span class="hint" id="dcProfileMsg"></span>
+        <span class="hint" id="dcProfileMsg" aria-live="polite"></span>
+        <button class="btn btn-ghost" id="dcProfileMsgX" style="display:none;padding:2px 8px" onclick="dcProfileMsg('')" title="Dismiss" aria-label="Dismiss setup message">×</button>
+        <span class="hint" id="dcSetupSrc"></span>
       </div>
+      <div class="hint">An existing name replaces that saved setup; a new name creates one.</div>
       <div class="row" id="dcProfileWarn" style="display:none;margin-top:8px"></div>
     </div>
     </div>
     <div class="panel">
       <div class="row" style="margin-bottom:10px">
         <span class="statline" id="dcCrumb" style="margin:0">Pick a server</span>
-        <span class="hint" id="dcMsg"></span>
+        <span class="hint" id="dcMsg" role="status" aria-live="polite"></span>
         <button class="btn" id="dcBack" onclick="dcBack()" style="display:none;margin-left:auto">← Back</button>
       </div>
       <div id="dcServers"><span class="hint">connect to load your servers</span></div>
@@ -577,14 +587,15 @@
           <button role="tab" data-subtab="send" onclick="showSubTab('tab-dsender','send',this)">Sending</button>
         </div>
         <div class="subtab on" data-subpane="msg">
-          <div class="field"><label>Message</label>
+          <div class="field"><label for="dcMessage">Message</label>
             <textarea id="dcMessage" spellcheck="false" style="min-height:120px" placeholder="Type the message to send…"></textarea>
             <span class="hint" id="dcMsgCount"></span></div>
           <div class="field"><label>Attachments</label>
             <div class="row">
-              <input type="file" id="dcFiles" multiple style="display:none" onchange="dcUploadFiles(this.files)">
+              <input type="file" id="dcFiles" multiple style="display:none" aria-label="Add attachments" onchange="dcUploadFiles(this.files)">
               <button class="btn" onclick="$('dcFiles').click()">Add files</button>
               <span class="hint" id="dcAttMsg"></span>
+            <span class="hint" id="dcAttNotice" role="status" aria-live="polite"></span>
             </div>
             <div id="dcAttList" style="margin-top:8px"></div></div>
         </div>
@@ -607,7 +618,7 @@
 
     <div class="panel">
       <div class="statline" id="dsenderStat"></div>
-      <div class="log" id="dsenderLog">log idle</div>
+      <details><summary class="hint">Activity details</summary><div class="log" id="dsenderLog">log idle</div></details>
       <div class="uicard" id="dsenderUI" style="display:none"></div>
     </div>
   </section>
@@ -714,6 +725,7 @@
         <img id="attViewerImg" alt="" style="max-width:100%;max-height:70vh;object-fit:contain;border-radius:6px;background:var(--sunken)">
         <button class="btn" id="attNext" onclick="dcStepViewer(1)" title="Next" aria-label="Next">&#x203A;</button>
       </div>
+      <div class="hint" id="attViewerNote" style="display:none;text-align:center;padding:10px"></div>
     </div>
   </div>
 
@@ -1059,6 +1071,7 @@ async function loadCfg(){
   snipeSel = new Set((A.snipe_item_ids || []).map(String));
   extLoaded = new Set((A.ext_loaded_ids || []).map(String));
   stagedInfo = A.pending_app_export || { ids: [], saved_at: null };
+  renderDealsMode();
   $("appExportInfo").textContent = stagedStatText();
   renderStagedFilters();
   renderSnipeStats();
@@ -1546,7 +1559,7 @@ function toggleInv(id, el){
 
 function searchCard(c, onclick, sel, qty, prefix, onctx){
   const dead = !onclick || onclick === "void(0)";
-  return `<div class="invcard${sel?" sel":""}${dead?" static":""}" id="${prefix || "sc_"}${esc(c.id)}"${dead?"":` onclick="${onclick}"`}${onctx?` role="button" tabindex="0" aria-keyshortcuts="F2 Shift+F10" onkeydown="alertCardKey(event)" oncontextmenu="${onctx};return false"`:""}>
+  return `<div class="invcard${sel?" sel":""}${dead?" static":""}" id="${prefix || "sc_"}${esc(c.id)}"${dead?"":` onclick="${onclick}"`}${onctx?` role="button" tabindex="0" aria-keyshortcuts="F2 Shift+F10" onkeydown="alertCardKey(event)" oncontextmenu="${onctx};return false"`:dead?"":` role="button" tabindex="0"${prefix === "sn_" ? ` aria-pressed="${sel}"` : ""} onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}"`}>
     <div class="invimg">
       ${c.image_url?`<img alt="" decoding="async" src="${esc(img(c.image_url))}" onload="this.classList.add('on');const p=this.parentElement.querySelector('.ph');if(p)p.style.display='none';">`:""}
       <div class="ph">${IMG_PH}</div>
@@ -1806,12 +1819,17 @@ function flashPicker(ok, text){
 }
 
 async function persistSel(){
+  const patch = {adurite:{snipe_item_ids: [...snipeSel].map(Number),
+                          ext_loaded_ids: [...extLoaded].map(Number),
+                          snipe_mode: snipeSel.size > 0}};
   try{
     const r = await fetch("/api/config",{method:"POST",headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({adurite:{snipe_item_ids: [...snipeSel].map(Number),
-                                    ext_loaded_ids: [...extLoaded].map(Number),
-                                    snipe_mode: snipeSel.size > 0}})});
-    if(r.ok) flashPicker(true);
+      body:JSON.stringify(patch)});
+    if(r.ok){
+      flashPicker(true);
+      if(cfg){ cfg.adurite = cfg.adurite || {}; Object.assign(cfg.adurite, patch.adurite); }
+      renderDealsMode();
+    }
     else flashPicker(false, "Save failed: HTTP "+r.status);
   }catch(e){ flashPicker(false, "Save failed: "+e); }
 }
@@ -1858,7 +1876,8 @@ function syncClearBtns(){
 async function clearSnipeSel(){
   const n = snipeSel.size;
   if(n && !await confirmDestructive(
-    "Clear " + n + " selected item" + (n === 1 ? "" : "s") + "? This cannot be undone.")) return;
+    "Clear " + n + " selected item" + (n === 1 ? "" : "s") +
+    "? This cannot be undone. Clearing the last target returns to value-window mode.")) return;
   snipeSel = new Set();
   extLoaded = new Set();
   const s = $("snipeSearch"); if(s) s.value = "";
@@ -1883,19 +1902,59 @@ function toggleSnipe(id, el){
     snipeSel.add(id);
   }
   const card = document.getElementById("sn_" + id);
-  if(card && card !== el) card.classList.toggle("sel", snipeSel.has(id));
-  if(el && el.classList) el.classList.toggle("sel", snipeSel.has(id));
+  if(card && card !== el){
+    card.classList.toggle("sel", snipeSel.has(id));
+    card.setAttribute("aria-pressed", snipeSel.has(id));
+  }
+  if(el && el.classList){
+    el.classList.toggle("sel", snipeSel.has(id));
+    el.setAttribute("aria-pressed", snipeSel.has(id));
+  }
   noteSelChange();
   syncClearBtns();
   renderSnipeStats();
   persistSel();
 }
 
+function stagedAgeText(){
+  const t = stagedInfo.saved_at;
+  const d = new Date(t * 1000);
+  if(typeof t !== "number" || !isFinite(t) || t <= 0 || isNaN(d.getTime()))
+    return "Export age unknown";
+  const rtf = new Intl.RelativeTimeFormat(undefined, {numeric: "auto"});
+  const s = Math.round((Date.now() - t * 1000) / 1000);
+  for(const [sec, unit] of [[86400,"day"],[3600,"hour"],[60,"minute"],[1,"second"]]){
+    if(Math.abs(s) >= sec)
+      return d.toLocaleString() + " (" + rtf.format(-Math.trunc(s / sec), unit) + ")";
+  }
+  return d.toLocaleString() + " (just now)";
+}
 function stagedStatText(){
   const n = (stagedInfo.ids || []).length;
-  return n ? `${n} item${n !== 1 ? "s" : ""} staged` +
-    (stagedInfo.saved_at ? ` — saved ${new Date(stagedInfo.saved_at * 1000).toLocaleTimeString()}` : "")
-    : "";
+  return n ? `${n} item${n !== 1 ? "s" : ""} staged — saved ${stagedAgeText()}` : "";
+}
+function renderExtStagedHint(){
+  const el = $("extStagedHint");
+  if(el) el.textContent = (stagedInfo.ids || []).length
+    ? `${stagedInfo.ids.length} staged — not automatically applied` : "";
+}
+function renderDealsMode(){
+  const el = $("dealsMode");
+  if(!el) return;
+  const A = (cfg && cfg.adurite) || {};
+  const ids = A.snipe_item_ids || [];
+  const flag = A.snipe_mode === undefined ? true : !!A.snipe_mode;
+  if(!(flag && ids.length)){
+    el.textContent = "Configured watch mode: Value-window — no active snipe targets. "
+      + "Value bounds apply to value-window mode.";
+    return;
+  }
+  const ext = A.ext_loaded_ids || [];
+  const m = ids.filter(id => ext.includes(id)).length;
+  const src = m === 0 ? "manual picks" : m === ids.length ? "extension load" : "manual + extension";
+  el.textContent = `Configured watch mode: Snipe list — ${ids.length} active target`
+    + `${ids.length !== 1 ? "s" : ""} (${src}). Value bounds apply to value-window mode; `
+    + "snipe targets may use RAP when Value unavailable.";
 }
 
 // Human-readable one-liner of the staged export filters (the raw rcf_*
@@ -1931,7 +1990,7 @@ function stagedFiltersText(){
     else if(s === "category-only-projecteds") toggles.push("projecteds only");
   }
   if(toggles.length) parts.push(toggles.join(", "));
-  if(f.rcf_drop_enabled === "true") parts.push("drop on");
+  if(f.rcf_drop_enabled === "true") parts.push("drop detection enabled in export snapshot — no live listing result shown here");
   let deleted = 0;
   try{ deleted = JSON.parse(f.rcf_deleted_items || "[]").length; }catch(e){}
   if(deleted) parts.push(deleted + " deleted");
@@ -1941,9 +2000,11 @@ function stagedFiltersText(){
 function renderStagedFilters(){
   const el = $("stagedFiltersInfo");
   if(!el) return;
+  const sk = $("exportSkipped");
+  if(sk) sk.textContent = "";
   const text = stagedFiltersText();
   el.style.display = text ? "" : "none";
-  if(text) el.textContent = "staged filters: " + text;
+  if(text) el.textContent = "Export snapshot filters: " + text;
 }
 
 // Extension pane: staged cards filtered by the pane's search box (name,
@@ -1972,6 +2033,7 @@ function renderStagedPane(){
     : ((stagedInfo.ids || []).length
         ? emptyState("No Matches in the Staged Set", "Clear the filter to see everything staged.", '<button class="btn" onclick="stagedFilterClear()">Clear Filter</button>')
         : emptyState("Nothing Staged", "Use the extension's App Export, then press Load."));
+  renderExtStagedHint();
   syncClearBtns();
 }
 
@@ -2078,9 +2140,12 @@ async function loadAppExport(){
 }
 
 async function applyLoadedIds(ids){
+  const patch = {adurite:{snipe_item_ids: ids, ext_loaded_ids: ids}};
   const r = await fetch("/api/config",{method:"POST",headers:{"Content-Type":"application/json"},
-    body:JSON.stringify({adurite:{snipe_item_ids: ids, ext_loaded_ids: ids}})});
+    body:JSON.stringify(patch)});
   if(!r.ok) return false;
+  if(cfg){ cfg.adurite = cfg.adurite || {}; Object.assign(cfg.adurite, patch.adurite); }
+  renderDealsMode();
   snipeSel = new Set(ids.map(String));
   extLoaded = new Set(ids.map(String));
   renderSnipeStats();
@@ -2100,10 +2165,11 @@ async function clearDealsExtension(){
     "Clear the active selection and turn snipe mode off? The " + n +
     " staged item" + (n === 1 ? "" : "s") + " stay" + (n === 1 ? "s" : "") +
     " on disk and can be loaded again.")) return;
+  const patch = {adurite:{snipe_item_ids: [], ext_loaded_ids: [], snipe_mode: false}};
   let r;
   try{
     r = await fetch("/api/config",{method:"POST",headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({adurite:{snipe_item_ids: [], ext_loaded_ids: [], snipe_mode: false}})});
+      body:JSON.stringify(patch)});
   }catch(e){
     if(hint) hint.textContent = "Clear was not confirmed — displayed selection unchanged. Reload to check saved settings.";
     return;
@@ -2112,6 +2178,8 @@ async function clearDealsExtension(){
     if(hint) hint.textContent = "Clear failed: HTTP " + r.status + " — displayed selection unchanged.";
     return;
   }
+  if(cfg){ cfg.adurite = cfg.adurite || {}; Object.assign(cfg.adurite, patch.adurite); }
+  renderDealsMode();
   snipeSel = new Set();
   extLoaded = new Set();
   stagedInfo = { ids: [], saved_at: null };
@@ -2128,6 +2196,8 @@ async function clearDealsExtension(){
 // fresh catalog data and applies the result like Load.
 async function runExportFilters(){
   const hint = $("appExportHint");
+  const skEl = $("exportSkipped");
+  if(skEl) skEl.textContent = "";
   const blocked = extBlockHint();
   if(blocked){ hint.textContent = blocked; return; }
   hint.textContent = "Running filters on fresh catalog data…";
@@ -2139,8 +2209,12 @@ async function runExportFilters(){
   }catch(e){ hint.textContent = "Load filters failed: "+e; return; }
   const ids = (data.ids || []).map(Number).filter(n=>Number.isFinite(n) && n > 0);
   if(!await applyLoadedIds(ids)){ hint.textContent = "Load filters failed: HTTP error"; return; }
-  const skipped = (data.skipped || []).length ? ` (ignored: ${data.skipped.length} toggle(s) without data)` : "";
-  hint.textContent = `Fresh result: ${ids.length} item${ids.length !== 1 ? "s" : ""}${skipped}.`;
+  const skipped = data.skipped || [];
+  if(skEl) skEl.textContent = skipped.length
+    ? "Not evaluated (data unavailable): " + skipped.map(s =>
+        String(s).replace(/^.*filter-button-/, "").replace(/-/g, " ")).join(", ")
+    : "";
+  hint.textContent = `Fresh result: ${ids.length} item${ids.length !== 1 ? "s" : ""}.`;
   setTimeout(()=>{ hint.textContent = ""; }, 5000);
 }
 
@@ -2634,6 +2708,10 @@ function makeSavePicker(rootId, cfg){
       it.setAttribute("aria-selected", n === picked ? "true" : "false");
       const nm = document.createElement("span");
       nm.className = "ddsel-name"; nm.textContent = n; nm.title = n;
+      nm.tabIndex = 0;
+      nm.addEventListener("keydown", e => {
+        if(e.key === "Enter" || e.key === " "){ e.preventDefault(); pick(n); }
+      });
       const rn = document.createElement("button");
       rn.type = "button"; rn.className = "ddsel-ico"; rn.title = "Rename " + n;
       rn.innerHTML = "&#9998;";
@@ -2642,7 +2720,7 @@ function makeSavePicker(rootId, cfg){
       dl.type = "button"; dl.className = "ddsel-ico ddsel-x"; dl.title = "Delete " + n;
       dl.innerHTML = "&times;";
       dl.addEventListener("click", async e => { e.stopPropagation(); await cfg.onDelete(n); render(); });
-      it.addEventListener("click", () => pick(n));
+      it.addEventListener("click", e => { if(e.target === it || e.target === nm) pick(n); });
       it.append(nm, rn, dl);
       pop.appendChild(it);
     }
@@ -2971,7 +3049,10 @@ function renderSvcUI(name, st){
     act = `Next ad in ${mm}:${ss}`;
   }
   el.innerHTML = `<div class="uistate ${running?'on':'off'}"><span class="uidot"></span>${running?'Running':esc(act)||'Stopped'}${running&&act?`<span class="uiphase">${esc(act)}</span>`:""}</div>`
-    + (counters?`<div class="uirow">${counters}</div>`:"");
+    + (counters?`<div class="uirow">${counters}</div>`:"")
+    + (name === "dsender" && st.last_error
+      ? `<div class="hint hint-err" style="margin-top:8px">Last run error: ${esc(st.last_error)} — Review Activity details; check channel access if needed.</div>`
+      : "");
 }
 
 async function pollSvc(name){
@@ -2990,12 +3071,18 @@ async function pollSvc(name){
     }
     const box = $(name+"Log");
     const card = $(name+"UI");
+    const det = box.parentElement && box.parentElement.tagName === "DETAILS"
+      ? box.parentElement : null;
+    if(det && det.dataset.mode !== String(uiMode)){
+      det.dataset.mode = String(uiMode);
+      det.open = !uiMode;
+    }
     if(card) card.style.display = uiMode ? "" : "none";
-    box.style.display = uiMode ? "none" : "";
+    box.style.display = "";
     const stat = $(name+"Stat");
     if(stat) stat.style.display = uiMode ? "none" : "";
     if(uiMode && card) renderSvcUI(name, st);
-    else{
+    {
       const lines = lg.lines || [];
       const text = lines.join("\n") || "log idle";
       if(box.dataset.raw !== text){
@@ -3140,7 +3227,8 @@ async function dcLoadGuilds(keepStage){
     if(!r.ok) throw new Error(d.error || ("HTTP " + r.status));
     dcGuilds = d.guilds || []; dcFolders = d.folders || [];
   }catch(e){
-    $("dcServers").innerHTML = '<span class="hint" style="color:var(--err)">' + esc(String(e)) + '</span>';
+    $("dcServers").innerHTML = emptyState("Could not load servers", String(e),
+      '<button class="btn" onclick="dcLoadGuilds()">Retry</button>');
     return;
   }
   dcRenderServers();
@@ -3150,8 +3238,8 @@ async function dcLoadGuilds(keepStage){
 function dcGuildCard(g){
   const icon = g.icon ? `<img src="${esc(img(g.icon))}" alt="">`
     : `<div class="dcph">${esc((g.name || "?").slice(0,1).toUpperCase())}</div>`;
-  return `<div class="dcguild" onclick="dcPickGuild('${esc(g.id)}')">${icon}`
-    + `<span title="${esc(g.name)}">${esc(g.name)}</span></div>`;
+  return `<button type="button" class="dcguild" onclick="dcPickGuild('${esc(g.id)}')" aria-pressed="${!!(dcGuild && String(dcGuild.id) === String(g.id))}">${icon}`
+    + `<span title="${esc(g.name)}">${esc(g.name)}</span></button>`;
 }
 
 function dcRenderServers(){
@@ -3183,7 +3271,9 @@ async function dcPickGuild(id){
     if(!r.ok) throw new Error(d.error || ("HTTP " + r.status));
     dcRenderChannels(d.groups || []);
   }catch(e){
-    $("dcChannels").innerHTML = '<span class="hint" style="color:var(--err)">' + esc(String(e)) + '</span>';
+    $("dcChannels").innerHTML = emptyState("Could not load channels", String(e),
+      '<button class="btn" onclick="dcPickGuild(\'' + esc(id) + '\')">Retry</button>'
+      + '<button class="btn" style="margin-left:8px" onclick="dcBack()">Back — choose another server</button>');
   }
 }
 
@@ -3192,8 +3282,8 @@ function dcRenderChannels(groups){
   for(const g of groups){
     for(const c of (g.channels || [])) dcChanMap[c.id] = c.name;
     const chans = (g.channels || []).map(c =>
-      `<div class="dcchan" onclick="dcPickChannel('${esc(c.id)}')">`
-      + `<span class="hash">#</span><span>${esc(c.name)}</span></div>`).join("");
+      `<button type="button" class="dcchan" onclick="dcPickChannel('${esc(c.id)}')" aria-pressed="${!!(dcChannel && String(dcChannel.id) === String(c.id))}">`
+      + `<span class="hash">#</span><span>${esc(c.name)}</span></button>`).join("");
     if(g.id === null) html += `<div style="margin-bottom:8px">${chans}</div>`;
     else html += `<details class="dcfolder"><summary><b>${esc(g.name || "category")}</b>`
       + ` <span class="hint">${(g.channels || []).length}</span></summary>`
@@ -3306,6 +3396,11 @@ function dcPruneOrphans(){
       if(d && Array.isArray(d.dropped) && d.dropped.length){
         dcAtts = dcAtts.filter(n => !d.dropped.includes(n));
         dcRenderAtts();
+        const no = $("dcAttNotice");
+        if(no) no.textContent = "These stored files were not found and their "
+          + "references were removed: "
+          + d.dropped.map(n => String(n).replace(/^[0-9a-f]{8}_/, "")).join(", ")
+          + ". Re-add the originals with Add files.";
       }
     }).catch(() => {});
 }
@@ -3313,11 +3408,11 @@ function dcPruneOrphans(){
 // ---- attachments ----
 function dcRenderAtts(){
   $("dcAttList").innerHTML = dcAtts.map((n, i) =>
-    `<span class="dcatt"><img src="/api/discord/attachment/${encodeURIComponent(n)}" alt="" ` +
-    (dcIsImageName(n)
-      ? `style="cursor:zoom-in" onclick="dcViewAtt(${i})" title="Click to view full size"`
-      : `title="not an image \u2014 cannot preview"`) + `>`
-    + `<span>${esc(n.replace(/^[0-9a-f]{8}_/, ""))}</span>`
+    `<span class="dcatt">`
+    + (dcIsImageName(n)
+      ? `<button class="btn" style="padding:0;border:none;background:none" onclick="dcViewAtt(${i})" title="Click to view full size" aria-label="Preview ${esc(n.replace(/^[0-9a-f]{8}_/, ""))}"><img src="/api/discord/attachment/${encodeURIComponent(n)}" alt="" style="cursor:zoom-in" onerror="this.outerHTML='Preview unavailable'"></button>`
+      : `<span style="flex:none;width:28px;height:28px;display:inline-flex;align-items:center;justify-content:center;color:var(--dim)" title="not an image \u2014 cannot preview">${IMG_PH}</span>`)
+    + `<span title="${esc(n.replace(/^[0-9a-f]{8}_/, ""))}">${esc(n.replace(/^[0-9a-f]{8}_/, ""))}</span>`
     + `<button onclick="dcRemoveAtt('${esc(n)}')" title="Remove" aria-label="Remove attachment">×</button></span>`
   ).join("") || emptyState("No Attachments", "Add files to send with the message.");
 }
@@ -3356,19 +3451,33 @@ async function dcUploadFiles(files){
 // window.confirm never resolves in the pywebview embedded browser, so a
 // native confirm silently cancels everything. Built in the page instead,
 // matching the Trade Bot.
+function trapTab(root){
+  root.addEventListener("keydown", e=>{
+    if(e.key !== "Tab") return;
+    const f = [...root.querySelectorAll("button,[href],input,select,textarea,[tabindex]:not([tabindex='-1'])")]
+      .filter(el => !el.disabled && el.getClientRects().length);
+    if(!f.length) return;
+    const first = f[0], last = f[f.length - 1];
+    const i = f.indexOf(document.activeElement);
+    if(e.shiftKey){ if(i <= 0){ e.preventDefault(); last.focus(); } }
+    else if(i < 0 || i === f.length - 1){ e.preventDefault(); first.focus(); }
+  });
+}
 function appConfirm(msg, buttons){
   return new Promise(resolve=>{
     const back = document.createElement("div");
     back.className = "modal-back open";
     back.innerHTML =
-      '<div class="modal" role="dialog" aria-modal="true" style="width:auto;max-width:420px">' +
+      '<div class="modal" role="dialog" aria-modal="true" aria-label="Confirm" style="width:auto;max-width:420px">' +
       '<p style="white-space:pre-line;margin:0">' + esc(msg) + '</p>' +
       '<div class="row" style="justify-content:flex-end;margin-top:14px"></div></div>';
     const row = back.querySelector(".row");
+    const ret = document.activeElement;
     let done = false;
     const onKey = e => { if(e.key === "Escape"){ e.stopPropagation(); finish(false); } };
     const finish = v => { if(done) return; done = true;
-      document.removeEventListener("keydown", onKey, true); back.remove(); resolve(v); };
+      document.removeEventListener("keydown", onKey, true); back.remove();
+      if(ret && ret.focus) ret.focus(); resolve(v); };
     for(const b of buttons){
       const el = document.createElement("button");
       el.className = "btn " + (b.cls || "");
@@ -3379,6 +3488,9 @@ function appConfirm(msg, buttons){
     document.addEventListener("keydown", onKey, true);
     back.onclick = e => { if(e.target === back) finish(false); };
     document.body.appendChild(back);
+    trapTab(back);
+    const fb = row.querySelector("button");
+    if(fb) fb.focus();
   });
 }
 const askOk = (msg, okLabel="OK") =>
@@ -3386,7 +3498,7 @@ const askOk = (msg, okLabel="OK") =>
                    {label:okLabel, value:true, cls:"btn-warn"}]);
 
 // ---- attachment viewer ----
-let attViewerIdx = 0;
+let attViewerIdx = 0, attViewerRet = null;
 const dcAttUrl = name => "/api/discord/attachment/" + encodeURIComponent(name);
 // Not everything you can attach is viewable (a .zip has nothing to show), so
 // only images get the click-to-zoom treatment.
@@ -3395,21 +3507,49 @@ function dcViewAtt(i){
   if(i < 0 || i >= dcAtts.length) return;
   attViewerIdx = i;
   const name = dcAtts[i];
-  const img = $("attViewerImg");
-  img.src = dcAttUrl(name);
-  img.alt = name;
+  const img = $("attViewerImg"), note = $("attViewerNote");
   $("attViewerName").textContent = (i+1) + " of " + dcAtts.length + " - "
     + name.replace(/^[0-9a-f]{8}_/, "");
+  if(dcIsImageName(name)){
+    note.style.display = "none";
+    img.style.display = "";
+    img.onerror = ()=>{
+      img.style.display = "none";
+      note.textContent = "Image preview unavailable";
+      note.style.display = "";
+    };
+    img.src = dcAttUrl(name);
+    img.alt = name;
+  } else {
+    img.onerror = null;
+    img.style.display = "none";
+    img.removeAttribute("src");
+    img.alt = "";
+    note.textContent = "Preview unavailable for this file type";
+    note.style.display = "";
+  }
   const many = dcAtts.length > 1;
   $("attPrev").style.display = many ? "" : "none";
   $("attNext").style.display = many ? "" : "none";
-  $("attViewer").classList.add("open");
+  const viewer = $("attViewer");
+  if(!viewer._trapped){ viewer._trapped = true; trapTab(viewer); }
+  const wasOpen = viewer.classList.contains("open");
+  viewer.classList.add("open");
+  if(!wasOpen){
+    attViewerRet = document.activeElement;
+    const vb = viewer.querySelector("button");
+    if(vb) vb.focus();
+  }
 }
 function dcStepViewer(d){
   if(!dcAtts.length) return;
   dcViewAtt((attViewerIdx + d + dcAtts.length) % dcAtts.length);
 }
-function dcCloseViewer(){ $("attViewer").classList.remove("open"); }
+function dcCloseViewer(){
+  $("attViewer").classList.remove("open");
+  if(attViewerRet && attViewerRet.focus) attViewerRet.focus();
+  attViewerRet = null;
+}
 
 // ---- saved setups: one file each, via /api/discord/saves ----
 // These used to live in config.json and be listed twice inside one dropdown -
@@ -3424,8 +3564,8 @@ async function dcRefreshSetups(){
     if(!r.ok) throw new Error("HTTP "+r.status);
     const d = await r.json();
     dcSetups = d.setups || [];
-    if(d.migrated) dcProfileMsg("moved " + d.migrated + " setup(s) into their own files");
-  }catch(e){ dcSetups = []; dcProfileMsg("could not list setups: " + e); }
+    if(d.migrated) dcProfileMsg("moved " + d.migrated + " setup(s) into their own files", true);
+  }catch(e){ dcSetups = []; dcProfileMsg("could not list setups: " + e, false); }
   dcRenderSetups();
 }
 function dcRenderSetups(){
@@ -3438,11 +3578,26 @@ function dcRenderSetups(){
       + "</option>").join("");
   const p = $("dcSaveDD");
   if(p && p._picker){ p._picker.mark(dcLoadedSetup); p._picker.refresh(); }
+  const src = $("dcSetupSrc");
+  if(src) src.textContent = dcLoadedSetup
+    ? "Loaded from saved setup: " + dcLoadedSetup + " — composer edits are not automatically saved"
+    : "";
 }
 function dcLoadSel(){ dcLoadSetup($("dcSetupSel").value); }
-function dcProfileMsg(text){
-  $("dcProfileMsg").textContent = text || "";
-  if(text) setTimeout(()=>{ if($("dcProfileMsg").textContent === text) $("dcProfileMsg").textContent = ""; }, 4000);
+function dcProfileMsg(text, ok){
+  const el = $("dcProfileMsg");
+  if(!el) return;
+  const err = ok !== true;
+  el.textContent = text || "";
+  el.style.color = text && err ? "var(--err)" : "";
+  el.setAttribute("role", text && err ? "alert" : "status");
+  const x = $("dcProfileMsgX");
+  if(x) x.style.display = text ? "" : "none";
+  clearTimeout(el._t);
+  if(text && ok === true)
+    el._t = setTimeout(()=>{
+      if(el.textContent === text){ el.textContent = ""; if(x) x.style.display = "none"; }
+    }, 4000);
 }
 
 // Confirmations written straight to #loopMsg ("loaded x"/"deleted x") used to
@@ -3473,7 +3628,7 @@ function dcCurrentSetupData(){
 // ---- saved-setup writes ----------------------------------------------------
 async function dcSaveSetup(){
   const name = $("dcSaveName").value.trim();
-  if(!name){ dcProfileMsg("type a name first"); return; }
+  if(!name){ dcProfileMsg("type a name first", false); return; }
   const exists = dcSetups.some(s => s.name === name);
   if(exists && !await askOk('Replace the setup "'+name+'"? This overwrites it.', "Replace")) return;
   dcSubmitSave(name, exists, dcProfileMsg);
@@ -3491,7 +3646,7 @@ async function dcSubmitRename(src, dst, fail){
   if($("dcSaveName").value === src) $("dcSaveName").value = d.name;
   await dcPersistComposer();  // keep config's active_setup on the new name
   await dcRefreshSetups();
-  dcProfileMsg('renamed to "' + d.name + '"');
+  dcProfileMsg('renamed to "' + d.name + '"', true);
   return true;
 }
 async function dcSubmitSave(name, replacing, fail){
@@ -3506,7 +3661,7 @@ async function dcSubmitSave(name, replacing, fail){
   dcLoadedSetup = d.name;
   await dcPersistComposer();  // keep config's active_setup on the new name
   await dcRefreshSetups();
-  dcProfileMsg(replacing ? 'replaced "' + d.name + '"' : 'saved "' + d.name + '"');
+  dcProfileMsg(replacing ? 'replaced "' + d.name + '"' : 'saved "' + d.name + '"', true);
   return true;
 }
 
@@ -3518,13 +3673,13 @@ function dcWarn(html){
 function dcKeepLoaded(){ dcWarn(""); }
 
 async function dcLoadSetup(name){
-  if(!name){ dcProfileMsg("pick a setup first"); return; }
+  if(!name){ dcProfileMsg("pick a setup first", false); return; }
   let p;
   try{
     const r = await fetch("/api/discord/saves/" + encodeURIComponent(name));
-    if(!r.ok){ dcProfileMsg("load failed: HTTP " + r.status); return; }
+    if(!r.ok){ dcProfileMsg("load failed: HTTP " + r.status, false); return; }
     p = await r.json();
-  }catch(e){ dcProfileMsg("load failed: " + e); return; }
+  }catch(e){ dcProfileMsg("load failed: " + e, false); return; }
   await dcApplySetup(p);
   dcLoadedSetup = p.name || name;
   dcRenderSetups();
@@ -3549,6 +3704,8 @@ async function dcApplySetup(p){
   if(!dcGuilds.some(g => g.id === dcGuild.id)){
     apply();
     dcWarn('you are no longer in <b>' + esc(dcGuild.name || dcGuild.id) + '</b> - '
+      + 'Use Back to choose another server. '
+      + '<button class="btn" onclick="dcShowStage(\'servers\')">Back</button>'
       + '<button class="btn btn-warn" onclick="dcDeleteSetup(\'' + esc(p.name || "") + '\')">Delete setup</button>');
     dcShowStage("composer");
     return;
@@ -3559,12 +3716,14 @@ async function dcApplySetup(p){
     const d = await r.json();
     if(!r.ok) throw new Error(d.error || ("HTTP " + r.status));
     groups = d.groups || [];
-  }catch(e){ dcProfileMsg(String(e)); }
+  }catch(e){ dcProfileMsg(String(e), false); }
   dcRenderChannels(groups);
   apply();
   if(dcChannel && !dcChanMap[dcChannel.id]){
     dcChannel = {id: dcChannel.id, name: (dcChannel.name || dcChannel.id) + " (hidden)"};
     dcWarn('<b>#' + esc(p.channel_name || p.channel_id) + '</b> is hidden or gone - '
+      + 'Use Back to choose another channel. '
+      + '<button class="btn" onclick="dcShowStage(\'channels\')">Back</button>'
       + '<button class="btn" onclick="dcKeepLoaded()">Continue anyway</button>'
       + '<button class="btn btn-warn" onclick="dcDeleteSetup(\'' + esc(p.name || "") + '\')">Delete setup</button>');
   }
@@ -3595,7 +3754,7 @@ async function dcDeleteSetup(name, fail){
     await dcPersistComposer();
   }
   await dcRefreshSetups();
-  dcProfileMsg('deleted "' + name + '"');
+  dcProfileMsg('deleted "' + name + '"', true);
   return true;
 }
 makeSavePicker("dcSaveDD", {
