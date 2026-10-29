@@ -594,7 +594,7 @@
           <div class="row" style="margin-top:8px">
             <button class="btn btn-ok" id="dsenderStart" onclick="svc('dsender','start')">Start sending</button>
             <button class="btn btn-warn" id="dsenderStop" onclick="svc('dsender','stop')">Stop</button>
-            <button class="btn" onclick="dcSendTest()">Send once now</button>
+            <button class="btn" id="dcSendOnce" onclick="dcSendTest()">Send once now</button>
             <span class="hint" id="dsenderSaved"></span>
           </div>
         </div>
@@ -2067,22 +2067,31 @@ async function clearDealsExtension(){
   const hint = $("appExportHint");
   const n = (stagedInfo.ids || []).length;
   if(n && !await confirmDestructive(
-    "Clear the " + n + " staged item" + (n === 1 ? "" : "s") +
-    " and turn off snipe mode? This cannot be undone.")) return;
+    "Clear the active selection and turn snipe mode off? The " + n +
+    " staged item" + (n === 1 ? "" : "s") + " stay" + (n === 1 ? "s" : "") +
+    " on disk and can be loaded again.")) return;
+  let r;
+  try{
+    r = await fetch("/api/config",{method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({adurite:{snipe_item_ids: [], ext_loaded_ids: [], snipe_mode: false}})});
+  }catch(e){
+    if(hint) hint.textContent = "Clear was not confirmed — displayed selection unchanged. Reload to check saved settings.";
+    return;
+  }
+  if(!r.ok){
+    if(hint) hint.textContent = "Clear failed: HTTP " + r.status + " — displayed selection unchanged.";
+    return;
+  }
   snipeSel = new Set();
   extLoaded = new Set();
   stagedInfo = { ids: [], saved_at: null };
   const ss = $("stagedSearch"); if(ss) ss.value = "";
-  try{
-    await fetch("/api/config",{method:"POST",headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({adurite:{snipe_item_ids: [], ext_loaded_ids: [], snipe_mode: false}})});
-  }catch(e){}
   if($("appExportInfo")) $("appExportInfo").textContent = stagedStatText();
   renderStagedFilters();
   renderSnipeStats();
   renderStagedPane();
   pickerSearch();
-  if(hint){ hint.textContent = "Cleared this section."; setTimeout(()=>{ hint.textContent = ""; }, 3000); }
+  if(hint){ hint.textContent = "Selection cleared and snipe mode is off — the staged export is kept and can be loaded again."; setTimeout(()=>{ hint.textContent = ""; }, 3000); }
 }
 
 // "Load filters": re-runs the staged export filters server-side against
@@ -3179,7 +3188,7 @@ function dcNumOrNull(id){
 // Start and Send once read the composer FROM CONFIG, so the whole thing -
 // channel, message, attachments, schedule - has to be pushed there first.
 // active_setup records which save last filled it; the tray menu radios it.
-async function dcPersistComposer(){
+async function dcPersistComposer(signal){
   const d = dcCurrentSetupData();
   const patch = {guild_id: d.guild_id, guild_name: d.guild_name,
     channel_id: d.channel_id, channel_name: d.channel_name,
@@ -3189,8 +3198,9 @@ async function dcPersistComposer(){
   try{
     const r = await fetch("/api/config",{method:"POST",
       headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({discord_sender: patch})});
+      body:JSON.stringify({discord_sender: patch}), signal});
     if(!r.ok) return false;
+    if(signal && signal.aborted) return false;
     if(cfg) cfg.discord_sender = Object.assign({}, cfg.discord_sender, patch);
     return true;
   }catch(e){ return false; }
@@ -3567,16 +3577,54 @@ makeSavePicker("dcSaveDD", {
   },
 });
 
-async function dcSendTest(){
-  dcSetMsg("sending…");
-  if(!await dcPersistComposer()){
-    dcSetMsg("could not save the setup", false);
-    return;
+let dcSendBusy = false;
+async function dcSendTestRun(signal, state){
+  if(!await dcPersistComposer(signal))
+    return {ok:false, text:"could not save the setup — no send was requested"};
+  if(signal.aborted)
+    return {ok:false, text:"send timed out before the request was made — nothing was sent"};
+  state.dispatched = true;
+  let r, d = null;
+  try{
+    r = await fetch("/api/discord/send-test",{method:"POST",
+      headers:{"Content-Type":"application/json"}, body:"{}", signal});
+  }catch(e){
+    return {ok:false, text:"delivery unknown — check the channel before trying again"};
   }
-  const r = await fetch("/api/discord/send-test",{method:"POST",
-    headers:{"Content-Type":"application/json"}, body:"{}"});
-  const d = await r.json().catch(()=>({}));
-  dcSetMsg(r.ok ? "sent once" : (d.error || ("failed: HTTP " + r.status)), r.ok);
+  try{ d = await r.json(); }catch(e){}
+  if(r.ok && d && d.ok && String(d.id || "").length)
+    return {ok:true, text:"sent once"};
+  if((d && d.outcome === "rejected") || [400,401,403,429].includes(r.status))
+    return {ok:false, text:"not sent — " + ((d && d.error) || ("HTTP " + r.status))};
+  return {ok:false, text:"delivery unknown — check the channel before trying again"};
+}
+async function dcSendTest(){
+  if(dcSendBusy) return;
+  dcSendBusy = true;
+  const btn = $("dcSendOnce");
+  if(btn) btn.disabled = true;
+  dcSetMsg("sending…");
+  const ac = new AbortController();
+  const st = {dispatched: false};
+  const timer = setTimeout(()=>ac.abort(), 190000);
+  try{
+    const res = await Promise.race([
+      dcSendTestRun(ac.signal, st),
+      new Promise((_, rej)=>{
+        const dead = ()=>rej(new Error("send deadline"));
+        if(ac.signal.aborted) dead();
+        else ac.signal.addEventListener("abort", dead, {once:true});
+      })]);
+    dcSetMsg(res.text, res.ok);
+  }catch(e){
+    dcSetMsg(st.dispatched
+      ? "delivery unknown — check the channel before trying again"
+      : "send timed out before the request was made — nothing was sent", false);
+  }finally{
+    clearTimeout(timer);
+    dcSendBusy = false;
+    if(btn) btn.disabled = false;
+  }
 }
 
 function logLine(s){

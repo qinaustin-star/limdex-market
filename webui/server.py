@@ -589,7 +589,11 @@ def create_app():
         edits the config list, so both directions used to linger forever."""
         dc = _discord()
         with core_config.config_edit() as cfg:
-            dropped = dc.drop_dead_attachment_refs(cfg)
+            try:
+                dropped = dc.drop_dead_attachment_refs(cfg)
+            except (OSError, ValueError):
+                return jsonify(
+                    {"error": "could not repair saved setup references"}), 500
             if dropped:
                 core_config.save_config(cfg)
             removed = dc.prune_attachments(cfg)
@@ -659,19 +663,20 @@ def create_app():
         if not name or not isinstance(data, dict):
             return jsonify({"error": "need {name, data}"}), 400
         dc = _discord()
-        if not body.get("overwrite") and os.path.exists(
-                os.path.join(dc.setups_dir(), name + ".json")):
-            return jsonify({"error": "a setup with that name already exists",
-                            "exists": True}), 409
-        if len(dc.list_setups()) >= dc.SETUP_MAX and not os.path.exists(
-                os.path.join(dc.setups_dir(), name + ".json")):
-            return jsonify({"error": "%d setups max" % dc.SETUP_MAX}), 400
-        data.setdefault("name", name)
-        data.setdefault("created", 0)
-        try:
-            dc.write_setup(name, data)
-        except (OSError, ValueError) as e:
-            return jsonify({"error": str(e)}), 400
+        with dc.setup_edit():
+            if not body.get("overwrite") and os.path.exists(
+                    os.path.join(dc.setups_dir(), name + ".json")):
+                return jsonify({"error": "a setup with that name already exists",
+                                "exists": True}), 409
+            if len(dc.list_setups()) >= dc.SETUP_MAX and not os.path.exists(
+                    os.path.join(dc.setups_dir(), name + ".json")):
+                return jsonify({"error": "%d setups max" % dc.SETUP_MAX}), 400
+            data.setdefault("name", name)
+            data.setdefault("created", 0)
+            try:
+                dc.write_setup(name, data)
+            except (OSError, ValueError) as e:
+                return jsonify({"error": str(e)}), 400
         from core import debug as _debug
         _debug.dlog("server", f"discord setup saved: {name}")
         return jsonify({"ok": True, "name": name})
@@ -704,15 +709,20 @@ def create_app():
         dc = _discord()
         cfg = core_config.ensure_ready().get("discord_sender", {}) or {}
         if not cfg.get("channel_id"):
-            return jsonify({"error": "no channel selected"}), 400
+            return jsonify({"error": "no channel selected",
+                            "outcome": "rejected"}), 400
+        dispatched = False
         try:
             dc2, cfg = _discord_ready()
             files = [dc2.attachment_path(n) for n in (cfg.get("attachments") or [])]
             files = [p for p in files if os.path.exists(p)]
+            dispatched = True
             out = dc2.manager.send(cfg.get("channel_id"), cfg.get("message") or "", files)
         except dc.DiscordError as e:
-            return jsonify({"error": str(e)}), 502
-        return jsonify({"ok": True, "id": out.get("id")})
+            return jsonify({"error": str(e),
+                            "outcome": e.outcome if dispatched else "rejected"}), 502
+        return jsonify({"ok": True, "id": out.get("id"),
+                        "outcome": "acknowledged"})
 
     # ---- generic service control ----
     def _svc(name):

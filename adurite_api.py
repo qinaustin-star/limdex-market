@@ -192,10 +192,22 @@ def find_deals(listings, valued_items, max_rate, payment_toggles, log=None):
                 log(f"skip {item_id} @${price}: no enabled payment method")
             continue
         item = valued_items[item_id]
-        ref_value = item.get("value") or item.get("rap") or listing.get("rap") or 0
-        if not ref_value:
+        raw_basis, basis_src = item.get("value"), "catalog Value"
+        if not raw_basis:
+            raw_basis, basis_src = item.get("rap"), "catalog RAP"
+        if not raw_basis:
+            raw_basis, basis_src = listing.get("rap"), "listing RAP"
+        if not raw_basis:
             if log:
                 log(f"skip {item_id} @${price}: no value/RAP basis")
+            continue
+        ref_value = (None
+                     if isinstance(raw_basis, bool)
+                        or not isinstance(raw_basis, (int, float))
+                     else _as_number(raw_basis))
+        if ref_value is None or ref_value <= 0:
+            if log:
+                log(f"skip {item_id} @${price}: invalid {basis_src} basis")
             continue
         rate = (price / ref_value) * 1000
         if rate > max_rate:

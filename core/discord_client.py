@@ -22,6 +22,9 @@ logging.getLogger("discord").disabled = True
 
 class DiscordError(Exception):
     """Connection / API problem with a UI-safe message."""
+    def __init__(self, message, outcome="rejected"):
+        super().__init__(message)
+        self.outcome = outcome
 
 
 # ---- attachment storage (shared by the routes and the service) ----
@@ -100,15 +103,16 @@ def referenced_attachments(cfg):
 
 def prune_attachments(cfg):
     """Delete stored attachment files nothing references any more."""
-    keep = referenced_attachments(cfg)
-    removed = 0
-    for entry in os.listdir(attachments_dir()):
-        if entry not in keep and os.path.isfile(attachment_path(entry)):
-            try:
-                os.remove(attachment_path(entry))
-                removed += 1
-            except OSError:
-                pass
+    with _SETUP_LOCK:
+        keep = referenced_attachments(cfg)
+        removed = 0
+        for entry in os.listdir(attachments_dir()):
+            if entry not in keep and os.path.isfile(attachment_path(entry)):
+                try:
+                    os.remove(attachment_path(entry))
+                    removed += 1
+                except OSError:
+                    pass
     return removed
 
 
@@ -131,19 +135,17 @@ def drop_dead_attachment_refs(cfg):
             kept = live(cur)
             dropped += [n for n in cur if n not in kept]
             profile["attachments"] = kept
-    for entry in list_setups():
-        data = read_setup(entry["name"])
-        if not data:
-            continue
-        cur = data.get("attachments") or []
-        kept = live(cur)
-        dropped += [n for n in cur if n not in kept]
-        if len(kept) != len(cur):
-            data["attachments"] = kept
-            try:
+    with _SETUP_LOCK:
+        for entry in list_setups():
+            data = read_setup(entry["name"])
+            if not data:
+                continue
+            cur = data.get("attachments") or []
+            kept = live(cur)
+            if len(kept) != len(cur):
+                data["attachments"] = kept
                 write_setup(entry["name"], data)
-            except (OSError, ValueError):
-                pass
+            dropped += [n for n in cur if n not in kept]
     return dropped
 
 
@@ -157,6 +159,12 @@ def drop_dead_attachment_refs(cfg):
 
 SETUPS_SUBDIR = "discord setups"
 SETUP_MAX = 25
+
+_SETUP_LOCK = threading.RLock()
+
+
+def setup_edit():
+    return _SETUP_LOCK
 
 
 def setups_dir():
@@ -211,12 +219,19 @@ def write_setup(name, data):
     name = safe_setup_name(name)
     if not name:
         raise ValueError("name is empty after sanitising")
-    os.makedirs(setups_dir(), exist_ok=True)
-    path = _setup_path(name)
-    tmp = "%s.%d.tmp" % (path, os.getpid())
-    with open(tmp, "w", encoding="utf-8") as fh:
-        json.dump(data, fh, indent=2)
-    os.replace(tmp, path)
+    with _SETUP_LOCK:
+        os.makedirs(setups_dir(), exist_ok=True)
+        path = _setup_path(name)
+        tmp = "%s.%s.tmp" % (path, uuid.uuid4().hex)
+        try:
+            with open(tmp, "w", encoding="utf-8") as fh:
+                json.dump(data, fh, indent=2)
+            os.replace(tmp, path)
+        finally:
+            try:
+                os.remove(tmp)
+            except OSError:
+                pass
     return name
 
 
@@ -225,21 +240,23 @@ def rename_setup(src, dst):
     src_name, dst_name = safe_setup_name(src), safe_setup_name(dst)
     if not src_name or not dst_name:
         return False, "name is empty after sanitising"
-    if src_name != dst_name and os.path.exists(_setup_path(dst_name)):
-        return False, 'a setup named "%s" already exists' % dst_name
-    try:
-        os.replace(_setup_path(src_name), _setup_path(dst_name))
-    except OSError as e:
-        return False, str(e)
+    with _SETUP_LOCK:
+        if src_name != dst_name and os.path.exists(_setup_path(dst_name)):
+            return False, 'a setup named "%s" already exists' % dst_name
+        try:
+            os.replace(_setup_path(src_name), _setup_path(dst_name))
+        except OSError as e:
+            return False, str(e)
     return True, dst_name
 
 
 def delete_setup(name):
     """(ok, message)."""
-    try:
-        os.remove(_setup_path(name))
-    except OSError as e:
-        return False, str(e)
+    with _SETUP_LOCK:
+        try:
+            os.remove(_setup_path(name))
+        except OSError as e:
+            return False, str(e)
     return True, name
 
 
@@ -254,25 +271,26 @@ def migrate_setups_from_config(cfg):
     profiles = section.get("profiles") or []
     if not profiles:
         return 0
-    try:
-        already = [f for f in os.listdir(setups_dir()) if f.endswith(".json")]
-    except OSError:
-        already = []
-    if already:
-        return 0
-    written = 0
-    for i, p in enumerate(profiles):
-        if not isinstance(p, dict):
-            continue
-        name = safe_setup_name(p.get("name") or ("setup %d" % (i + 1)))
-        data = dict(p)
-        data["name"] = name
-        data.setdefault("created", 0)
+    with _SETUP_LOCK:
         try:
-            write_setup(name, data)
-            written += 1
-        except (OSError, ValueError):
-            continue
+            already = [f for f in os.listdir(setups_dir()) if f.endswith(".json")]
+        except OSError:
+            already = []
+        if already:
+            return 0
+        written = 0
+        for i, p in enumerate(profiles):
+            if not isinstance(p, dict):
+                continue
+            name = safe_setup_name(p.get("name") or ("setup %d" % (i + 1)))
+            data = dict(p)
+            data["name"] = name
+            data.setdefault("created", 0)
+            try:
+                write_setup(name, data)
+                written += 1
+            except (OSError, ValueError):
+                continue
     return written
 
 
@@ -465,11 +483,15 @@ class DiscordManager:
             # a timed-out call keeps running on the gateway loop - cancel it
             # or later sends queue behind a wedged request
             fut.cancel()
-            raise DiscordError(f"timed out after {timeout}s")
+            raise DiscordError(f"timed out after {timeout}s",
+                               outcome="unknown")
         except DiscordError:
             raise
         except Exception as e:
-            raise DiscordError(str(e))
+            rejected = (isinstance(e, discord.HTTPException)
+                        and 400 <= (e.status or 0) < 500)
+            raise DiscordError(str(e),
+                               outcome="rejected" if rejected else "unknown")
 
     # ---- read API ----
     def guilds(self):
