@@ -83,11 +83,11 @@
   .setgroup h3 .hint{font-weight:400}
   .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
   label{color:var(--dim);font-size:13px}
-  input[type=text],input[type=number],input[type=password],select,textarea{
+  input[type=text],input[type=search],input[type=number],input[type=password],select,textarea{
     background:var(--panel2);border:1px solid var(--line-strong);color:var(--text);
     border-radius:var(--radius-sm);padding:6px 8px;font:inherit;
     transition:border-color var(--dur-fast) var(--ease-out)}
-  input[type=text]:focus,input[type=number]:focus,input[type=password]:focus,select:focus,textarea:focus{border-color:var(--accent);outline:none}
+  input[type=text]:focus,input[type=search]:focus,input[type=number]:focus,input[type=password]:focus,select:focus,textarea:focus{border-color:var(--accent);outline:none}
   select{appearance:none;-webkit-appearance:none;padding-right:26px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23888' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 9px center}
   textarea{width:100%;min-height:110px;font-family:Consolas,monospace;font-size:12px}
   .check{display:flex;gap:8px;align-items:center;cursor:pointer;color:var(--text)!important;font-size:13px!important}
@@ -224,12 +224,12 @@
   .invimg img{width:95%;height:95%;object-fit:contain;display:none}
   .invimg img.on{display:block}
   .invimg .ph{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--dim);font-size:24px}
-  .invcopies{position:absolute;top:2px;left:4px;font-size:11px;color:var(--text);background:rgba(0,0,0,.55);border-radius:4px;padding:0 4px}
-  .cbadge{position:absolute;top:6px;right:6px;font-size:12px;line-height:1;font-family:inherit;filter:drop-shadow(0 1px 2px rgba(0,0,0,.7));pointer-events:none;z-index:2}
+  .invcopies{position:absolute;top:2px;left:4px;font-size:11px;color:#fff;background:rgba(0,0,0,.55);border-radius:4px;padding:0 4px}
+  .cbadge{position:absolute;top:6px;right:6px;font-size:12px;line-height:1;font-family:inherit;filter:drop-shadow(0 1px 2px rgba(0,0,0,.7));pointer-events:none;z-index:2;background:rgba(0,0,0,.65);color:#fff;border-radius:4px;padding:1px 4px}
   .fbadge{position:absolute;bottom:4px;right:4px;font-size:13px;line-height:1;color:var(--accent);background:var(--sunken);border-radius:4px;padding:2px;pointer-events:none;z-index:2;display:flex}
   .cbadge.rare{left:4px;right:auto}
   .cbadge.rare + .invcopies{top:22px}
-  .qbadge{position:absolute;top:2px;right:4px;font-size:11px;color:var(--text);background:rgba(0,0,0,.55);border-radius:4px;padding:0 4px}
+  .qbadge{position:absolute;top:2px;right:4px;font-size:11px;color:#fff;background:rgba(0,0,0,.55);border-radius:4px;padding:0 4px}
   .iclock{width:11px;height:11px;margin-left:2px;vertical-align:-1px}
   .ic{width:1em;height:1em;vertical-align:-.12em;flex-shrink:0}
   .slot .ic{width:22px;height:22px;color:var(--dim)}
@@ -288,7 +288,7 @@
   .slot.empty{border-style:dashed;cursor:default}
   .slot:not(.empty){cursor:pointer}
   .slot.empty span{color:var(--dim);font-size:20px}
-  .slot .qx{position:absolute;top:2px;right:4px;font-size:11px;color:var(--text);background:rgba(0,0,0,.55);border-radius:4px;padding:0 4px}
+  .slot .qx{position:absolute;top:2px;right:4px;font-size:11px;color:#fff;background:rgba(0,0,0,.55);border-radius:4px;padding:0 4px}
   .slot .rx{position:absolute;top:2px;right:2px;width:20px;height:20px;border-radius:50%;background:rgba(0,0,0,.6);color:#fff;border:none;font-size:12px;cursor:pointer;line-height:1}
   .totals{display:flex;gap:16px;justify-content:center;margin-top:8px;font-size:13px;color:var(--dim)}
   .totals b{color:var(--text)}
@@ -406,7 +406,7 @@
       <div class="row" style="margin-bottom:8px">
         <button class="btn" id="presetTop4Btn" onclick="addPreset('top4')">+ Top 4</button>
         <button class="btn" id="presetRnd4Btn" onclick="addPreset('random4')">+ Random 4</button>
-        <button class="btn" onclick="loadCustomGrid()">Refresh cards</button><input type="text" id="customFilter" placeholder="Filter your items by name or id…" autocomplete="off" oninput="customFilterQ=this.value;renderCustomGrid()" style="flex:1;min-width:140px;padding:8px"><select id="customSort" onchange="customSortK=this.value;renderCustomGrid()" title="Sort inventory" style="padding:8px 26px 8px 8px"><option value="">Date</option><option value="name">Name</option><option value="value">Value</option><option value="rap">RAP</option><option value="demand">Demand</option></select><span class="hint" id="customMsg" role="status" aria-live="polite"></span>
+        <button class="btn" onclick="loadCustomGrid()">Refresh cards</button><input type="search" id="customFilter" placeholder="Filter your items by name or id…" autocomplete="off" aria-label="Filter your items by name or id" oninput="customFilterQ=this.value;renderCustomGrid()" style="flex:1;min-width:140px;padding:8px"><select id="customSort" onchange="customSortK=this.value;renderCustomGrid()" title="Sort inventory" style="padding:8px 26px 8px 8px"><option value="">Default order</option><option value="name">Name (A–Z)</option><option value="value">Value (High–Low)</option><option value="rap">RAP (High–Low)</option><option value="demand">Demand (High–Low)</option></select><span class="hint" id="customMsg" role="status" aria-live="polite"></span>
       </div>
       <div class="field">
         <div class="invgrid" id="customGrid"><span class="hint">loading…</span></div>
@@ -459,7 +459,7 @@
       </div>
       <span class="hint" id="alertStatus" role="status" aria-live="polite"></span>
       <div class="subtab" id="alertsPaneInv" data-subpane="inv">
-        <div class="invctl" style="margin-bottom:8px"><button class="btn" onclick="loadInvGrid()">Refresh</button><input type="text" id="invFilter" placeholder="Filter your items by name or id…" autocomplete="off" aria-label="Filter inventory by name or id" oninput="invFilterQ=this.value;renderInvGrid()" style="grid-column:2/6;min-width:0;padding:8px"><div class="tail"><select id="invSort" onchange="invSortK=this.value;renderInvGrid()" title="Sort inventory" style="padding:8px 26px 8px 8px;flex:1;min-width:0"><option value="">Date</option><option value="name">Name</option><option value="value">Value</option><option value="rap">RAP</option><option value="demand">Demand</option></select><span class="hint" id="invMsg"></span></div></div>
+        <div class="invctl" style="margin-bottom:8px"><button class="btn" onclick="loadInvGrid()">Refresh</button><input type="search" id="invFilter" placeholder="Filter your items by name or id…" autocomplete="off" aria-label="Filter inventory by name or id" oninput="invFilterQ=this.value;renderInvGrid()" style="grid-column:2/6;min-width:0;padding:8px"><div class="tail"><select id="invSort" onchange="invSortK=this.value;renderInvGrid()" title="Sort inventory" style="padding:8px 26px 8px 8px;flex:1;min-width:0"><option value="">Default order</option><option value="name">Name (A–Z)</option><option value="value">Value (High–Low)</option><option value="rap">RAP (High–Low)</option><option value="demand">Demand (High–Low)</option></select><span class="hint" id="invMsg"></span></div></div>
         <div class="invgrid" id="invGrid" aria-busy="false"><span class="hint">loading…</span></div>
         <span class="hint" id="invGridStatus" role="status" aria-live="polite"></span>
       </div>
@@ -629,7 +629,7 @@
       <div class="modal-top"><h2 id="settingsTitle">Settings</h2>
         <button class="btn" onclick="closeSettings()" title="Close" aria-label="Close">&#x2715;</button></div>
       <div id="tab-settings">
-    <details class="setgroup">
+    <details class="setgroup" open>
       <summary>Shared / Identity</summary>
       <div class="field"><label for="s_player_id">Roblox Player ID</label><input type="number" id="s_player_id"></div>
                         <div class="field"><label for="s_discord_user_id">Discord User ID</label><input type="text" id="s_discord_user_id"></div>
@@ -1499,6 +1499,11 @@ function gridBusy(listId, statusId, text, busy){
   if(l) l.setAttribute("aria-busy", busy ? "true" : "false");
   if(s) s.textContent = text || "";
 }
+function inventoryErrorState(e, retryFnName){
+  return /player id not set/i.test(String(e))
+    ? emptyState("Player ID Required", "Set your Roblox Player ID in Settings (or sync from the extension) to load your collectibles.", '<button class="btn btn-primary" onclick="openSettings()">Open Settings</button>')
+    : emptyState("Inventory failed", ""+e, '<button class="btn" onclick="' + retryFnName + '()">Retry</button>');
+}
 
 async function loadInvGrid(){
   const grid = $("invGrid"), msg = $("invMsg");
@@ -1508,7 +1513,12 @@ async function loadInvGrid(){
   let data;
   try{
     data = await getInventory();
-  }catch(e){ grid.innerHTML = emptyState("Inventory failed", ""+e, '<button class="btn" onclick="loadInvGrid()">Retry</button>'); gridBusy("invGrid", "invGridStatus", "Inventory failed to load", false); return; }
+  }catch(e){
+    grid.innerHTML = inventoryErrorState(e, "loadInvGrid");
+    gridBusy("invGrid", "invGridStatus",
+      /player id not set/i.test(String(e)) ? "Player ID required" : "Inventory failed to load", false);
+    return;
+  }
   invCards = data.cards || [];
   const mig = Object.entries(data.migrated || {}).filter(([,v])=>Array.isArray(v));
   const parts = mig.map(([k,v])=>`${v[0]} item(s)` +
@@ -2316,7 +2326,7 @@ async function loadCustomGrid(){
   let data;
   try{
     data = await getInventory();
-  }catch(e){ grid.innerHTML = emptyState("Inventory failed", ""+e, '<button class="btn" onclick="loadCustomGrid()">Retry</button>'); return; }
+  }catch(e){ grid.innerHTML = inventoryErrorState(e, "loadCustomGrid"); return; }
   customCards = data.cards || [];
   renderCustomGrid();
   renderLoop();  // seeded rows resolve their icons once card data lands
@@ -3845,6 +3855,8 @@ let settingsReturnFocus = null;
 function openSettings(){
   settingsReturnFocus = document.activeElement;
   $("settingsOverlay").classList.add("open");
+  const g = document.querySelector("#tab-settings .setgroup");
+  if(g) g.open = true;
   const f = $("settingsOverlay").querySelector("input,select,textarea");
   if(f) f.focus();
 }
