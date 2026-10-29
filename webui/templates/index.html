@@ -3238,7 +3238,7 @@ async function dcLoadGuilds(keepStage){
 function dcGuildCard(g){
   const icon = g.icon ? `<img src="${esc(img(g.icon))}" alt="">`
     : `<div class="dcph">${esc((g.name || "?").slice(0,1).toUpperCase())}</div>`;
-  return `<button type="button" class="dcguild" onclick="dcPickGuild('${esc(g.id)}')" aria-pressed="${!!(dcGuild && String(dcGuild.id) === String(g.id))}">${icon}`
+  return `<button type="button" class="dcguild" data-guild-id="${esc(g.id)}" onclick="dcPickGuild('${esc(g.id)}')" aria-pressed="${!!(dcGuild && String(dcGuild.id) === String(g.id))}">${icon}`
     + `<span title="${esc(g.name)}">${esc(g.name)}</span></button>`;
 }
 
@@ -3263,6 +3263,8 @@ function dcRenderServers(){
 
 async function dcPickGuild(id){
   dcGuild = dcGuilds.find(g => g.id === id) || {id: id, name: id};
+  document.querySelectorAll("#dcServers .dcguild").forEach(b =>
+    b.setAttribute("aria-pressed", String(b.dataset.guildId) === String(id)));
   dcShowStage("channels");
   $("dcChannels").innerHTML = skeletonRows(6);
   try{
@@ -3282,7 +3284,7 @@ function dcRenderChannels(groups){
   for(const g of groups){
     for(const c of (g.channels || [])) dcChanMap[c.id] = c.name;
     const chans = (g.channels || []).map(c =>
-      `<button type="button" class="dcchan" onclick="dcPickChannel('${esc(c.id)}')" aria-pressed="${!!(dcChannel && String(dcChannel.id) === String(c.id))}">`
+      `<button type="button" class="dcchan" data-channel-id="${esc(c.id)}" onclick="dcPickChannel('${esc(c.id)}')" aria-pressed="${!!(dcChannel && String(dcChannel.id) === String(c.id))}">`
       + `<span class="hash">#</span><span>${esc(c.name)}</span></button>`).join("");
     if(g.id === null) html += `<div style="margin-bottom:8px">${chans}</div>`;
     else html += `<details class="dcfolder"><summary><b>${esc(g.name || "category")}</b>`
@@ -3294,6 +3296,8 @@ function dcRenderChannels(groups){
 
 function dcPickChannel(id){
   dcChannel = {id: id, name: dcChanMap[id] || id};
+  document.querySelectorAll("#dcChannels .dcchan").forEach(b =>
+    b.setAttribute("aria-pressed", String(b.dataset.channelId) === String(id)));
   dcShowStage("composer");
 }
 
