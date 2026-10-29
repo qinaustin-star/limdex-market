@@ -3,6 +3,7 @@ import threading
 import time
 import traceback
 from collections import deque
+from contextlib import contextmanager
 
 
 class BaseService:
@@ -12,6 +13,7 @@ class BaseService:
         self._stop_event = threading.Event()
         self._thread = None
         self._lock = threading.Lock()
+        self._send_in_flight = False
         self._log = deque(maxlen=log_lines)
         self._stats = {}
         self._started_at = None
@@ -35,14 +37,33 @@ class BaseService:
             return True
 
     def stop(self):
-        self._stop_event.set()
-        # drop the last activity line so a STOPPED badge never sits next to a
-        # stale "waiting / polling" message from the previous run
-        self._stats.pop("activity", None)
-        self.log("stop requested")
+        with self._lock:
+            self._stop_event.set()
+            # drop the last activity line so a STOPPED badge never sits next to a
+            # stale "waiting / polling" message from the previous run
+            self._stats.pop("activity", None)
+            if self._send_in_flight:
+                self._stats["activity"] = \
+                    "stopping - request already in flight"
+                self.log("stopping - request already in flight")
+            else:
+                self.log("stop requested")
 
     def is_running(self):
         return bool(self._thread and self._thread.is_alive())
+
+    @contextmanager
+    def _send_boundary(self):
+        with self._lock:
+            admitted = not self._stop_event.is_set()
+            if admitted:
+                self._send_in_flight = True
+        try:
+            yield admitted
+        finally:
+            if admitted:
+                with self._lock:
+                    self._send_in_flight = False
 
     def _run_guarded(self):
         self.log(f"{self.NAME} started")
@@ -78,8 +99,11 @@ class BaseService:
         return list(self._log)[-n:]
 
     def status(self):
-        out = {"running": self.is_running(),
-               "phase": "running" if self.is_running() else "stopped"}
+        running = self.is_running()
+        out = {"running": running,
+               "phase": ("stopping" if self._stop_event.is_set()
+                         else "running") if running else "stopped",
+               "request_in_flight": self._send_in_flight}
         out.update(self._stats)
         return out
 

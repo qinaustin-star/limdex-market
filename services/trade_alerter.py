@@ -12,6 +12,7 @@ import math
 import re
 import time
 from collections import Counter
+from contextlib import nullcontext
 from datetime import datetime
 
 import requests
@@ -103,6 +104,13 @@ def item_in_list(item_name, item_list):
         return False
     normalized = normalize_item_name(item_name)
     return bool(normalized) and normalized in item_list
+
+
+class ScrapeError(RuntimeError):
+    """Scan-stage failure: .stage feeds status, message stays scrub-safe."""
+    def __init__(self, stage, message):
+        super().__init__(message)
+        self.stage = stage
 
 
 def extract_js_variable(html, variable_name):
@@ -487,12 +495,14 @@ def _cv2_trade(trade, analysis, inventory, wanted, min_profit, avoid_projected,
 
 def send_trade_alert(webhook_url, discord_user_id, trade, analysis, inventory, wanted,
                      require_all, min_profit_percent, avoid_projected,
-                     bot_token="", bot_channel=""):
+                     bot_token="", bot_channel="", service=None):
     """Post the alert through the Discord bot (Components V2 + rendered card).
 
     webhook_url is kept for signature compatibility and never used. Render
     and post failures propagate so the caller logs them; returns False only
     when bot credentials are missing, True on a delivered post."""
+    if service is not None and service._stop_event.is_set():
+        return False
     if not (bot_token and bot_channel):
         return False
     inv_m = _inventory_match(trade, inventory, require_all)
@@ -508,7 +518,17 @@ def send_trade_alert(webhook_url, discord_user_id, trade, analysis, inventory, w
                          min_profit_percent, avoid_projected,
                          discord_user_id, "trade.png")
     from core import discord_bot
-    ok, status, wait = discord_bot.post(bot_token, bot_channel, payload, files)
+    def _post():
+        boundary = (service._send_boundary() if service is not None
+                    else nullcontext(True))
+        with boundary as admitted:
+            if not admitted:
+                return None
+            return discord_bot.post(bot_token, bot_channel, payload, files)
+    result = _post()
+    if result is None:
+        return False
+    ok, status, wait = result
     if status == 429:
         # single retry, using the retry_after the post helper parsed - a bad
         # or non-finite value falls back to a fixed backoff, never stalls
@@ -518,8 +538,14 @@ def send_trade_alert(webhook_url, discord_user_id, trade, analysis, inventory, w
             wait = 2.0
         if not math.isfinite(wait):
             wait = 2.0
-        time.sleep(min(max(wait, 0.0), 30))
-        ok, status, wait = discord_bot.post(bot_token, bot_channel, payload, files)
+        if service is not None:
+            service.sleep(min(max(wait, 0.0), 30))
+        else:
+            time.sleep(min(max(wait, 0.0), 30))
+        result = _post()
+        if result is None:
+            return False
+        ok, status, wait = result
     if not ok:
         raise requests.HTTPError(f"discord post failed: HTTP {status}")
     return True
@@ -556,26 +582,60 @@ class TradeAlertsService(BaseService):
         return self._session
 
     def scrape(self):
-        response = self._http().get(TRADES_URL, timeout=15)
+        self._stats["scan_state"] = "fetching"
+        for k in ("last_http_status", "retry_after", "malformed"):
+            self._stats.pop(k, None)
+        try:
+            response = self._http().get(TRADES_URL, timeout=15)
+        except Exception:
+            raise ScrapeError("fetch", "trade page fetch failed")
+        self._stats["last_http_status"] = response.status_code
+        retry_after = response.headers.get("Retry-After")
+        if retry_after is None:
+            self._stats.pop("retry_after", None)
+        else:
+            self._stats["retry_after"] = str(retry_after)[:128]
         self.dlog(f"scrape HTTP {response.status_code}, {len(response.text)} chars")
         if response.status_code == 403:
-            self.log("Rolimons blocked the request (Cloudflare 403) - retrying next scan")
-            return []
-        response.raise_for_status()
+            raise ScrapeError("blocked",
+                              "Rolimons blocked the request (Cloudflare 403)")
+        if response.status_code != 200:
+            raise ScrapeError("http", f"trade page HTTP {response.status_code}")
+        self._stats["last_fetch_at"] = time.time()
         html = response.text
-        ads = extract_js_variable(html, "trade_ads") or \
-            extract_js_variable(html, "trade_ads_full")
+        ads = extract_js_variable(html, "trade_ads")
+        if ads is None:
+            ads = extract_js_variable(html, "trade_ads_full")
         details = extract_js_variable(html, "item_details")
-        self.dlog(f"scrape extracted: {len(ads) if ads else 0} ad(s), "
-                  f"{len(details) if details else 0} item detail(s)")
-        if not ads or not details:
-            self.log("could not extract trades/item details from page")
-            return []
+        self.dlog(f"scrape extracted: "
+                  f"{len(ads) if isinstance(ads, list) else 0} ad(s), "
+                  f"{len(details) if isinstance(details, dict) else 0} "
+                  f"item detail(s)")
+        if not isinstance(ads, list):
+            if ads is None:
+                raise ScrapeError("extraction", "trade ads missing from page")
+            raise ScrapeError("schema", "trade ads is not a list")
+        if not isinstance(details, dict):
+            if details is None:
+                raise ScrapeError("extraction",
+                                  "item details missing from page")
+            raise ScrapeError("schema", "item details is not an object")
+        if ads and not details:
+            raise ScrapeError("extraction",
+                              "item details empty for non-empty ads")
         stats = {}
         trades = process_trade_ads(ads, details, stats)
         if stats.get("malformed"):
             self.log(f"warning: {stats['malformed']} ad(s) failed to parse "
                      f"- Rolimons may have changed the page schema")
+            self._stats["malformed"] = stats["malformed"]
+        else:
+            self._stats.pop("malformed", None)
+        if ads and stats.get("malformed", 0) >= len(ads):
+            raise ScrapeError("schema", "every ad failed to parse")
+        self._stats["last_parse_at"] = time.time()
+        self._stats.pop("last_failure_stage", None)
+        self._stats["scan_state"] = "empty" if not ads else "parsed"
         self.dlog(f"scrape parsed: {len(trades)} trade(s) with real requests"
                   + (f", {stats['tag_only']} tag-only ad(s) skipped"
                      if stats.get("tag_only") else ""))
@@ -590,6 +650,8 @@ class TradeAlertsService(BaseService):
                 skips[reason] += 1
             return False
 
+        if self._stop_event.is_set():
+            return _skip("stopped")
         signature = get_trade_signature(trade)
         if signature in self.processed_ads:
             self.dlog(f"trade {trade['id']} by {trade['player_name']}: "
@@ -632,7 +694,8 @@ class TradeAlertsService(BaseService):
                                          ctx["require_all"], ctx["min_profit"],
                                          ctx["avoid_projected"],
                                          ctx.get("bot_token"),
-                                         ctx.get("bot_channel"))
+                                         ctx.get("bot_channel"),
+                                         service=self)
         except Exception as e:
             # one failed post must not abort the whole scan batch (and the
             # trade stays unprocessed, so it is retried next scan). Log it,
@@ -642,6 +705,9 @@ class TradeAlertsService(BaseService):
                      f"(+{analysis['profit_percentage']:.1f}%): {e}")
             return _skip("send failed")
         if not delivered:
+            if self._stop_event.is_set():
+                self.log(f"alert send stopped for {trade['player_name']}")
+                return _skip("stopped")
             self.log(f"alert send skipped for {trade['player_name']} "
                      f"(missing bot credentials)")
             return _skip("send skipped")
@@ -680,7 +746,12 @@ class TradeAlertsService(BaseService):
                     if ctx["filters"] else ""))
         if not (ctx["bot_token"] and ctx["bot_channel"]):
             self.log("no bot token/channel - matches will only be logged")
-        self._stats.update({"scans": 0, "alerts": 0, "errors": 0})
+        self._stats.update({"scans": 0, "alerts": 0, "errors": 0,
+                            "scrape_errors": 0})
+        for k in ("scan_state", "last_http_status", "retry_after",
+                  "last_fetch_at", "last_parse_at", "last_failure_stage",
+                  "malformed"):
+            self._stats.pop(k, None)
         while not self._stop_event.is_set():
             try:
                 # settings truly apply live: rebuild the whole context every
@@ -696,19 +767,38 @@ class TradeAlertsService(BaseService):
                 found = 0
                 skips = Counter()
                 for trade in self.scrape():
+                    if self._stop_event.is_set():
+                        break
                     if self._handle_trade(trade, ctx, skips):
                         found += 1
                         self._stats["alerts"] += 1
+                if self._stop_event.is_set():
+                    break
+                if found:
+                    self._stats["scan_state"] = "matches"
+                elif self._stats.get("scan_state") == "parsed":
+                    self._stats["scan_state"] = "no_match"
                 # one summary line per scan carries the skip breakdown the
                 # per-trade dlog lines used to hide behind debug mode
                 msg = (f"scan complete - {found} new good deal(s)" if found else
-                       "scan complete - no matching good deals")
+                       ("scan complete - no trade ads"
+                        if self._stats.get("scan_state") == "empty" else
+                        "scan complete - no matching good deals"))
                 if skips:
                     msg += " | skipped: " + ", ".join(
                         f"{label} x{n}" for label, n in skips.most_common())
                 self.log(msg)
                 self._stats["activity"] = (f"Waiting {ALERT_INTERVAL}s until next scan "
                                            f"({self._stats['alerts']} alert(s) so far)")
+            except ScrapeError as e:
+                self._stats["errors"] += 1
+                self._stats["scrape_errors"] = \
+                    self._stats.get("scrape_errors", 0) + 1
+                self._stats["scan_state"] = "failed"
+                self._stats["last_failure_stage"] = e.stage
+                self._stats["activity"] = (f"Scan failed - {e}; "
+                                           f"retrying in {ALERT_INTERVAL}s")
+                self.log(f"scan failed ({e.stage}): {e}")
             except Exception as e:
                 self._stats["errors"] += 1
                 self.log(f"scan failed: {e}")

@@ -141,6 +141,16 @@ class TestRobuxRule(unittest.TestCase):
     COPIES = [{"asset_id": "1", "name": "Low", "is_on_hold": False},
               {"asset_id": "2", "name": "Mid", "is_on_hold": False}]
 
+    def setUp(self):
+        for p in (mock.patch("core.config.ensure_ready",
+                             return_value={"app": {}}),
+                  mock.patch.object(ap, "bump_daily_count",
+                                    return_value=1),
+                  mock.patch.object(ap, "send_to_discord",
+                                    return_value=False)):
+            p.start()
+            self.addCleanup(p.stop)
+
     def _post_one(self, robux):
         svc = ap.AdPosterService()
         entry = {"kind": "custom", "offering": [1, 2],
@@ -165,12 +175,12 @@ class TestRobuxRule(unittest.TestCase):
         self.assertEqual(result, "posted")
         post.assert_called_once()
 
-    def test_unresolved_rap_skips_the_check(self):
+    def test_unresolved_rap_without_robux_posts(self):
         # id 999 is owned but has no catalog entry -> no RAP basis, so the
         # rule is skipped (mirrors the UI) and the trade still posts
         svc = ap.AdPosterService()
         entry = {"kind": "custom", "offering": [999],
-                 "offer_robux": 999999, "asking_ids": [], "asking_tags": []}
+                 "offer_robux": 0, "asking_ids": [], "asking_tags": []}
         copies = [{"asset_id": "999", "name": "Mystery", "is_on_hold": False}]
         self.assertEqual(ap._offer_rap([999], CATALOG), None)
         with mock.patch("core.inventory.fetch_collectibles",

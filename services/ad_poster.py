@@ -5,10 +5,12 @@ tab); presets resolve against live inventory every cycle. Names cache shared
 via rolimons_api, ring log via BaseService.
 """
 import json
+import math
 import os
 import random
 import time
 from collections import Counter
+from contextlib import nullcontext
 
 import requests
 
@@ -104,10 +106,10 @@ def _offer_rap(resolved, catalog):
     total = 0
     for asset_id in resolved or []:
         rap = (catalog_entry(asset_id, catalog) or {}).get("rap") or 0
-        if not rap:
+        if not math.isfinite(rap) or rap <= 0:
             return None
         total += rap
-    return total
+    return total if math.isfinite(total) else None
 
 
 def visible_copies(collectibles, exclude_hold):
@@ -196,10 +198,14 @@ def loop_missing_ids(loop, inventory_ids):
 
 
 def send_to_discord(webhook_url, trade, success=True, player_id=None,
-                    catalog=None, bot_token="", bot_channel=""):
+                    catalog=None, bot_token="", bot_channel="",
+                    service=None):
     """Post the ad-result card through the Discord bot. webhook_url is kept
     for signature compatibility and never used. Returns True on a delivered
     post; False (with a visible log line) on skip or failure."""
+    if service is not None and service._stop_event.is_set():
+        print("[poster] notification skipped - stopped")
+        return False
     if not (bot_token and bot_channel):
         print("[poster] notification skipped - no bot token/channel")
         return False
@@ -261,7 +267,13 @@ def send_to_discord(webhook_url, trade, success=True, player_id=None,
                                    "accent_color": 0x00C853 if success else 0xFF5252,
                                    "components": inner}]}
         from core import discord_bot
-        ok, status, _ = discord_bot.post(bot_token, bot_channel, payload, files)
+        boundary = (service._send_boundary() if service is not None
+                    else nullcontext(True))
+        with boundary as admitted:
+            if not admitted:
+                return False
+            ok, status, _ = discord_bot.post(bot_token, bot_channel,
+                                             payload, files)
         if not ok:
             print(f"[poster] notification post failed: HTTP {status}")
             return False
@@ -297,6 +309,9 @@ class AdPosterService(BaseService):
         self.dlog(f"post_one '{name}': kind={kind} "
                   f"robux={entry.get('offer_robux', 0)} asking={entry.get('asking_ids')} "
                   f"tags={entry.get('asking_tags')}")
+        if self._stop_event.is_set():
+            self.log(f"skip '{name}' - stopped")
+            return "skip"
         try:
             copies = fetch_inv(player_id, cookie)
         except InventoryError as e:
@@ -333,7 +348,12 @@ class AdPosterService(BaseService):
             # Robux must be <= half the offered RAP. Presets/random slots skip
             # the UI check (RAP unknown until resolve time), so enforce it here
             # against live RAP instead of letting Rolimons reject every cycle.
-            if resolved_rap is not None and offer_robux > resolved_rap // 2:
+            if resolved_rap is None:
+                self._log_once(f"rap:{name}",
+                               f"skip '{name}' - RAP unknown - "
+                               "rule not verified")
+                return "skip"
+            if offer_robux > resolved_rap // 2:
                 self._log_once(f"rap:{name}",
                                f"skip '{name}' - {offer_robux} Robux exceeds "
                                f"half the offered RAP ({resolved_rap})")
@@ -353,7 +373,11 @@ class AdPosterService(BaseService):
                  "offer_robux": offer_robux,
                  "asking_ids": entry.get("asking_ids", []),
                  "asking_tags": entry.get("asking_tags", [])}
-        ok, msg = post_trade_ad(trade, player_id, roli)
+        with self._send_boundary() as admitted:
+            if not admitted:
+                self.log(f"skip '{name}' - stopped")
+                return "skip"
+            ok, msg = post_trade_ad(trade, player_id, roli)
         self.dlog(f"post_one '{name}': createad ok={ok} msg={msg}")
         if ok:
             self.log(f"posted '{name}'")
@@ -378,7 +402,7 @@ class AdPosterService(BaseService):
                 bot_token=(_full or {}).get("app", {}).get("bot_token"),
                 bot_channel=cfg.get("channel_id") or
                     (_full or {}).get("app", {}).get("bot_channel_id"),
-                catalog=catalog)
+                catalog=catalog, service=self)
         except Exception as e:
             notified = False
             self.log(f"notification for '{name}' raised: {e}")
