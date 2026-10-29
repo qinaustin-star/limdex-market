@@ -450,25 +450,29 @@
   <section class="tab" id="tab-alerts">
     <div class="panel">
       <div class="offreq" style="margin-bottom:10px">
-        <div class="offcell pick" id="aInvCell" role="button" tabindex="0" title="Click to add to your inventory" aria-label="Click to add to your inventory" onclick="alertsFocus('inv',event)" onkeydown="cellKey(event,()=>alertsFocus('inv'))"><h2>Inventory</h2><span class="hint" id="invStaleNote"></span><div class="slots" id="invCell" style="grid-template-columns:repeat(4,1fr)"><div class="state"><div class="state-title">Nothing Tracked</div><div class="state-msg">Search the catalog to add items.</div></div></div>
+        <div class="offcell pick" id="aInvCell" role="button" tabindex="0" title="Click to add to your inventory" aria-label="Click to add to your inventory" aria-expanded="false" aria-controls="alertsPaneInv" onclick="alertsFocus('inv',event)" onkeydown="cellKey(event,()=>alertsFocus('inv'))"><h2>Inventory (<span id="invPickCount">0</span>)</h2><span class="hint">Edit inventory picks</span><span class="hint" id="invStaleNote"></span><div class="slots" id="invCell" style="grid-template-columns:repeat(4,1fr)"><div class="state"><div class="state-title">Nothing Tracked</div><div class="state-msg">Search the catalog to add items.</div></div></div>
           <div class="totals"><span>Value <b id="invTotV">0</b></span><span>RAP <b id="invTotR">0</b></span></div></div>
-        <div class="offcell pick" id="aWantCell" role="button" tabindex="0" title="Click to add to your wanted list" aria-label="Click to add to your wanted list" onclick="alertsFocus('want',event)" onkeydown="cellKey(event,()=>alertsFocus('want'))"><h2>Wanted</h2><div class="slots" id="wantCell" style="grid-template-columns:repeat(4,1fr)"><div class="state"><div class="state-title">Nothing Tracked</div><div class="state-msg">Search the catalog to add items.</div></div></div>
+        <div class="offcell pick" id="aWantCell" role="button" tabindex="0" title="Click to add to your wanted list" aria-label="Click to add to your wanted list" aria-expanded="false" aria-controls="alertsPaneWant" onclick="alertsFocus('want',event)" onkeydown="cellKey(event,()=>alertsFocus('want'))"><h2>Wanted (<span id="wantPickCount">0</span>)</h2><span class="hint">Edit wanted picks</span><div class="slots" id="wantCell" style="grid-template-columns:repeat(4,1fr)"><div class="state"><div class="state-title">Nothing Tracked</div><div class="state-msg">Search the catalog to add items.</div></div></div>
           <div class="totals"><span>Value <b id="wantTotV">0</b></span><span>RAP <b id="wantTotR">0</b></span></div></div>
       </div>
       <span class="hint" id="alertStatus" role="status" aria-live="polite"></span>
-      <div class="subtab" data-subpane="inv">
-        <div class="invctl" style="margin-bottom:8px"><button class="btn" onclick="loadInvGrid()">Refresh</button><input type="text" id="invFilter" placeholder="Filter your items by name or id…" autocomplete="off" oninput="invFilterQ=this.value;renderInvGrid()" style="grid-column:2/6;min-width:0;padding:8px"><div class="tail"><select id="invSort" onchange="invSortK=this.value;renderInvGrid()" title="Sort inventory" style="padding:8px 26px 8px 8px;flex:1;min-width:0"><option value="">Date</option><option value="name">Name</option><option value="value">Value</option><option value="rap">RAP</option><option value="demand">Demand</option></select><label for="t_min_profit_percent">Min profit %</label><input type="number" id="t_min_profit_percent" style="flex:1;min-width:56px;padding:8px"><span class="hint" id="invMsg"></span></div></div>
-        <div class="invgrid" id="invGrid"><span class="hint">loading…</span></div>
+      <div class="subtab" id="alertsPaneInv" data-subpane="inv">
+        <div class="invctl" style="margin-bottom:8px"><button class="btn" onclick="loadInvGrid()">Refresh</button><input type="text" id="invFilter" placeholder="Filter your items by name or id…" autocomplete="off" aria-label="Filter inventory by name or id" oninput="invFilterQ=this.value;renderInvGrid()" style="grid-column:2/6;min-width:0;padding:8px"><div class="tail"><select id="invSort" onchange="invSortK=this.value;renderInvGrid()" title="Sort inventory" style="padding:8px 26px 8px 8px;flex:1;min-width:0"><option value="">Date</option><option value="name">Name</option><option value="value">Value</option><option value="rap">RAP</option><option value="demand">Demand</option></select><span class="hint" id="invMsg"></span></div></div>
+        <div class="invgrid" id="invGrid" aria-busy="false"><span class="hint">loading…</span></div>
+        <span class="hint" id="invGridStatus" role="status" aria-live="polite"></span>
       </div>
-      <div class="subtab" data-subpane="want">
-        <div class="row"><input type="text" id="wantSearch" placeholder="Search the Rolimons catalog…" autocomplete="off" style="flex:1"><button class="btn" id="wantClearBtn" onclick="clearSearch('wantSearch','wantList')" title="Clear search" aria-label="Clear search">×</button></div>
-        <div class="invgrid" id="wantList" style="margin-top:8px"><span class="hint">type to search</span></div>
+      <div class="subtab" id="alertsPaneWant" data-subpane="want">
+        <div class="row"><input type="text" id="wantSearch" placeholder="Search the Rolimons catalog…" autocomplete="off" aria-label="Search the Rolimons catalog" style="flex:1"><button class="btn" id="wantClearBtn" onclick="clearSearch('wantSearch','wantList')" title="Clear search" aria-label="Clear search">×</button></div>
+        <div class="invgrid" id="wantList" style="margin-top:8px" aria-busy="false"><span class="hint">type to search</span></div>
+        <span class="hint" id="wantListStatus" role="status" aria-live="polite"></span>
       </div>
     </div>
     <div class="panel">
       <div class="row" style="margin-top:6px">
         <button class="btn btn-ok" id="alertsStart" onclick="svc('alerts','start')">Start alerts</button>
         <button class="btn btn-warn" id="alertsStop" onclick="svc('alerts','stop')">Stop</button>
+        <label for="t_min_profit_percent">Min profit %</label><input type="number" id="t_min_profit_percent" style="width:64px">
+        <span class="hint">Filters trade-ad profit, not inventory results.</span>
       </div>
     </div>
     <div class="panel">
@@ -1012,6 +1016,8 @@ function posterFocus(side, ev){
 function alertsFocus(side, ev){
   const on = side === "inv";
   _cellFocus("tab-alerts", on ? "inv" : "want", ["aInvCell","aWantCell"], on ? "aInvCell" : "aWantCell", ev);
+  for(const id of ["aInvCell","aWantCell"])
+    $(id).setAttribute("aria-expanded", $(id).classList.contains("active") ? "true" : "false");
 }
 
 async function loadCfg(){
@@ -1339,7 +1345,7 @@ function alertSlot(id, c, onToggle, stale){
   const title = c && c.name && !String(c.name).startsWith("ID:")
     ? c.name : "ID:"+id;
   const f = valueFilters[String(id)];
-  return `<div class="slot${stale?" stale":""}" id="${onToggle === "toggleInv" ? "ai_" : "aw_"}${esc(id)}" role="button" tabindex="0" aria-label="${esc(title)}${f?" - range "+esc(filterRangeText(f)):""}" aria-keyshortcuts="F2 Shift+F10" onkeydown="alertCardKey(event)" title="${esc(title)}${stale?" - no longer in your inventory":""}${f?" - range "+esc(filterRangeText(f)):""} - click to remove, right-click for range filter" onclick="${onToggle}('${esc(id)}')" oncontextmenu="openFilter('${esc(id)}',null,this);return false">${slotImg(c && c.image_url, title)}${filterBadge(id)}</div>`;
+  return `<div class="field" style="min-width:0"><div class="slot${stale?" stale":""}" id="${onToggle === "toggleInv" ? "ai_" : "aw_"}${esc(id)}" role="button" tabindex="0" aria-label="Remove ${esc(title)}${f?" - range "+esc(filterRangeText(f)):""}" aria-keyshortcuts="F2 Shift+F10" onkeydown="alertCardKey(event)" title="${esc(title)}${stale?" - missing from the latest inventory":""}${f?" - range "+esc(filterRangeText(f)):""} - click to remove, right-click for range filter" onclick="${onToggle}('${esc(id)}')" oncontextmenu="openFilter('${esc(id)}',null,this);return false">${slotImg(c && c.image_url, title)}${filterBadge(id)}<span class="rx" aria-hidden="true">&#215;</span></div><div class="invname" title="${esc(title)}">${esc(title)}</div></div>`;
 }
 
 // Every inventory refresh re-checks what's still owned: alert picks that were
@@ -1383,7 +1389,7 @@ function renderPickCells(){
   }));
   const sn = $("invStaleNote");
   if(sn) sn.innerHTML = stalePickIds.size
-    ? ` ${stalePickIds.size} sold — <a href="#" onclick="pruneSoldPicks();return false">remove</a>`
+    ? ` ${stalePickIds.size} selected item${stalePickIds.size === 1 ? "" : "s"} missing from the latest inventory — <a href="#" onclick="pruneSoldPicks();return false">Remove missing picks</a>`
     : "";
   want.innerHTML = padRow([...wantSel].map(id=>{
     const c = wantCache[id]
@@ -1395,6 +1401,8 @@ function renderPickCells(){
   $("invTotR").textContent = fmtVal(iR);
   $("wantTotV").textContent = fmtVal(wV);
   $("wantTotR").textContent = fmtVal(wR);
+  $("invPickCount").textContent = invSel.size;
+  $("wantPickCount").textContent = wantSel.size;
 }
 
 // Saved alert lists can name items that are neither in the current inventory
@@ -1474,14 +1482,21 @@ function skeletonGrid(n){
 function skeletonRows(n){
   return Array.from({length:n},()=>'<div class="sk-line" style="height:26px;margin:7px 2px"></div>').join("");
 }
+function gridBusy(listId, statusId, text, busy){
+  const l = $(listId), s = $(statusId);
+  if(l) l.setAttribute("aria-busy", busy ? "true" : "false");
+  if(s) s.textContent = text || "";
+}
+
 async function loadInvGrid(){
   const grid = $("invGrid"), msg = $("invMsg");
+  gridBusy("invGrid", "invGridStatus", "Loading inventory…", true);
   grid.innerHTML = skeletonGrid(12);
   msg.textContent = "";
   let data;
   try{
     data = await getInventory();
-  }catch(e){ grid.innerHTML = emptyState("Inventory failed", ""+e, '<button class="btn" onclick="loadInvGrid()">Retry</button>'); return; }
+  }catch(e){ grid.innerHTML = emptyState("Inventory failed", ""+e, '<button class="btn" onclick="loadInvGrid()">Retry</button>'); gridBusy("invGrid", "invGridStatus", "Inventory failed to load", false); return; }
   invCards = data.cards || [];
   const mig = Object.entries(data.migrated || {}).filter(([,v])=>Array.isArray(v));
   const parts = mig.map(([k,v])=>`${v[0]} item(s)` +
@@ -1510,6 +1525,10 @@ function renderInvGrid(){
     </div>`).join("") || (invCards.length
       ? emptyState("No items match", "Clear the filter to see your whole inventory.")
       : emptyState("No collectibles yet", "Connect the extension so it can sync your inventory, then reload.", '<button class="btn" onclick="loadInvGrid()">Reload inventory</button>'));
+  gridBusy("invGrid", "invGridStatus",
+    cards.length ? cards.length + " item" + (cards.length === 1 ? "" : "s")
+                 : (invCards.length ? "No items match the filter" : "No items in inventory"),
+    false);
 }
 
 function toggleInv(id, el){
@@ -1542,18 +1561,26 @@ function searchCard(c, onclick, sel, qty, prefix, onctx){
 function clearSearch(inputId, listId){
   $(inputId).value = "";
   $(listId).innerHTML = emptyState("Search", "Type a name, acronym or ID to find items.");
+  if(listId === "wantList") gridBusy("wantList", "wantListStatus", "", false);
 }
 
 async function searchCatalog(){
   const my = ++wantSeq;
   const q = $("wantSearch").value.trim(), list = $("wantList");
   list.style.opacity = "0.6";
+  gridBusy("wantList", "wantListStatus", "Searching catalog…", true);
   let data;
   try{
     const r = await fetch("/api/catalog/search?q="+encodeURIComponent(q)+"&limit=21");
     data = await r.json();
     if(!r.ok) throw new Error(data.error || ("HTTP "+r.status));
-  }catch(e){ list.innerHTML = emptyState("Search failed", String(e), '<button class="btn" onclick="searchCatalog()">Retry</button>'); list.style.opacity = "1"; return; }
+  }catch(e){
+    if(my !== wantSeq) return;
+    list.innerHTML = emptyState("Search failed", String(e), '<button class="btn" onclick="searchCatalog()">Retry</button>');
+    list.style.opacity = "1";
+    gridBusy("wantList", "wantListStatus", "Search failed", false);
+    return;
+  }
   if(my !== wantSeq) return;  // a newer keystroke owns the grid now
   const rows = data.rows || [];
   for(const c of rows) wantCache[String(c.id)] = c;
@@ -1562,6 +1589,9 @@ async function searchCatalog(){
                                           `filterFromGrid('want','${esc(c.id)}',this)`)).join("")
     || emptyState("No matches", `Nothing matched "${q}".`, '<button class="btn" onclick="clearSearch(\'wantSearch\',\'wantList\')">Clear search</button>');
   list.style.opacity = "1";
+  gridBusy("wantList", "wantListStatus",
+    rows.length ? rows.length + " result" + (rows.length === 1 ? "" : "s") : "No matches",
+    false);
 }
 
 function toggleWant(id, el){
