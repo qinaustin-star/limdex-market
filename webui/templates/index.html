@@ -275,6 +275,7 @@
   @media(max-width:900px){.catgrid{grid-template-columns:repeat(4,1fr)}}
   #loopTags{flex-wrap:nowrap}
   #loopTags .tagtile{flex:1 1 0;min-width:0;width:auto;height:auto;aspect-ratio:1/1}
+  @media(max-width:900px){#loopTags{flex-wrap:wrap}#loopTags .tagtile{flex:0 0 calc(20% - 8px)}}
   .slots{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
   .slot{position:relative;aspect-ratio:1/1;background:var(--sunken);border:1px solid var(--line-strong);border-radius:8px;overflow:hidden;display:flex;align-items:center;justify-content:center;cursor:pointer}
   .slot.stale{outline:2px solid var(--warn-text);outline-offset:-2px;opacity:.75}
@@ -303,10 +304,10 @@
   .miniprev .mini{width:34px;height:34px;border-radius:6px;background:var(--sunken);
     display:inline-flex;align-items:center;justify-content:center;font-size:16px;color:var(--dim)}
   .miniprev .mini svg{width:20px;height:20px}
-  .miniprev .rk1{box-shadow:0 0 0 2px #d4af37}
-  .miniprev .rk2{box-shadow:0 0 0 2px #b8bcc4}
-  .miniprev .rk3{box-shadow:0 0 0 2px #b0703a}
-  .miniprev .rk4{box-shadow:0 0 0 2px #6b7280}
+  .miniprev .rk1, .slot.rk1{box-shadow:0 0 0 2px #d4af37}
+  .miniprev .rk2, .slot.rk2{box-shadow:0 0 0 2px #b8bcc4}
+  .miniprev .rk3, .slot.rk3{box-shadow:0 0 0 2px #b0703a}
+  .miniprev .rk4, .slot.rk4{box-shadow:0 0 0 2px #6b7280}
   .presetind{display:inline-block;font-size:12px;color:var(--ok-text);background:var(--ok-bg);border:1px solid var(--ok-line);border-radius:12px;padding:2px 10px;margin-left:8px}
   .dcgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px}
   .dcguild{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 6px;background:var(--panel2);border:1px solid var(--line-strong);border-radius:10px;cursor:pointer;text-align:center}
@@ -389,8 +390,8 @@
   <section class="tab on" id="tab-poster">
     <div class="panel">
       <div class="offcell singleline" style="margin-bottom:10px">
-        <span style="flex:1;text-align:center">Daily Ads Used: <b id="adsUsed">0 / 60</b></span>
-        <label style="flex:1;text-align:center">Ad Delay: <input type="number" id="p_delay_minutes" value="24" style="width:64px" title="Minutes between ads (min 15) — autosaves"> Minutes</label>
+        <span style="flex:1;text-align:center" title="Ads posted by this app in the last 24 hours (display only - Rolimons enforces its own rate limits)">Daily Ads Used: <b id="adsUsed">0 / 60</b></span>
+        <label style="flex:1;text-align:center">Ad Delay: <input type="number" id="p_delay_minutes" value="24" min="15" style="width:64px" title="Minutes between ads (min 15) — autosaves"> Minutes <span class="hint">(min 15)</span></label>
       </div>
       <div class="offreq">
         <div class="offcell pick" id="pOffCell" role="button" tabindex="0" title="Click to add to your offer" aria-label="Click to add to your offer" onclick="posterFocus('offer',event)" onkeydown="cellKey(event,()=>posterFocus('offer'))"><h2>Offer</h2><div class="slots" id="offSlots"></div>
@@ -398,40 +399,45 @@
         <div class="offcell pick" id="pReqCell" role="button" tabindex="0" title="Click to add to your request" aria-label="Click to add to your request" onclick="posterFocus('request',event)" onkeydown="cellKey(event,()=>posterFocus('request'))"><h2>Request (<span id="outCount">0</span>/4)</h2><div class="slots" id="reqSlots"></div>
           <div class="totals"><span>Value <b id="reqVal">0</b></span><span>RAP <b id="reqRap">0</b></span></div></div>
       </div>
-      <div class="row" style="justify-content:center;align-items:center;margin:8px 0"><label>Robux <input type="number" id="loopRobux" value="0" style="width:90px" oninput="renderBuilder()"></label><button class="btn btn-primary" id="genTradeBtn" onclick="generateTrade()">Generate trade</button><span class="hint" id="genMsg"></span><span class="hint" id="robuxNote" style="color:var(--err)"></span></div>
+      <div class="row" style="justify-content:center;align-items:center;margin:8px 0"><label>Robux <input type="number" id="loopRobux" value="0" style="width:90px" oninput="renderBuilder()"></label><button class="btn btn-primary" id="genTradeBtn" onclick="generateTrade()">Generate trade</button><span class="hint" id="genMsg" role="status" aria-live="polite"></span><span class="hint" id="robuxNote" style="color:var(--err)"></span></div>
       <div class="subtab" id="subtab-input" data-subpane="input">
       <div class="row" style="margin-bottom:8px">
         <button class="btn" id="presetTop4Btn" onclick="addPreset('top4')">+ Top 4</button>
         <button class="btn" id="presetRnd4Btn" onclick="addPreset('random4')">+ Random 4</button>
-        <button class="btn" onclick="loadCustomGrid()">Refresh cards</button><input type="text" id="customFilter" placeholder="Filter your items by name or id…" autocomplete="off" oninput="customFilterQ=this.value;renderCustomGrid()" style="flex:1;min-width:140px;padding:8px"><select id="customSort" onchange="customSortK=this.value;renderCustomGrid()" title="Sort inventory" style="padding:8px 26px 8px 8px"><option value="">Date</option><option value="name">Name</option><option value="value">Value</option><option value="rap">RAP</option><option value="demand">Demand</option></select><span class="hint" id="customMsg"></span>
+        <button class="btn" onclick="loadCustomGrid()">Refresh cards</button><input type="text" id="customFilter" placeholder="Filter your items by name or id…" autocomplete="off" oninput="customFilterQ=this.value;renderCustomGrid()" style="flex:1;min-width:140px;padding:8px"><select id="customSort" onchange="customSortK=this.value;renderCustomGrid()" title="Sort inventory" style="padding:8px 26px 8px 8px"><option value="">Date</option><option value="name">Name</option><option value="value">Value</option><option value="rap">RAP</option><option value="demand">Demand</option></select><span class="hint" id="customMsg" role="status" aria-live="polite"></span>
       </div>
       <div class="field">
         <div class="invgrid" id="customGrid"><span class="hint">loading…</span></div>
         <div class="row" id="customSlots" style="margin-top:6px"></div></div>
       </div>
       <div class="subtab" id="subtab-output" data-subpane="output">
-      <div class="field"><label>Tags</label><div class="row" id="loopTags"><span class="hint">loading…</span></div></div>
+      <div class="field"><label>Tags</label><div class="row" id="loopTags"><span class="hint">loading…</span></div><span class="hint" id="outMsg" role="status" aria-live="polite"></span></div>
       <div class="row" style="margin-top:8px"><input type="text" id="loopSearch" placeholder="Search the Rolimons catalog…" autocomplete="off" style="width:100%;flex:1"><button class="btn" id="loopClearBtn" onclick="clearSearch('loopSearch','loopWantList')" title="Clear search" aria-label="Clear search">×</button></div>
       <div class="catgrid" id="loopWantList" style="margin-top:8px"><span class="hint">type to search</span></div>
       </div>
     </div>
     <div class="panel">
       <div class="row">
-        <select id="loopSel" style="min-width:150px"><option value="">load…</option></select>
-        <button class="btn" onclick="loadLoop()">Load</button>
-        <div class="ddsel combo" id="loopSaveDD">
-          <input type="text" id="loopSaveName" placeholder="name a save…" autocomplete="off" style="width:150px" onkeydown="if(event.key==='Enter')saveLoop()">
-          <button type="button" class="ddsel-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="Saved loops" title="Pick a save to overwrite, rename or delete"></button>
-          <div class="ddsel-pop" role="listbox" aria-label="Saved loops"></div>
+        <div class="row">
+          <select id="loopSel" style="min-width:150px"><option value="">load…</option></select>
+          <button class="btn" onclick="loadLoop()">Load</button>
+          <div class="ddsel combo" id="loopSaveDD">
+            <input type="text" id="loopSaveName" placeholder="name a save…" autocomplete="off" style="width:150px" onkeydown="if(event.key==='Enter')saveLoop()">
+            <button type="button" class="ddsel-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="Saved loops" title="Pick a save to overwrite, rename or delete"></button>
+            <div class="ddsel-pop" role="listbox" aria-label="Saved loops"></div>
+          </div>
+          <button class="btn btn-primary" onclick="saveLoop()" title="Save this loop — a new name creates, an existing name overwrites">Save</button>
+          <span class="hint" id="loopMsg"></span>
         </div>
-        <button class="btn btn-primary" onclick="saveLoop()" title="Save this loop — a new name creates, an existing name overwrites">Save</button>
-        <span class="hint" id="loopMsg"></span>
-        <button class="btn btn-ok" id="posterStart" onclick="svc('poster','start')" style="margin-left:auto">Start poster</button>
-        <button class="btn btn-warn" id="posterStop" onclick="svc('poster','stop')">Stop</button>
-        <span class="hint" id="posterSaved"></span>
+        <div class="row" style="margin-left:auto;flex-wrap:nowrap">
+          <button class="btn btn-ghost" id="posterCredWarn" style="display:none" onclick="openCredSettings()"></button>
+          <button class="btn btn-ok" id="posterStart" onclick="svc('poster','start')">Start poster</button>
+          <button class="btn btn-warn" id="posterStop" onclick="svc('poster','stop')">Stop</button>
+          <span class="hint" id="posterSaved"></span>
+        </div>
       </div>
       <h2 style="margin:14px 0 8px">Trade loop (<span id="loopCount">0</span>)</h2>
-      <div id="loopList"><div class="state"><div class="state-title">No Trades Yet</div><div class="state-msg">Generate a trade to see it here.</div></div></div>
+      <div id="loopList"><div class="state"><div class="state-title">No Trades Yet</div><div class="state-msg">Click Offer to pick items you're giving, click Request to pick items or tags you want, then press Generate trade.</div></div></div>
     </div>
     <div class="panel">
       <div class="statline" id="posterStat"></div>
@@ -635,7 +641,7 @@
         <input type="number" id="s_max_side_ratio" min="0" step="any">
         <span class="hint">Checked side total can't exceed this % of the matched item. 0 = off.</span></div>
     </details>
-    <details class="setgroup">
+    <details class="setgroup" id="roliCreds">
       <summary>Rolimons Credentials</summary>
       <div class="field"><label for="s_roli_verification">_RoliVerification (JWT)</label>
         <textarea id="s_roli_verification" class="secret" spellcheck="false" autocomplete="off" style="min-height:70px" title="Stored credential — shown masked"></textarea>
@@ -818,8 +824,14 @@ function renderBuilder(){
     : id === "__RANDOM__" ? {rnd: 1} : {id: String(id)});
   off.innerHTML = [0, 1, 2, 3].map(i=>{
     const s = offer[i];
-    if(presetKind === "top4")
-      return `<div class="slot" title="Top 4 rank #${i+1} (live ranking)">${rankSVG(i+1)}</div>`;
+    if(presetKind === "top4"){
+      const c = s ? cardById(s.id) : null;
+      if(c){ oVal += Math.max(0, c.value || 0); oRap += Math.max(0, c.rap || 0); }
+      return c && c.image_url
+        ? `<div class="slot rk${i+1}" title="#${i+1} ${esc(c.name)} — ${esc(valRap(c))} (live ranking)">${slotImg(c.image_url, c.name)}</div>`
+        : c ? `<div class="slot rk${i+1}" title="#${i+1} ${esc(c.name)} — ${esc(valRap(c))} (live ranking)">${rankSVG(i+1)}</div>`
+            : `<div class="slot" title="Top 4 rank #${i+1} (live ranking)">${rankSVG(i+1)}</div>`;
+    }
     if(!s) return emptySlotHTML(`onclick="armSlot('off',${i})"`, armedOff===i?"SELECT":IC.plus);
     if(s.rnd) return presetKind
       ? `<div class="slot" title="Random (re-rolled every post)"><span>${IC.dice}</span></div>`
@@ -926,6 +938,8 @@ function removeBuilderSlot(i){
   clearArmed();
   const card = id && document.getElementById("cc_"+id);
   if(card) card.classList.remove("sel");
+  if(filledCount(customSel) < 4 && $("customMsg") && $("customMsg").textContent === IN_CAP_MSG)
+    setHint("customMsg", "");
   renderCustomSlots();
   renderBuilder();
 }
@@ -1127,6 +1141,41 @@ function renderRoliExpiry(){
       }
     }
   }catch(e){}
+  renderPosterCredWarn();
+}
+
+function renderPosterCredWarn(){
+  const btn = $("posterCredWarn");
+  if(!btn) return;
+  const P = (cfg && cfg.poster) || {};
+  let warn = "", focus = "s_roli_verification";
+  if(!P.player_id){
+    warn = "Missing Roblox player ID";
+    focus = "s_player_id";
+  } else if(!P.roli_verification){
+    warn = "Missing Rolimons JWT";
+  } else {
+    const parts = String(P.roli_verification).split(".");
+    try{
+      if(parts.length === 3){
+        const payload = JSON.parse(atob(parts[1].replace(/-/g,"+").replace(/_/g,"/")));
+        if(payload.exp && payload.exp * 1000 <= Date.now()) warn = "Rolimons JWT expired";
+      }
+    }catch(e){}
+  }
+  btn.style.display = warn ? "" : "none";
+  btn.innerHTML = warn ? IC.warn + " " + esc(warn) + " — open Settings" : "";
+  btn.dataset.focus = focus;
+}
+
+function openCredSettings(){
+  openSettings();
+  const g = $("roliCreds");
+  if(g) g.open = true;
+  const f = $(($("posterCredWarn").dataset || {}).focus || "s_roli_verification");
+  const d = f && f.closest("details");
+  if(d) d.open = true;
+  if(f) f.focus();
 }
 
 function parseCookies(section){
@@ -1204,6 +1253,7 @@ async function saveCfg(section){
       return;
     }
     uiMode = !!((cfg.app||{}).ui_mode);
+    renderRoliExpiry();
     // A fixed token in Settings should let the auto-connect try again.
     if(section === "settings") dcAutoTried = false;
     flashSaved(section, true);
@@ -2109,13 +2159,31 @@ function renderOutTags(){
   renderBuilder();
 }
 
+const OUT_CAP_MSG = "output capped at 4 items + tags";
+const IN_CAP_MSG = "max 4 input slots";
+function setHint(el, msg, err){
+  if(typeof el === "string") el = $(el);
+  if(!el) return;
+  el.textContent = msg || "";
+  el.classList.toggle("hint-err", !!err);
+}
+function reqCapMsg(msg){
+  setHint("genMsg", msg, !!msg);
+  setHint("outMsg", msg, !!msg);
+}
+function clearReqCap(){
+  if($("genMsg") && $("genMsg").textContent === OUT_CAP_MSG) setHint("genMsg", "");
+  if($("outMsg") && $("outMsg").textContent === OUT_CAP_MSG) setHint("outMsg", "");
+}
+
 function toggleTag(id){
   id = Number(id);
   if(outTags.has(id)) outTags.delete(id);
   else{
-    if(outCount() >= 4) $("genMsg").textContent = "output capped at 4 items + tags";
+    if(outCount() >= 4) reqCapMsg(OUT_CAP_MSG);
     else outTags.add(id);
   }
+  if(outCount() < 4) clearReqCap();
   clearArmed();
   renderOutTags();
   renderBuilder();
@@ -2126,14 +2194,14 @@ function cappedOutput(){
   const dense = outOrder.filter(x=>x != null);
   const room = Math.max(0, 4 - tags.length);
   const kept = dense.slice(0, room).map(Number);
-  if(dense.length > kept.length) $("genMsg").textContent = "output trimmed to 4 items + tags";
+  if(dense.length > kept.length) setHint("genMsg", "output trimmed to 4 items + tags", true);
   return {ids: kept, tags};
 }
 
 async function loadCustomGrid(){
   const grid = $("customGrid"), msg = $("customMsg");
   grid.innerHTML = skeletonGrid(12);
-  msg.textContent = "";
+  setHint(msg, "");
   let data;
   try{
     data = await getInventory();
@@ -2145,7 +2213,7 @@ async function loadCustomGrid(){
 
 function cardName(id){
   if(String(id) === "__RANDOM__") return "Random";
-  const c = customCards.find(c=>c.id === String(id));
+  const c = cardById(id);
   return c ? c.name : ("ID:"+id);
 }
 
@@ -2214,16 +2282,16 @@ function renderPresetInd(){
 function addCustomSlot(id, el){
   clearPreset();
   if(id === "__RANDOM__"){
-    if(filledCount(customSel) >= 4){ $("customMsg").textContent = "max 4 input slots"; return; }
+    if(filledCount(customSel) >= 4){ setHint("customMsg", IN_CAP_MSG, true); return; }
     if(armedOff >= 0) fillSlot(customSel, armedOff, "__RANDOM__");
     else { const h = firstHole(customSel); if(h >= 0) customSel[h] = "__RANDOM__"; else customSel.push("__RANDOM__"); }
-    $("customMsg").textContent = "";
+    setHint("customMsg", "");
     clearArmed();
     renderCustomSlots();
     return;
   }
   if(customSel.includes(id)) return;  // removal happens in the builder
-  if(filledCount(customSel) >= 4){ $("customMsg").textContent = "max 4 input slots"; return; }
+  if(filledCount(customSel) >= 4){ setHint("customMsg", IN_CAP_MSG, true); return; }
   if(armedOff >= 0) fillSlot(customSel, armedOff, id);
   else { const h = firstHole(customSel); if(h >= 0) customSel[h] = id; else customSel.push(id); }
   if(el) el.classList.add("sel");
@@ -2263,6 +2331,7 @@ function clearBuilder(){
   }
   outOrder = [];
   outTags.clear();
+  clearReqCap();
   $("loopRobux").value = 0;         // robux belonged to the trade just generated;
   $("robuxNote").textContent = "";  // leaving it re-checks an empty builder
   renderCustomGrid();
@@ -2272,17 +2341,17 @@ function clearBuilder(){
 function generateTrade(){
   const out = cappedOutput();
   const chk = robuxCheck();
-  if(!chk.ok){ $("genMsg").textContent = chk.msg; return; }
+  if(!chk.ok){ setHint("genMsg", chk.msg, true); return; }
   if(!presetKind && !filledCount(customSel)){
-    $("genMsg").textContent = "pick 1-4 input items first";
+    setHint("genMsg", "pick 1-4 input items first", true);
     return;
   }
   if(!out.ids.length && !out.tags.length){
-    $("genMsg").textContent = "pick at least 1 item or tag you're asking for";
+    setHint("genMsg", "pick at least 1 item or tag you're asking for", true);
     return;
   }
   clearArmed();
-  $("genMsg").textContent = "";
+  setHint("genMsg", "");
   loopTrades.push(presetKind
     ? {kind: presetKind,
        offer_robux: loopRobux(),
@@ -2377,7 +2446,7 @@ function renderLoop(){
       <button class="btn" onclick="moveTrade(${i},1)" aria-label="Move trade ${i + 1} down" title="Move down">${IC.down}</button>
       <button class="btn" onclick="editTrade(${i})" aria-label="Edit trade ${i + 1}">Edit</button>
       <button class="btn btn-warn" onclick="removeTrade(${i})" aria-label="Remove trade ${i + 1}" title="Remove">${IC.x}</button>
-    </div>`).join("") || emptyState("No Trades Yet", "Add trades from the stations above.");
+    </div>`).join("") || emptyState("No Trades Yet", "Click Offer to pick items you're giving, click Request to pick items or tags you want, then press Generate trade.");
 }
 
 function moveTrade(i, d){
@@ -2456,7 +2525,7 @@ function searchCatalogLoop(){
 
 function addOut(id, el){
   id = String(id);
-  if(outCount() >= 4){ $("genMsg").textContent = "output capped at 4 items + tags"; return; }
+  if(outCount() >= 4){ reqCapMsg(OUT_CAP_MSG); return; }
   if(armedReq >= 0) fillSlot(outOrder, armedReq, id);
   else { const h = firstHole(outOrder); if(h >= 0) outOrder[h] = id; else outOrder.push(id); }
   clearArmed();
@@ -2484,6 +2553,7 @@ function removeOutAt(i){
     }
   }
   $("outCount").textContent = outCount();
+  if(outCount() < 4) clearReqCap();
   renderBuilder();
 }
 
