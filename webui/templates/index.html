@@ -1071,7 +1071,6 @@ async function loadCfg(){
   snipeSel = new Set((A.snipe_item_ids || []).map(String));
   extLoaded = new Set((A.ext_loaded_ids || []).map(String));
   stagedInfo = A.pending_app_export || { ids: [], saved_at: null };
-  renderDealsMode();
   $("appExportInfo").textContent = stagedStatText();
   renderStagedFilters();
   renderSnipeStats();
@@ -1857,6 +1856,7 @@ function renderSnipeStats(){
   if($("snipeTotV")) $("snipeTotV").textContent = fmtVal(v);
   if($("snipeTotR")) $("snipeTotR").textContent = fmtVal(r);
   syncClearBtns();
+  renderDealsMode();
 }
 
 // A Clear that can't clear anything shouldn't look armed.
@@ -2145,7 +2145,6 @@ async function applyLoadedIds(ids){
     body:JSON.stringify(patch)});
   if(!r.ok) return false;
   if(cfg){ cfg.adurite = cfg.adurite || {}; Object.assign(cfg.adurite, patch.adurite); }
-  renderDealsMode();
   snipeSel = new Set(ids.map(String));
   extLoaded = new Set(ids.map(String));
   renderSnipeStats();
@@ -2179,7 +2178,6 @@ async function clearDealsExtension(){
     return;
   }
   if(cfg){ cfg.adurite = cfg.adurite || {}; Object.assign(cfg.adurite, patch.adurite); }
-  renderDealsMode();
   snipeSel = new Set();
   extLoaded = new Set();
   stagedInfo = { ids: [], saved_at: null };
