@@ -805,7 +805,8 @@ function copyPool(){
 
 function previewTop4(){
   const scored = copyPool();
-  scored.sort((a, b)=>(b.value - a.value) || (b.rap - a.rap));
+  const effective = c => c.value > 0 ? c.value : c.rap;
+  scored.sort((a, b)=>effective(b) - effective(a));
   return scored.slice(0, 4).map(s=>s.id);
 }
 

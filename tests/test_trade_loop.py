@@ -23,10 +23,32 @@ class TestTop4(unittest.TestCase):
     ROWS = _inv((1, 0, 0, False), (2, 0, 0, False), (3, 0, 0, False),
                 (4, 0, 0, False), (5, 0, 0, True))
 
-    def test_value_desc_rap_tiebreak(self):
+    def test_equal_score_keeps_inventory_order(self):
         out = ap.build_preset_offering("top4", self.ROWS, CATALOG, True)
-        # 4 first; 2 beats 3 on the 800-value tie via rap; held 5 excluded
         self.assertEqual(out, [4, 2, 3, 1])
+
+    def test_equal_score_ignores_rap_gap(self):
+        rows = _inv((3, 0, 0, False), (2, 0, 0, False), (4, 0, 0, False),
+                    (1, 0, 0, False))
+        self.assertEqual(ap.build_preset_offering("top4", rows, CATALOG, True),
+                         [4, 3, 2, 1])
+
+    def test_unvalued_falls_back_to_rap(self):
+        records = [(1, 100, 500), (2, 1200, -1), (3, 9999, 1000),
+                   (4, 700, 0), (5, 800, None), (6, 50, 600)]
+        catalog = {str(i): ["N%d" % i, "x", rap, value, "y", False]
+                   for i, rap, value in records}
+        rows = _inv(*[(i, 0, 0, False) for i, _, _ in records])
+        self.assertEqual(ap.build_preset_offering("top4", rows, catalog, True),
+                         [2, 3, 5, 4])
+
+    def test_valued_and_unvalued_tie_keeps_order(self):
+        records = [(1, 1000, -1), (2, 20, 1000), (3, 9999, 1000)]
+        catalog = {str(i): ["N%d" % i, "x", rap, value, "y", False]
+                   for i, rap, value in records}
+        rows = _inv(*[(i, 0, 0, False) for i, _, _ in records])
+        self.assertEqual(ap.build_preset_offering("top4", rows, catalog, True),
+                         [1, 2, 3])
 
     def test_hold_included_when_not_excluded(self):
         out = ap.build_preset_offering("top4", self.ROWS, CATALOG, False)

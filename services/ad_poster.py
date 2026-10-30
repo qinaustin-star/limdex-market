@@ -122,7 +122,7 @@ def visible_copies(collectibles, exclude_hold):
 def build_preset_offering(kind, collectibles, catalog, exclude_hold):
     """Top-4 / random-4 offering from live inventory (concrete ids).
 
-    Top 4 ranks copies by (value, rap) desc — RAP breaks value ties.
+    Top 4 ranks copies by one effective score: positive value else RAP.
     Random 4 samples copies without replacement (a double pick needs 2+).
     """
     pool = visible_copies(collectibles, exclude_hold)
@@ -131,10 +131,11 @@ def build_preset_offering(kind, collectibles, catalog, exclude_hold):
         scored = []
         for row in pool:
             entry = catalog_entry(row.get("assetId"), catalog) or {}
-            scored.append((entry.get("value", 0), entry.get("rap", 0),
+            value = entry.get("value", 0)
+            scored.append((value if value > 0 else entry.get("rap", 0),
                            row.get("assetId")))
-        scored.sort(key=lambda t: (t[0], t[1]), reverse=True)
-        return [int(a) for _, _, a in scored[:4]]
+        scored.sort(key=lambda t: t[0], reverse=True)
+        return [int(a) for _, a in scored[:4]]
     if kind == "random4":
         bag = [row.get("assetId") for row in pool]
         random.shuffle(bag)

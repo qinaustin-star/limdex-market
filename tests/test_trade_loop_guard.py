@@ -16,6 +16,8 @@ import subprocess
 import tempfile
 import unittest
 
+from services import ad_poster as ap
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 TEMPLATE = os.path.join(HERE, "..", "webui", "templates", "index.html")
 NODE = shutil.which("node")
@@ -163,6 +165,69 @@ class InlineScriptTest(unittest.TestCase):
         self.addCleanup(os.unlink, path)
         out = subprocess.run([NODE, "--check", path], capture_output=True, text=True)
         self.assertEqual(0, out.returncode, out.stderr)
+
+
+@unittest.skipUnless(NODE, "node is required to execute the template's JS")
+class Top4PreviewTest(unittest.TestCase):
+    def _run(self, cards, exclude_hold):
+        src = "\n".join([
+            "const customCards = " + json.dumps(cards) + ";",
+            "const $ = id => id === 's_exclude_hold' ? {checked: "
+            + json.dumps(exclude_hold) + "} : null;",
+            _extract("copyPool"),
+            _extract("previewTop4"),
+            "console.log(JSON.stringify(previewTop4().map(String)));",
+        ])
+        with tempfile.NamedTemporaryFile("w", suffix=".mjs",
+                                         delete=False, encoding="utf-8") as fh:
+            fh.write(src)
+            path = fh.name
+        self.addCleanup(os.unlink, path)
+        out = subprocess.run([NODE, path], capture_output=True, text=True)
+        self.assertEqual(0, out.returncode, out.stderr)
+        return json.loads(out.stdout)
+
+    def _rows(self, cards):
+        rows = []
+        for c in cards:
+            for k in range(c.get("copies", 1)):
+                rows.append({"assetId": int(c["id"]),
+                             "isOnHold": k < c.get("held", 0)})
+        return rows
+
+    def _catalog(self, entries):
+        return {str(i): ["N%d" % i, "x", rap, val, "y", False]
+                for i, rap, val in entries}
+
+    def _agree(self, cards, entries, exclude_hold, expected):
+        js = self._run(cards, exclude_hold)
+        self.assertEqual(js, expected)
+        be = ap.build_preset_offering("top4", self._rows(cards),
+                                      self._catalog(entries), exclude_hold)
+        self.assertEqual(be, [int(x) for x in expected])
+
+    def test_unvalued_falls_back_to_rap(self):
+        entries = [(1, 100, 500), (2, 1200, -1), (3, 9999, 1000),
+                   (4, 700, 0), (5, 800, None), (6, 50, 600)]
+        cards = [{"id": str(i), "rap": rap, "value": val,
+                  "copies": 1, "held": 0} for i, rap, val in entries]
+        self._agree(cards, entries, True, ["2", "3", "5", "4"])
+
+    def test_valued_and_unvalued_tie_keeps_order(self):
+        entries = [(1, 1000, -1), (2, 20, 1000), (3, 9999, 1000)]
+        cards = [{"id": str(i), "rap": rap, "value": val,
+                  "copies": 1, "held": 0} for i, rap, val in entries]
+        self._agree(cards, entries, True, ["1", "2", "3"])
+
+    def test_dupes_and_hold_exclude(self):
+        entries = [(1, 100, 500), (2, 1200, -1), (3, 9999, 1000),
+                   (4, 700, 0)]
+        cards = [{"id": "1", "rap": 100, "value": 500, "copies": 1, "held": 0},
+                 {"id": "2", "rap": 1200, "value": -1, "copies": 2, "held": 1},
+                 {"id": "3", "rap": 9999, "value": 1000, "copies": 1, "held": 0},
+                 {"id": "4", "rap": 700, "value": 0, "copies": 1, "held": 0}]
+        self._agree(cards, entries, True, ["2", "3", "4", "1"])
+        self._agree(cards, entries, False, ["2", "2", "3", "4"])
 
 
 if __name__ == "__main__":
