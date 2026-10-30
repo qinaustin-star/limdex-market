@@ -10,6 +10,8 @@ import os
 import re
 import unittest
 
+from jinja2 import Environment
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 TEMPLATE = os.path.join(HERE, "..", "webui", "templates", "index.html")
 
@@ -124,6 +126,13 @@ class DestructiveActionGuardTest(unittest.TestCase):
             "native confirm is dead in the embedded browser - use appConfirm",
         )
         self.assertIn("function appConfirm", code)
+
+
+class TemplateRenderTest(unittest.TestCase):
+    def test_index_template_renders_with_tab_sections(self):
+        out = Environment().from_string(_html()).render()
+        for tab in ("tab-poster", "tab-alerts", "tab-deals", "tab-dsender"):
+            self.assertIn('id="%s"' % tab, out)
 
 
 if __name__ == "__main__":
