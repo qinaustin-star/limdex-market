@@ -393,7 +393,7 @@
     <div class="panel">
       <div class="offcell singleline" style="margin-bottom:10px">
         <span style="flex:1;text-align:center" title="Ads posted by this app in the last 24 hours (display only - Rolimons enforces its own rate limits)">Daily Ads Used: <b id="adsUsed">0 / 60</b></span>
-        <label style="flex:1;text-align:center">Ad Delay: <input type="number" id="p_delay_minutes" value="24" min="15" style="width:64px" title="Minutes between ads (min 15) — autosaves"> Minutes <span class="hint">(min 15)</span></label>
+        <label style="flex:1;text-align:center">Ad Delay: <input type="number" id="p_delay_minutes" value="24" min="15" style="width:64px" title="Minutes between ads (min 15) — autosaves"> Minutes</label>
       </div>
       <div class="offreq">
         <div class="offcell pick" id="pOffCell" role="button" tabindex="0" title="Click to add to your offer" aria-label="Click to add to your offer" onclick="posterFocus('offer',event)" onkeydown="cellKey(event,()=>posterFocus('offer'))"><h2>Offer</h2><div class="slots" id="offSlots"></div>
@@ -439,7 +439,7 @@
         </div>
       </div>
       <h2 style="margin:14px 0 8px">Trade loop (<span id="loopCount">0</span>)</h2>
-      <div id="loopList"><div class="state"><div class="state-title">No Trades Yet</div><div class="state-msg">Click Offer to pick items you're giving, click Request to pick items or tags you want, then press Generate trade.</div></div></div>
+      <div id="loopList"><div class="state"><div class="state-title">No Trades Yet</div></div></div>
     </div>
     <div class="panel">
       <div class="statline" id="posterStat"></div>
@@ -452,9 +452,9 @@
   <section class="tab" id="tab-alerts">
     <div class="panel">
       <div class="offreq" style="margin-bottom:10px">
-        <div class="offcell pick" id="aInvCell" role="button" tabindex="0" title="Click to add to your inventory" aria-label="Click to add to your inventory" aria-expanded="false" aria-controls="alertsPaneInv" onclick="alertsFocus('inv',event)" onkeydown="cellKey(event,()=>alertsFocus('inv'))"><h2>Inventory (<span id="invPickCount">0</span>)</h2><span class="hint">Edit inventory picks</span><span class="hint" id="invStaleNote"></span><div class="slots" id="invCell" style="grid-template-columns:repeat(4,1fr)"><div class="state"><div class="state-title">Nothing Tracked</div><div class="state-msg">Search the catalog to add items.</div></div></div>
+        <div class="offcell pick" id="aInvCell" role="button" tabindex="0" title="Click to add to your inventory" aria-label="Click to add to your inventory" aria-expanded="false" aria-controls="alertsPaneInv" onclick="alertsFocus('inv',event)" onkeydown="cellKey(event,()=>alertsFocus('inv'))"><h2>Inventory (<span id="invPickCount">0</span>)</h2><span class="hint" id="invStaleNote"></span><div class="slots" id="invCell" style="grid-template-columns:repeat(4,1fr)"><div class="state"><div class="state-title">Nothing Tracked</div></div></div>
           <div class="totals"><span>Value <b id="invTotV">0</b></span><span>RAP <b id="invTotR">0</b></span></div></div>
-        <div class="offcell pick" id="aWantCell" role="button" tabindex="0" title="Click to add to your wanted list" aria-label="Click to add to your wanted list" aria-expanded="false" aria-controls="alertsPaneWant" onclick="alertsFocus('want',event)" onkeydown="cellKey(event,()=>alertsFocus('want'))"><h2>Wanted (<span id="wantPickCount">0</span>)</h2><span class="hint">Edit wanted picks</span><div class="slots" id="wantCell" style="grid-template-columns:repeat(4,1fr)"><div class="state"><div class="state-title">Nothing Tracked</div><div class="state-msg">Search the catalog to add items.</div></div></div>
+        <div class="offcell pick" id="aWantCell" role="button" tabindex="0" title="Click to add to your wanted list" aria-label="Click to add to your wanted list" aria-expanded="false" aria-controls="alertsPaneWant" onclick="alertsFocus('want',event)" onkeydown="cellKey(event,()=>alertsFocus('want'))"><h2>Wanted (<span id="wantPickCount">0</span>)</h2><div class="slots" id="wantCell" style="grid-template-columns:repeat(4,1fr)"><div class="state"><div class="state-title">Nothing Tracked</div></div></div>
           <div class="totals"><span>Value <b id="wantTotV">0</b></span><span>RAP <b id="wantTotR">0</b></span></div></div>
       </div>
       <span class="hint" id="alertStatus" role="status" aria-live="polite"></span>
@@ -474,7 +474,6 @@
         <button class="btn btn-ok" id="alertsStart" onclick="svc('alerts','start')">Start alerts</button>
         <button class="btn btn-warn" id="alertsStop" onclick="svc('alerts','stop')">Stop</button>
         <label for="t_min_profit_percent">Min profit %</label><input type="number" id="t_min_profit_percent" style="width:64px">
-        <span class="hint">Filters trade-ad profit, not inventory results.</span>
       </div>
     </div>
     <div class="panel">
@@ -494,8 +493,8 @@
       <div class="tabs subtabs" role="tablist" style="margin:0 0 10px">
         <button role="tab" data-subtab="selector" onclick="showSubTab('tab-deals','selector',this)">Item Selector</button>
         <button role="tab" data-subtab="extension" onclick="showSubTab('tab-deals','extension',this)">Extension</button>
-        <span class="hint" id="extStagedHint"></span>
-        <span class="hint" id="dealsMode" role="status" aria-live="polite"></span>
+        <span class="hint" id="extStagedHint" hidden></span>
+        <span class="hint" id="dealsMode" role="status" aria-live="polite" hidden></span>
       </div>
       <div class="subtab" data-subpane="selector">
         <div class="row"><input type="text" id="snipeSearch" placeholder="Search the Rolimons catalog… (name, acronym or ID)" autocomplete="off" aria-label="Search the Rolimons catalog" style="flex:1"><button class="btn" onclick="clearSearch('snipeSearch','snipeList')" title="Clear search" aria-label="Clear search">×</button><span class="hint" id="snipeSaved"></span></div>
@@ -508,7 +507,7 @@
         <div class="statline" id="stagedFiltersInfo" style="display:none"></div>
         <span class="hint" id="exportSkipped" role="status" aria-live="polite"></span>
         <div class="row"><input type="text" id="stagedSearch" placeholder="Filter staged items (name, acronym or ID)…" autocomplete="off" aria-label="Filter staged items by name, acronym or ID" style="flex:1"><button class="btn" onclick="stagedFilterClear()" title="Clear filter" aria-label="Clear filter">×</button></div>
-        <div class="invgrid" id="stagedCell" style="margin-top:8px"><div class="state"><div class="state-title">Nothing Staged</div><div class="state-msg">Use the extension's App Export, then press Load.</div></div></div>
+        <div class="invgrid" id="stagedCell" style="margin-top:8px"><div class="state"><div class="state-title">Nothing Staged</div></div></div>
         <div class="row" style="margin-top:8px">
           <button class="btn btn-primary" id="btn-load-app-export" onclick="loadAppExport()">Load</button>
           <button class="btn" id="btn-run-export-filters" onclick="runExportFilters()" style="margin-left:8px" title="Apply the staged export's filters and re-run them server-side">Load filters</button>
@@ -569,7 +568,6 @@
         <button class="btn btn-ghost" id="dcProfileMsgX" style="display:none;padding:2px 8px" onclick="dcProfileMsg('')" title="Dismiss" aria-label="Dismiss setup message">×</button>
         <span class="hint" id="dcSetupSrc"></span>
       </div>
-      <div class="hint">An existing name replaces that saved setup; a new name creates one.</div>
       <div class="row" id="dcProfileWarn" style="display:none;margin-top:8px"></div>
     </div>
     </div>
@@ -651,10 +649,10 @@
       <div class="field"><label class="check"><input type="checkbox" id="s_avoid_projected_offers"><span>Avoid Projected Offers</span></label></div>
       <div class="field"><label class="check"><input type="checkbox" id="s_require_all_requested"><span>Require All Requested Items Owned</span></label></div>
       <div class="field"><label class="check"><input type="checkbox" id="s_include_requesting_adds" aria-describedby="s_adds_hint"><span>Include Trades Requesting Adds</span></label>
-        <span class="hint" id="s_adds_hint">Off skips trades requesting Adds, even when ranges pass.</span></div>
+        <span class="hint" id="s_adds_hint" hidden>Off skips trades requesting Adds, even when ranges pass.</span></div>
       <div class="field"><label for="s_max_side_ratio">Max Checked-Side %</label>
         <input type="number" id="s_max_side_ratio" min="0" step="any">
-        <span class="hint">Checked side total can't exceed this % of the matched item. 0 = off.</span></div>
+      </div>
     </details>
     <details class="setgroup" id="roliCreds">
       <summary>Rolimons Credentials</summary>
@@ -1487,7 +1485,8 @@ function fmtVal(v){
 
 function emptyState(title, msg, action){
   return `<div class="state"><div class="state-title">${esc(title)}</div>`
-    + `<div class="state-msg">${esc(msg)}</div>${action||""}</div>`;
+    + (msg ? `<div class="state-msg">${esc(msg)}</div>` : "")
+    + `${action||""}</div>`;
 }
 function skeletonGrid(n){
   return Array.from({length:n},()=>`<div class="sk-card"><div class="sk-img"></div>`
@@ -1549,8 +1548,8 @@ function renderInvGrid(){
       <div class="invname" title="${esc(c.name)}">${esc(c.name)}</div>
       <div class="invmeta">${valRap(c)}${cardMarks(c)}</div>
     </div>`).join("") || (invCards.length
-      ? emptyState("No items match", "Clear the filter to see your whole inventory.")
-      : emptyState("No collectibles yet", "Connect the extension so it can sync your inventory, then reload.", '<button class="btn" onclick="loadInvGrid()">Reload inventory</button>'));
+      ? emptyState("No items match", "")
+      : emptyState("No collectibles yet", "", '<button class="btn" onclick="loadInvGrid()">Reload inventory</button>'));
   gridBusy("invGrid", "invGridStatus",
     cards.length ? cards.length + " item" + (cards.length === 1 ? "" : "s")
                  : (invCards.length ? "No items match the filter" : "No items in inventory"),
@@ -1586,7 +1585,7 @@ function searchCard(c, onclick, sel, qty, prefix, onctx){
 
 function clearSearch(inputId, listId){
   $(inputId).value = "";
-  $(listId).innerHTML = emptyState("Search", "Type a name, acronym or ID to find items.");
+  $(listId).innerHTML = emptyState("Search", "");
   if(listId === "wantList") gridBusy("wantList", "wantListStatus", "", false);
 }
 
@@ -2044,8 +2043,8 @@ function renderStagedPane(){
         return searchCard(c, "void(0)", false, 0, "st_");
       }).join("")
     : ((stagedInfo.ids || []).length
-        ? emptyState("No Matches in the Staged Set", "Clear the filter to see everything staged.", '<button class="btn" onclick="stagedFilterClear()">Clear Filter</button>')
-        : emptyState("Nothing Staged", "Use the extension's App Export, then press Load."));
+        ? emptyState("No Matches in the Staged Set", "", '<button class="btn" onclick="stagedFilterClear()">Clear Filter</button>')
+        : emptyState("Nothing Staged", ""));
   renderExtStagedHint();
   syncClearBtns();
 }
@@ -2362,8 +2361,8 @@ function renderCustomGrid(){
       </div>
       <div class="invname">+ Random</div>
     </div>`) || (customCards.length
-      ? emptyState("No items match", "Clear the filter to see your whole inventory.")
-      : emptyState("No collectibles yet", "Connect the extension so it can sync your inventory, then reload.", '<button class="btn" onclick="loadCustomGrid()">Reload inventory</button>'));
+      ? emptyState("No items match", "")
+      : emptyState("No collectibles yet", "", '<button class="btn" onclick="loadCustomGrid()">Reload inventory</button>'));
   renderCustomSlots();
 }
 
@@ -2570,7 +2569,7 @@ function renderLoop(){
       <button class="btn" onclick="moveTrade(${i},1)" aria-label="Move trade ${i + 1} down" title="Move down">${IC.down}</button>
       <button class="btn" onclick="editTrade(${i})" aria-label="Edit trade ${i + 1}">Edit</button>
       <button class="btn btn-warn" onclick="removeTrade(${i})" aria-label="Remove trade ${i + 1}" title="Remove">${IC.x}</button>
-    </div>`).join("") || emptyState("No Trades Yet", "Click Offer to pick items you're giving, click Request to pick items or tags you want, then press Generate trade.");
+    </div>`).join("") || emptyState("No Trades Yet", "");
 }
 
 function moveTrade(i, d){
