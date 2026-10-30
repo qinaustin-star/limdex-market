@@ -174,6 +174,7 @@ class Top4PreviewTest(unittest.TestCase):
             "const customCards = " + json.dumps(cards) + ";",
             "const $ = id => id === 's_exclude_hold' ? {checked: "
             + json.dumps(exclude_hold) + "} : null;",
+            _extract("effectiveValue"),
             _extract("copyPool"),
             _extract("previewTop4"),
             "console.log(JSON.stringify(previewTop4().map(String)));",
@@ -228,6 +229,137 @@ class Top4PreviewTest(unittest.TestCase):
                  {"id": "4", "rap": 700, "value": 0, "copies": 1, "held": 0}]
         self._agree(cards, entries, True, ["2", "3", "4", "1"])
         self._agree(cards, entries, False, ["2", "2", "3", "4"])
+
+
+@unittest.skipUnless(NODE, "node is required to execute the template's JS")
+class DisplayedTotalsTest(unittest.TestCase):
+    _FUNCS = ("effectiveValue", "copyPool", "previewTop4", "cardById",
+              "valRap", "renderBuilder", "renderPickCells", "renderSnipeStats")
+    _ELS = ("offSlots", "reqSlots", "offVal", "offRap", "reqVal", "reqRap",
+            "robuxNote", "invCell", "wantCell", "invStaleNote", "invTotV",
+            "invTotR", "wantTotV", "wantTotR", "invPickCount", "wantPickCount",
+            "snipeCount", "snipeTotV", "snipeTotR")
+    _SET_KEYS = ("invSel", "wantSel", "stalePickIds", "snipeSel")
+    _DEFAULTS = {
+        "customCards": [], "customSel": [], "presetKind": "",
+        "outCache": {}, "outOrder": [], "outTags": [], "tagList": [],
+        "armedOff": -1, "armedReq": -1, "lastOfferRap": 0,
+        "lastOfferUnresolved": False, "invCards": [], "wantCache": {},
+        "invSel": [], "wantSel": [], "stalePickIds": [], "snipeSel": [],
+        "snipeCache": {},
+    }
+
+    def _run(self, globs, body):
+        merged = dict(self._DEFAULTS, **globs)
+        decls = []
+        for k, v in merged.items():
+            if k.startswith("_"):
+                continue
+            if k in self._SET_KEYS:
+                decls.append("let %s = new Set(%s);" % (k, json.dumps(v)))
+            else:
+                decls.append("let %s = %s;" % (k, json.dumps(v)))
+        src = "\n".join(
+            ["const els = {};",
+             *["els[%s] = {textContent:'', innerHTML:''};" % json.dumps(e)
+               for e in self._ELS],
+             "const $ = id => id === 's_exclude_hold' ? {checked: %s}"
+             " : (els[id] || null);"
+             % json.dumps(bool(merged.get("_excl", True))),
+             "const fmtVal = String, esc = String;",
+             "const slotImg = () => '', rankSVG = () => '', "
+             "alertSlot = () => '', emptySlotHTML = () => '';",
+             "const padRow = r => r.join(''), IC = {plus:'', dice:''};",
+             "const robuxCheck = () => ({ok: true});",
+             "const syncClearBtns = () => {}, renderDealsMode = () => {};"]
+            + [_extract(f) for f in self._FUNCS] + decls + [body])
+        with tempfile.NamedTemporaryFile("w", suffix=".mjs",
+                                         delete=False, encoding="utf-8") as fh:
+            fh.write(src)
+            path = fh.name
+        self.addCleanup(os.unlink, path)
+        out = subprocess.run([NODE, path], capture_output=True, text=True)
+        self.assertEqual(0, out.returncode, out.stderr)
+        return json.loads(out.stdout)
+
+    def test_custom_builder_effective_totals(self):
+        cards = [{"id": "1", "value": 1000, "rap": 900},
+                 {"id": "2", "value": -1, "rap": 700}]
+        res = self._run(
+            {"customCards": cards, "customSel": ["1", "2"],
+             "outOrder": ["1", "2"],
+             "outCache": {c["id"]: c for c in cards}},
+            "renderBuilder(); console.log(JSON.stringify({"
+            "ov: els.offVal.textContent, or: els.offRap.textContent,"
+            "rv: els.reqVal.textContent, rr: els.reqRap.textContent,"
+            "rap: lastOfferRap, raw: customCards[1].value}));")
+        self.assertEqual(res["ov"], "1700")
+        self.assertEqual(res["or"], "1600")
+        self.assertEqual(res["rv"], "1700")
+        self.assertEqual(res["rr"], "1600")
+        self.assertEqual(res["rap"], 1600)
+        self.assertEqual(res["raw"], -1)
+
+    def test_top4_totals_dupes_and_hold(self):
+        cards = [{"id": "1", "value": 1000, "rap": 900,
+                  "copies": 1, "held": 0},
+                 {"id": "2", "value": -1, "rap": 700,
+                  "copies": 2, "held": 1}]
+        for excl, want_v, want_r in ((True, "1700", "1600"),
+                                     (False, "2400", "2300")):
+            res = self._run(
+                {"customCards": cards, "presetKind": "top4", "_excl": excl},
+                "renderBuilder(); console.log(JSON.stringify({"
+                "ov: els.offVal.textContent, or: els.offRap.textContent}));")
+            self.assertEqual(res["ov"], want_v)
+            self.assertEqual(res["or"], want_r)
+
+    def test_alert_pickers_effective_totals(self):
+        cards = [{"id": "1", "value": 1000, "rap": 900},
+                 {"id": "2", "value": -1, "rap": 700},
+                 {"id": "3", "value": 0, "rap": 300},
+                 {"id": "4", "value": None, "rap": 200},
+                 {"id": "5", "rap": 100}]
+        res = self._run(
+            {"invCards": cards, "wantCache": {c["id"]: c for c in cards},
+             "invSel": ["1", "2", "3", "4", "5", "999"],
+             "wantSel": ["1", "2", "3", "4", "5"]},
+            "renderPickCells(); console.log(JSON.stringify({"
+            "iv: els.invTotV.textContent, ir: els.invTotR.textContent,"
+            "wv: els.wantTotV.textContent, wr: els.wantTotR.textContent,"
+            "raw4: wantCache['4'].value, has5: 'value' in wantCache['5']}));")
+        self.assertEqual(res["iv"], "2300")
+        self.assertEqual(res["ir"], "2200")
+        self.assertEqual(res["wv"], "2300")
+        self.assertEqual(res["wr"], "2200")
+        self.assertIsNone(res["raw4"])
+        self.assertFalse(res["has5"])
+
+    def test_unknown_random_empty_totals_zero(self):
+        res = self._run(
+            {"customSel": ["__RANDOM__", None, "999"], "outOrder": [],
+             "invSel": ["999"], "wantSel": []},
+            "renderBuilder(); renderPickCells();"
+            " console.log(JSON.stringify({"
+            "ov: els.offVal.textContent, or: els.offRap.textContent,"
+            "rv: els.reqVal.textContent, rr: els.reqRap.textContent,"
+            "iv: els.invTotV.textContent, ir: els.invTotR.textContent,"
+            "wv: els.wantTotV.textContent, wr: els.wantTotR.textContent}));")
+        for k in ("ov", "or", "rv", "rr", "iv", "ir", "wv", "wr"):
+            self.assertEqual(res[k], "0", k)
+
+    def test_snipe_stats_effective_totals(self):
+        cards = [{"id": "1", "value": 1000, "rap": 900},
+                 {"id": "2", "value": -1, "rap": 700}]
+        res = self._run(
+            {"snipeCache": {c["id"]: c for c in cards},
+             "snipeSel": ["1", "2"]},
+            "renderSnipeStats(); console.log(JSON.stringify({"
+            "v: els.snipeTotV.textContent, r: els.snipeTotR.textContent,"
+            "n: els.snipeCount.textContent}));")
+        self.assertEqual(res["v"], "1700")
+        self.assertEqual(res["r"], "1600")
+        self.assertEqual(res["n"], 2)
 
 
 if __name__ == "__main__":

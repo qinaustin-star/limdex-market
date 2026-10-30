@@ -805,8 +805,7 @@ function copyPool(){
 
 function previewTop4(){
   const scored = copyPool();
-  const effective = c => c.value > 0 ? c.value : c.rap;
-  scored.sort((a, b)=>effective(b) - effective(a));
+  scored.sort((a, b)=>effectiveValue(b) - effectiveValue(a));
   return scored.slice(0, 4).map(s=>s.id);
 }
 
@@ -843,7 +842,7 @@ function renderBuilder(){
     const s = offer[i];
     if(presetKind === "top4"){
       const c = s ? cardById(s.id) : null;
-      if(c){ oVal += Math.max(0, c.value || 0); oRap += Math.max(0, c.rap || 0); }
+      if(c){ oVal += Math.max(0, effectiveValue(c)); oRap += Math.max(0, c.rap || 0); }
       return c && c.image_url
         ? `<div class="slot rk${i+1}" title="#${i+1} ${esc(c.name)} — ${esc(valRap(c))} (live ranking)">${slotImg(c.image_url, c.name)}</div>`
         : c ? `<div class="slot rk${i+1}" title="#${i+1} ${esc(c.name)} — ${esc(valRap(c))} (live ranking)">${rankSVG(i+1)}</div>`
@@ -854,7 +853,7 @@ function renderBuilder(){
       ? `<div class="slot" title="Random (re-rolled every post)"><span>${IC.dice}</span></div>`
       : `<div class="slot" title="Random (re-rolled every post) — click to remove" onclick="removeBuilderSlot(${i})"><span>${IC.dice}</span></div>`;
     const c = cardById(s.id);
-    if(c){ oVal += Math.max(0, c.value || 0); oRap += Math.max(0, c.rap || 0); }
+    if(c){ oVal += Math.max(0, effectiveValue(c)); oRap += Math.max(0, c.rap || 0); }
     if(presetKind)
       return `<div class="slot" title="${esc(c ? c.name : "ID:"+s.id)}">${slotImg(c && c.image_url, c ? c.name : s.id)}</div>`;
     return `<div class="slot" title="${esc(c ? c.name : "ID:"+s.id)} — click to remove" onclick="removeBuilderSlot(${i})">${slotImg(c && c.image_url, c ? c.name : s.id)}</div>`;
@@ -866,7 +865,7 @@ function renderBuilder(){
     const id = i < reqIds.length ? reqIds[i] : undefined;
     if(id != null){
       const c = outCache[id];
-      if(c){ rVal += Math.max(0, c.value || 0); rRap += Math.max(0, c.rap || 0); }
+      if(c){ rVal += Math.max(0, effectiveValue(c)); rRap += Math.max(0, c.rap || 0); }
       return `<div class="slot" title="${esc(c ? c.name : "ID:"+id)} — click to remove" onclick="removeOutAt(${i})">${slotImg(c && c.image_url, c ? c.name : id)}</div>`;
     }
     const tg = tagQ.shift();
@@ -1397,7 +1396,7 @@ function renderPickCells(){
   let iV = 0, iR = 0, wV = 0, wR = 0;
   inv.innerHTML = padRow([...invSel].map(id=>{
     const c = (invCards || []).find(c=>c.id === id) || wantCache[id];
-    if(c){ iV += Math.max(0, c.value || 0); iR += Math.max(0, c.rap || 0); }
+    if(c){ iV += Math.max(0, effectiveValue(c)); iR += Math.max(0, c.rap || 0); }
     return alertSlot(id, c, "toggleInv", stalePickIds.has(String(id)));
   }));
   const sn = $("invStaleNote");
@@ -1407,7 +1406,7 @@ function renderPickCells(){
   want.innerHTML = padRow([...wantSel].map(id=>{
     const c = wantCache[id]
       || (invCards || []).find(c=>c.id === id);
-    if(c){ wV += Math.max(0, c.value || 0); wR += Math.max(0, c.rap || 0); }
+    if(c){ wV += Math.max(0, effectiveValue(c)); wR += Math.max(0, c.rap || 0); }
     return alertSlot(id, c, "toggleWant");
   }));
   $("invTotV").textContent = fmtVal(iV);
@@ -1433,6 +1432,10 @@ async function backfillPickCells(){
     (d.rows || []).forEach(c => { wantCache[String(c.id)] = c; });
     renderPickCells();
   }catch(e){}
+}
+
+function effectiveValue(c){
+  return (c.value || 0) > 0 ? c.value : (c.rap || 0);
 }
 
 function valRap(c){
@@ -1858,8 +1861,7 @@ function renderSnipeStats(){
     if(c){
       // unvalued items count their RAP as the value basis (matches the
       // deals service, which falls back to RAP when value is missing)
-      const base = (c.value || 0) > 0 ? c.value : (c.rap || 0);
-      v += Math.max(0, base);
+      v += Math.max(0, effectiveValue(c));
       r += Math.max(0, c.rap || 0);
     }
   }
