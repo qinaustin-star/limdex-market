@@ -165,8 +165,8 @@ class ShouldAlertTest(unittest.TestCase):
 
 class ParsedTradeTest(unittest.TestCase):
     def test_rap_fallback_and_request_adds_marker(self):
-        details = {"101": ["Offered", "", 50000, -1],
-                   "102": ["Requested", "", 30000, 30000]}
+        details = {"101": ["Offered", "", 50000, -1, None, None],
+                   "102": ["Requested", "", 30000, 30000, None, None]}
         for request in ({"items": [102], "tags": [10]},
                         {"items": [102, 10]}):
             with self.subTest(request=request):
@@ -177,8 +177,8 @@ class ParsedTradeTest(unittest.TestCase):
                 self.assertTrue(trade["requesting_adds"])
 
     def test_other_tags_and_offered_adds_do_not_mark_request(self):
-        details = {"101": ["Offered", "", 50000, 50000],
-                   "102": ["Requested", "", 30000, 30000]}
+        details = {"101": ["Offered", "", 50000, 50000, None, None],
+                   "102": ["Requested", "", 30000, 30000, None, None]}
         (trade,) = process_trade_ads(
             [[1, 1, 1, "Trader", {"items": [101, 10]},
               {"items": [102], "tags": [1, 5]}]], details)
@@ -191,16 +191,29 @@ class ParsedTradeTest(unittest.TestCase):
         (trade,) = process_trade_ads(
             [[1, 1, 1, "Trader", {"items": [101]},
               {"items": [102], "tags": [10]}]],
-            {"101": ["Offered", "", 50000, 50000],
-             "102": ["Requested", "", 30000, 30000]})
+            {"101": ["Offered", "", 50000, 50000, None, None],
+             "102": ["Requested", "", 30000, 30000, None, None]})
         ctx = service._build_ctx(
-            {"wanted_ids": [101], "include_requesting_adds": False},
+            {"wanted_ids": [101], "include_requesting_adds": False,
+             "channel_id": "own_chan"},
             {"app": {"bot_token": "t", "bot_channel_id": "c"}})
         self.assertFalse(service._handle_trade(trade, ctx))
         ctx["include_requesting_adds"] = True
         with mock.patch("services.trade_alerter.send_trade_alert",
                         return_value=True):
             self.assertTrue(service._handle_trade(trade, ctx))
+
+    def test_ctx_channel_is_service_scope_only(self):
+        service = TradeAlertsService()
+        ctx = service._build_ctx(
+            {"channel_id": "own_chan"},
+            {"app": {"bot_token": "t", "bot_channel_id": "shared"}})
+        self.assertEqual(ctx["bot_channel"], "own_chan")
+        self.assertEqual(ctx["bot_token"], "t")
+        # no per-service channel and no shared fallback: empty, never shared
+        ctx = service._build_ctx(
+            {}, {"app": {"bot_token": "t", "bot_channel_id": "shared"}})
+        self.assertEqual(ctx["bot_channel"], "")
 
 
 if __name__ == "__main__":

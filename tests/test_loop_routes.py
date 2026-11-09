@@ -166,8 +166,8 @@ class LoopUiWiringTest(unittest.TestCase):
         """Rename and Delete are inside the selector, on each item - never
         buttons beside the selector."""
         body = self._fn("makeSavePicker")
-        self.assertIn('title = "Rename "', body)
-        self.assertIn('title = "Delete "', body)
+        self.assertIn('setAttribute("aria-label", "Rename "', body)
+        self.assertIn('setAttribute("aria-label", "Delete "', body)
         self.assertIn("beginRename", body)
         self.assertIn("cfg.onRename", body)
         self.assertIn("cfg.onDelete", body)

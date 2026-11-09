@@ -44,7 +44,7 @@ def _ctx(**kw):
          "ping_wanted": True, "ping_generic": True, "min_profit": 10,
          "avoid_projected": True, "require_all": False,
          "include_requesting_adds": True, "max_side_ratio": 0,
-         "inventory": set(), "wanted": set(), "filters": {}}
+         "inventory": {"2"}, "wanted": set(), "filters": {}}
     c.update(kw)
     return c
 
@@ -52,7 +52,7 @@ def _ctx(**kw):
 CATALOG = {"1": ["A", "", 1500, 2000], "2": ["B", "", 900, 1000],
            "101": ["C", "", 500, 1000], "102": ["D", "", 900, 1000]}
 GOOD_ADS = [[1, 0, 7, "P", {"items": [101]}, {"items": [102], "tags": []}]]
-GOOD_DETAILS = {"101": ["C", "", 500, 1000], "102": ["D", "", 900, 1000]}
+GOOD_DETAILS = {"101": ["C", "", 500, 1000, None, None], "102": ["D", "", 900, 1000, None, None]}
 
 
 def _page(ads=GOOD_ADS, details=GOOD_DETAILS):

@@ -112,9 +112,7 @@ class DiscordSenderService(BaseService):
                 try:
                     shared = core_config.ensure_ready()
                     tok = shared.get("app", {}).get("bot_token") or ""
-                    ch = (cfg.get("confirm_channel_id")
-                          or shared.get("app", {}).get("bot_channel_id")
-                          or (shared.get("trade_alerts") or {}).get("channel_id") or "")
+                    ch = cfg.get("confirm_channel_id") or ""
                     if tok and ch:
                         from core import discord_bot
                         discord_bot.post(tok, ch, {"embeds": [{

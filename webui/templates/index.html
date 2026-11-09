@@ -48,6 +48,27 @@
   .hint{color:var(--dim);font-size:12px}
   .hint.hint-err{color:var(--err);font-weight:600;cursor:pointer}
   .secret{-webkit-text-security:disc}
+  .secret-eye{align-self:flex-end;min-width:36px;min-height:36px;padding:6px}
+  .secret-eye svg{width:20px;height:20px;vertical-align:middle;fill:none;stroke:currentColor;stroke-width:2}
+  .secret-eye[aria-pressed="true"]{color:var(--accent)}
+  .secret-multiline{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;flex:1;min-width:0;align-items:start}
+  .secret-multiline textarea{width:100%;box-sizing:border-box}
+  .secret-multiline .secret-eye{position:static;align-self:start}
+  .extra-toggle{display:inline-flex;align-items:center;gap:10px;min-height:38px;cursor:default}
+  .extra-limit{display:inline-grid;grid-template-columns:24px minmax(0,1fr) auto;align-items:center;gap:10px;max-width:100%}
+  .extra-limit input[type="number"]{width:82px}
+  .linked-control{display:grid;grid-template-columns:24px minmax(0,1fr) auto;align-items:center;gap:10px;margin:12px 0 16px;font-size:13px}
+  .linked-value{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+  .linked-value input[type="number"]{width:82px;min-height:38px;box-sizing:border-box;font-variant-numeric:tabular-nums}
+  .linked-value>span{color:var(--dim)}
+  .linked-control input:disabled{opacity:.5;cursor:not-allowed}
+  @media(max-width:600px){ #tab-settings .field:not(:has(>.check)){flex-direction:column;align-items:stretch}#settingsOverlay #tab-settings .field>label{flex:none}#settingsOverlay #tab-settings .field>input,#settingsOverlay #tab-settings .field>select{flex:auto}}
+  @media(max-width:380px){.linked-control .linked-value{grid-column:2}.extra-limit .linked-value{grid-column:2}}
+  .extra-enable{appearance:none;-webkit-appearance:none;width:24px;height:24px;min-width:24px;margin:0;border:1px solid var(--line);border-radius:6px;background:var(--sunken);cursor:pointer;display:grid;place-content:center}
+  .extra-enable:checked{background:var(--accent);border-color:var(--accent)}
+  .extra-enable:checked::after{content:"";width:6px;height:11px;border:solid var(--bg);border-width:0 2px 2px 0;transform:rotate(45deg);margin-top:-3px}
+  .extra-enable:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+  #t_extra_value:disabled{opacity:.45}
   .autotick{color:var(--ok);font-size:var(--fs-xs)}
   .connlost{position:fixed;right:14px;bottom:14px;z-index:400;
     background:var(--danger-bg);border:1px solid var(--danger-line);
@@ -245,6 +266,7 @@
   .demand i{width:6px;height:6px;border:1px solid var(--line-strong);background:transparent}
   .demand i.f{background:var(--accent);border-color:var(--accent)}
   .proj{display:inline-block;margin-left:5px;font-size:12px;line-height:1;color:var(--warn-text);vertical-align:1px}
+  .data-warning{margin:12px 0;padding:12px 14px;border:1px solid var(--warn-line);border-radius:8px;background:var(--warn-bg);color:var(--warn-text);font-size:14px;line-height:1.5;font-weight:600;overflow-wrap:anywhere}
   .wantlist{max-height:420px;overflow-y:auto;padding:2px}
   .wantrow{display:flex;gap:10px;align-items:center;background:var(--panel2);border:1px solid var(--line-strong);border-radius:8px;padding:6px 10px;margin-bottom:6px}
   .wantrow img{width:40px;height:40px;border-radius:6px;background:transparent;object-fit:contain;flex:none}
@@ -278,7 +300,7 @@
   @media(max-width:900px){ #loopTags{flex-wrap:wrap}#loopTags .tagtile{flex:0 0 calc(20% - 8px)}}
   .slots{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
   .slot{position:relative;aspect-ratio:1/1;background:var(--sunken);border:1px solid var(--line-strong);border-radius:8px;overflow:hidden;display:flex;align-items:center;justify-content:center;cursor:pointer}
-  .slot.stale{outline:2px solid var(--warn-text);outline-offset:-2px;opacity:.75}
+
   .slot img{width:90%;height:90%;object-fit:contain}
   /* A Roblox thumbnail url that has expired fails to load. The item grid hides
      its <img> until onload, so it already degrades to the .ph placeholder; the
@@ -288,9 +310,13 @@
   .slot.empty{border-style:dashed;cursor:default}
   .slot:not(.empty){cursor:pointer}
   .slot.empty span{color:var(--dim);font-size:20px}
+  .slot.empty .pp{opacity:0;transition:opacity .12s}
+  .slot.empty:hover .pp,.slot.empty:focus-visible .pp{opacity:1}
   .slot .qx{position:absolute;top:2px;right:4px;font-size:11px;color:#fff;background:rgba(0,0,0,.55);border-radius:4px;padding:0 4px}
-  .slot .rx{position:absolute;top:2px;right:2px;width:20px;height:20px;border-radius:50%;background:rgba(0,0,0,.6);color:#fff;border:none;font-size:12px;cursor:pointer;line-height:0;padding:0;display:inline-flex;align-items:center;justify-content:center}
-  .slot .rx .ic{width:12px;height:12px}
+  .slot .slot-remove{position:absolute;inset:0;display:grid;place-items:center;background:rgba(0,0,0,.65);color:#fff;font-size:34px;line-height:1;opacity:0;pointer-events:none}
+  .slot:hover .slot-remove,.slot:focus-visible .slot-remove{opacity:1}
+  .slot:focus-visible{outline:2px solid var(--ok);outline-offset:2px}
+  @media (hover:none){.slot .slot-remove{inset:auto 4px 4px auto;width:28px;height:28px;border-radius:50%;font-size:22px;opacity:1}}
   .totals{display:flex;gap:16px;justify-content:center;margin-top:8px;font-size:13px;color:var(--dim)}
   .totals b{color:var(--text)}
   .tagtile{background:var(--panel2);border:2px solid transparent;border-radius:8px;padding:2px;cursor:pointer;width:64px;height:64px}
@@ -373,13 +399,13 @@
 <body>
 <header>
   <h1>Rolimons App</h1>
-  <button class="btn btn-ghost" id="settingsBtn" onclick="openSettings()" title="Edit config" style="margin-left:auto"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg> Settings</button>
-  <button class="btn btn-ghost" id="themeBtn" onclick="cycleTheme()" title="Toggle light / dark theme"><span id="themeLbl">Dark</span></button>
+  <button class="btn btn-ghost" id="settingsBtn" onclick="openSettings()" style="margin-left:auto"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg> Settings</button>
+  <button class="btn btn-ghost" id="themeBtn" onclick="cycleTheme()"><span id="themeLbl">Dark</span></button>
   <span class="winbtns">
-    <button class="winbtn" onclick="winMin()" title="Minimize">&#xE921;</button>
-    <button class="winbtn" onclick="winTray()" title="Hide to tray">&#xE896;</button>
-    <button class="winbtn" id="winMaxBtn" onclick="winMax()" title="Maximize">&#xE922;</button>
-    <button class="winbtn close" onclick="winClose()" title="Close">&#xE8BB;</button>
+    <button class="winbtn" onclick="winMin()" aria-label="Minimize">&#xE921;</button>
+    <button class="winbtn" onclick="winTray()" aria-label="Hide to tray">&#xE896;</button>
+    <button class="winbtn" id="winMaxBtn" onclick="winMax()" aria-label="Maximize">&#xE922;</button>
+    <button class="winbtn close" onclick="winClose()" aria-label="Close">&#xE8BB;</button>
   </span>
 </header>
 <main>
@@ -394,13 +420,13 @@
   <section class="tab on" id="tab-poster">
     <div class="panel">
       <div class="offcell singleline" style="margin-bottom:10px">
-        <span style="flex:1;text-align:center" title="Ads posted by this app in the last 24 hours (display only - Rolimons enforces its own rate limits)">Daily Ads Used: <b id="adsUsed">0 / 60</b></span>
-        <label style="flex:1;text-align:center">Ad Delay: <input type="number" id="p_delay_minutes" value="24" min="15" style="width:64px" title="Minutes between ads (min 15) — autosaves"> Minutes</label>
+        <span style="flex:1;text-align:center">Daily Ads Used: <b id="adsUsed">0 / 60</b></span>
+        <label style="flex:1;text-align:center">Ad Delay: <input type="number" id="p_delay_minutes" value="24" min="15" style="width:64px"> Minutes</label>
       </div>
       <div class="offreq">
-        <div class="offcell pick" id="pOffCell" role="button" tabindex="0" title="Click to add to your offer" aria-label="Click to add to your offer" onclick="posterFocus('offer',event)" onkeydown="cellKey(event,()=>posterFocus('offer'))"><h2>Offer</h2><div class="slots" id="offSlots"></div>
+        <div class="offcell pick" id="pOffCell" role="button" tabindex="0" aria-label="Click to add to your offer" onclick="posterFocus('offer',event)" onkeydown="cellKey(event,()=>posterFocus('offer'))"><h2>Offer</h2><div class="slots" id="offSlots"></div>
           <div class="totals"><span>Value <b id="offVal">0</b></span><span>RAP <b id="offRap">0</b></span></div></div>
-        <div class="offcell pick" id="pReqCell" role="button" tabindex="0" title="Click to add to your request" aria-label="Click to add to your request" onclick="posterFocus('request',event)" onkeydown="cellKey(event,()=>posterFocus('request'))"><h2>Request<span id="outCount" hidden>0</span></h2><div class="slots" id="reqSlots"></div>
+        <div class="offcell pick" id="pReqCell" role="button" tabindex="0" aria-label="Click to add to your request" onclick="posterFocus('request',event)" onkeydown="cellKey(event,()=>posterFocus('request'))"><h2>Request<span id="outCount" hidden>0</span></h2><div class="slots" id="reqSlots"></div>
           <div class="totals"><span>Value <b id="reqVal">0</b></span><span>RAP <b id="reqRap">0</b></span></div></div>
       </div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:center;margin:8px 0"><div style="justify-self:end;display:flex;align-items:center;gap:6px"><img id="builderRobuxIcon" class="rbx" alt="" style="height:20px;width:auto"><input type="number" id="loopRobux" value="0" style="width:90px" oninput="renderBuilder()" aria-label="Robux"></div><button class="btn btn-primary" id="genTradeBtn" style="justify-self:start" onclick="generateTrade()">Generate trade</button></div>
@@ -409,7 +435,7 @@
       <div class="row" style="margin-bottom:8px">
         <button class="btn" id="presetTop4Btn" onclick="addPreset('top4')">+ Top 4</button>
         <button class="btn" id="presetRnd4Btn" onclick="addPreset('random4')">+ Random 4</button>
-        <button class="btn" onclick="loadCustomGrid()">Refresh cards</button><input type="search" id="customFilter" placeholder="Filter your items by name or id…" autocomplete="off" aria-label="Filter your items by name or id" oninput="customFilterQ=this.value;renderCustomGrid()" style="flex:1;min-width:140px;padding:8px"><select id="customSort" onchange="customSortK=this.value;renderCustomGrid()" title="Sort inventory" style="padding:8px 26px 8px 8px"><option value="">Default order</option><option value="name">Name (A–Z)</option><option value="value">Value (High–Low)</option><option value="rap">RAP (High–Low)</option><option value="demand">Demand (High–Low)</option></select><span class="hint" id="customMsg" role="status" aria-live="polite"></span>
+        <button class="btn" onclick="loadCustomGrid()">Refresh cards</button><input type="search" id="customFilter" placeholder="Filter your items by name or id…" autocomplete="off" aria-label="Filter your items by name or id" oninput="customFilterQ=this.value;renderCustomGrid()" style="flex:1;min-width:140px;padding:8px"><select id="customSort" onchange="customSortK=this.value;renderCustomGrid()" aria-label="Sort inventory" style="padding:8px 26px 8px 8px"><option value="">Default order</option><option value="name">Name (A–Z)</option><option value="value">Value (High–Low)</option><option value="rap">RAP (High–Low)</option><option value="demand">Demand (High–Low)</option></select><span class="hint" id="customMsg" role="status" aria-live="polite"></span>
       </div>
       <div class="field">
         <div class="invgrid" id="customGrid"><span class="hint">loading…</span></div>
@@ -417,7 +443,7 @@
       </div>
       <div class="subtab" id="subtab-output" data-subpane="output">
       <div class="field"><label>Tags</label><div class="row" id="loopTags"><span class="hint">loading…</span></div><span class="hint" id="outMsg" role="status" aria-live="polite"></span></div>
-      <div class="row" style="margin-top:8px"><input type="text" id="loopSearch" placeholder="Search the Rolimons catalog…" autocomplete="off" style="width:100%;flex:1"><button class="btn" id="loopClearBtn" onclick="clearSearch('loopSearch','loopWantList')" title="Clear search" aria-label="Clear search">×</button></div>
+      <div class="row" style="margin-top:8px"><input type="text" id="loopSearch" placeholder="Search the Rolimons catalog…" autocomplete="off" style="width:100%;flex:1"><button class="btn" id="loopClearBtn" onclick="clearSearch('loopSearch','loopWantList')" aria-label="Clear search">×</button></div>
       <div class="catgrid" id="loopWantList" style="margin-top:8px"><span class="hint">type to search</span></div>
       </div>
     </div>
@@ -428,10 +454,10 @@
           <button class="btn" onclick="loadLoop()">Load</button>
           <div class="ddsel combo" id="loopSaveDD">
             <input type="text" id="loopSaveName" placeholder="name a save…" autocomplete="off" style="width:150px" onkeydown="if(event.key==='Enter')saveLoop()">
-            <button type="button" class="ddsel-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="Saved loops" title="Pick a save to overwrite, rename or delete"></button>
+            <button type="button" class="ddsel-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="Saved loops"></button>
             <div class="ddsel-pop" role="listbox" aria-label="Saved loops"></div>
           </div>
-          <button class="btn btn-primary" onclick="saveLoop()" title="Save this loop — a new name creates, an existing name overwrites">Save</button>
+          <button class="btn btn-primary" onclick="saveLoop()">Save</button>
           <span class="hint" id="loopMsg"></span>
         </div>
         <div class="row" style="margin-left:auto;flex-wrap:nowrap">
@@ -453,21 +479,22 @@
 
   <!-- ============ TRADE ALERTS ============ -->
   <section class="tab" id="tab-alerts">
+    <div class="data-warning" id="alertsDataWarning" role="status" aria-live="polite" hidden></div>
     <div class="panel">
       <div class="offreq" style="margin-bottom:10px">
-        <div class="offcell pick" id="aInvCell" role="button" tabindex="0" title="Click to add to your inventory" aria-label="Click to add to your inventory" aria-expanded="false" aria-controls="alertsPaneInv" onclick="alertsFocus('inv',event)" onkeydown="cellKey(event,()=>alertsFocus('inv'))"><h2>Inventory (<span id="invPickCount">0</span>)</h2><span class="hint" id="invStaleNote"></span><div class="slots" id="invCell" style="grid-template-columns:repeat(4,1fr)"><div class="state"><div class="state-title">Nothing Tracked</div></div></div>
+        <div class="offcell pick" id="aInvCell" role="button" tabindex="0" aria-label="Click to add to your inventory" aria-expanded="false" aria-controls="alertsPaneInv" onclick="alertsFocus('inv',event)" onkeydown="cellKey(event,()=>alertsFocus('inv'))"><h2>Inventory</h2><div class="slots" id="invCell" style="grid-template-columns:repeat(4,1fr)"><div class="state"><div class="state-title">Nothing Tracked</div></div></div>
           <div class="totals"><span>Value <b id="invTotV">0</b></span><span>RAP <b id="invTotR">0</b></span></div></div>
-        <div class="offcell pick" id="aWantCell" role="button" tabindex="0" title="Click to add to your wanted list" aria-label="Click to add to your wanted list" aria-expanded="false" aria-controls="alertsPaneWant" onclick="alertsFocus('want',event)" onkeydown="cellKey(event,()=>alertsFocus('want'))"><h2>Wanted (<span id="wantPickCount">0</span>)</h2><div class="slots" id="wantCell" style="grid-template-columns:repeat(4,1fr)"><div class="state"><div class="state-title">Nothing Tracked</div></div></div>
+        <div class="offcell pick" id="aWantCell" role="button" tabindex="0" aria-label="Click to add to your wanted list" aria-expanded="false" aria-controls="alertsPaneWant" onclick="alertsFocus('want',event)" onkeydown="cellKey(event,()=>alertsFocus('want'))"><h2>Wanted</h2><div class="slots" id="wantCell" style="grid-template-columns:repeat(4,1fr)"><div class="state"><div class="state-title">Nothing Tracked</div></div></div>
           <div class="totals"><span>Value <b id="wantTotV">0</b></span><span>RAP <b id="wantTotR">0</b></span></div></div>
       </div>
       <span class="hint" id="alertStatus" role="status" aria-live="polite"></span>
       <div class="subtab" id="alertsPaneInv" data-subpane="inv">
-        <div class="invctl" style="margin-bottom:8px"><button class="btn" onclick="loadInvGrid()">Refresh</button><input type="search" id="invFilter" placeholder="Filter your items by name or id…" autocomplete="off" aria-label="Filter inventory by name or id" oninput="invFilterQ=this.value;renderInvGrid()" style="grid-column:2/6;min-width:0;padding:8px"><div class="tail"><select id="invSort" onchange="invSortK=this.value;renderInvGrid()" title="Sort inventory" style="padding:8px 26px 8px 8px;flex:1;min-width:0"><option value="">Default order</option><option value="name">Name (A–Z)</option><option value="value">Value (High–Low)</option><option value="rap">RAP (High–Low)</option><option value="demand">Demand (High–Low)</option></select><span class="hint" id="invMsg"></span></div></div>
+        <div class="invctl" style="margin-bottom:8px"><button class="btn" onclick="loadInvGrid()">Refresh</button><input type="search" id="invFilter" placeholder="Filter your items by name or id…" autocomplete="off" aria-label="Filter inventory by name or id" oninput="invFilterQ=this.value;renderInvGrid()" style="grid-column:2/6;min-width:0;padding:8px"><div class="tail"><select id="invSort" onchange="invSortK=this.value;renderInvGrid()" aria-label="Sort inventory" style="padding:8px 26px 8px 8px;flex:1;min-width:0"><option value="">Default order</option><option value="name">Name (A–Z)</option><option value="value">Value (High–Low)</option><option value="rap">RAP (High–Low)</option><option value="demand">Demand (High–Low)</option></select><span class="hint" id="invMsg"></span></div></div>
         <div class="invgrid" id="invGrid" aria-busy="false"><span class="hint">loading…</span></div>
         <span class="hint" id="invGridStatus" role="status" aria-live="polite"></span>
       </div>
       <div class="subtab" id="alertsPaneWant" data-subpane="want">
-        <div class="row"><input type="text" id="wantSearch" placeholder="Search the Rolimons catalog…" autocomplete="off" aria-label="Search the Rolimons catalog" style="flex:1"><button class="btn" id="wantClearBtn" onclick="clearSearch('wantSearch','wantList')" title="Clear search" aria-label="Clear search">×</button></div>
+        <div class="row"><input type="text" id="wantSearch" placeholder="Search the Rolimons catalog…" autocomplete="off" aria-label="Search the Rolimons catalog" style="flex:1"><button class="btn" id="wantClearBtn" onclick="clearSearch('wantSearch','wantList')" aria-label="Clear search">×</button></div>
         <div class="invgrid" id="wantList" style="margin-top:8px" aria-busy="false"><span class="hint">type to search</span></div>
         <span class="hint" id="wantListStatus" role="status" aria-live="polite"></span>
       </div>
@@ -476,7 +503,7 @@
       <div class="row" style="margin-top:6px">
         <button class="btn btn-ok" id="alertsStart" onclick="svc('alerts','start')">Start alerts</button>
         <button class="btn btn-warn" id="alertsStop" onclick="svc('alerts','stop')">Stop</button>
-        <label for="t_min_profit_percent">Min profit %</label><input type="number" id="t_min_profit_percent" style="width:64px">
+        <div class="extra-limit"><input type="checkbox" class="extra-enable" id="t_extra_enabled" aria-labelledby="extraLimitName" onchange="updateExtraLimit()"><span id="extraLimitName">Max extra value</span><span class="linked-value"><input type="number" id="t_extra_value" aria-label="Max extra value (%)" min="0" step="any" value="50"><span aria-hidden="true">%</span></span></div>
       </div>
     </div>
     <div class="panel">
@@ -500,7 +527,7 @@
         <span class="hint" id="dealsMode" role="status" aria-live="polite" hidden></span>
       </div>
       <div class="subtab" data-subpane="selector">
-        <div class="row"><input type="text" id="snipeSearch" placeholder="Search the Rolimons catalog… (name, acronym or ID)" autocomplete="off" aria-label="Search the Rolimons catalog" style="flex:1"><button class="btn" onclick="clearSearch('snipeSearch','snipeList')" title="Clear search" aria-label="Clear search">×</button><span class="hint" id="snipeSaved"></span></div>
+        <div class="row"><input type="text" id="snipeSearch" placeholder="Search the Rolimons catalog… (name, acronym or ID)" autocomplete="off" aria-label="Search the Rolimons catalog" style="flex:1"><button class="btn" onclick="clearSearch('snipeSearch','snipeList')" aria-label="Clear search">×</button><span class="hint" id="snipeSaved"></span></div>
         <div class="statline" style="margin-top:8px">Selected: <b id="snipeCount">0</b> item(s) — Value <b id="snipeTotV">0</b> · RAP <b id="snipeTotR">0</b>
           <button class="btn btn-danger" id="snipeClearBtn" style="margin-left:10px;padding:2px 10px" onclick="clearSnipeSel()" disabled>Clear</button></div>
         <div class="invgrid" id="snipeList" style="margin-top:8px"><span class="hint">searching…</span></div>
@@ -509,11 +536,11 @@
         <div class="statline" id="appExportInfo"></div>
         <div class="statline" id="stagedFiltersInfo" style="display:none"></div>
         <span class="hint" id="exportSkipped" role="status" aria-live="polite"></span>
-        <div class="row"><input type="text" id="stagedSearch" placeholder="Filter staged items (name, acronym or ID)…" autocomplete="off" aria-label="Filter staged items by name, acronym or ID" style="flex:1"><button class="btn" onclick="stagedFilterClear()" title="Clear filter" aria-label="Clear filter">×</button></div>
+        <div class="row"><input type="text" id="stagedSearch" placeholder="Filter staged items (name, acronym or ID)…" autocomplete="off" aria-label="Filter staged items by name, acronym or ID" style="flex:1"><button class="btn" onclick="stagedFilterClear()" aria-label="Clear filter">×</button></div>
         <div class="invgrid" id="stagedCell" style="margin-top:8px"><div class="state"><div class="state-title">Nothing Staged</div></div></div>
         <div class="row" style="margin-top:8px">
           <button class="btn btn-primary" id="btn-load-app-export" onclick="loadAppExport()">Load</button>
-          <button class="btn" id="btn-run-export-filters" onclick="runExportFilters()" style="margin-left:8px" title="Apply the staged export's filters and re-run them server-side">Load filters</button>
+          <button class="btn" id="btn-run-export-filters" onclick="runExportFilters()" style="margin-left:8px">Load filters</button>
           <button class="btn btn-danger" id="btn-clear-app-export" onclick="clearDealsExtension()" style="margin-left:8px">Clear</button>
           <span class="hint" id="appExportHint" style="margin-left:8px"></span></div>
       </div>
@@ -552,6 +579,7 @@
       </div>
       <div class="row" id="dcTokenRow" style="margin-top:10px">
         <input type="password" id="dcToken" placeholder="paste your Discord token…" spellcheck="false" autocomplete="off" aria-label="Discord token" style="flex:1" onkeydown="if(event.key==='Enter')dcSaveToken()">
+        <button type="button" class="btn secret-eye" data-secret-for="dcToken" onclick="toggleSecret('dcToken',this)" aria-label="Show Discord token" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button>
         <button class="btn btn-primary" onclick="dcSaveToken()">Save & connect</button>
       </div>
     </div>
@@ -561,12 +589,12 @@
         <button class="btn" onclick="dcLoadSel()">Load</button>
         <div class="ddsel combo" id="dcSaveDD">
           <input type="text" id="dcSaveName" placeholder="name a setup…" autocomplete="off" style="width:150px" aria-label="Save current composer as" onkeydown="if(event.key==='Enter')dcSaveSetup()">
-          <button type="button" class="ddsel-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="Saved setups" title="Pick a setup to overwrite, rename or delete"></button>
+          <button type="button" class="ddsel-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="Saved setups"></button>
           <div class="ddsel-pop" role="listbox" aria-label="Saved setups"></div>
         </div>
-        <button class="btn btn-primary" onclick="dcSaveSetup()" title="Save this setup — a new name creates, an existing name overwrites">Save</button>
+        <button class="btn btn-primary" onclick="dcSaveSetup()">Save</button>
         <span class="hint" id="dcProfileMsg" aria-live="polite"></span>
-        <button class="btn btn-ghost" id="dcProfileMsgX" style="display:none;padding:2px 8px" onclick="dcProfileMsg('')" title="Dismiss" aria-label="Dismiss setup message">×</button>
+        <button class="btn btn-ghost" id="dcProfileMsgX" style="display:none;padding:2px 8px" onclick="dcProfileMsg('')" aria-label="Dismiss setup message">×</button>
         <span class="hint" id="dcSetupSrc" hidden></span>
       </div>
       <div class="row" id="dcProfileWarn" style="display:none;margin-top:8px"></div>
@@ -626,53 +654,62 @@
   <div class="modal-back" id="settingsOverlay">
     <div class="modal" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
       <div class="modal-top"><h2 id="settingsTitle">Settings</h2>
-        <button class="btn" onclick="closeSettings()" title="Close" aria-label="Close">&#x2715;</button></div>
+        <button class="btn" onclick="closeSettings()" aria-label="Close">&#x2715;</button></div>
       <div id="tab-settings">
     <details class="setgroup" open>
-      <summary>Shared / Identity</summary>
-      <div class="field"><label for="s_player_id">Roblox Player ID</label><input type="number" id="s_player_id"></div>
-                        <div class="field"><label for="s_discord_user_id">Discord User ID</label><input type="text" id="s_discord_user_id"></div>
-      <div class="field"><label for="s_bot_token">Discord Bot Token</label><input type="password" id="s_bot_token" placeholder="Discord bot token" spellcheck="false" autocomplete="off"></div>
-      <div class="field"><label for="s_bot_channel_id">Bot Alert Channel ID</label><input type="text" id="s_bot_channel_id" placeholder="right-click channel - Copy Channel ID"></div>
-      <div class="field"><label class="check"><input type="checkbox" id="s_ping_wanted"><span>Ping me on wanted-item / sniped-target matches</span></label></div>
-      <div class="field"><label class="check"><input type="checkbox" id="s_ping_generic"><span>Ping me on other matches</span></label></div>
-      <div class="field"><label for="s_discord_token">Discord User Token</label>
-        <input type="password" id="s_discord_token" placeholder="paste your account token…" spellcheck="false" autocomplete="off"></div>
+      <summary>Identity</summary>
       <div class="field"><label class="check"><input type="checkbox" id="s_debug"><span>Debug Mode — Verbose Logging to app.log</span></label></div>
       <div class="field"><label class="check"><input type="checkbox" id="s_ui_mode"><span>UI Mode — Status Cards Instead of Raw Logs</span></label></div>
+      <div class="field"><label class="check"><input type="checkbox" id="s_ping_wanted"><span>Ping me on wanted-item / sniped-target matches</span></label></div>
+      <div class="field"><label class="check"><input type="checkbox" id="s_ping_generic"><span>Ping me on other matches</span></label></div>
+      <div class="field"><label for="s_discord_user_id">Discord User ID</label><input type="text" id="s_discord_user_id"></div>
+      <div class="field"><label for="s_player_id">Roblox Player ID</label><input type="number" id="s_player_id"></div>
+    </details>
+    <details class="setgroup" id="roliCreds">
+      <summary>Credentials</summary>
+      <div class="field"><label for="s_bot_token">Discord Bot Token</label><input type="password" id="s_bot_token" placeholder="Discord bot token" spellcheck="false" autocomplete="off">
+        <button type="button" class="btn secret-eye" data-secret-for="s_bot_token" onclick="toggleSecret('s_bot_token',this)" aria-label="Show Discord bot token" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
+      <div class="field"><label for="s_discord_token">Discord User Token</label>
+        <input type="password" id="s_discord_token" placeholder="paste your account token…" spellcheck="false" autocomplete="off">
+        <button type="button" class="btn secret-eye" data-secret-for="s_discord_token" onclick="toggleSecret('s_discord_token',this)" aria-label="Show Discord user token" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
+      <div class="field"><label for="s_roli_verification">_RoliVerification (JWT)</label>
+        <div class="secret-multiline"><textarea id="s_roli_verification" class="secret" spellcheck="false" autocomplete="off" style="min-height:70px"></textarea>
+        <button type="button" class="btn secret-eye" data-secret-for="s_roli_verification" onclick="toggleSecret('s_roli_verification',this)" aria-label="Show Rolimons verification" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button>
+        </div><span class="hint" id="roliExpiry"></span>
+      </div>
     </details>
     <details class="setgroup">
       <summary>Ad Poster</summary>
       <div class="field"><label class="check"><input type="checkbox" id="s_exclude_hold"><span>Exclude On-Hold Items From Presets + Random Slots</span></label></div>
+      <div class="field"><label for="s_poster_channel_id">Bot Alert Channel ID</label><input type="text" id="s_poster_channel_id" placeholder="right-click channel - Copy Channel ID"></div>
     </details>
     <details class="setgroup">
       <summary>Trade Alerts</summary>
       <div class="field"><label class="check"><input type="checkbox" id="s_avoid_projected_offers"><span>Avoid Projected Offers</span></label></div>
-      <div class="field"><label class="check"><input type="checkbox" id="s_require_all_requested"><span>Require All Requested Items Owned</span></label></div>
-      <div class="field"><label class="check"><input type="checkbox" id="s_include_requesting_adds" aria-describedby="s_adds_hint"><span>Include Trades Requesting Adds</span></label>
-        <span class="hint" id="s_adds_hint" hidden>Off skips trades requesting Adds, even when ranges pass.</span></div>
-      <div class="field"><label for="s_max_side_ratio">Max Checked-Side %</label>
-        <input type="number" id="s_max_side_ratio" min="0" step="any">
+      <div class="field"><label class="check"><input type="checkbox" id="s_require_all_requested" onchange="updateRequestAlternatives()"><span>Require All Requested Items Owned</span></label></div>
+      <div class="field"><label class="check"><input type="checkbox" id="s_include_requesting_adds"><span>Include Trades Requesting Adds</span></label></div>
+      <div class="linked-control" id="requestAlternativesRow">
+        <input type="checkbox" class="extra-enable" id="s_request_alternatives_enabled" aria-labelledby="requestAlternativesName" aria-describedby="requestAlternativesReason" onchange="updateRequestAlternatives()">
+        <span id="requestAlternativesName">Similar requested-item alternatives</span>
+        <span class="linked-value"><input type="number" id="s_request_alternatives_tolerance_pct" aria-label="Requested-item similarity tolerance (%)" min="0" step="any" value="10" disabled><span aria-hidden="true">%</span></span>
       </div>
-    </details>
-    <details class="setgroup" id="roliCreds">
-      <summary>Rolimons Credentials</summary>
-      <div class="field"><label for="s_roli_verification">_RoliVerification (JWT)</label>
-        <textarea id="s_roli_verification" class="secret" spellcheck="false" autocomplete="off" style="min-height:70px" title="Stored credential — shown masked"></textarea>
-        <span class="hint" id="roliExpiry"></span>
-      </div>
+      <span id="requestAlternativesReason" hidden></span>
+      <div class="field"><label for="s_hold_scope">Wait for offered items off hold</label><select id="s_hold_scope"><option value="off">Off</option><option value="all">All offered items</option><option value="watched">Watched items only</option></select></div>
+      <div class="field"><label for="s_ta_channel_id">Bot Alert Channel ID</label><input type="text" id="s_ta_channel_id" placeholder="right-click channel - Copy Channel ID"></div>
     </details>
     <details class="setgroup">
       <summary>Adurite</summary>
-      <div class="field"><label for="s_cookies">Cookies (JSON)</label><textarea id="s_cookies" class="secret" spellcheck="false" autocomplete="off" style="min-height:110px" title="Stored credential — shown masked"></textarea></div>
-      <div class="field"><label for="s_blacklist_ids">Blacklist</label>
+      <div class="field"><label for="s_cookies">Cookies (JSON)</label><div class="secret-multiline"><textarea id="s_cookies" class="secret" spellcheck="false" autocomplete="off" style="min-height:110px"></textarea>
+        <button type="button" class="btn secret-eye" data-secret-for="s_cookies" onclick="toggleSecret('s_cookies',this)" aria-label="Show cookies" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
+      </div><div class="field"><label for="s_blacklist_ids">Blacklist</label>
         <textarea id="s_blacklist_ids" spellcheck="false" placeholder="e.g. 1028606, 1031429"></textarea>
         <span class="hint" id="blackSaved"></span></div>
+      <div class="field"><label for="s_adurite_channel_id">Bot Alert Channel ID</label><input type="text" id="s_adurite_channel_id" placeholder="right-click channel - Copy Channel ID"></div>
     </details>
     <div class="row" style="margin-top:12px;justify-content:space-between">
       <button class="btn btn-ghost" onclick="closeSettings()">Close</button>
       <span class="hint" id="settingsSaved"></span>
-      <button class="btn btn-primary" onclick="saveCfg('settings')">Save settings</button>
+      <button class="btn" id="settingsSave" onclick="saveCfg('settings')" disabled>Save changes</button>
     </div>
       </div>
     </div>
@@ -683,7 +720,7 @@
     <div class="modal" role="dialog" aria-modal="true" aria-labelledby="unavailTitle" style="width:min(620px,94vw)">
       <div class="modal-top">
         <h2 id="unavailTitle">Some items are no longer yours</h2>
-        <button class="btn" onclick="closeUnavailable()" title="Close" aria-label="Close">&#x2715;</button>
+        <button class="btn" onclick="closeUnavailable()" aria-label="Close">&#x2715;</button>
       </div>
       <div id="unavailBody"></div>
       <div class="row" style="margin-top:14px;justify-content:flex-end;flex-wrap:wrap;gap:8px">
@@ -697,12 +734,11 @@
 
   <!-- ============ ITEM RANGE FILTER (trade alerts) ============ -->
   <div class="modal-back" id="filterModal" onkeydown="filterDialogKey(event)">
-    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="filterTitle" aria-describedby="filterSub" tabindex="-1" style="width:min(420px,94vw)">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="filterTitle" tabindex="-1" style="width:min(420px,94vw)">
       <div class="modal-top"><h2 id="filterTitle">Value range</h2>
-        <button class="btn" onclick="closeFilter()" title="Close" aria-label="Close">&#x2715;</button></div>
-      <div class="hint" id="filterSub" style="margin-bottom:10px"></div>
-      <div class="field"><label for="fMin">Min (blank = no limit)</label><input type="number" id="fMin" name="minimum_value" min="0" step="any" autocomplete="off" aria-describedby="filterErr"></div>
-      <div class="field"><label for="fMax">Max (blank = no limit)</label><input type="number" id="fMax" name="maximum_value" min="0" step="any" autocomplete="off" aria-describedby="filterErr"></div>
+        <button class="btn" onclick="closeFilter()" aria-label="Close">&#x2715;</button></div>
+      <div class="field"><label for="fMin">Min</label><input type="number" id="fMin" name="minimum_value" min="0" step="any" autocomplete="off" aria-describedby="filterErr"></div>
+      <div class="field"><label for="fMax">Max</label><input type="number" id="fMax" name="maximum_value" min="0" step="any" autocomplete="off" aria-describedby="filterErr"></div>
       <div class="hint" id="filterErr" role="status" aria-live="polite" style="color:var(--warn-text)"></div>
       <div class="row" style="margin-top:12px;justify-content:flex-end;gap:8px">
         <button class="btn btn-warn" onclick="clearFilter()" style="margin-right:auto">Clear filter</button>
@@ -717,12 +753,12 @@
     <div class="modal" role="dialog" aria-modal="true" aria-labelledby="attViewerName" style="width:auto;max-width:min(1000px,94vw)">
       <div class="modal-top">
         <h2 id="attViewerName">Attachment</h2>
-        <button class="btn" onclick="dcCloseViewer()" title="Close" aria-label="Close">&#x2715;</button>
+        <button class="btn" onclick="dcCloseViewer()" aria-label="Close">&#x2715;</button>
       </div>
       <div class="row" style="align-items:center;justify-content:center;gap:8px;flex-wrap:nowrap">
-        <button class="btn" id="attPrev" onclick="dcStepViewer(-1)" title="Previous" aria-label="Previous">&#x2039;</button>
+        <button class="btn" id="attPrev" onclick="dcStepViewer(-1)" aria-label="Previous">&#x2039;</button>
         <img id="attViewerImg" alt="" style="max-width:100%;max-height:70vh;object-fit:contain;border-radius:6px;background:var(--sunken)">
-        <button class="btn" id="attNext" onclick="dcStepViewer(1)" title="Next" aria-label="Next">&#x203A;</button>
+        <button class="btn" id="attNext" onclick="dcStepViewer(1)" aria-label="Next">&#x203A;</button>
       </div>
       <div class="hint" id="attViewerNote" style="display:none;text-align:center;padding:10px"></div>
     </div>
@@ -734,6 +770,15 @@
 <script>
 "use strict";
 const $ = id => document.getElementById(id);
+function toggleSecret(id, button){
+  const field = $(id);
+  const reveal = button.getAttribute("aria-pressed") !== "true";
+  if(field.tagName === "INPUT") field.type = reveal ? "text" : "password";
+  else field.classList.toggle("secret", !reveal);
+  button.setAttribute("aria-pressed", String(reveal));
+  const label = button.getAttribute("aria-label") || "Show secret";
+  button.setAttribute("aria-label", label.replace(/^(Show|Hide)/, reveal ? "Hide" : "Show"));
+}
 const iclockSVG = '<svg class="iclock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>';
 // Lucide icons (ISC) - stroke=currentColor so they follow the theme like the sun/moon.
 const IC_SVG = p => `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
@@ -778,8 +823,12 @@ async function getInventory(){
       const r = await fetch("/api/inventory");
       const data = await r.json();
       if(!r.ok) throw new Error(data.error || ("HTTP "+r.status));
-      afterInventoryRefresh(data.cards || []);
-      return data;
+      const samePlayer = !data.player_id || data.player_id === String(((cfg||{}).poster||{}).player_id);
+      if(samePlayer && (!data.revision || Number(data.revision) > inventoryRevision)){
+        if(data.revision) inventoryRevision = Number(data.revision);
+        afterInventoryRefresh(data.cards || []);
+      }
+      return {...data, cards:customCards};
     })();
     _invFlight.finally(()=>{ _invFlight = null; });
   }
@@ -821,7 +870,10 @@ function cardById(id){
 // slots render. Filled tiles + dashed empties padded to a full row of 4.
 function emptySlotHTML(attrs, label){
   const kb = attrs ? ` role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();event.stopPropagation();this.click();}"` : "";
-  return `<div class="slot empty"${attrs ? " "+attrs : ""}${kb}><span>${label || IC.plus}</span></div>`;
+  // An explicit label (usually "SELECT" while armed) is always visible; the
+  // bare plus stays hidden until hover/keyboard focus.
+  const inner = label && label !== IC.plus ? `<span>${label}</span>` : `<span class="pp">${IC.plus}</span>`;
+  return `<div class="slot empty"${attrs ? " "+attrs : ""}${kb}>${inner}</div>`;
 }
 function padRow(tiles){
   const cells = tiles.slice();
@@ -847,20 +899,20 @@ function renderBuilder(){
       const c = s ? cardById(s.id) : null;
       if(c){ oVal += Math.max(0, effectiveValue(c)); oRap += Math.max(0, c.rap || 0); }
       return c && c.image_url
-        ? `<div class="slot rk${i+1}" title="#${i+1} ${esc(c.name)} — ${esc(valRap(c))} (live ranking)">${slotImg(c.image_url, c.name)}</div>`
-        : c ? `<div class="slot rk${i+1}" title="#${i+1} ${esc(c.name)} — ${esc(valRap(c))} (live ranking)">${rankSVG(i+1)}</div>`
-            : `<div class="slot" title="Top 4 rank #${i+1} (live ranking)">${rankSVG(i+1)}</div>`;
+        ? `<div class="slot rk${i+1}" title="${esc(c.name)}">${slotImg(c.image_url, c.name)}</div>`
+        : c ? `<div class="slot rk${i+1}" title="${esc(c.name)}">${rankSVG(i+1)}</div>`
+            : `<div class="slot">${rankSVG(i+1)}</div>`;
     }
     if(!s) return emptySlotHTML(`onclick="armSlot('off',${i})"`, armedOff===i?"SELECT":IC.plus);
     const c = s.rnd ? null : cardById(s.id);
     if(c){ oVal += Math.max(0, effectiveValue(c)); oRap += Math.max(0, c.rap || 0); }
     if(armedOff === i) return emptySlotHTML(`onclick="armSlot('off',${i})"`, "SELECT");
     if(s.rnd) return presetKind
-      ? `<div class="slot" title="Random (re-rolled every post)"><span>${IC.dice}</span></div>`
-      : `<div class="slot" role="button" tabindex="0" title="Random (re-rolled every post) — click to choose replacement" onclick="armSlot('off',${i})" onkeydown="if(event.target===this&&(event.key==='Enter'||event.key===' ')){event.preventDefault();event.stopPropagation();this.click();}"><span>${IC.dice}</span><button type="button" class="rx" aria-label="Remove random slot" title="Remove" onclick="event.stopPropagation();removeBuilderSlot(${i})">${IC.x}</button></div>`;
+      ? `<div class="slot"><span aria-label="Random">${IC.dice}</span></div>`
+      : `<div class="slot" role="button" tabindex="0" aria-label="Remove random item" onclick="removeBuilderSlot(${i})" onkeydown="if(event.target===this&&(event.key==='Enter'||event.key===' ')){event.preventDefault();event.stopPropagation();this.click();}"><span>${IC.dice}</span><span class="slot-remove" aria-hidden="true">−</span></div>`;
     if(presetKind)
-      return `<div class="slot" title="${esc(c ? c.name : "ID:"+s.id)}">${slotImg(c && c.image_url, c ? c.name : s.id)}</div>`;
-    return `<div class="slot" role="button" tabindex="0" title="${esc(c ? c.name : "ID:"+s.id)} — click to choose replacement" onclick="armSlot('off',${i})" onkeydown="if(event.target===this&&(event.key==='Enter'||event.key===' ')){event.preventDefault();event.stopPropagation();this.click();}">${slotImg(c && c.image_url, c ? c.name : s.id)}<button type="button" class="rx" aria-label="Remove ${esc(c ? c.name : "ID:"+s.id)}" title="Remove" onclick="event.stopPropagation();removeBuilderSlot(${i})">${IC.x}</button></div>`;
+      return `<div class="slot" title="${esc(c ? c.name : "ID:"+s.id)}">${slotImg(c && c.image_url, c ? c.name : "ID:"+s.id)}</div>`;
+    return `<div class="slot" role="button" tabindex="0" title="${esc(c ? c.name : "ID:"+s.id)}" onclick="removeBuilderSlot(${i})" onkeydown="if(event.target===this&&(event.key==='Enter'||event.key===' ')){event.preventDefault();event.stopPropagation();this.click();}">${slotImg(c && c.image_url, c ? c.name : "ID:"+s.id)}<span class="slot-remove" aria-hidden="true">−</span></div>`;
   }).join("");
   const reqIds = [...outOrder];
   const tagQ = [...outTags];
@@ -871,14 +923,14 @@ function renderBuilder(){
       const c = outCache[id];
       if(c){ rVal += Math.max(0, effectiveValue(c)); rRap += Math.max(0, c.rap || 0); }
       if(armedReq === i) return emptySlotHTML(`onclick="armSlot('req',${i})"`, "SELECT");
-      return `<div class="slot" role="button" tabindex="0" title="${esc(c ? c.name : "ID:"+id)} — click to choose replacement" onclick="armSlot('req',${i})" onkeydown="if(event.target===this&&(event.key==='Enter'||event.key===' ')){event.preventDefault();event.stopPropagation();this.click();}">${slotImg(c && c.image_url, c ? c.name : id)}<button type="button" class="rx" aria-label="Remove ${esc(c ? c.name : "ID:"+id)}" title="Remove" onclick="event.stopPropagation();removeOutAt(${i})">${IC.x}</button></div>`;
+      return `<div class="slot" role="button" tabindex="0" title="${esc(c ? c.name : "ID:"+id)}" onclick="removeOutAt(${i})" onkeydown="if(event.target===this&&(event.key==='Enter'||event.key===' ')){event.preventDefault();event.stopPropagation();this.click();}">${slotImg(c && c.image_url, c ? c.name : "ID:"+id)}<span class="slot-remove" aria-hidden="true">−</span></div>`;
     }
     const tg = tagQ.shift();
     if(tg === undefined)
       return emptySlotHTML(`onclick="armSlot('req',${i})"`, armedReq===i?"SELECT":IC.plus);
     if(armedReq === i) return emptySlotHTML(`onclick="armSlot('req',${i})"`, "SELECT");
     const t = tagList.find(t=>t.id === tg) || {};
-    return `<div class="slot" role="button" tabindex="0" title="#${esc(t.label || tg)} — click to choose replacement" onclick="armSlot('req',${i})" onkeydown="if(event.target===this&&(event.key==='Enter'||event.key===' ')){event.preventDefault();event.stopPropagation();this.click();}">${slotImg(t.icon, t.label)}<button type="button" class="rx" aria-label="Remove #${esc(t.label || tg)}" title="Remove" onclick="event.stopPropagation();toggleTag(${tg})">${IC.x}</button></div>`;
+    return `<div class="slot" role="button" tabindex="0" aria-label="Remove tag ${esc(t.label || tg)}" onclick="toggleTag(${tg})" onkeydown="if(event.target===this&&(event.key==='Enter'||event.key===' ')){event.preventDefault();event.stopPropagation();this.click();}">${slotImg(t.icon)}<span class="slot-remove" aria-hidden="true">−</span></div>`;
   }).join("");
   $("offVal").textContent = fmtVal(oVal);
   $("offRap").textContent = fmtVal(oRap);
@@ -1063,11 +1115,15 @@ async function loadCfg(){
   searchCatalogLoop();
   searchCatalog();
   // trade alerts
-  $("t_min_profit_percent").value = T.min_profit_percent ?? 10;
+  loadExtraLimit(T);
   $("s_avoid_projected_offers").checked = !!T.avoid_projected_offers;
   $("s_require_all_requested").checked = !!T.require_all_requested;
+  $("s_request_alternatives_enabled").checked = T.request_alternatives_enabled === true;
+  $("s_request_alternatives_tolerance_pct").value = T.request_alternatives_tolerance_pct ?? 10;
+  updateRequestAlternatives();
   $("s_include_requesting_adds").checked = T.include_requesting_adds !== false;
-  $("s_max_side_ratio").value = T.max_side_ratio ?? 150;
+  $("s_hold_scope").value = T.hold_scope || "off";
+  $("s_ta_channel_id").value = T.channel_id || "";
   invSel = new Set((T.inventory_ids || []).map(String));
   wantSel = new Set((T.wanted_ids || []).map(String));
   valueFilters = T.value_filters || {};
@@ -1088,6 +1144,7 @@ async function loadCfg(){
   resolveStagedThumbs();
   pickerSearch();
   $("s_blacklist_ids").value = (A.blacklist_ids || []).join(", ");
+  $("s_adurite_channel_id").value = A.channel_id || "";
   renderPayToggles(A.payment_toggles || {});
   // discord sender
   $("s_discord_token").value = D.token || "";
@@ -1106,10 +1163,10 @@ async function loadCfg(){
   $("s_player_id").value = P.player_id ?? "";
   $("s_discord_user_id").value = S.discord_user_id || "";
   $("s_bot_token").value = S.bot_token || "";
-  $("s_bot_channel_id").value = S.bot_channel_id || "";
   $("s_ping_wanted").checked = !!S.ping_wanted;
   $("s_ping_generic").checked = !!S.ping_generic;
   $("s_exclude_hold").checked = P.exclude_hold !== false;
+  $("s_poster_channel_id").value = P.channel_id || "";
   $("s_debug").checked = !!S.debug;
   $("s_ui_mode").checked = !!S.ui_mode;
   uiMode = !!S.ui_mode;
@@ -1118,6 +1175,7 @@ async function loadCfg(){
   renderRoliExpiry();
   loadInvGrid();
   cfgLoaded = true;
+  wireManualSaves();
   const ws = $("wantSearch");
   if(ws && !ws.dataset.wired){
     ws.dataset.wired = "1";
@@ -1219,6 +1277,7 @@ async function saveCfg(section){
     flashSaved(section, false, "Config not loaded - press Reload first");
     return;
   }
+  const savedDraft = section === "settings" ? saveFingerprint(section) : null;
   let body;
   if(section === "poster"){
     // Manual-save only: the working list is never written here.
@@ -1229,40 +1288,42 @@ async function saveCfg(section){
     $("p_delay_minutes").value = delay;
     body = {poster:{delay_minutes: delay}};
   } else if(section === "trade_alerts"){
-    body = {trade_alerts:{
-      min_profit_percent: Number($("t_min_profit_percent").value) || 0,
-    }};
+    const cap = extraLimitConfig();
+    if(!cap) return;
+    body = {trade_alerts:cap};
   } else if(section === "adurite"){
-    const cookies = parseCookies(section);
-    if(cookies === null) return;
     body = {adurite:{
       min_value: Number($("a_min_value").value) || 0,
       max_value: Number($("a_max_value").value) || null,
       max_rate: Number($("a_max_rate").value) || 10,
       poll_interval: Number($("a_poll_interval").value) || 2,
       snipe_mode: snipeSel.size > 0,
-      blacklist_ids: $("s_blacklist_ids").value.split(",").map(s=>Number(s.trim())).filter(n=>Number.isFinite(n) && n > 0),
       payment_toggles: Object.fromEntries(PAY_KEYS.map(([k])=>[k, $("pay_"+k).checked])),
-      cookies,
     }};
   } else {
+    const alternatives = requestAlternativesConfig();
+    if(!alternatives) return;
     const cookies = parseCookies(section);
     if(cookies === null) return;
     body = {
       poster:{roli_verification: $("s_roli_verification").value.trim(),
               player_id: Number($("s_player_id").value) || null,
-              exclude_hold: $("s_exclude_hold").checked},
+              exclude_hold: $("s_exclude_hold").checked,
+              channel_id: $("s_poster_channel_id").value.trim()},
       trade_alerts:{avoid_projected_offers: $("s_avoid_projected_offers").checked,
+                     ...alternatives,
                     require_all_requested: $("s_require_all_requested").checked,
                     include_requesting_adds: $("s_include_requesting_adds").checked,
-                    max_side_ratio: Number($("s_max_side_ratio").value) || 0},
+                     hold_scope: $("s_hold_scope").value,
+                    channel_id: $("s_ta_channel_id").value.trim()},
       app:{discord_user_id: $("s_discord_user_id").value.trim(),
            bot_token: $("s_bot_token").value.trim(),
-           bot_channel_id: $("s_bot_channel_id").value.trim(),
            ping_wanted: $("s_ping_wanted").checked,
            ping_generic: $("s_ping_generic").checked,
            debug: $("s_debug").checked, ui_mode: $("s_ui_mode").checked},
-      adurite:{cookies},
+       adurite:{cookies,
+                blacklist_ids: $("s_blacklist_ids").value.split(",").map(s=>Number(s.trim())).filter(n=>Number.isFinite(n) && n > 0),
+               channel_id: $("s_adurite_channel_id").value.trim()},
       discord_sender:{token: $("s_discord_token").value.trim()},
     };
   }
@@ -1286,11 +1347,101 @@ async function saveCfg(section){
     if(section === "settings") dcAutoTried = false;
     flashSaved(section, true);
     tickSaved(section);
+    if(savedDraft !== null){ saveBaselines[section] = savedDraft; updateSaveButton(section); }
   }
   else flashSaved(section, false, "Save failed: HTTP "+r.status);
 }
 
 const autoTicks = {};
+const saveBaselines = {};
+function updateRequestAlternatives(){
+  const requireAll = $("s_require_all_requested").checked;
+  const enabled = $("s_request_alternatives_enabled");
+  enabled.disabled = requireAll;
+  $("s_request_alternatives_tolerance_pct").disabled = requireAll || !enabled.checked;
+  const reason = requireAll ? "Disabled while Require All Requested Items Owned is on" : "";
+  $("requestAlternativesReason").textContent = reason;
+  $("requestAlternativesRow").title = reason;
+}
+function requestAlternativesConfig(){
+  const field = $("s_request_alternatives_tolerance_pct");
+  const tolerance = Number(field.value);
+  if(!field.validity.valid || field.value.trim() === "" || !Number.isFinite(tolerance) || tolerance < 0){
+    flashSaved("settings", false, "Similarity tolerance must be a number of 0% or more");
+    return null;
+  }
+  return {request_alternatives_enabled: $("s_request_alternatives_enabled").checked,
+          request_alternatives_tolerance_pct: tolerance};
+}
+function loadExtraLimit(T){
+  const total = Number(T.max_side_ratio ?? 150);
+  $("t_extra_value").value = Math.max(0, (total > 0 ? total : 150) - 100);
+  $("t_extra_enabled").checked = T.max_side_ratio_enabled ?? total > 0;
+  updateExtraLimit();
+}
+function updateExtraLimit(){
+  $("t_extra_value").disabled = !$("t_extra_enabled").checked;
+}
+function extraLimitConfig(){
+  const field = $("t_extra_value"), extra = Number(field.value);
+  if(field.value === "" || !Number.isFinite(extra) || extra < 0 || (field.validity && !field.validity.valid)){
+    field.disabled = false;
+    field.reportValidity();
+    flashSaved("trade_alerts", false, "Enter an extra value of 0% or more");
+    updateExtraLimit();
+    return null;
+  }
+  return {max_side_ratio: extra + 100, max_side_ratio_enabled: $("t_extra_enabled").checked};
+}
+function saveFields(section){
+  return section === "settings" ? [...document.querySelectorAll('#tab-settings input,#tab-settings select,#tab-settings textarea')]
+    : [$("t_extra_value"), $("t_extra_enabled")];
+}
+function saveFingerprint(section){
+  return JSON.stringify(saveFields(section).map(el=>el.type === "checkbox" ? el.checked : el.value));
+}
+function updateSaveButton(section){
+  const dirty = saveFingerprint(section) !== saveBaselines[section];
+  const button = $("settingsSave");
+  button.disabled = !dirty;
+  button.classList.toggle("btn-primary", dirty);
+}
+function wireManualSaves(){
+  for(const section of ["settings"]){
+    saveBaselines[section] = saveFingerprint(section);
+    for(const el of saveFields(section)){
+      if(el.dataset.manualSave) continue;
+      el.dataset.manualSave = "1";
+      el.addEventListener("input", ()=>updateSaveButton(section));
+      el.addEventListener("change", ()=>updateSaveButton(section));
+    }
+    updateSaveButton(section);
+  }
+}
+let extraSaveTimer = null, extraSaveBusy = false, extraSavePending = false;
+async function flushExtraLimit(){
+  if(extraSaveBusy) return;
+  extraSaveBusy = true;
+  try{
+    while(extraSavePending){
+      extraSavePending = false;
+      await saveCfg("trade_alerts");
+    }
+  }finally{ extraSaveBusy = false; }
+}
+function wireLiveExtraLimit(){
+  for(const id of ["t_extra_value", "t_extra_enabled"]){
+    const field = $(id);
+    if(field.dataset.liveExtra) continue;
+    field.dataset.liveExtra = "1";
+    field.addEventListener(id === "t_extra_value" ? "input" : "change", ()=>{
+      if(id === "t_extra_value" && (!field.validity.valid || field.value === "")) return;
+      clearTimeout(extraSaveTimer);
+      extraSavePending = true;
+      extraSaveTimer = setTimeout(flushExtraLimit, id === "t_extra_value" ? 400 : 0);
+    });
+  }
+}
 function tickSaved(section){
   const d = new Date(), p = n => String(n).padStart(2,"0");
   for(const t of autoTicks[section] || []){
@@ -1308,12 +1459,11 @@ function flashSaved(section, ok, text){
   if(!el) return;
   if(ok){
     el.textContent = text || "Saved";
-    el.style.color = ""; el.title = ""; el.onclick = null;
+    el.style.color = ""; el.onclick = null;
     el.setAttribute("role", "status");
   } else {
     el.textContent = "Error: " + (text || "Save failed");
     el.style.color = "var(--err)";
-    el.title = "Stays until fixed — click to dismiss";
     el.setAttribute("role", "alert");
     el.onclick = () => { el.textContent = ""; el.onclick = null; };
   }
@@ -1332,7 +1482,6 @@ function autoSaveSoon(section){
 function wireAutosave(){
   const immediate = [
     ["poster", ["p_delay_minutes"]],
-    ["trade_alerts", ["t_min_profit_percent"]],
     ["adurite", ["a_min_value","a_max_value","a_max_rate","a_poll_interval"]],
   ];
   for(const [section, ids] of immediate)
@@ -1347,13 +1496,7 @@ function wireAutosave(){
       (autoTicks[section] = autoTicks[section] || []).push(tick);
       el.addEventListener("change", ()=>saveCfg(section));
     }
-  // snipe picker persists itself on every toggle (persistSel); blacklist
-  // textarea autosaves like the old snipe textarea did
-  for(const [section, ids] of [["adurite", ["s_blacklist_ids"]]])
-    for(const id of ids){
-      const el = $(id);
-      if(el) el.addEventListener("input", ()=>autoSaveSoon(section));
-    }
+  // Settings use their single Save changes action; picker selections auto-save.
 }
 
 function filterRangeText(f){
@@ -1361,22 +1504,35 @@ function filterRangeText(f){
 }
 function filterBadge(id){
   const f = valueFilters[String(id)];
-  return f ? `<span class="fbadge" title="Range ${esc(filterRangeText(f))} — right-click to edit">${IC.filter}</span>` : "";
+  return f ? `<span class="fbadge" aria-label="Range ${esc(filterRangeText(f))}">${IC.filter}</span>` : "";
 }
-function alertSlot(id, c, onToggle, stale){
+function alertSlot(id, c, onToggle){
   const title = c && c.name && !String(c.name).startsWith("ID:")
     ? c.name : "ID:"+id;
   const f = valueFilters[String(id)];
-  return `<div class="slot${stale?" stale":""}" id="${onToggle === "toggleInv" ? "ai_" : "aw_"}${esc(id)}" role="button" tabindex="0" aria-label="Remove ${esc(title)}${f?" - range "+esc(filterRangeText(f)):""}" aria-keyshortcuts="F2 Shift+F10" onkeydown="alertCardKey(event)" title="${esc(title)}${stale?" - missing from the latest inventory":""}${f?" - range "+esc(filterRangeText(f)):""} - click to remove, right-click for range filter" onclick="${onToggle}('${esc(id)}')" oncontextmenu="openFilter('${esc(id)}',null,this);return false">${slotImg(c && c.image_url, title)}${filterBadge(id)}<span class="rx" aria-hidden="true">${IC.x}</span></div>`;
+  return `<div class="slot" id="${onToggle === "toggleInv" ? "ai_" : "aw_"}${esc(id)}" role="button" tabindex="0" aria-label="Remove ${esc(title)}${f?" - range "+esc(filterRangeText(f)):""}" aria-keyshortcuts="F2 Shift+F10" onkeydown="alertCardKey(event)" title="${esc(title)}" onclick="${onToggle}('${esc(id)}')" oncontextmenu="openFilter('${esc(id)}',null,this);return false">${slotImg(c && c.image_url, title)}${filterBadge(id)}<span class="slot-remove" aria-hidden="true">−</span></div>`;
 }
 
-// Every inventory refresh re-checks what's still owned: alert picks that were
-// sold get flagged (one-click prune), and loop rows offering sold items get a
+// Every inventory refresh re-checks what's still owned: sold alert picks are
+// auto-pruned (with a quiet save), and loop rows offering sold items get a
 // warning mark - far earlier than the next save-load "outdated" modal.
-let stalePickIds = new Set(), staleLoopIds = new Set();
+let staleLoopIds = new Set();
 function afterInventoryRefresh(cards){
+  customCards = cards;
+  invCards = cards;
   const owned = new Set((cards || []).map(c => String(c.id)));
-  stalePickIds = new Set([...invSel].filter(id => !owned.has(String(id))));
+  // Picks not owned anymore are gone for real: prune them from the saved list
+  // so they cannot re-seed on the next run. Loop rows keep their warning mark -
+  // far earlier than the next save-load "outdated" modal.
+  const missing = [...invSel].filter(id => !owned.has(String(id)));
+  if(missing.length){
+    missing.forEach(id => {
+      invSel.delete(id);
+      if(!wantSel.has(id)) delete valueFilters[id];
+      refreshFilterBadges(id);
+    });
+    schedulePickSave();
+  }
   staleLoopIds = new Set();
   loopTrades.forEach(t=>{
     if(t.kind !== "custom") return;
@@ -1386,18 +1542,24 @@ function afterInventoryRefresh(cards){
     });
   });
   renderPickCells();
+  renderCustomGrid();
+  renderInvGrid();
   renderLoop();
 }
-
-function pruneSoldPicks(){
-  picksDirty();
-  stalePickIds.forEach(id => {
-    invSel.delete(id);
-    if(!wantSel.has(id)) delete valueFilters[id];
-    refreshFilterBadges(id);
-  });
-  stalePickIds.clear();
-  renderPickCells();
+let inventoryRevision = 0, inventorySyncBusy = false;
+async function syncPosterInventory(revision){
+  if(!cfgLoaded || !revision || revision <= inventoryRevision || inventorySyncBusy) return;
+  inventorySyncBusy = true;
+  try{
+    const response = await fetch("/api/poster/inventory");
+    if(!response.ok) return;
+    const snapshot = await response.json();
+    if(snapshot.player_id !== String(((cfg||{}).poster||{}).player_id) || snapshot.revision <= inventoryRevision) return;
+    if(!Array.isArray(snapshot.cards)) return;
+    afterInventoryRefresh(snapshot.cards);
+    inventoryRevision = Number(snapshot.revision);
+  }catch(e){ /* Preserve the last successful preview; retry on the next status poll. */ }
+  finally{ inventorySyncBusy = false; }
 }
 
 function renderPickCells(){
@@ -1407,12 +1569,8 @@ function renderPickCells(){
   inv.innerHTML = padRow([...invSel].map(id=>{
     const c = (invCards || []).find(c=>c.id === id) || wantCache[id];
     if(c){ iV += Math.max(0, effectiveValue(c)); iR += Math.max(0, c.rap || 0); }
-    return alertSlot(id, c, "toggleInv", stalePickIds.has(String(id)));
+    return alertSlot(id, c, "toggleInv");
   }));
-  const sn = $("invStaleNote");
-  if(sn) sn.innerHTML = stalePickIds.size
-    ? ` ${stalePickIds.size} selected item${stalePickIds.size === 1 ? "" : "s"} missing from the latest inventory — <a href="#" onclick="pruneSoldPicks();return false">Remove missing picks</a>`
-    : "";
   want.innerHTML = padRow([...wantSel].map(id=>{
     const c = wantCache[id]
       || (invCards || []).find(c=>c.id === id);
@@ -1423,8 +1581,6 @@ function renderPickCells(){
   $("invTotR").textContent = fmtVal(iR);
   $("wantTotV").textContent = fmtVal(wV);
   $("wantTotR").textContent = fmtVal(wR);
-  $("invPickCount").textContent = invSel.size;
-  $("wantPickCount").textContent = wantSel.size;
 }
 
 // Saved alert lists can name items that are neither in the current inventory
@@ -1462,10 +1618,10 @@ function demandMark(c){
   const lvl = demLvl(c);
   if(lvl < 0) return "";
   const cells = [1,2,3,4,5].map(i=>`<i class="${i<=lvl+1?"f":""}"></i>`).join("");
-  return `<span class="demand" title="Demand: ${DEMAND_NAMES[lvl]}">${cells}</span>`;
+  return `<span class="demand" aria-label="Demand: ${DEMAND_NAMES[lvl]}">${cells}</span>`;
 }
 function projMark(c){
-  return c.projected ? `<span class="proj" title="Projected — value may be inflated">${IC.warn}</span>` : "";
+  return c.projected ? `<span class="proj" aria-label="Projected">${IC.warn}</span>` : "";
 }
 function cardMarks(c){ return demandMark(c) + projMark(c); }
 
@@ -1534,7 +1690,6 @@ async function loadInvGrid(){
       /player id not set/i.test(String(e)) ? "Player ID required" : "Inventory failed to load", false);
     return;
   }
-  invCards = data.cards || [];
   const mig = Object.entries(data.migrated || {}).filter(([,v])=>Array.isArray(v));
   const parts = mig.map(([k,v])=>`${v[0]} item(s)` +
     (v[1] ? `, ${v[1]} unmatched name(s) dropped` : ""));
@@ -1550,14 +1705,14 @@ function renderInvGrid(){
   const cards = invSlice(invCards, invFilterQ, invSortK);
   grid.innerHTML = cards.map(c=>`
     <div class="invcard ${invSel.has(c.id)?"sel":""} ${(c.held && c.held>=c.copies)?"allheld":""}" id="ic_${esc(c.id)}" role="button" tabindex="0" aria-keyshortcuts="F2 Shift+F10" onkeydown="alertCardKey(event)" onclick="toggleInv('${esc(c.id)}',this)" oncontextmenu="filterFromGrid('inv','${esc(c.id)}',this);return false">
-      ${c.held?`<div class="cbadge" title="${c.held} on hold">${c.held}x${iclockSVG}</div>`:""}
+      ${c.held?`<div class="cbadge" aria-label="${c.held} on hold">${c.held}x${iclockSVG}</div>`:""}
       <div class="invimg">
         ${c.image_url?`<img alt="" decoding="async" src="${esc(img(c.image_url))}" onload="this.classList.add('on');const p=this.parentElement.querySelector('.ph');if(p)p.style.display='none';">`:""}
         <div class="ph">${IMG_PH}</div>
       </div>
-      ${c.rare?`<div class="cbadge rare" title="Rare">${IC.gem}</div>`:""}
+      ${c.rare?`<div class="cbadge rare" aria-label="Rare">${IC.gem}</div>`:""}
       ${c.copies>1?`<div class="invcopies">${c.copies}x</div>`:""}
-      <div class="invname" title="${esc(c.name)}">${esc(c.name)}</div>
+      <div class="invname">${esc(c.name)}</div>
       <div class="invmeta">${valRap(c)}${cardMarks(c)}</div>
     </div>`).join("") || (invCards.length
       ? emptyState("No items match", "")
@@ -1578,7 +1733,7 @@ function toggleInv(id, el){
   if(card && card !== el) card.classList.toggle("sel", invSel.has(id));
   refreshFilterBadges(id);
   renderPickCells();
-  picksDirty();
+  schedulePickSave();
 }
 
 function searchCard(c, onclick, sel, qty, prefix, onctx){
@@ -1588,9 +1743,9 @@ function searchCard(c, onclick, sel, qty, prefix, onctx){
       ${c.image_url?`<img alt="" decoding="async" src="${esc(img(c.image_url))}" onload="this.classList.add('on');const p=this.parentElement.querySelector('.ph');if(p)p.style.display='none';">`:""}
       <div class="ph">${IMG_PH}</div>
     </div>
-    ${c.rare?`<div class="cbadge rare" title="Rare">${IC.gem}</div>`:""}
+    ${c.rare?`<div class="cbadge rare" aria-label="Rare">${IC.gem}</div>`:""}
     ${qty?`<div class="qbadge">x${qty}</div>`:""}
-    <div class="invname" title="${esc(c.name)}">${esc(c.name)}</div>
+    <div class="invname">${esc(c.name)}</div>
     <div class="invmeta">${valRap(c)}${cardMarks(c)}</div>
   </div>`;
 }
@@ -1642,7 +1797,7 @@ function toggleWant(id, el){
   if(card && card !== el) card.classList.toggle("sel", wantSel.has(id));
   refreshFilterBadges(id);
   renderPickCells();
-  picksDirty();
+  schedulePickSave();
 }
 
 /* Range filter: one {min, max} per item id, stored in
@@ -1664,13 +1819,7 @@ function openFilter(id, list = null, source = document.activeElement){
   $("filterErr").textContent = "";
   $("fMin").removeAttribute("aria-invalid");
   $("fMax").removeAttribute("aria-invalid");
-  const sides = [];
-  if(wantSel.has(pendingFilterId) || list === "want") sides.push("request total");
-  if(invSel.has(pendingFilterId) || list === "inv") sides.push("offer total");
   $("filterTitle").textContent = "Value range — " + itemLabel(pendingFilterId);
-  $("filterSub").textContent = sides.length
-    ? "Checks the " + sides.join(" or ") + ". 2+ filtered items ignore ranges."
-    : "Save adds this item filtered.";
   $("filterModal").classList.add("open");
   $("fMin").focus();
 }
@@ -1720,29 +1869,47 @@ function refreshFilterBadges(id){
     el.classList.toggle("sel", (el.id.startsWith("ic_") ? invSel : wantSel).has(String(id)));
   }
 }
+let picksWrite = Promise.resolve();
 async function persistPicks(inventory = invSel, wanted = wantSel, filters = valueFilters){
+  const body = JSON.stringify({trade_alerts:{inventory_ids: [...inventory], wanted_ids: [...wanted], value_filters: filters}});
+  const previous = picksWrite;
+  let release;
+  picksWrite = new Promise(resolve => { release = resolve; });
+  await previous;
   let r;
   try{
     r = await fetch("/api/config",{method:"POST",
       headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({trade_alerts:{inventory_ids: [...inventory],
-                                         wanted_ids: [...wanted],
-                                         value_filters: filters}})});
+      body});
   }catch(e){
     flashSaved("trade_alerts", false, "Could not save picks: "+e);
     throw e;
+  }finally{
+    release();
   }
-  if(r.ok) flashSaved("trade_alerts", true);
-  else flashSaved("trade_alerts", false, "Could not save picks: HTTP "+r.status);
+  if(!r.ok) flashSaved("trade_alerts", false, "Could not save picks: HTTP "+r.status);
   return r;
 }
-function picksDirty(){
-  const el = $("alertStatus");
-  // a pending Saved-fade must not erase the dirty marker
-  clearTimeout(flashTimers["trade_alerts"]);
-  if(el){ el.textContent = "Unsaved changes"; el.style.color = "";
-          el.title = ""; el.onclick = null;
-          el.setAttribute("role", "status"); }
+// Picks auto-save: every change writes through after a short debounce instead
+// of waiting for the filter dialog or Start. Saves are serialized, merged and
+// quiet - only failures surface, via flashSaved's sticky error state.
+let picksSaveTmr = null, picksSaveBusy = false, picksSaveAgain = false;
+function schedulePickSave(){
+  clearTimeout(picksSaveTmr);
+  picksSaveTmr = setTimeout(flushPickSave, 800);
+}
+async function flushPickSave(){
+  clearTimeout(picksSaveTmr);
+  if(filterSaving || picksSaveBusy){ picksSaveAgain = true; return; }
+  picksSaveBusy = true;
+  try{
+    do{
+      picksSaveAgain = false;
+      try{ await persistPicks(); }catch(e){ /* next change reschedules */ }
+    }while(picksSaveAgain && !filterSaving);
+  }finally{
+    picksSaveBusy = false;
+  }
 }
 async function saveFilter(){
   const id = pendingFilterId;
@@ -1789,6 +1956,7 @@ async function saveFilter(){
     return;
   }finally{
     filterSaving = false;
+    if(picksSaveAgain) schedulePickSave();
     controls.forEach(el => { el.disabled = false; });
     $("filterSave").textContent = "Save";
     $("filterSave").focus();
@@ -2280,7 +2448,7 @@ async function loadTags(){
     tagList = await r.json();
   }catch(e){ $("loopTags").innerHTML = '<span class="hint">tags failed to load</span>'; return; }
   $("loopTags").innerHTML = tagList.map(t=>
-    `<button class="tagtile ${outTags.has(t.id)?"sel":""}" id="tag_${t.id}" title="${esc(t.label)}" onclick="toggleTag(${t.id})"><img alt="${esc(t.label)}" src="${esc(img(t.icon))}"></button>`).join("");
+    `<button class="tagtile ${outTags.has(t.id)?"sel":""}" id="tag_${t.id}" onclick="toggleTag(${t.id})"><img alt="${esc(t.label)}" src="${esc(img(t.icon))}"></button>`).join("");
   renderOutTags();
   if(loopTrades.length) renderLoop();  // tag icons fill seeded previews
 }
@@ -2378,7 +2546,6 @@ async function loadCustomGrid(){
   try{
     data = await getInventory();
   }catch(e){ grid.innerHTML = inventoryErrorState(e, "loadCustomGrid"); return; }
-  customCards = data.cards || [];
   renderCustomGrid();
   renderLoop();  // seeded rows resolve their icons once card data lands
 }
@@ -2394,17 +2561,17 @@ function renderCustomGrid(){
   const cards = invSlice(customCards, customFilterQ, customSortK);
   grid.innerHTML = cards.map(c=>`
     <div class="invcard ${customSel.includes(c.id)?"sel":""} ${(c.held && c.held>=c.copies)?"allheld":""}" id="cc_${esc(c.id)}" onclick="addCustomSlot('${esc(c.id)}',this)">
-      ${c.held?`<div class="cbadge" title="${c.held} on hold">${c.held}x${iclockSVG}</div>`:""}
+      ${c.held?`<div class="cbadge" aria-label="${c.held} on hold">${c.held}x${iclockSVG}</div>`:""}
       <div class="invimg">
         ${c.image_url?`<img alt="" decoding="async" src="${esc(img(c.image_url))}" onload="this.classList.add('on');const p=this.parentElement.querySelector('.ph');if(p)p.style.display='none';">`:""}
         <div class="ph">${IMG_PH}</div>
       </div>
-      ${c.rare?`<div class="cbadge rare" title="Rare">${IC.gem}</div>`:""}
+      ${c.rare?`<div class="cbadge rare" aria-label="Rare">${IC.gem}</div>`:""}
       ${c.copies>1?`<div class="invcopies">${c.copies}x</div>`:""}
-      <div class="invname" title="${esc(c.name)}">${esc(c.name)}</div>
+      <div class="invname">${esc(c.name)}</div>
       <div class="invmeta">${valRap(c)}${cardMarks(c)}</div>
     </div>`).join("") + (customFilterQ ? "" : `
-    <div class="invcard" id="cc___RANDOM__" title="Click to add — re-rolls every post" onclick="addCustomSlot('__RANDOM__',this)">
+    <div class="invcard" id="cc___RANDOM__" onclick="addCustomSlot('__RANDOM__',this)">
       <div class="invimg">
         <div class="ph">${IC.dice}</div>
       </div>
@@ -2445,7 +2612,7 @@ function renderPresetInd(){
   if(!presetKind){ if(el) el.remove(); return; }
   if(el){
     el.innerHTML = "Preset: " + (presetKind === "top4" ? "Top 4" : "Random 4") + " " + IC.check + " " + IC.x;
-    el.title = "Click to remove the preset";
+    el.setAttribute("aria-label", "Remove the preset");
     el.style.cursor = "pointer";
     el.onclick = ()=>addPreset(presetKind);
   }
@@ -2541,11 +2708,11 @@ function generateTrade(){
   queueLoopPublish();
 }
 
-function miniIcon(url, title, cls){
+function miniIcon(url, title, cls, showTitle = true){
   // A src-less <img> renders as a broken-image artifact, so return nothing
   // rather than an empty tag when there is no thumbnail.
   if(!url) return "";
-  return `<img alt="" title="${esc(title || "")}" src="${esc(img(url))}"${cls?` class="${cls}"`:""} onerror="this.remove()">`;
+  return `<img alt="${esc(title || "")}"${showTitle?` title="${esc(title || "")}"`:""} src="${esc(img(url))}"${cls?` class="${cls}"`:""} onerror="this.remove()">`;
 }
 
 const ROBUX_ICON = "data:image/png;base64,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";
@@ -2561,14 +2728,14 @@ function loopPreview(t){
     off = [0,1,2,3].map(k=>{
       const id = ids[k], c = id != null ? cardById(id) : null;
       const cls = "rk"+(k+1);  // gold/silver/bronze/iron ring = rank
-      return c && c.image_url ? miniIcon(c.image_url, "#"+(k+1)+" "+c.name, cls)
-                             : ph(c ? "#"+(k+1)+" "+c.name : "waiting for inventory", cls);
+      return c && c.image_url ? miniIcon(c.image_url, c.name, cls)
+                             : ph(c ? c.name : "", cls);
     }).join("");
   }
   else if(t.kind === "random4")
-    off = Array(4).fill('<span class="mini" title="Random — re-rolled every post">' + IC.dice + '</span>').join("");
+    off = Array(4).fill('<span class="mini" aria-label="Random">' + IC.dice + '</span>').join("");
   else off = (t.offering || []).map(x=>{
-    if(x === "__RANDOM__") return `<span class="mini" title="Random">${IC.dice}</span>`;
+    if(x === "__RANDOM__") return `<span class="mini" aria-label="Random">${IC.dice}</span>`;
     const c = cardById(x);
     return c && c.image_url ? miniIcon(c.image_url, c.name)
                            : ph(c ? c.name : "ID:"+x);
@@ -2580,8 +2747,9 @@ function loopPreview(t){
     }),
     ...(t.asking_tags || []).map(id=>{
       const tg = tagList.find(t=>t.id === id) || {};
-      return tg.icon ? miniIcon(tg.icon, tg.label ? "#"+tg.label : "#"+id)
-                     : ph(tg.label ? "#"+tg.label : "#"+id);
+      const label = tg.label ? "#"+tg.label : "#"+id;
+      return tg.icon ? miniIcon(tg.icon, label, "", false)
+                     : `<span class="mini" aria-label="${esc(label)}">${IMG_PH}</span>`;
     })].join("");
   return `${off || '<span class="hint">—</span>'}<span class="arr">→</span>${ask || '<span class="hint">anything</span>'}${t.offer_robux?`<span class="hint rbxwrap">+<img class="rbx" src="${ROBUX_ICON}" alt="Robux">${(t.offer_robux).toLocaleString()}</span>`:""}`;
 }
@@ -2614,10 +2782,10 @@ function renderLoop(){
           ? ` <span class="hint" style="color:var(--warn-text)">${IC.warn} offers items you no longer own</span>` : ""}${!(t.asking_ids || []).length && !(t.asking_tags || []).length
           ? ` <span class="hint" style="color:var(--err)">${IC.warn} asks for nothing</span>` : ""}
         <div class="miniprev">${loopPreview(t)}</div></div>
-      <button class="btn" onclick="moveTrade(${i},-1)" aria-label="Move trade ${i + 1} up" title="Move up">${IC.up}</button>
-      <button class="btn" onclick="moveTrade(${i},1)" aria-label="Move trade ${i + 1} down" title="Move down">${IC.down}</button>
+      <button class="btn" onclick="moveTrade(${i},-1)" aria-label="Move trade ${i + 1} up">${IC.up}</button>
+      <button class="btn" onclick="moveTrade(${i},1)" aria-label="Move trade ${i + 1} down">${IC.down}</button>
       <button class="btn" onclick="editTrade(${i})" aria-label="Edit trade ${i + 1}">Edit</button>
-      <button class="btn btn-warn" onclick="removeTrade(${i})" aria-label="Remove trade ${i + 1}" title="Remove">${IC.x}</button>
+      <button class="btn btn-warn" onclick="removeTrade(${i})" aria-label="Remove trade ${i + 1}">${IC.x}</button>
     </div>`).join("") || emptyState("No Trades Yet", "");
 }
 
@@ -2765,17 +2933,17 @@ function makeSavePicker(rootId, cfg){
       it.setAttribute("role", "option");
       it.setAttribute("aria-selected", n === picked ? "true" : "false");
       const nm = document.createElement("span");
-      nm.className = "ddsel-name"; nm.textContent = n; nm.title = n;
+      nm.className = "ddsel-name"; nm.textContent = n;
       nm.tabIndex = 0;
       nm.addEventListener("keydown", e => {
         if(e.key === "Enter" || e.key === " "){ e.preventDefault(); pick(n); }
       });
       const rn = document.createElement("button");
-      rn.type = "button"; rn.className = "ddsel-ico"; rn.title = "Rename " + n;
+      rn.type = "button"; rn.className = "ddsel-ico"; rn.setAttribute("aria-label", "Rename " + n);
       rn.innerHTML = "&#9998;";
       rn.addEventListener("click", e => { e.stopPropagation(); beginRename(it, n); });
       const dl = document.createElement("button");
-      dl.type = "button"; dl.className = "ddsel-ico ddsel-x"; dl.title = "Delete " + n;
+      dl.type = "button"; dl.className = "ddsel-ico ddsel-x"; dl.setAttribute("aria-label", "Delete " + n);
       dl.innerHTML = "&times;";
       dl.addEventListener("click", async e => { e.stopPropagation(); await cfg.onDelete(n); render(); });
       it.addEventListener("click", e => { if(e.target === it || e.target === nm) pick(n); });
@@ -3092,6 +3260,14 @@ async function svc(name, action){
   if(!r.ok) flashSaved(SVC_SECTION[name] || name, false, d.error || `HTTP ${r.status}`);
 }
 
+function renderAlertDataWarning(st){
+  const el = $("alertsDataWarning");
+  if(!el) return;
+  const text = typeof st.data_warning === "string" ? st.data_warning : "";
+  if(el.textContent !== text) el.textContent = text;
+  el.hidden = !text;
+}
+
 function renderSvcUI(name, st){
   const el = $(name+"UI");
   if(!el) return;
@@ -3120,10 +3296,12 @@ async function pollSvc(name){
       fetch(`/api/${name}/log`).then(r=>r.json()),
     ]);
     const running = st.running ? "Running" : "Stopped";
+    if(name === "alerts") renderAlertDataWarning(st);
     const extra = ["sent","posted","deals","alerts","scans","errors"]
       .filter(k=>st[k]!==undefined).map(k=>`${k} ${st[k]}`).join(" | ");
     $(name+"Stat").innerHTML = `<b class="${st.running?'ok':'err'}">${running}</b>${extra?` | ${extra}`:""}`;
     if(name === "poster"){
+      syncPosterInventory(st.inventory_revision);
       const used = $("adsUsed");
       if(used) used.textContent = `${st.daily_posted ?? st.posted ?? 0} / ${st.daily_cap ?? 60}`;
     }
@@ -3297,7 +3475,7 @@ function dcGuildCard(g){
   const icon = g.icon ? `<img src="${esc(img(g.icon))}" alt="">`
     : `<div class="dcph">${esc((g.name || "?").slice(0,1).toUpperCase())}</div>`;
   return `<button type="button" class="dcguild" data-guild-id="${esc(g.id)}" onclick="dcPickGuild('${esc(g.id)}')" aria-pressed="${!!(dcGuild && String(dcGuild.id) === String(g.id))}">${icon}`
-    + `<span title="${esc(g.name)}">${esc(g.name)}</span></button>`;
+    + `<span>${esc(g.name)}</span></button>`;
 }
 
 function dcRenderServers(){
@@ -3473,9 +3651,9 @@ function dcRenderAtts(){
     `<span class="dcatt">`
     + (dcIsImageName(n)
       ? `<button class="btn" style="padding:0;border:none;background:none" onclick="dcViewAtt(${i})" title="Click to view full size" aria-label="Preview ${esc(n.replace(/^[0-9a-f]{8}_/, ""))}"><img src="/api/discord/attachment/${encodeURIComponent(n)}" alt="" style="cursor:zoom-in" onerror="this.outerHTML='Preview unavailable'"></button>`
-      : `<span style="flex:none;width:28px;height:28px;display:inline-flex;align-items:center;justify-content:center;color:var(--dim)" title="not an image \u2014 cannot preview">${IMG_PH}</span>`)
-    + `<span title="${esc(n.replace(/^[0-9a-f]{8}_/, ""))}">${esc(n.replace(/^[0-9a-f]{8}_/, ""))}</span>`
-    + `<button onclick="dcRemoveAtt('${esc(n)}')" title="Remove" aria-label="Remove attachment">×</button></span>`
+      : `<span style="flex:none;width:28px;height:28px;display:inline-flex;align-items:center;justify-content:center;color:var(--dim)">${IMG_PH}</span>`)
+    + `<span>${esc(n.replace(/^[0-9a-f]{8}_/, ""))}</span>`
+    + `<button onclick="dcRemoveAtt('${esc(n)}')" aria-label="Remove attachment">×</button></span>`
   ).join("") || emptyState("No Attachments", "Add files to send with the message.");
 }
 function dcRemoveAtt(name){
@@ -3911,6 +4089,8 @@ function openSettings(){
   if(f) f.focus();
 }
 function closeSettings(){
+  document.querySelectorAll('#tab-settings [data-secret-for][aria-pressed="true"]').forEach(button =>
+    toggleSecret(button.getAttribute("data-secret-for"), button));
   $("settingsOverlay").classList.remove("open");
   if(settingsReturnFocus && settingsReturnFocus.focus) settingsReturnFocus.focus();
   settingsReturnFocus = null;
@@ -4049,6 +4229,7 @@ dcWire();
 dcShowStage("servers");
 pollDiscordState();
 wireAutosave();
+wireLiveExtraLimit();
 loadCfg().then(dcPruneOrphans).catch(e=>console.error(e));
 applyTheme();
 </script>

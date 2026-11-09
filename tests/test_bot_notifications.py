@@ -6,12 +6,16 @@ sockets in setUp. Item/tag/avatar art is synthetic.
 """
 import io
 import math
+import shutil
 import socket
+import tempfile
 import unittest
 from unittest import mock
 
 import requests
 
+from core import state
+from core import config as core_config
 from services import trade_alerter as ta, ad_poster as ap
 from services import adurite_deals as deals
 import adurite_api as aa
@@ -46,7 +50,7 @@ def _ctx(**kw):
          "ping_wanted": True, "ping_generic": True, "min_profit": 10,
          "avoid_projected": True, "require_all": False,
          "include_requesting_adds": True, "max_side_ratio": 0,
-         "inventory": set(), "wanted": set(), "filters": {}}
+         "inventory": {"2"}, "wanted": set(), "filters": {}}
     c.update(kw)
     return c
 
@@ -323,11 +327,13 @@ class TestPosterNotify(unittest.TestCase):
         self.assertEqual(out, "posted")
         self.assertTrue(calls["ready_called"])
         self.assertEqual(calls["notify"][0]["bot_token"], "t")
-        self.assertEqual(calls["notify"][0]["bot_channel"], "app_chan")
+        # per-service channel replaces the old shared fallback: no poster
+        # channel means NO channel, never the legacy app-level one
+        self.assertEqual(calls["notify"][0]["bot_channel"], "")
         self.assertEqual(calls["ad"], 1)
         self.assertEqual(calls["bump"], 1)
 
-    def test_post_one_channel_id_overrides_app_default(self):
+    def test_post_one_channel_id_is_service_scope(self):
         svc = ap.AdPosterService()
         out, calls = self._post_one(
             svc, self._entry(_ch="svc_chan"),
@@ -650,3 +656,41 @@ class TestPackaging(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestChannelMigration(unittest.TestCase):
+    """Legacy app.bot_channel_id is seeded per service, then dropped."""
+
+    def setUp(self):
+        self._tmp = tempfile.mkdtemp(prefix="rolimons_chnmig_")
+        patcher = mock.patch.object(state, "data_dir", lambda: self._tmp)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.addCleanup(shutil.rmtree, self._tmp, ignore_errors=True)
+        seed = mock.patch.object(core_config, "seed_from_originals",
+                                 lambda: None)
+        seed.start()
+        self.addCleanup(seed.stop)
+
+    def test_legacy_shared_channel_seeds_services_then_app_key_dropped(self):
+        cfg = core_config.ensure_ready(force=True)
+        cfg["app"]["bot_channel_id"] = "legacy_chan"
+        core_config.save_config(cfg)
+        out = core_config.ensure_ready()
+        for sec in ("trade_alerts", "adurite", "poster"):
+            self.assertEqual(out[sec]["channel_id"], "legacy_chan")
+        self.assertNotIn("bot_channel_id", out["app"])
+
+    def test_service_channel_wins_over_legacy(self):
+        cfg = core_config.ensure_ready(force=True)
+        cfg["app"]["bot_channel_id"] = "legacy_chan"
+        cfg["trade_alerts"]["channel_id"] = "mine"
+        core_config.save_config(cfg)
+        out = core_config.ensure_ready()
+        self.assertEqual(out["trade_alerts"]["channel_id"], "mine")
+        self.assertEqual(out["adurite"]["channel_id"], "legacy_chan")
+
+    def test_fresh_install_has_no_shared_channel(self):
+        out = core_config.ensure_ready(force=True)
+        self.assertNotIn("bot_channel_id", out["app"])
+        self.assertEqual(out["poster"]["channel_id"], "")

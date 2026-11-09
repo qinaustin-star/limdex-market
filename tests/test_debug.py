@@ -89,7 +89,7 @@ class TestServiceDlog(unittest.TestCase):
                  "request_tags": []}
         ctx = {"webhook": "", "user_id": "", "min_profit": 10,
                "avoid_projected": False, "require_all": False,
-               "inventory": set(), "wanted": set()}
+               "inventory": {"999"}, "wanted": set()}
         buf = io.StringIO()
         with redirect_stdout(buf):
             self.assertFalse(svc._handle_trade(trade, ctx))
@@ -104,7 +104,7 @@ class TestAlerterCtx(unittest.TestCase):
              "require_all_requested": True, "inventory_ids": [101],
              "wanted_ids": ["202"]},
             {"app": {"webhook_url": "hook", "discord_user_id": "7"}})
-        self.assertEqual(ctx["min_profit"], 5.0)
+        self.assertEqual(ctx["min_profit"], float("-inf"))
         self.assertFalse(ctx["avoid_projected"])
         self.assertTrue(ctx["require_all"])
         self.assertEqual(ctx["inventory"], {"101"})

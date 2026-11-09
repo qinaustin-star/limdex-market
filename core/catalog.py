@@ -56,9 +56,9 @@ def build_name_index(itemdetails):
 
 
 def _rare_flag(details):
-    """itemdetails index 9 (Rare): 1 means rare. -1/0/missing means not."""
+    """API v3 index 8 (Rare): 1 means rare. -1/0/missing means not."""
     try:
-        return details[9] == 1
+        return details[8] == 1
     except (IndexError, TypeError):
         return False
 

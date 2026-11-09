@@ -5,6 +5,7 @@ Service threads register themselves in services.registry by name
 ("poster" | "alerts" | "deals"); start/stop/status/log routes are generic.
 """
 import json
+import math
 import os
 import re
 import time
@@ -152,6 +153,22 @@ def create_app():
         body = request.get_json(silent=True) or {}
         if not isinstance(body, dict) or not body:
             return jsonify({"error": "body must be a JSON object"}), 400
+        alerts = body.get("trade_alerts")
+        if isinstance(alerts, dict):
+            if 'request_alternatives_enabled' in alerts and type(alerts['request_alternatives_enabled']) is not bool:
+                return jsonify({'error': 'request_alternatives_enabled must be boolean'}), 400
+            if 'request_alternatives_tolerance_pct' in alerts:
+                tolerance = alerts['request_alternatives_tolerance_pct']
+                try:
+                    valid = type(tolerance) in (int, float) and math.isfinite(tolerance) and tolerance >= 0
+                except OverflowError:
+                    valid = False
+                if not valid:
+                    return jsonify({'error': 'request_alternatives_tolerance_pct must be a finite nonnegative number'}), 400
+        if isinstance(alerts, dict) and "hold_scope" in alerts and alerts["hold_scope"] not in ("off", "all", "watched"):
+            return jsonify({"error": "hold_scope must be off, all, or watched"}), 400
+        if isinstance(alerts, dict) and "max_side_ratio_enabled" in alerts and not isinstance(alerts["max_side_ratio_enabled"], bool):
+            return jsonify({"error": "max_side_ratio_enabled must be boolean"}), 400
         # One read-modify-write, held as a unit: saving settings while
         # something else writes another section would otherwise drop one of
         # them without any error. See core.config.config_edit.
@@ -213,6 +230,9 @@ def create_app():
         if migrated.get("error"):
             return jsonify({"error": migrated["error"]}), 502
         cookie = (cfg.get("poster", {}) or {}).get("roblox_cookie") or ""
+        from services.registry import registry
+        poster = registry.get("poster")
+        inventory_revision = poster._begin_inventory_refresh()
         # catalog + inventory are independent calls (~0.4s + ~0.7s); running
         # them serially doubled the wait for no reason
         from concurrent.futures import ThreadPoolExecutor
@@ -226,9 +246,29 @@ def create_app():
                 catalog = cat_fut.result()
             except Exception as e:
                 return jsonify({"error": f"catalog fetch failed: {e}"}), 502
-        thumbs = _thumbs.fetch_thumbnails([c["asset_id"] for c in copies])
-        cards = _inv.enrich_inventory(copies, catalog, thumbs)
-        return jsonify({"cards": cards, "migrated": migrated})
+        snapshot = poster._publish_inventory(copies, catalog, player_id, inventory_revision)
+        if snapshot["player_id"] != str(player_id):
+            return jsonify({"error": "inventory account changed - refresh again"}), 409
+        cards = [dict(card) for card in snapshot["cards"]]
+        thumbs = _thumbs.fetch_thumbnails([card["id"] for card in cards])
+        for card in cards:
+            card["image_url"] = thumbs.get(card["id"], "")
+        return jsonify(dict(snapshot, cards=cards, migrated=migrated))
+
+    @app.get("/api/poster/inventory")
+    def poster_inventory():
+        from services.registry import registry
+        from core import thumbs
+        service = registry.get("poster")
+        snapshot = getattr(service, "_inventory_snapshot", None)
+        player_id = (core_config.ensure_ready().get("poster") or {}).get("player_id")
+        if not snapshot or snapshot["player_id"] != str(player_id):
+            return jsonify({"error": "no current inventory snapshot"}), 404
+        cards = [dict(card) for card in snapshot["cards"]]
+        images = thumbs.fetch_thumbnails([card["id"] for card in cards])
+        for card in cards:
+            card["image_url"] = images.get(card["id"], "")
+        return jsonify(dict(snapshot, cards=cards))
 
     @app.get("/api/catalog/search")
     def catalog_search():

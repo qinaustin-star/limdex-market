@@ -16,7 +16,7 @@ class InventoryError(Exception):
     pass
 
 
-def fetch_collectibles(user_id, cookie="", fetcher=None):
+def fetch_collectibles(user_id, cookie="", fetcher=None, require_hold=False):
     """Every collectible copy [{asset_id, name}] across all pages."""
     get = fetcher or requests.get
     headers = {"User-Agent": BROWSER_UA}
@@ -42,8 +42,14 @@ def fetch_collectibles(user_id, cookie="", fetcher=None):
         except ValueError:
             # a 200 with an HTML body (Roblox interstitial) is not inventory
             raise InventoryError("inventory reply was not JSON")
+        if require_hold and (not isinstance(data, dict) or not isinstance(data.get("data"), list)):
+            raise InventoryError("inventory data missing")
         for row in data.get("data", []) or []:
+            if require_hold and (not isinstance(row, dict) or row.get("assetId") is None):
+                raise InventoryError("inventory copy malformed")
             if row.get("assetId") is not None:
+                if require_hold and not isinstance(row.get("isOnHold"), bool):
+                    raise InventoryError("inventory hold status missing")
                 out.append({"asset_id": str(row["assetId"]),
                             "name": row.get("name") or "",
                             "is_on_hold": bool(row.get("isOnHold"))})

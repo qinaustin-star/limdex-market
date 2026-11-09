@@ -10,11 +10,13 @@ App can re-derive the export on fresh data without running the extension.
 
 Blob rows are the 26-field /catalog layout:
 [5] best price [7] sellers [8] rap [9] owners [11] total copies
-[12] premium copies [16] value [17] demand [18] trend [19] projected
+[12] deleted copies [13] premium copies [14] hoarded copies
+[16] value [17] demand [18] trend [19] projected
 [21] rare [22] default value [24] type flag (1=asset 2=bundle)
 Keys are "1:<item_id>" (asset) or "2:<item_id>" (bundle).
 """
 import json
+import math
 import re
 import time
 
@@ -29,7 +31,7 @@ _CACHE = {"at": 0.0, "data": None}
 
 # 26-field /catalog layout indices
 BP, SELLERS, RAP, OWNERS = 5, 7, 8, 9
-COPIES, PREM_COPIES = 11, 12
+COPIES, DELETED_COPIES, PREM_COPIES, HOARDED_COPIES = 11, 12, 13, 14
 VALUE, DEMAND, TREND, PROJECTED, RARE, DEFAULT_VALUE = 16, 17, 18, 19, 21, 22
 TYPE_FLAG = 24
 ITEM_ID = 25
@@ -281,10 +283,16 @@ def _custom_value(item, fid):
     if fid == "copies":
         return total
     if fid == "hoarded":
-        if total is None or total <= 0:
+        total, deleted, hoarded = (_get(item, idx) for idx in (COPIES, DELETED_COPIES, HOARDED_COPIES))
+        try:
+            if any(type(v) not in (int, float) or not math.isfinite(v) for v in (total, deleted, hoarded)):
+                return None
+        except OverflowError:
             return None
-        prem = _numf(_get(item, PREM_COPIES))
-        return ((total - (prem or 0)) / total) * 100
+        available = total - deleted
+        if total <= 0 or deleted < 0 or available <= 0 or not 0 <= hoarded <= available:
+            return None
+        return (hoarded / available) * 100
     if fid == "sellers":
         return _numf(_get(item, SELLERS))
     if fid == "owners":
@@ -349,6 +357,7 @@ def passes(item, key, f):
     if f["types"] and key.split(":", 1)[0] not in f["types"]:
         return False
     total, prem = _numf(_get(item, COPIES)), _numf(_get(item, PREM_COPIES))
+    deleted = _numf(_get(item, DELETED_COPIES))
     if _active(f["value"]) and not _in_range(_numf(_get(item, DEFAULT_VALUE)), f["value"]):
         return False
     if _active(f["rap"]) and not _in_range(_numf(_get(item, RAP)), f["rap"]):
@@ -356,7 +365,7 @@ def passes(item, key, f):
     if _active(f["bp"]) and not _in_range(_numf(_get(item, BP)), f["bp"]):
         return False
     if _active(f["avail"]) and not _in_range(
-            total - prem if total is not None and prem is not None else None,
+            total - deleted if total is not None and deleted is not None else None,
             f["avail"]):
         return False
     if _active(f["prem"]) and not _in_range(prem, f["prem"]):

@@ -40,11 +40,13 @@ _DEFAULTS = {
         "webhook_url": "",
         "channel_id": "",
         "discord_user_id": "",
-        "min_profit_percent": 10,
         "avoid_projected_offers": True,
         "require_all_requested": False,
+        "request_alternatives_enabled": False,
+        "request_alternatives_tolerance_pct": 10.0,
         "include_requesting_adds": True,
         "max_side_ratio": 150,
+        "hold_scope": "off",
         "inventory_txt": "",
         "wanted_txt": "",
         "inventory_ids": [],
@@ -83,7 +85,7 @@ _DEFAULTS = {
         "active_setup": "",
     },
     "app": {"seeded": False, "webhook_url": "", "discord_user_id": "",
-            "bot_token": "", "bot_channel_id": "",
+            "bot_token": "",
             "debug": False, "ui_mode": False},
 }
 
@@ -347,6 +349,21 @@ def _upgrade_loaded(cfg):
     for k in ("ping_wanted", "ping_generic"):
         if k not in app:
             app[k] = bool(app.get("discord_user_id"))
+    # Per-service channels replaced the shared bot channel: seed each empty
+    # service channel from the old shared value once, then drop the key.
+    legacy_chan = app.get("bot_channel_id") or ""
+    if legacy_chan:
+        for sec in ("trade_alerts", "adurite", "poster"):
+            s = out.get(sec)
+            if isinstance(s, dict) and not s.get("channel_id"):
+                out[sec] = dict(s, channel_id=legacy_chan)
+    app.pop("bot_channel_id", None)
+    alerts = dict(out.get("trade_alerts") or {})
+    alerts.pop("min_profit_percent", None)
+    alerts.setdefault("max_side_ratio_enabled", bool(alerts.get("max_side_ratio")))
+    if not alerts.get("max_side_ratio"):
+        alerts["max_side_ratio"] = 150
+    out["trade_alerts"] = alerts
     return out
 
 

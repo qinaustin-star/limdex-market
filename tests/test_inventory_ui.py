@@ -93,10 +93,10 @@ class TestSearch(TmpData):
             {"1": ["Same Name", "x", 1, 2], "2": ["Same Name", "x", 3, 4]})
         self.assertEqual(index, {"same name": "1"})
 
-    def test_rare_flag_index_nine(self):
+    def test_rare_flag_api_index_eight(self):
         cat = {
-            "1": ["Rare Thing", "x", 100, 200, 0, 0, 0, 0, 0, 1],
-            "2": ["Common Thing", "x", 100, 200, 0, 0, 0, 0, 0, -1],
+            "1": ["Rare Thing", "x", 100, 200, 200, 0, 0, -1, 1],
+            "2": ["Common Thing", "x", 100, 200, 200, 0, 0, -1, -1],
             "3": ["Short Thing", "x", 100, 200],
         }
         rows = {r["id"]: r for r in catalog.search_catalog("thing", cat)}
@@ -327,9 +327,20 @@ class TestIdMatching(TmpData):
         self.assertFalse(ta.should_alert_trade(_trade(), {"999"}, {"999"},
                                                False, False))
 
-    def test_empty_lists_alert_everything(self):
-        self.assertTrue(ta.should_alert_trade(_trade(), set(), set(),
-                                              False, False))
+    def test_empty_selection_alerts_nothing(self):
+        # The UI prunes picks that left the inventory and saves the empty
+        # selection, so "nothing selected" must mean no match - not every ad.
+        self.assertFalse(ta.should_alert_trade(_trade(), set(), set(),
+                                               False, False))
+
+    def test_pruned_last_pick_does_not_flood_alerts(self):
+        trade = _trade()
+        trade["request_items"].append({"name": "Other", "value": 1000,
+                                      "rap": 900, "id": 102, "is_tag": False})
+        trade["request_value"] = 2000
+        self.assertFalse(ta.should_alert_trade(trade, set(), set(), False, False))
+        self.assertEqual([], ta.matching_request_alternatives(
+            trade, set(), set(), False, False, enabled=True, tolerance_pct=10))
 
     def test_require_all_needs_every_request_id(self):
         trade = _trade()

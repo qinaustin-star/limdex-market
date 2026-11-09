@@ -36,8 +36,8 @@ class TestExtraction(unittest.TestCase):
 
 
 class TestAds(unittest.TestCase):
-    DETAILS = {"101": ["Dominus", "x", 1100, 1200, "y", False],
-               "102": ["Cool Hat", "x", 900, 1000, "y", False]}
+    DETAILS = {"101": ["Dominus", "x", 1100, 1200, None, None, None, None, "", 1, 101],
+               "102": ["Cool Hat", "x", 900, 1000, None, None, None, None, "", 1, 102]}
 
     def test_process_trade_ads_keeps_real_requests(self):
         ad = [7, 1, 42, "Trader", {"items": [101]}, {"items": [102], "tags": [1]}]
@@ -65,13 +65,12 @@ class TestAds(unittest.TestCase):
 
 
 class TestProjectedIndex(unittest.TestCase):
-    # Live itemdetails v3 shapes: index 7 is Projected (1 = yes, -1 = no).
-    # Index 5 is Demand — must NOT drive the flag.
+    # Trade-page item_details shape: index 5 is Projected; API v3 differs.
     DETAILS = {
-        "20641998": ["Crimson Destiny Turban", "CDT", 222744, 60000, 60000,
-                      0, 2, 1, -1],
-        "15054210": ["Tentacles Junior", "TJ", 21834, 22000, 22000,
-                      2, 2, -1, -1],
+        "20641998": ["Crimson Destiny Turban", "CDT", 222744, 60000, 0,
+                      1, None, None, "", 1, 20641998],
+        "15054210": ["Tentacles Junior", "TJ", 21834, 22000, 2,
+                      None, None, None, "", 1, 15054210],
     }
 
     def test_crimson_destiny_turban_is_projected(self):

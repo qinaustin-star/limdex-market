@@ -214,7 +214,7 @@ class BuilderSlotTest(unittest.TestCase):
         self.assertTrue(res["kept1"])
         self.assertTrue(res["kept2"])
 
-    def test_armed_slots_render_select_and_separate_remove(self):
+    def test_armed_slots_render_select_and_filled_slots_remove_direct(self):
         res = self._run(
             "customSel = ['A','B','C','D']; outOrder = ['A','B'];"
             " outTags = new Set([7]); armSlot('off', 1); armSlot('req', 2);"
@@ -222,9 +222,13 @@ class BuilderSlotTest(unittest.TestCase):
             " RES = {off: els.offSlots.innerHTML, req: els.reqSlots.innerHTML};")
         self.assertIn(">SELECT<", res["off"])
         self.assertIn(">SELECT<", res["req"])
-        self.assertIn("event.stopPropagation();removeBuilderSlot(0)",
-                      res["off"])
-        self.assertIn("event.stopPropagation();removeOutAt(0)", res["req"])
+        # filled slots remove on click; the separate stopPropagation x-button is gone
+        self.assertNotIn("event.stopPropagation();removeBuilderSlot", res["off"])
+        self.assertNotIn("event.stopPropagation();removeOutAt", res["req"])
+        self.assertIn('onclick="removeBuilderSlot(0)"', res["off"])
+        self.assertIn('onclick="removeOutAt(0)"', res["req"])
+        self.assertNotIn('class="rx"', res["off"])
+        self.assertNotIn('class="rx"', res["req"])
 
 
 if __name__ == "__main__":

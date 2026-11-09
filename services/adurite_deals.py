@@ -28,8 +28,7 @@ class DealsService(BaseService):
         snipe_mode = bool(cfg.get("snipe_mode", True)) and bool(snipe_ids)
         app = shared.get("app", {}) if isinstance(shared, dict) else {}
         return {"bot_token": shared.get("app", {}).get("bot_token") or "",
-            "bot_channel": (cfg.get("channel_id")
-                            or shared.get("app", {}).get("bot_channel_id") or ""),
+            "bot_channel": cfg.get("channel_id") or "",
                 "user_id": core_config.shared_mention(shared, "adurite"),
                 "ping_wanted": bool(app.get("ping_wanted")),
                 "ping_generic": bool(app.get("ping_generic")),

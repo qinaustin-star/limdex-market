@@ -287,6 +287,30 @@ def send_to_discord(webhook_url, trade, success=True, player_id=None,
 class AdPosterService(BaseService):
     NAME = "poster"
 
+    def __init__(self):
+        super().__init__()
+        import threading
+        self._inventory_lock = threading.Lock()
+        self._inventory_sequence = 0
+        self._inventory_snapshot = None
+
+    def _begin_inventory_refresh(self):
+        with self._inventory_lock:
+            self._inventory_sequence += 1
+            return self._inventory_sequence
+
+    def _publish_inventory(self, copies, catalog, player_id, revision=None):
+        from core.inventory import enrich_inventory
+        revision = self._begin_inventory_refresh() if revision is None else revision
+        snapshot = {"revision": revision, "player_id": str(player_id),
+                    "cards": enrich_inventory(copies, catalog, {})}
+        with self._inventory_lock:
+            if self._inventory_snapshot and self._inventory_snapshot["revision"] > revision:
+                return self._inventory_snapshot
+            self._inventory_snapshot = snapshot  # atomic replacement, never mutate
+            self._stats["inventory_revision"] = revision
+            return snapshot
+
     def _cfg(self):
         return core_config.ensure_ready().get("poster", {})
 
@@ -314,10 +338,12 @@ class AdPosterService(BaseService):
             self.log(f"skip '{name}' - stopped")
             return "skip"
         try:
+            inventory_revision = self._begin_inventory_refresh()
             copies = fetch_inv(player_id, cookie)
         except InventoryError as e:
             self.log(f"skip '{name}' - {e}")
             return "skip"
+        self._publish_inventory(copies, catalog, player_id, inventory_revision)
         raw = [{"assetId": int(c["asset_id"]), "isOnHold": c["is_on_hold"]}
                for c in copies if str(c.get("asset_id") or "").isdigit()]
         self.dlog(f"post_one '{name}': {len(raw)} collectible copies fetched")
@@ -401,8 +427,7 @@ class AdPosterService(BaseService):
             notified = send_to_discord(
                 "", trade, success=ok, player_id=player_id,
                 bot_token=(_full or {}).get("app", {}).get("bot_token"),
-                bot_channel=cfg.get("channel_id") or
-                    (_full or {}).get("app", {}).get("bot_channel_id"),
+                bot_channel=cfg.get("channel_id") or "",
                 catalog=catalog, service=self)
         except Exception as e:
             notified = False
@@ -444,8 +469,7 @@ class AdPosterService(BaseService):
         self._debug_cfg = full
         cfg = dict(cfg,
                bot_token=full.get("app", {}).get("bot_token") or "",
-               bot_channel=(cfg.get("channel_id")
-                            or full.get("app", {}).get("bot_channel_id") or ""))
+               bot_channel=cfg.get("channel_id") or "")
         player_id = cfg.get("player_id")
         roli = cfg.get("roli_verification") or ""
         cookie = cfg.get("roblox_cookie") or ""
@@ -535,8 +559,7 @@ class AdPosterService(BaseService):
                 self._debug_cfg = full
                 cfg = dict(cfg,
                bot_token=full.get("app", {}).get("bot_token") or "",
-               bot_channel=(cfg.get("channel_id")
-                            or full.get("app", {}).get("bot_channel_id") or ""))
+               bot_channel=cfg.get("channel_id") or "")
             except Exception as e:
                 self.log(f"config re-read failed ({e}) - keeping last good values")
             player_id = cfg.get("player_id")

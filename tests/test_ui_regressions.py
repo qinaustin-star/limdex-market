@@ -44,7 +44,7 @@ class AlertRangeUiTest(unittest.TestCase):
         self.assertIn("filterErr", body)
 
     def test_removing_picks_refreshes_result_badges(self):
-        for name in ("toggleWant", "toggleInv", "pruneSoldPicks"):
+        for name in ("toggleWant", "toggleInv", "afterInventoryRefresh"):
             with self.subTest(name=name):
                 self.assertIn("refreshFilterBadges", _function_body(name))
 

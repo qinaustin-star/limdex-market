@@ -37,6 +37,30 @@ class TestConfigMasking(unittest.TestCase):
     def _get(self, url):
         return self.app.get(url).get_json()
 
+    def test_extra_limit_off_preserves_percentage(self):
+        self.assertEqual(self._post({'trade_alerts': {'max_side_ratio': 150, 'max_side_ratio_enabled': False}}).status_code, 200)
+        saved = core_config.ensure_ready()['trade_alerts']
+        self.assertEqual(saved['max_side_ratio'], 150)
+        self.assertFalse(saved['max_side_ratio_enabled'])
+
+    def test_extra_limit_rejects_invalid_switch(self):
+        self.assertEqual(self._post({'trade_alerts': {'max_side_ratio_enabled': 'false'}}).status_code, 400)
+
+    def test_poster_snapshot_endpoint_reuses_inventory(self):
+        from services.ad_poster import AdPosterService
+        service = AdPosterService()
+        service._publish_inventory([{'asset_id': '1', 'is_on_hold': False}], {}, 123)
+        self._post({'poster': {'player_id': 123}})
+        with mock.patch('services.registry.registry', {'poster': service}), \
+             mock.patch('core.thumbs.fetch_thumbnails', return_value={'1': 'test-image'}), \
+             mock.patch('core.inventory.fetch_collectibles') as fetch:
+            response = self.app.get('/api/poster/inventory')
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.get_json()['cards'][0]['image_url'], 'test-image')
+            fetch.assert_not_called()
+            self._post({'poster': {'player_id': 456}})
+            self.assertEqual(self.app.get('/api/poster/inventory').status_code, 404)
+
     # ---- GET ----
     def test_plain_get_masks_secrets(self):
         body = self._get("/api/config")
@@ -48,7 +72,7 @@ class TestConfigMasking(unittest.TestCase):
     def test_plain_get_keeps_nonsecrets_readable(self):
         body = self._get("/api/config")
         self.assertEqual(body["poster"]["delay_minutes"], 24)
-        self.assertEqual(body["trade_alerts"]["min_profit_percent"], 10)
+        self.assertNotIn("min_profit_percent", body["trade_alerts"])
         self.assertTrue(body["app"]["debug"] is False)
 
     def test_adds_defaults_on_and_persists_off_with_ranges(self):
@@ -81,6 +105,15 @@ class TestConfigMasking(unittest.TestCase):
                          COOKIE)
 
     # ---- POST ----
+    def test_hold_scope_defaults_off_and_validates_values(self):
+        self.assertEqual(self._get("/api/config")["trade_alerts"]["hold_scope"], "off")
+        for scope in ("all", "watched", "off"):
+            self.assertEqual(self._post({"trade_alerts": {"hold_scope": scope}}).status_code, 200)
+            self.assertEqual(self._stored("trade_alerts", "hold_scope"), scope)
+        for invalid in ("unknown", [], None):
+            self.assertEqual(self._post({"trade_alerts": {"hold_scope": invalid}}).status_code, 400)
+        self.assertEqual(self._stored("trade_alerts", "hold_scope"), "off")
+
     def _post(self, body):
         return self.app.post("/api/config", json=body)
 

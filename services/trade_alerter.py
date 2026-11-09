@@ -49,6 +49,20 @@ def _robux_img():
         _robux_icon = Image.open(p).convert("RGBA")
     return _robux_icon
 
+_projected_icon = None
+def _projected_img():
+    """Exact Rolimons item-page projected artwork, bundled for offline rendering."""
+    global _projected_icon
+    if _projected_icon is None:
+        from PIL import Image
+        import os
+        path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                            'webui', 'projected_icon.png')
+        with Image.open(path) as image:
+            _projected_icon = image.convert('RGBA').resize((22, 22))
+    return _projected_icon
+
+
 _tag_memo = {}
 def _tag_img(name):
     """Real Rolimons tag tile (tradetag{name}-420.png), memoized on success
@@ -128,17 +142,33 @@ def extract_js_variable(html, variable_name):
     return None
 
 
-def _item_entry(item_id, item_details):
+def _item_entry(item_id, item_details, problems=None):
+    def reject(reason):
+        if problems is not None:
+            problems.append({'item_id': item_id, 'reason': reason})
+        return None
+
     if item_id in SPECIAL_TAGS:
         name = SPECIAL_TAGS.get(item_id, f"Tag_{item_id}")
         return {"name": name, "value": 0, "rap": 0, "id": item_id,
                 "is_tag": True, "is_projected": False}
     info = item_details.get(str(item_id), [])
-    if len(info) < 4:
-        return None
-    return {"name": info[0], "value": info[3] if (info[3] or 0) > 0 else info[2] or 0,
-            "rap": info[2] or 0, "id": item_id, "is_tag": False,
-            "is_projected": len(info) > 7 and info[7] == 1}
+    if not isinstance(info, list) or len(info) < 6:
+        return reject('missing required item fields, including projected classification')
+    flag = info[5]
+    if flag is not None and (type(flag) not in (int, float) or flag not in (-1, 0, 1)):
+        return reject('invalid projected classification')
+    rap, value = (0 if info[2] is None else info[2]), (0 if info[3] is None else info[3])
+    try:
+        if any(type(v) not in (int, float) or not math.isfinite(v) for v in (rap, value)):
+            return reject('invalid RAP/value metadata')
+    except OverflowError:
+        return reject('RAP/value exceeds supported numeric range')
+    return {"name": info[0], "value": value if value > 0 else rap,
+            "rap": rap, "id": item_id, "is_tag": False,
+            "is_projected": flag == 1,
+            "is_bundle": len(info) > 9 and info[9] == 2,
+            "thumbnail_id": info[10] if len(info) > 10 else item_id}
 
 
 def process_trade_ads(trade_ads, item_details, stats=None):
@@ -149,16 +179,24 @@ def process_trade_ads(trade_ads, item_details, stats=None):
     a silent empty list."""
     processed = []
     malformed = 0
+    def bad_ad(ad, reason):
+        if stats is not None:
+            ad_id = ad[0] if isinstance(ad, list) and ad else 'unknown'
+            stats.setdefault('item_problems', []).append(
+                {'ad_id': ad_id, 'side': 'ad', 'item_id': None, 'reason': reason})
+
     for ad_data in trade_ads or []:
         try:
             if len(ad_data) < 6:
                 malformed += 1
+                bad_ad(ad_data, 'missing required ad fields')
                 continue
             offer_items, offer_value, offer_rap = [], 0, 0
+            offer_problems, request_problems = [], []
             offer_data, request_data = ad_data[4], ad_data[5]
             if offer_data and "items" in offer_data:
                 for item_id in offer_data["items"][:4]:
-                    entry = _item_entry(item_id, item_details or {})
+                    entry = _item_entry(item_id, item_details or {}, offer_problems)
                     if entry:
                         offer_items.append(entry)
                         offer_value += entry["value"]
@@ -167,7 +205,7 @@ def process_trade_ads(trade_ads, item_details, stats=None):
             if request_data:
                 if "items" in request_data:
                     for item_id in request_data["items"][:4]:
-                        entry = _item_entry(item_id, item_details or {})
+                        entry = _item_entry(item_id, item_details or {}, request_problems)
                         if entry:
                             request_items.append(entry)
                             request_value += entry["value"]
@@ -179,18 +217,30 @@ def process_trade_ads(trade_ads, item_details, stats=None):
                      "player_id": ad_data[2], "player_name": ad_data[3],
                      "offer_items": offer_items, "offer_value": offer_value,
                      "offer_rap": offer_rap,
-                     "offer_robux": offer_data.get("robux") if offer_data else None,
+                      "offer_robux": offer_data.get("robux") if offer_data else None,
+                      "incomplete_offer": len(offer_items) != len((offer_data or {}).get('items', [])),
+                      "incomplete_request": len(request_items) != len((request_data or {}).get('items', [])),
+                      "request_robux": (request_data or {}).get('robux'),
                      "request_items": request_items, "request_value": request_value,
                      "request_rap": request_rap, "request_tags": request_tags,
                      "requesting_adds": ("Adds" in request_tags or any(
                          i["is_tag"] and i["id"] == 10 for i in request_items)),
                      "scraped_at": datetime.now().isoformat()}
+            if stats is not None and (trade['incomplete_offer'] or trade['incomplete_request']):
+                stats['incomplete'] = stats.get('incomplete', 0) + 1
+                for side, problems, raw in (('offering', offer_problems, offer_data),
+                                             ('requesting', request_problems, request_data)):
+                    for item_id in (raw or {}).get('items', [])[4:]:
+                        problems.append({'item_id': item_id, 'reason': 'more than four item slots'})
+                    for problem in problems:
+                        stats.setdefault('item_problems', []).append(dict(problem, ad_id=ad_data[0], side=side))
             if any(not item["is_tag"] for item in request_items):
                 processed.append(trade)
             elif stats is not None:
                 stats["tag_only"] = stats.get("tag_only", 0) + 1
         except Exception:
             malformed += 1
+            bad_ad(ad_data, 'invalid ad structure or item metadata')
             continue
     if stats is not None:
         stats["malformed"] = malformed
@@ -295,26 +345,30 @@ def _range_ok(trade, inventory, wanted, filters):
 
 
 def _side_ratio_ok(trade, inventory, wanted, max_side_ratio):
-    # adds cap: checked side total can't exceed N% of the matched item(s)
+    # adds cap: each side is judged against its anchor on its own side -
+    # their whole offer can't exceed N% of the watched items in it (buying),
+    # and their whole request can't exceed N% of my owned items in it
+    # (selling); items neither watched nor owned only sit in the numerators.
     if not max_side_ratio or max_side_ratio <= 0:
         return True
     wv = sum(i["value"] for i in trade["offer_items"]
              if not i["is_tag"] and str(i["id"]) in wanted)
     iv = sum(i["value"] for i in trade["request_items"]
              if not i["is_tag"] and str(i["id"]) in inventory)
-    return not ((wv and trade["request_value"] > wv * max_side_ratio / 100) or
-                (iv and trade["offer_value"] > iv * max_side_ratio / 100))
+    cap = max_side_ratio / 100
+    return not ((wv and trade["offer_value"] > wv * cap) or
+                (iv and trade["request_value"] > iv * cap))
 
 
 def should_alert_trade(trade, inventory, wanted, require_all, avoid_projected,
                        filters=None, include_requesting_adds=True,
                        max_side_ratio=0):
+    if trade.get('incomplete_offer') or trade.get('incomplete_request'):
+        return False
     if not include_requesting_adds and trade.get("requesting_adds"):
         return False
     if avoid_projected and any(item.get("is_projected") for item in trade["offer_items"]):
         return False
-    if not inventory and not wanted:
-        return True
     if not (_inventory_match(trade, inventory, require_all) or any(
             not item["is_tag"] and str(item["id"]) in wanted
             for item in trade["offer_items"])):
@@ -325,15 +379,54 @@ def should_alert_trade(trade, inventory, wanted, require_all, avoid_projected,
 
 
 
-def _img_for(item_id):
+def matching_request_alternatives(trade, inventory, wanted, require_all,
+                                  avoid_projected, filters=None,
+                                  include_requesting_adds=True, max_side_ratio=0,
+                                  *, enabled=False, tolerance_pct=10.0):
+    """Find individually qualifying selected requests without changing the ad."""
+    if enabled is not True or require_all or trade.get('request_robux') or trade.get('incomplete_offer'):
+        return []
+    if not include_requesting_adds and trade.get('requesting_adds'):
+        return []
+    if avoid_projected and any(i.get('is_projected') for i in trade['offer_items']):
+        return []
+    items = [i for i in trade['request_items'] if not i['is_tag']]
+    ids = [str(i['id']) for i in items]
+    if len(items) < 2 or len(set(ids)) != len(ids) or trade.get('incomplete_request'):
+        return []
+    values = [i.get('value') for i in items]
+    try:
+        if any(type(v) not in (int, float) or not math.isfinite(v) or v <= 0 for v in values):
+            return []
+        if type(tolerance_pct) not in (int, float) or not math.isfinite(tolerance_pct) or tolerance_pct < 0:
+            return []
+    except OverflowError:
+        return []
+    if max(values) > min(values) * (1 + tolerance_pct / 100):
+        return []
+    matches = []
+    for entry, item_id in zip(items, ids):
+        if item_id not in inventory:
+            continue
+        candidate = dict(trade, request_items=[entry], request_value=entry['value'],
+                         request_rap=entry.get('rap', 0))
+        if should_alert_trade(candidate, {item_id}, set(), False, avoid_projected,
+                              filters, include_requesting_adds, max_side_ratio):
+            matches.append(item_id)
+    return matches
+
+
+def _img_for(item_id, is_bundle=False):
     try:
         from PIL import Image
         from core import thumbs as _thumbs, imgcache as _img
-        url = _thumbs.fetch_thumbnails([item_id]).get(str(item_id))
+        urls = (_thumbs.fetch_thumbnails([item_id], bundle_ids={str(item_id)})
+                if is_bundle else _thumbs.fetch_thumbnails([item_id]))
+        url = urls.get(str(item_id))
         path = _img.get(url) if url else None
         if path:
-            im = Image.open(path); im.load()
-            return im.convert("RGBA")
+            with Image.open(path) as im:
+                return im.convert("RGBA")
     except Exception:
         return None
 
@@ -425,7 +518,8 @@ def render_trade_card(trade, wanted=(), inventory=(), totals=True,
                 im.paste(pic, (x + (cell - pic.width) // 2,
                                y + (cell - pic.height) // 2), pic)
                 continue
-            pic = _img_for(it["id"])
+            target = it.get('thumbnail_id', it['id'])
+            pic = _img_for(target, is_bundle=True) if it.get('is_bundle') else _img_for(target)
             if pic is None:
                 raise RuntimeError(f"item art unavailable: {it['id']}")
             pic.thumbnail((cell - 12, cell - 12))
@@ -435,6 +529,9 @@ def render_trade_card(trade, wanted=(), inventory=(), totals=True,
                 col = (255, 190, 60) if mark == "\u2605" else (88, 205, 105)
                 d.ellipse([x + cell - 26, y + 6, x + cell - 6, y + 26], fill=(18, 19, 25))
                 d.text((x + cell - 21, y + 6), mark, font=fg, fill=col)
+            if it.get('is_projected'):
+                icon = _projected_img()
+                im.paste(icon, (x + 6, y + 6), icon)
         if totals:
             nums = [f"{value:,}", f"{rap:,}"]
             if robux:
@@ -469,15 +566,19 @@ def render_trade_card(trade, wanted=(), inventory=(), totals=True,
 
 
 def _cv2_trade(trade, analysis, inventory, wanted, min_profit, avoid_projected,
-               user_id, card_name=None):
+               user_id, card_name=None, alternative_ids=None):
     """Whole-card Components V2 alert: mention text, the rendered card as a
     media gallery, action buttons. card_name is required - an alert without
     its rendered card is never sent."""
     if not card_name:
         raise ValueError("card_name required - the rendered card must "
                          "accompany every alert")
-    projected = any(i.get("is_projected") for i in trade["offer_items"])
     inner = ([{"type": 10, "content": f"<@{user_id}>"}] if user_id else [])
+    if alternative_ids:
+        selected = set(alternative_ids)
+        names = [re.sub(r'([\\`*_{}\[\]()#+.!|>~])', r'\\\1', str(i['name']).replace('@', '@\u200b'))
+                 for i in trade['request_items'] if str(i['id']) in selected]
+        inner.append({'type': 10, 'content': 'Possible alternatives: ' + ', '.join(names)[:1500]})
     inner.append({"type": 12, "items":
                   [{"media": {"url": "attachment://" + card_name}}]})
     inner.append({"type": 1, "components": [
@@ -489,13 +590,13 @@ def _cv2_trade(trade, analysis, inventory, wanted, min_profit, avoid_projected,
             "allowed_mentions": {"parse": [],
                                  "users": [user_id] if user_id else []},
             "components": [{"type": 17, "accent_color":
-                            16753920 if projected and not avoid_projected else 3066993,
+                             3066993,
                             "components": inner}]}
 
 
 def send_trade_alert(webhook_url, discord_user_id, trade, analysis, inventory, wanted,
                      require_all, min_profit_percent, avoid_projected,
-                     bot_token="", bot_channel="", service=None):
+                     bot_token="", bot_channel="", service=None, alternative_ids=None):
     """Post the alert through the Discord bot (Components V2 + rendered card).
 
     webhook_url is kept for signature compatibility and never used. Render
@@ -516,7 +617,7 @@ def send_trade_alert(webhook_url, discord_user_id, trade, analysis, inventory, w
     files = {"files[0]": ("trade.png", png, "image/png")}
     payload = _cv2_trade(trade, analysis, inventory, wanted,
                          min_profit_percent, avoid_projected,
-                         discord_user_id, "trade.png")
+                         discord_user_id, "trade.png", alternative_ids=alternative_ids)
     from core import discord_bot
     def _post():
         boundary = (service._send_boundary() if service is not None
@@ -558,6 +659,127 @@ class TradeAlertsService(BaseService):
         super().__init__()
         self.processed_ads = set()
         self._session = None
+        self._hold_cache = {}
+        self._hold_known = {}
+        self._hold_rates = {}
+        self._pending_holds = {}
+
+    def _hold_get(self, url, **kwargs):
+        """Pace every page and share source cooldowns across all players."""
+        from core.inventory import InventoryError
+        from urllib.parse import urlsplit
+        host = urlsplit(url).hostname
+        if host not in ("inventory.roblox.com", "api.rolimons.com"):
+            raise InventoryError("unexpected hold source")
+        source = "roblox" if host == "inventory.roblox.com" else "rolimons"
+        rate = self._hold_rates.setdefault(source, {"next": 0, "until": 0, "failures": 0})
+        now = time.monotonic()
+        if now < rate["until"]:
+            raise InventoryError("hold source cooling down")
+        self.sleep(max(0, rate["next"] - now))
+        if self._stop_event.is_set():
+            raise InventoryError("stopped")
+        rate["next"] = time.monotonic() + 1.1
+        response = self._http().get(url, **kwargs)
+        headers = {str(k).lower(): str(v) for k, v in response.headers.items()}
+        def numbers(key):
+            values = []
+            for part in headers.get(key, "").split(","):
+                try:
+                    values.append(max(0, float(part.split(";")[0].strip())))
+                except ValueError:
+                    pass
+            return values
+        now = time.monotonic()
+        if response.status_code == 429:
+            rate["failures"] += 1
+            retry = numbers("retry-after")
+            if not retry and headers.get("retry-after"):
+                from email.utils import parsedate_to_datetime
+                try:
+                    retry = [max(0, parsedate_to_datetime(headers["retry-after"]).timestamp() - time.time())]
+                except (ValueError, TypeError, OverflowError):
+                    pass
+            delay = max(retry or numbers("x-ratelimit-reset") or [min(900, 60 * 2 ** min(rate["failures"] - 1, 4))])
+            rate["until"] = now + max(1, delay)
+            raise InventoryError("hold source rate limited")
+        if response.status_code == 200:
+            rate["failures"] = 0
+        remaining = numbers("x-ratelimit-remaining")
+        if remaining and min(remaining) <= 0:
+            rate["until"] = now + max(numbers("x-ratelimit-reset") or [60])
+        return response
+
+    def _held_items(self, player_id):
+        """Return held asset IDs, or None when hold status is unknown."""
+        from core import inventory, config
+        now = time.monotonic()
+        cached = self._hold_cache.get(str(player_id))
+        if cached and now - cached[0] < 180:
+            return cached[1]
+        try:
+            cookie = (config.ensure_ready().get("poster") or {}).get("roblox_cookie") or ""
+            rows = inventory.fetch_collectibles(player_id, cookie, fetcher=self._hold_get, require_hold=True)
+            known = {row["asset_id"] for row in rows}
+            held = {row["asset_id"] for row in rows if row.get("is_on_hold")}
+        except Exception:
+            try:
+                response = self._hold_get(
+                    f"https://api.rolimons.com/players/v1/playerassets/{int(player_id)}",
+                    timeout=15)
+                response.raise_for_status()
+                data = response.json()
+                if not data.get("success") or data.get("playerPrivacyEnabled"):
+                    raise ValueError("inventory unavailable")
+                assets, holds = data.get("playerAssets"), data.get("holds")
+                if not isinstance(assets, dict) or not isinstance(holds, list):
+                    raise ValueError("hold data unavailable")
+                hold_ids = {str(value) for value in holds}
+                held = {str(asset) for asset, copies in assets.items()
+                        if any(str(copy) in hold_ids for copy in copies)}
+                if not hold_ids.issubset({str(copy) for copies in assets.values() for copy in copies}):
+                    raise ValueError("unmapped held copies")
+                known = {str(asset) for asset in assets}
+            except Exception:
+                held, known = None, set()
+        # Bound memory independently of the ad dedupe set.
+        expired = [key for key, value in self._hold_cache.items() if now - value[0] >= 180]
+        for key in expired:
+            self._hold_cache.pop(key, None)
+            self._hold_known.pop(key, None)
+        self._hold_cache[str(player_id)] = (time.monotonic(), held)
+        self._hold_known[str(player_id)] = known
+        return held
+
+    def _hold_blocked(self, trade, ctx):
+        signature = get_trade_signature(trade) if "request_items" in trade else None
+        scope = ctx.get("hold_scope", "off")
+        if scope not in ("all", "watched"):
+            return False
+        items = {str(item["id"]) for item in trade["offer_items"]
+                 if not item["is_tag"] and (scope == "all" or str(item["id"]) in ctx["wanted"])}
+        if not items:
+            return False
+        held = self._held_items(trade["player_id"])
+        known = self._hold_known.get(str(trade["player_id"]))
+        if held is None or (known is not None and not items.issubset(known)):
+            self.log("hold status unknown - alerting normally")
+            self._pending_holds.pop(signature, None)
+            return False
+        blocked = bool(items & held)
+        if blocked and signature is not None:
+            self._pending_holds[signature] = {"items": items, "seen": time.monotonic()}
+        elif not blocked:
+            self._pending_holds.pop(signature, None)
+        return blocked
+
+    def _prune_pending(self, trades):
+        # Exact signatures guarantee every scoped item still survives. Mutated
+        # ads are fresh candidates, never replays of a saved pending payload.
+        current = {get_trade_signature(trade) for trade in trades}
+        now = time.monotonic()
+        self._pending_holds = {key: value for key, value in self._pending_holds.items()
+                               if key in current and now - value["seen"] <= 900}
 
     def _remember(self, signature):
         # the seen-set grew unbounded over long runs; past this cap the
@@ -580,6 +802,21 @@ class TradeAlertsService(BaseService):
                 self._session = requests.Session()
             self._session.headers.update(HEADERS)
         return self._session
+
+    def _report_data_warning(self, stats):
+        count = stats.get('incomplete', 0) + stats.get('malformed', 0)
+        if not count and not stats.get('source_error'):
+            self._stats.pop('data_warning', None)
+            return
+        message = ("WARNING: Trade ads or item details could not be read. This scan was skipped; "
+                   "alerts may be missed. Will retry next scan." if stats.get('source_error') else
+                   f"WARNING: {count} trade ad(s) skipped because item/ad data was missing or invalid. "
+                   "Some alerts may be missed. See the activity log for ad/item IDs and reasons.")
+        self._stats['data_warning'] = message
+        self.log(message)
+        for problem in stats.get('item_problems', []):
+            ad_id, item_id = repr(problem['ad_id'])[:80], repr(problem['item_id'])[:80]
+            self.log(f"WARNING: skipped ad {ad_id}, {problem['side']} item {item_id}: {problem['reason']}")
 
     def scrape(self):
         self._stats["scan_state"] = "fetching"
@@ -611,6 +848,8 @@ class TradeAlertsService(BaseService):
                   f"{len(ads) if isinstance(ads, list) else 0} ad(s), "
                   f"{len(details) if isinstance(details, dict) else 0} "
                   f"item detail(s)")
+        if not isinstance(ads, list) or not isinstance(details, dict):
+            self._report_data_warning({'source_error': True})
         if not isinstance(ads, list):
             if ads is None:
                 raise ScrapeError("extraction", "trade ads missing from page")
@@ -620,11 +859,12 @@ class TradeAlertsService(BaseService):
                 raise ScrapeError("extraction",
                                   "item details missing from page")
             raise ScrapeError("schema", "item details is not an object")
+        stats = {}
+        trades = process_trade_ads(ads, details, stats)
+        self._report_data_warning(stats)
         if ads and not details:
             raise ScrapeError("extraction",
                               "item details empty for non-empty ads")
-        stats = {}
-        trades = process_trade_ads(ads, details, stats)
         if stats.get("malformed"):
             self.log(f"warning: {stats['malformed']} ad(s) failed to parse "
                      f"- Rolimons may have changed the page schema")
@@ -657,33 +897,40 @@ class TradeAlertsService(BaseService):
             self.dlog(f"trade {trade['id']} by {trade['player_name']}: "
                       f"skip (already processed)")
             return _skip("already seen")
-        if not should_alert_trade(trade, ctx["inventory"], ctx["wanted"],
+        normal_match = should_alert_trade(trade, ctx["inventory"], ctx["wanted"],
                                   ctx["require_all"], ctx["avoid_projected"],
                                   ctx.get("filters"),
                                   ctx.get("include_requesting_adds", True),
-                                  ctx.get("max_side_ratio", 0)):
+                                  ctx.get("max_side_ratio", 0))
+        alternatives = [] if normal_match else matching_request_alternatives(
+            trade, ctx['inventory'], ctx['wanted'], ctx['require_all'], ctx['avoid_projected'],
+            ctx.get('filters'), ctx.get('include_requesting_adds', True), ctx.get('max_side_ratio', 0),
+            enabled=ctx.get('request_alternatives_enabled', False),
+            tolerance_pct=ctx.get('request_alternatives_tolerance_pct', 10))
+        if not normal_match and not alternatives:
             self.dlog(f"trade {trade['id']} by {trade['player_name']}: "
                       f"skip (filters: offer_value={trade['offer_value']} "
                       f"request_value={trade['request_value']})")
             return _skip("filtered")
-        analysis = analyze_trade(trade, ctx["min_profit"])
+        analysis = analyze_trade(trade, float("-inf"))
         if analysis is None:
             self.dlog(f"trade {trade['id']} by {trade['player_name']}: "
                       f"skip (analysis failed)")
             return _skip("analysis error")
-        if not analysis["is_good_deal"]:
-            self.dlog(f"trade {trade['id']} by {trade['player_name']}: "
-                      f"skip (profit {analysis['profit_percentage']:.1f}% < min {ctx['min_profit']}%)")
-            return _skip("below min profit")
+        value_note = (f"{len(alternatives)} qualified alternative(s); original full-ad value change "
+                      f"{analysis['profit_percentage']:+.1f}%" if alternatives
+                      else f"+{analysis['profit_percentage']:.1f}%")
         if not (ctx.get("bot_token") and ctx.get("bot_channel")):
             self.log(f"no bot token/channel - match from {trade['player_name']} "
-                     f"(+{analysis['profit_percentage']:.1f}%)")
+                     f"({value_note})")
             return _skip("no bot credentials")
+        if self._hold_blocked(trade, ctx):
+            return _skip("on hold")
         self.dlog(f"trade {trade['id']} by {trade['player_name']}: posting "
-                  f"alert (+{analysis['profit_percentage']:.1f}%)")
+                  f"alert ({value_note})")
         # Ping only the bucket this match belongs to: wanted-offer alerts use
         # ping_wanted, everything else ping_generic. Off = silent card.
-        wanted_match = any(
+        wanted_match = not alternatives and any(
             not i["is_tag"] and str(i["id"]) in ctx["wanted"]
             for i in trade["offer_items"])
         ping = ctx["user_id"] if ctx[
@@ -695,14 +942,14 @@ class TradeAlertsService(BaseService):
                                          ctx["avoid_projected"],
                                          ctx.get("bot_token"),
                                          ctx.get("bot_channel"),
-                                         service=self)
+                                         service=self, alternative_ids=alternatives or None)
         except Exception as e:
             # one failed post must not abort the whole scan batch (and the
             # trade stays unprocessed, so it is retried next scan). Log it,
             # count it, keep going.
             self._stats["errors"] = self._stats.get("errors", 0) + 1
             self.log(f"alert send FAILED for {trade['player_name']} "
-                     f"(+{analysis['profit_percentage']:.1f}%): {e}")
+                     f"({value_note}): {e}")
             return _skip("send failed")
         if not delivered:
             if self._stop_event.is_set():
@@ -711,24 +958,36 @@ class TradeAlertsService(BaseService):
             self.log(f"alert send skipped for {trade['player_name']} "
                      f"(missing bot credentials)")
             return _skip("send skipped")
-        self.log(f"alerted {trade['player_name']} (+{analysis['profit_percentage']:.1f}%)")
+        self.log(f"alerted {trade['player_name']} ({value_note})")
         self._remember(signature)
         return True
 
     def _build_ctx(self, cfg, shared):
         from core import config as core_config
         app = shared.get("app", {}) if isinstance(shared, dict) else {}
+        enabled = cfg.get('request_alternatives_enabled', False)
+        tolerance = cfg.get('request_alternatives_tolerance_pct', 10.0)
+        try:
+            valid = type(enabled) is bool and type(tolerance) in (int, float) and math.isfinite(tolerance) and tolerance >= 0
+        except OverflowError:
+            valid = False
+        if not valid:
+            self.log('invalid requested-item alternatives settings; fallback disabled')
+            enabled, tolerance = False, 10.0
         return {"user_id": core_config.shared_mention(shared, "trade_alerts"),
                 "ping_wanted": bool(app.get("ping_wanted", True)),
                 "ping_generic": bool(app.get("ping_generic", True)),
-                "min_profit": float(cfg.get("min_profit_percent", 10)),
+                "min_profit": float("-inf"),  # legacy send signature; no profit gate
                 "avoid_projected": bool(cfg.get("avoid_projected_offers", True)),
                 "require_all": bool(cfg.get("require_all_requested", False)),
+                "request_alternatives_enabled": enabled,
+                "request_alternatives_tolerance_pct": tolerance,
                 "include_requesting_adds": bool(cfg.get("include_requesting_adds", True)),
-                "max_side_ratio": float(cfg.get("max_side_ratio") or 0),
+                "max_side_ratio": (float(cfg.get("max_side_ratio") or 0)
+                                   if cfg.get("max_side_ratio_enabled", True) else 0),
+                "hold_scope": cfg.get("hold_scope", "off"),
                 "bot_token": shared.get("app", {}).get("bot_token") or "",
-                "bot_channel": (cfg.get("channel_id")
-                                or shared.get("app", {}).get("bot_channel_id") or ""),
+                "bot_channel": cfg.get("channel_id") or "",
                 "inventory": {str(i) for i in cfg.get("inventory_ids", []) or []},
                 "wanted": {str(i) for i in cfg.get("wanted_ids", []) or []},
                 "filters": _filters_normalize(cfg.get("value_filters"))}
@@ -740,8 +999,7 @@ class TradeAlertsService(BaseService):
         self._debug_cfg = shared
         ctx = self._build_ctx(cfg, shared)
         self.log(f"inventory: {len(ctx['inventory'])} item(s), "
-                 f"wanted: {len(ctx['wanted'])} item(s), "
-                 f"min profit: {ctx['min_profit']}%"
+                  f"wanted: {len(ctx['wanted'])} item(s)"
                  + (f", range filters: {len(ctx['filters'])}"
                     if ctx["filters"] else ""))
         if not (ctx["bot_token"] and ctx["bot_channel"]):
@@ -762,11 +1020,13 @@ class TradeAlertsService(BaseService):
                 self._stats["scans"] += 1
                 self._stats["activity"] = (f"Scanning Rolimons trades "
                                            f"(scan #{self._stats['scans']})")
-                self.dlog(f"scan #{self._stats['scans']}: min_profit={ctx['min_profit']}% "
+                self.dlog(f"scan #{self._stats['scans']}: "
                           f"inventory={len(ctx['inventory'])} wanted={len(ctx['wanted'])}")
                 found = 0
                 skips = Counter()
-                for trade in self.scrape():
+                trades = self.scrape()
+                self._prune_pending(trades)
+                for trade in trades:
                     if self._stop_event.is_set():
                         break
                     if self._handle_trade(trade, ctx, skips):

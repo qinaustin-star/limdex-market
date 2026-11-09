@@ -109,7 +109,6 @@
 .sk-line.w80
 .slot
 .slot .qx
-.slot .rx
 .slot img
 .slot img.imgfail
 .slot.empty

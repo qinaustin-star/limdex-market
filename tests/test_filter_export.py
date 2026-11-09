@@ -69,7 +69,7 @@ class TestEvaluate(unittest.TestCase):
         self.assertNotIn(939596, ids)
 
     def test_hoarded_percent(self):
-        ids, _ = fx.evaluate_filters({"rcf_custom_hoarded_min": "50"}, BLOB)
+        ids, _ = fx.evaluate_filters({"rcf_custom_hoarded_min": "2", "rcf_custom_hoarded_max": "3"}, BLOB)
         self.assertEqual(ids, [1028606])
 
     def test_sellers_and_owners(self):

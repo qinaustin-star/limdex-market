@@ -28,7 +28,9 @@ BASELINE = os.path.join(HERE, "css_baseline.txt")
 
 # Selector -> why it is intentionally gone. A removal with no reason here is a
 # bug, not a decision. Currently empty: every baseline selector is live.
-ALLOWED_REMOVED = {}
+ALLOWED_REMOVED = {
+    ".slot.stale": "sold picks are auto-pruned at refresh; no stale marker remains",
+}
 
 
 def _style_block():
