@@ -58,9 +58,46 @@ class TestLookupAndOffset(unittest.TestCase):
         self.assertEqual(ids1, ["101", "102"])
         self.assertEqual(ids2, ["103"])
 
+    def test_search_and_lookup_expose_routility_alias_once_per_canonical_id(self):
+        meta = {"101": {"aliases": ["xyz"], "badges": [], "bundle": False},
+                "102": {"aliases": ["xyz"], "badges": [], "bundle": False}}
+        with mock.patch("core.routility_aliases.get_items", return_value=meta):
+            result = self.app.get("/api/catalog/search?q=XYZ&limit=10").get_json()
+            looked_up = self.app.post("/api/catalog/lookup", json={"ids": [101]}).get_json()
+        self.assertEqual([row["id"] for row in result["rows"]], ["101", "102"])
+        self.assertEqual(result["rows"][0]["search_aliases"], ["xyz"])
+        self.assertEqual(looked_up["rows"][0]["search_aliases"], ["xyz"])
+
     def test_search_catalog_offset_unit(self):
         rows = core_catalog.search_catalog("", CAT, 1, offset=1)
         self.assertEqual([r["id"] for r in rows], ["102"])
+
+    def test_asset_alias_does_not_leak_to_same_number_bundle(self):
+        meta = {"101": {"aliases": ["xyz"], "badges": [], "bundle": False},
+                "102": {"aliases": ["xyz"], "badges": [], "bundle": False}}
+        with mock.patch("core.catalog.bundle_ids", return_value={"101"}), \
+                mock.patch("core.routility_aliases.get_items", return_value=meta):
+            result = self.app.get("/api/catalog/search?q=xyz").get_json()
+            lookup = self.app.post("/api/catalog/lookup", json={"ids": [101]}).get_json()
+        self.assertEqual([row["id"] for row in result["rows"]], ["102"])
+        self.assertEqual(lookup["rows"][0]["search_aliases"], [])
+
+    def test_explicit_bundle_mapping_exposes_alias_and_flags_through_routes(self):
+        meta = {"101": {"aliases": ["xyz"], "badges": ["hyped"], "bundle": True}}
+        with mock.patch("core.catalog.bundle_ids", return_value={"101"}), \
+                mock.patch("core.routility_aliases.get_items", return_value=meta):
+            result = self.app.get("/api/catalog/search?q=xyz").get_json()
+            lookup = self.app.post("/api/catalog/lookup", json={"ids": [101]}).get_json()
+        self.assertEqual([row["id"] for row in result["rows"]], ["101"])
+        self.assertEqual(result["rows"][0]["search_aliases"], ["xyz"])
+        self.assertEqual(result["rows"][0]["badges"], ["hyped"])
+        self.assertEqual(lookup["rows"][0]["badges"], ["hyped"])
+
+    def test_exact_id_and_acronyms_rank_before_partial_hits_across_pages(self):
+        cat = {"1": ["First", "XYZMORE", 1, 2], "2": ["Second", "XYZ", 1, 2],
+               "3": ["Third", "2", 1, 2]}
+        self.assertEqual([r["id"] for r in core_catalog.search_catalog("XYZ", cat)], ["2", "1"])
+        self.assertEqual([r["id"] for r in core_catalog.search_catalog("2", cat)], ["2", "3"])
 
 
 class TestBundleThumbs(unittest.TestCase):

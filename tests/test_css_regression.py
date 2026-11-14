@@ -30,6 +30,8 @@ BASELINE = os.path.join(HERE, "css_baseline.txt")
 # bug, not a decision. Currently empty: every baseline selector is live.
 ALLOWED_REMOVED = {
     ".slot.stale": "sold picks are auto-pruned at refresh; no stale marker remains",
+    ".cbadge.rare": "Rare moved into the ordered item-badge row; no corner overlay",
+    ".cbadge.rare + .invcopies": "copy counter no longer collides with a corner Rare badge",
 }
 
 

@@ -221,6 +221,7 @@ def create_app():
     def get_inventory():
         from core import catalog as _catalog
         from core import inventory as _inv
+        from core import routility_aliases as _routility_aliases
         from core import thumbs as _thumbs
         cfg = core_config.ensure_ready()
         player_id = (cfg.get("poster", {}) or {}).get("player_id")
@@ -246,11 +247,22 @@ def create_app():
                 catalog = cat_fut.result()
             except Exception as e:
                 return jsonify({"error": f"catalog fetch failed: {e}"}), 502
-        snapshot = poster._publish_inventory(copies, catalog, player_id, inventory_revision)
+        snapshot = poster._publish_inventory(copies, catalog, player_id, inventory_revision,
+                                             warning="" if cookie else _inv.PUBLIC_INVENTORY_WARNING)
         if snapshot["player_id"] != str(player_id):
             return jsonify({"error": "inventory account changed - refresh again"}), 409
         cards = [dict(card) for card in snapshot["cards"]]
-        thumbs = _thumbs.fetch_thumbnails([card["id"] for card in cards])
+        meta = _routility_aliases.get_items()
+        aliases = {key: value["aliases"] for key, value in meta.items()}
+        badges = {key: value["badges"] for key, value in meta.items()}
+        explicit = {key for key, value in meta.items() if value["bundle"]}
+        bundles = set(_catalog.bundle_ids()) | {card["id"] for card in cards if card.get("is_bundle")}
+        for card in cards:
+            card["search_aliases"] = ([] if card["id"] in bundles and card["id"] not in explicit
+                                      else aliases.get(str(card["id"]), []))
+            card["badges"] = _catalog.merge_badges(card.get("rare"), card.get("projected"),
+                                                   badges.get(str(card["id"])))
+        thumbs = _thumbs.fetch_thumbnails([card["id"] for card in cards], bundle_ids=bundles)
         for card in cards:
             card["image_url"] = thumbs.get(card["id"], "")
         return jsonify(dict(snapshot, cards=cards, migrated=migrated))
@@ -258,14 +270,27 @@ def create_app():
     @app.get("/api/poster/inventory")
     def poster_inventory():
         from services.registry import registry
+        from core import catalog as _catalog
         from core import thumbs
+        from core import routility_aliases
         service = registry.get("poster")
         snapshot = getattr(service, "_inventory_snapshot", None)
-        player_id = (core_config.ensure_ready().get("poster") or {}).get("player_id")
+        cfg = core_config.ensure_ready().get("poster") or {}
+        player_id = cfg.get("player_id")
         if not snapshot or snapshot["player_id"] != str(player_id):
             return jsonify({"error": "no current inventory snapshot"}), 404
         cards = [dict(card) for card in snapshot["cards"]]
-        images = thumbs.fetch_thumbnails([card["id"] for card in cards])
+        meta = routility_aliases.get_items()
+        aliases = {key: value["aliases"] for key, value in meta.items()}
+        badges = {key: value["badges"] for key, value in meta.items()}
+        explicit = {key for key, value in meta.items() if value["bundle"]}
+        bundles = {card["id"] for card in cards if card.get("is_bundle")}
+        for card in cards:
+            card["search_aliases"] = ([] if card["id"] in bundles and card["id"] not in explicit
+                                      else aliases.get(str(card["id"]), []))
+            card["badges"] = _catalog.merge_badges(card.get("rare"), card.get("projected"),
+                                                   badges.get(str(card["id"])))
+        images = thumbs.fetch_thumbnails([card["id"] for card in cards], bundle_ids=bundles)
         for card in cards:
             card["image_url"] = images.get(card["id"], "")
         return jsonify(dict(snapshot, cards=cards))
@@ -274,6 +299,7 @@ def create_app():
     def catalog_search():
         from core import catalog as _catalog
         from core import thumbs as _thumbs
+        from core import routility_aliases
         q = request.args.get("q", "")
         try:
             limit = min(int(request.args.get("limit", 100) or 100), 100)
@@ -288,7 +314,13 @@ def create_app():
             catalog = _catalog.get_catalog()
         except Exception as e:
             return jsonify({"error": f"catalog fetch failed: {e}"}), 502
-        rows = _catalog.search_catalog(q, catalog, limit, offset)
+        meta = routility_aliases.get_items()
+        rows = _catalog.search_catalog(
+            q, catalog, limit, offset,
+            routility_aliases={key: value["aliases"] for key, value in meta.items()},
+            routility_badges={key: value["badges"] for key, value in meta.items()},
+            explicit_bundle_ids={key for key, value in meta.items() if value["bundle"]},
+            bundle_ids=_catalog.bundle_ids())
         thumbs = _thumbs.fetch_thumbnails([r["id"] for r in rows],
                                           bundle_ids=_catalog.bundle_ids())
         for row in rows:
@@ -302,6 +334,7 @@ def create_app():
         thumbnail fetch, never per-id requests."""
         from core import catalog as _catalog
         from core import thumbs as _thumbs
+        from core import routility_aliases
         body = request.get_json(silent=True) or {}
         raw_ids = body.get("ids")
         if not isinstance(raw_ids, list) or not raw_ids:
@@ -312,9 +345,16 @@ def create_app():
             catalog = _catalog.get_catalog()
         except Exception as e:
             return jsonify({"error": f"catalog fetch failed: {e}"}), 502
+        meta = routility_aliases.get_items()
+        aliases = {key: value["aliases"] for key, value in meta.items()}
+        badges = {key: value["badges"] for key, value in meta.items()}
+        explicit = {key for key, value in meta.items() if value["bundle"]}
+        bundles = _catalog.bundle_ids()
         rows = []
         for i in sorted(want):
-            entry = _catalog.catalog_entry(i, catalog)
+            entry = _catalog.catalog_entry(i, catalog, routility_aliases=aliases,
+                                           routility_badges=badges, bundle_ids=bundles,
+                                           explicit_bundle_ids=explicit)
             if entry:
                 entry["id"] = i
                 rows.append(entry)

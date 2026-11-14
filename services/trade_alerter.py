@@ -669,9 +669,10 @@ class TradeAlertsService(BaseService):
         from core.inventory import InventoryError
         from urllib.parse import urlsplit
         host = urlsplit(url).hostname
-        if host not in ("inventory.roblox.com", "api.rolimons.com"):
+        roblox_hosts = ("inventory.roblox.com", "trades.roblox.com")
+        if host not in (*roblox_hosts, "api.rolimons.com"):
             raise InventoryError("unexpected hold source")
-        source = "roblox" if host == "inventory.roblox.com" else "rolimons"
+        source = "roblox" if host in roblox_hosts else "rolimons"
         rate = self._hold_rates.setdefault(source, {"next": 0, "until": 0, "failures": 0})
         now = time.monotonic()
         if now < rate["until"]:

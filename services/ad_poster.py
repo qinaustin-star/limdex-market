@@ -299,10 +299,10 @@ class AdPosterService(BaseService):
             self._inventory_sequence += 1
             return self._inventory_sequence
 
-    def _publish_inventory(self, copies, catalog, player_id, revision=None):
+    def _publish_inventory(self, copies, catalog, player_id, revision=None, warning=""):
         from core.inventory import enrich_inventory
         revision = self._begin_inventory_refresh() if revision is None else revision
-        snapshot = {"revision": revision, "player_id": str(player_id),
+        snapshot = {"revision": revision, "player_id": str(player_id), "warning": warning,
                     "cards": enrich_inventory(copies, catalog, {})}
         with self._inventory_lock:
             if self._inventory_snapshot and self._inventory_snapshot["revision"] > revision:
@@ -325,7 +325,7 @@ class AdPosterService(BaseService):
 
     def _post_one(self, entry, cfg, player_id, roli, cookie, catalog,
                     label="Trade"):
-        from core.inventory import InventoryError
+        from core.inventory import InventoryError, PUBLIC_INVENTORY_WARNING
         from core.inventory import fetch_collectibles as fetch_inv
         entry = dict(entry)
         kind = entry.get("kind", "custom")
@@ -343,7 +343,8 @@ class AdPosterService(BaseService):
         except InventoryError as e:
             self.log(f"skip '{name}' - {e}")
             return "skip"
-        self._publish_inventory(copies, catalog, player_id, inventory_revision)
+        self._publish_inventory(copies, catalog, player_id, inventory_revision,
+                                warning="" if cookie else PUBLIC_INVENTORY_WARNING)
         raw = [{"assetId": int(c["asset_id"]), "isOnHold": c["is_on_hold"]}
                for c in copies if str(c.get("asset_id") or "").isdigit()]
         self.dlog(f"post_one '{name}': {len(raw)} collectible copies fetched")

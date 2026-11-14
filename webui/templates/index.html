@@ -248,8 +248,7 @@
   .invcopies{position:absolute;top:2px;left:4px;font-size:11px;color:#fff;background:rgba(0,0,0,.55);border-radius:4px;padding:0 4px}
   .cbadge{position:absolute;top:6px;right:6px;font-size:12px;line-height:1;font-family:inherit;filter:drop-shadow(0 1px 2px rgba(0,0,0,.7));pointer-events:none;z-index:2;background:rgba(0,0,0,.65);color:#fff;border-radius:4px;padding:1px 4px}
   .fbadge{position:absolute;bottom:4px;right:4px;font-size:13px;line-height:1;color:var(--accent);background:var(--sunken);border-radius:4px;padding:2px;pointer-events:none;z-index:2;display:flex}
-  .cbadge.rare{left:4px;right:auto}
-  .cbadge.rare + .invcopies{top:22px}
+  .cbadge .hold-art{width:12px;height:12px;object-fit:contain;vertical-align:-2px;margin-left:2px;background:transparent;border:0}
   .qbadge{position:absolute;top:2px;right:4px;font-size:11px;color:#fff;background:rgba(0,0,0,.55);border-radius:4px;padding:0 4px}
   .iclock{width:11px;height:11px;margin-left:2px;vertical-align:-1px}
   .ic{width:1em;height:1em;vertical-align:-.12em;flex-shrink:0}
@@ -265,7 +264,9 @@
   .demand{display:inline-flex;gap:2px;margin-left:5px;vertical-align:1px}
   .demand i{width:6px;height:6px;border:1px solid var(--line-strong);background:transparent}
   .demand i.f{background:var(--accent);border-color:var(--accent)}
-  .proj{display:inline-block;margin-left:5px;font-size:12px;line-height:1;color:var(--warn-text);vertical-align:1px}
+  .item-badges{display:inline-flex;flex-wrap:wrap;gap:4px;margin-left:5px;vertical-align:-4px}
+  .item-badge{display:inline-flex;width:15px;height:15px;align-items:center;justify-content:center}
+  .item-badge img{display:block;width:15px;height:15px;object-fit:contain;background:transparent;border:0;filter:none}
   .data-warning{margin:12px 0;padding:12px 14px;border:1px solid var(--warn-line);border-radius:8px;background:var(--warn-bg);color:var(--warn-text);font-size:14px;line-height:1.5;font-weight:600;overflow-wrap:anywhere}
   .wantlist{max-height:420px;overflow-y:auto;padding:2px}
   .wantrow{display:flex;gap:10px;align-items:center;background:var(--panel2);border:1px solid var(--line-strong);border-radius:8px;padding:6px 10px;margin-bottom:6px}
@@ -443,7 +444,7 @@
       </div>
       <div class="subtab" id="subtab-output" data-subpane="output">
       <div class="field"><label>Tags</label><div class="row" id="loopTags"><span class="hint">loading…</span></div><span class="hint" id="outMsg" role="status" aria-live="polite"></span></div>
-      <div class="row" style="margin-top:8px"><input type="text" id="loopSearch" placeholder="Search the Rolimons catalog…" autocomplete="off" style="width:100%;flex:1"><button class="btn" id="loopClearBtn" onclick="clearSearch('loopSearch','loopWantList')" aria-label="Clear search">×</button></div>
+      <div class="row" style="margin-top:8px"><input type="text" id="loopSearch" placeholder="Search the Rolimons catalog… (name, Rolimons/Routility acronym or ID)" autocomplete="off" style="width:100%;flex:1"><button class="btn" id="loopClearBtn" onclick="clearSearch('loopSearch','loopWantList')" aria-label="Clear search">×</button></div>
       <div class="catgrid" id="loopWantList" style="margin-top:8px"><span class="hint">type to search</span></div>
       </div>
     </div>
@@ -494,7 +495,7 @@
         <span class="hint" id="invGridStatus" role="status" aria-live="polite"></span>
       </div>
       <div class="subtab" id="alertsPaneWant" data-subpane="want">
-        <div class="row"><input type="text" id="wantSearch" placeholder="Search the Rolimons catalog…" autocomplete="off" aria-label="Search the Rolimons catalog" style="flex:1"><button class="btn" id="wantClearBtn" onclick="clearSearch('wantSearch','wantList')" aria-label="Clear search">×</button></div>
+        <div class="row"><input type="text" id="wantSearch" placeholder="Search the Rolimons catalog… (name, Rolimons/Routility acronym or ID)" autocomplete="off" aria-label="Search the Rolimons catalog by name, Rolimons or Routility acronym, or ID" style="flex:1"><button class="btn" id="wantClearBtn" onclick="clearSearch('wantSearch','wantList')" aria-label="Clear search">×</button></div>
         <div class="invgrid" id="wantList" style="margin-top:8px" aria-busy="false"><span class="hint">type to search</span></div>
         <span class="hint" id="wantListStatus" role="status" aria-live="polite"></span>
       </div>
@@ -527,7 +528,7 @@
         <span class="hint" id="dealsMode" role="status" aria-live="polite" hidden></span>
       </div>
       <div class="subtab" data-subpane="selector">
-        <div class="row"><input type="text" id="snipeSearch" placeholder="Search the Rolimons catalog… (name, acronym or ID)" autocomplete="off" aria-label="Search the Rolimons catalog" style="flex:1"><button class="btn" onclick="clearSearch('snipeSearch','snipeList')" aria-label="Clear search">×</button><span class="hint" id="snipeSaved"></span></div>
+        <div class="row"><input type="text" id="snipeSearch" placeholder="Search the Rolimons catalog… (name, Rolimons/Routility acronym or ID)" autocomplete="off" aria-label="Search the Rolimons catalog by name, Rolimons or Routility acronym, or ID" style="flex:1"><button class="btn" onclick="clearSearch('snipeSearch','snipeList')" aria-label="Clear search">×</button><span class="hint" id="snipeSaved"></span></div>
         <div class="statline" style="margin-top:8px">Selected: <b id="snipeCount">0</b> item(s) — Value <b id="snipeTotV">0</b> · RAP <b id="snipeTotR">0</b>
           <button class="btn btn-danger" id="snipeClearBtn" style="margin-left:10px;padding:2px 10px" onclick="clearSnipeSel()" disabled>Clear</button></div>
         <div class="invgrid" id="snipeList" style="margin-top:8px"><span class="hint">searching…</span></div>
@@ -536,7 +537,7 @@
         <div class="statline" id="appExportInfo"></div>
         <div class="statline" id="stagedFiltersInfo" style="display:none"></div>
         <span class="hint" id="exportSkipped" role="status" aria-live="polite"></span>
-        <div class="row"><input type="text" id="stagedSearch" placeholder="Filter staged items (name, acronym or ID)…" autocomplete="off" aria-label="Filter staged items by name, acronym or ID" style="flex:1"><button class="btn" onclick="stagedFilterClear()" aria-label="Clear filter">×</button></div>
+        <div class="row"><input type="text" id="stagedSearch" placeholder="Filter staged items (name, Rolimons/Routility acronym or ID)…" autocomplete="off" aria-label="Filter staged items by name, Rolimons or Routility acronym, or ID" style="flex:1"><button class="btn" onclick="stagedFilterClear()" aria-label="Clear filter">×</button></div>
         <div class="invgrid" id="stagedCell" style="margin-top:8px"><div class="state"><div class="state-title">Nothing Staged</div></div></div>
         <div class="row" style="margin-top:8px">
           <button class="btn btn-primary" id="btn-load-app-export" onclick="loadAppExport()">Load</button>
@@ -779,13 +780,12 @@ function toggleSecret(id, button){
   const label = button.getAttribute("aria-label") || "Show secret";
   button.setAttribute("aria-label", label.replace(/^(Show|Hide)/, reveal ? "Hide" : "Show"));
 }
-const iclockSVG = '<svg class="iclock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>';
-// Lucide icons (ISC) - stroke=currentColor so they follow the theme like the sun/moon.
+const holdIcon = '<img class="hold-art" src="/static/item-badges/hold.png" alt="">';
+// Lucide controls (ISC); item rarity uses the verified Routility gem artwork.
 const IC_SVG = p => `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
 const IC = {
   dice: IC_SVG('<rect width="12" height="12" x="2" y="10" rx="2" ry="2"/><path d="m17.92 14 3.5-3.5a2.24 2.24 0 0 0 0-3l-5-4.92a2.24 2.24 0 0 0-3 0L10 6"/><path d="M6 18h.01"/><path d="M10 14h.01"/><path d="M15 6h.01"/><path d="M18 9h.01"/>'),
   warn: IC_SVG('<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>'),
-  gem:  IC_SVG('<path d="M6 3h12l4 6-10 13L2 9Z"/><path d="M11 3 8 9l4 13 4-13-3-6"/><path d="M2 9h20"/>'),
   x:    IC_SVG('<path d="M18 6 6 18"/><path d="m6 6 12 12"/>'),
   up:   IC_SVG('<path d="m5 12 7-7 7 7"/><path d="M12 19V5"/>'),
   down: IC_SVG('<path d="M12 5v14"/><path d="m19 12-7 7-7-7"/>'),
@@ -826,7 +826,7 @@ async function getInventory(){
       const samePlayer = !data.player_id || data.player_id === String(((cfg||{}).poster||{}).player_id);
       if(samePlayer && (!data.revision || Number(data.revision) > inventoryRevision)){
         if(data.revision) inventoryRevision = Number(data.revision);
-        afterInventoryRefresh(data.cards || []);
+        afterInventoryRefresh(data.cards || [], data.warning || "");
       }
       return {...data, cards:customCards};
     })();
@@ -1517,7 +1517,9 @@ function alertSlot(id, c, onToggle){
 // auto-pruned (with a quiet save), and loop rows offering sold items get a
 // warning mark - far earlier than the next save-load "outdated" modal.
 let staleLoopIds = new Set();
-function afterInventoryRefresh(cards){
+let inventoryWarning = "";
+function afterInventoryRefresh(cards, warning = ""){
+  inventoryWarning = warning;
   customCards = cards;
   invCards = cards;
   const owned = new Set((cards || []).map(c => String(c.id)));
@@ -1556,7 +1558,7 @@ async function syncPosterInventory(revision){
     const snapshot = await response.json();
     if(snapshot.player_id !== String(((cfg||{}).poster||{}).player_id) || snapshot.revision <= inventoryRevision) return;
     if(!Array.isArray(snapshot.cards)) return;
-    afterInventoryRefresh(snapshot.cards);
+    afterInventoryRefresh(snapshot.cards, snapshot.warning || "");
     inventoryRevision = Number(snapshot.revision);
   }catch(e){ /* Preserve the last successful preview; retry on the next status poll. */ }
   finally{ inventorySyncBusy = false; }
@@ -1620,15 +1622,30 @@ function demandMark(c){
   const cells = [1,2,3,4,5].map(i=>`<i class="${i<=lvl+1?"f":""}"></i>`).join("");
   return `<span class="demand" aria-label="Demand: ${DEMAND_NAMES[lvl]}">${cells}</span>`;
 }
-function projMark(c){
-  return c.projected ? `<span class="proj" aria-label="Projected">${IC.warn}</span>` : "";
+const BADGE_LABELS = {projected:"Projected", hyped:"Hyped", hoarded:"Hoarded",
+  rare:"Rare", "ultra-rare":"Ultra-rare"};
+const BADGE_ORDER = ["projected", "hyped", "hoarded", "rare", "ultra-rare"];
+function itemBadges(c){
+  const found = new Set((c.badges || []).filter(k=>Object.prototype.hasOwnProperty.call(BADGE_LABELS, k)));
+  if(found.has("ultra-rare")) found.delete("rare");
+  const html = BADGE_ORDER.filter(k=>found.has(k)).map(k=>
+    `<span class="item-badge" role="img" aria-label="${BADGE_LABELS[k]}" data-badge="${k}"><img src="/static/item-badges/${k}.png" alt=""></span>`
+  ).join("");
+  return html ? `<span class="item-badges" aria-label="Item badges">${html}</span>` : "";
 }
-function cardMarks(c){ return demandMark(c) + projMark(c); }
+function cardMarks(c){ return demandMark(c) + itemBadges(c); }
 
 let invFilterQ = "", invSortK = "", customFilterQ = "", customSortK = "";
+function aliasMatch(aliases,q){
+  return (aliases||[]).some(alias=>{
+    const a=String(alias||"").trim().toLowerCase();
+    return a===q || (q.length>=2 && a.startsWith(q));
+  });
+}
 function invMatch(c, q){
   q = (q||"").trim().toLowerCase();
-  return !q || (c.name||"").toLowerCase().includes(q) || String(c.id).includes(q);
+  return !q || (c.name||"").toLowerCase().includes(q) || String(c.id).includes(q)
+    || aliasMatch([c.acronym,...(c.search_aliases||[])],q);
 }
 function invSortFn(k){
   return (a,b)=> k === "value" ? (b.value||0)-(a.value||0)
@@ -1696,21 +1713,21 @@ async function loadInvGrid(){
   if(data.migrated && data.migrated.pending_txt)
     parts.push("text list ignored - ids already set (" +
       data.migrated.pending_txt.join(", ") + ")");
-  if(parts.length) msg.textContent = "migrated from text lists: " + parts.join("; ");
   renderInvGrid();
+  if(parts.length) msg.textContent = [inventoryWarning, "migrated from text lists: " + parts.join("; ")].filter(Boolean).join("; ");
 }
 
 function renderInvGrid(){
+  $("invMsg").textContent = inventoryWarning;
   const grid = $("invGrid");
   const cards = invSlice(invCards, invFilterQ, invSortK);
   grid.innerHTML = cards.map(c=>`
     <div class="invcard ${invSel.has(c.id)?"sel":""} ${(c.held && c.held>=c.copies)?"allheld":""}" id="ic_${esc(c.id)}" role="button" tabindex="0" aria-keyshortcuts="F2 Shift+F10" onkeydown="alertCardKey(event)" onclick="toggleInv('${esc(c.id)}',this)" oncontextmenu="filterFromGrid('inv','${esc(c.id)}',this);return false">
-      ${c.held?`<div class="cbadge" aria-label="${c.held} on hold">${c.held}x${iclockSVG}</div>`:""}
+      ${c.held?`<div class="cbadge" aria-label="${c.held} on hold">${c.held}x${holdIcon}</div>`:""}
       <div class="invimg">
         ${c.image_url?`<img alt="" decoding="async" src="${esc(img(c.image_url))}" onload="this.classList.add('on');const p=this.parentElement.querySelector('.ph');if(p)p.style.display='none';">`:""}
         <div class="ph">${IMG_PH}</div>
       </div>
-      ${c.rare?`<div class="cbadge rare" aria-label="Rare">${IC.gem}</div>`:""}
       ${c.copies>1?`<div class="invcopies">${c.copies}x</div>`:""}
       <div class="invname">${esc(c.name)}</div>
       <div class="invmeta">${valRap(c)}${cardMarks(c)}</div>
@@ -1743,7 +1760,6 @@ function searchCard(c, onclick, sel, qty, prefix, onctx){
       ${c.image_url?`<img alt="" decoding="async" src="${esc(img(c.image_url))}" onload="this.classList.add('on');const p=this.parentElement.querySelector('.ph');if(p)p.style.display='none';">`:""}
       <div class="ph">${IMG_PH}</div>
     </div>
-    ${c.rare?`<div class="cbadge rare" aria-label="Rare">${IC.gem}</div>`:""}
     ${qty?`<div class="qbadge">x${qty}</div>`:""}
     <div class="invname">${esc(c.name)}</div>
     <div class="invmeta">${valRap(c)}${cardMarks(c)}</div>
@@ -2209,7 +2225,7 @@ function stagedMatches(){
   if(!q) return ids;
   return ids.filter(id=>{
     const c = snipeCache[id];
-    return (c && c.name.toLowerCase().includes(q)) || String(id).includes(q);
+    return invMatch(c||{id},q);
   });
 }
 
@@ -2557,16 +2573,16 @@ function cardName(id){
 }
 
 function renderCustomGrid(){
+  setHint("customMsg", inventoryWarning);
   const grid = $("customGrid");
   const cards = invSlice(customCards, customFilterQ, customSortK);
   grid.innerHTML = cards.map(c=>`
     <div class="invcard ${customSel.includes(c.id)?"sel":""} ${(c.held && c.held>=c.copies)?"allheld":""}" id="cc_${esc(c.id)}" onclick="addCustomSlot('${esc(c.id)}',this)">
-      ${c.held?`<div class="cbadge" aria-label="${c.held} on hold">${c.held}x${iclockSVG}</div>`:""}
+      ${c.held?`<div class="cbadge" aria-label="${c.held} on hold">${c.held}x${holdIcon}</div>`:""}
       <div class="invimg">
         ${c.image_url?`<img alt="" decoding="async" src="${esc(img(c.image_url))}" onload="this.classList.add('on');const p=this.parentElement.querySelector('.ph');if(p)p.style.display='none';">`:""}
         <div class="ph">${IMG_PH}</div>
       </div>
-      ${c.rare?`<div class="cbadge rare" aria-label="Rare">${IC.gem}</div>`:""}
       ${c.copies>1?`<div class="invcopies">${c.copies}x</div>`:""}
       <div class="invname">${esc(c.name)}</div>
       <div class="invmeta">${valRap(c)}${cardMarks(c)}</div>

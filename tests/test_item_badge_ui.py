@@ -1,0 +1,155 @@
+"""Offline checks for the real inventory, search and custom item renderers."""
+import hashlib
+import json
+import re
+import shutil
+import subprocess
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+WEBUI = ROOT / "webui"
+BADGES = WEBUI / "static/item-badges"
+NODE = shutil.which("node")
+HASHES = {
+    "projected.png": "25488942db95e7d9a9652e720d62dc1c9b79e28008744debc14cf92d7f27d317",
+    "hyped.png": "5aabccff157e53b4be8750509bc10c300d650d3cc7d30dd05f7b7499361abe78",
+    "hoarded.png": "edf3af244b3e87ee101d98ddb6fd1e5ffbc3362e8db039191d512323c6cc282f",
+    "rare.png": "64db9f4afccb634409106ed455c2b8338ab65e202ef6ae81741b3c9078f4c3f2",
+    "ultra-rare.png": "4b11055b76a2b5b0f5eb0323e09a16fbd5b32698b490bff64657c516d0842968",
+    "hold.png": "bceffd8b20218fba1843fcff830e29deb6005de5189acac1e410a1a9d877add7",
+}
+
+
+def rendered_cards():
+    source = (WEBUI / "templates/index.html").read_text(encoding="utf-8")
+    names = ("demLvl", "demandMark", "itemBadges",
+             "renderInvGrid", "searchCard", "renderCustomGrid")
+    functions = "\n".join(re.search(r"function " + name + r"\(.*?\n\}", source, re.S).group(0)
+                          for name in names)
+    functions += "\n" + re.search(r"function cardMarks\(c\)\{.*?\}", source).group(0)
+    icons = re.search(r"const IC_SVG = .*?\nconst IC = \{.*?\n\};", source, re.S).group(0)
+    constants = re.search(r"const BADGE_LABELS = .*?\nconst BADGE_ORDER = .*?;", source, re.S).group(0)
+    hold = re.search(r"const holdIcon = .*?;", source).group(0)
+    script = "\n".join((icons, constants, hold, functions)) + r"""
+const elements={};
+const $=id=>elements[id]||(elements[id]={innerHTML:'',textContent:''});
+const esc=x=>String(x), img=x=>x, invSlice=cards=>cards, valRap=c=>'Value '+c.value;
+const gridBusy=()=>{}, setHint=()=>{}, renderCustomSlots=()=>{};
+const DEMAND_NAMES=["terrible","low","normal","high","amazing"];
+const IMG_PH='', inventoryWarning='', invFilterQ='', invSortK='';
+const customFilterQ='',customSortK='',invSel=new Set(),customSel=[];
+const full={id:'101',name:'Flagged Hat',copies:2,held:1,value:100,
+  badges:['projected','hyped','hoarded','rare'],demand:3};
+const ultra={id:'202',name:'Ultra Hat',copies:1,held:0,value:50,
+  badges:['rare','ultra-rare']};
+const plain={id:'303',name:'Plain Hat',copies:1,held:0,value:10,badges:[]};
+const invCards=[full,ultra],customCards=[full];
+renderInvGrid();renderCustomGrid();
+console.log(JSON.stringify([$('invGrid').innerHTML,
+ searchCard(ultra,'void(0)',false,2),$('customGrid').innerHTML,searchCard(plain,'void(0)',false,0)]));
+"""
+    result = subprocess.run([NODE, "-e", script], capture_output=True,
+                            text=True, timeout=15, check=True)
+    return source, json.loads(result.stdout)
+
+
+class BadgeAssetTest(unittest.TestCase):
+    def test_bundled_artwork_matches_verified_transparent_routility_files(self):
+        for name, digest in HASHES.items():
+            with self.subTest(asset=name):
+                self.assertEqual(hashlib.sha256((BADGES / name).read_bytes()).hexdigest(), digest)
+        self.assertIn('--add-data "webui\\static;webui\\static"',
+                      (ROOT / "build.bat").read_text(encoding="utf-8"))
+
+    def test_app_serves_the_bundled_artwork_without_remote_requests(self):
+        from webui.server import create_app
+        client = create_app().test_client()
+        for name in HASHES:
+            with self.subTest(asset=name):
+                response = client.get(f"/static/item-badges/{name}")
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.mimetype, "image/png")
+                self.assertEqual(response.data, (BADGES / name).read_bytes())
+                response.close()
+
+
+@unittest.skipUnless(NODE, "Node required")
+class BadgeRendererTest(unittest.TestCase):
+    def test_all_item_views_render_ordered_badges_and_hold_art(self):
+        _, cards = rendered_cards()
+        inventory, search, custom, plain = cards
+        for markup in (inventory, custom):
+            with self.subTest(view=markup[:60]):
+                self.assertIn('src="/static/item-badges/projected.png"', markup)
+                self.assertIn('src="/static/item-badges/hyped.png"', markup)
+                self.assertIn('src="/static/item-badges/hoarded.png"', markup)
+                self.assertIn('src="/static/item-badges/rare.png"', markup)
+                self.assertIn('src="/static/item-badges/hold.png"', markup)
+                self.assertIn('1 on hold', markup)
+                self.assertIn('2x', markup)
+                order = [markup.index(f'data-badge="{key}"')
+                         for key in ("projected", "hyped", "hoarded", "rare")]
+                self.assertEqual(order, sorted(order))
+        self.assertIn('src="/static/item-badges/ultra-rare.png"', search)
+        self.assertNotIn('src="/static/item-badges/rare.png"', search)
+        self.assertIn('aria-label="Ultra-rare"', search)
+        self.assertNotIn("item-badge", plain)
+        self.assertNotIn('class="cbadge rare"', inventory)
+
+    def test_badge_artwork_is_transparent_in_both_themes(self):
+        try:
+            from playwright.sync_api import sync_playwright
+        except ImportError:
+            self.skipTest("Playwright not installed")
+        source, cards = rendered_cards()
+        css = source.split("<style>", 1)[1].split("</style>", 1)[0]
+        with sync_playwright() as playwright:
+            if not Path(playwright.chromium.executable_path).exists():
+                self.skipTest("Chromium not installed")
+            browser = playwright.chromium.launch()
+            try:
+                for theme in ("dark", "light"):
+                    for width in (1440, 375):
+                        with self.subTest(theme=theme, width=width):
+                            page = browser.new_page(viewport={"width": width, "height": 700})
+                            errors = []
+                            page.on("pageerror", lambda error: errors.append(str(error)))
+                            html = (f'<html data-theme="{theme}"><style>{css}</style>'
+                                    '<div class="invgrid">' + "".join(cards[:3]) + '</div></html>')
+
+                            def serve(route):
+                                url = route.request.url
+                                if url == "http://badge.test/":
+                                    route.fulfill(body=html, content_type="text/html")
+                                elif url.startswith("http://badge.test/static/item-badges/"):
+                                    name = url.rsplit("/", 1)[-1]
+                                    asset = BADGES / name
+                                    if name in HASHES and asset.is_file():
+                                        route.fulfill(body=asset.read_bytes(), content_type="image/png")
+                                        return
+                                    route.abort()
+                                else:
+                                    route.abort()
+
+                            page.route("**/*", serve)
+                            page.goto("http://badge.test/")
+                            badges = page.locator(".item-badge img")
+                            self.assertEqual(badges.count(), 10)
+                            for badge in badges.all():
+                                self.assertTrue(badge.evaluate("e=>e.complete && e.naturalWidth===64"))
+                                self.assertEqual(badge.evaluate("e=>getComputedStyle(e).backgroundColor"),
+                                                 "rgba(0, 0, 0, 0)")
+                                self.assertEqual(badge.evaluate("e=>getComputedStyle(e).borderTopWidth"), "0px")
+                            self.assertEqual(page.locator(".item-badge").first.evaluate(
+                                "e=>getComputedStyle(e).backgroundColor"), "rgba(0, 0, 0, 0)")
+                            self.assertEqual(page.locator(".cbadge").first.evaluate(
+                                "e=>getComputedStyle(e).backgroundColor"), "rgba(0, 0, 0, 0.65)")
+                            self.assertEqual(errors, [])
+                            page.close()
+            finally:
+                browser.close()
+
+
+if __name__ == "__main__":
+    unittest.main()
