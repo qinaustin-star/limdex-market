@@ -629,7 +629,7 @@ class TestCallOutcome(unittest.TestCase):
         mgr = dc.DiscordManager()
         seen = []
 
-        def fake_call(coro, timeout=30):
+        def fake_call(coro, timeout=30, **kwargs):
             coro.close()
             seen.append(timeout)
             return {"id": "1"}

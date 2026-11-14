@@ -84,7 +84,12 @@ class DiscordSenderService(BaseService):
             return
 
         try:
-            if not discord_client.manager.status().get("connected"):
+            status = discord_client.manager.status()
+            if status.get("recovery_required"):
+                raise discord_client.DiscordError(
+                    "previous send timed out with unknown delivery; "
+                    "explicitly disconnect before reconnecting")
+            if not status.get("connected"):
                 discord_client.manager.connect(token)
             self.log(f"connected as {discord_client.manager.status().get('user')}")
         except discord_client.DiscordError as e:
@@ -105,6 +110,11 @@ class DiscordSenderService(BaseService):
             message = cfg.get("message") or ""
             files = self._files(cfg)
             lo, hi = self._interval(cfg)
+            channel_id = cfg.get("channel_id")
+            if not channel_id:
+                self.log("no channel selected - stopping")
+                self._stats["last_error"] = "no channel selected"
+                return
 
             self._stats["activity"] = "Sending message…"
             try:
@@ -129,6 +139,8 @@ class DiscordSenderService(BaseService):
                 self._stats["errors"] += 1
                 self._stats["last_error"] = str(e)
                 self.log(f"send failed: {e} - stopping")
+                from core.debug import scrub
+                print(f"[Discord Sender] send failed: {scrub(e)}")
                 return
 
             if auto_stop and self._stats["sent"] >= auto_stop:

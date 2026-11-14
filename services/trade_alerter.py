@@ -164,11 +164,21 @@ def _item_entry(item_id, item_details, problems=None):
             return reject('invalid RAP/value metadata')
     except OverflowError:
         return reject('RAP/value exceeds supported numeric range')
+    is_bundle = len(info) > 9 and type(info[9]) is int and info[9] == 2
+    canonical_id = item_id
+    if is_bundle:
+        if len(info) <= 10:
+            return reject("missing canonical bundle ID")
+        canonical_id = info[10]
+        canonical_text = str(canonical_id)
+        if (isinstance(canonical_id, bool) or
+                not re.fullmatch(r"[1-9][0-9]*", canonical_text)):
+            return reject("invalid canonical bundle ID")
+        canonical_id = int(canonical_text)
     return {"name": info[0], "value": value if value > 0 else rap,
-            "rap": rap, "id": item_id, "is_tag": False,
-            "is_projected": flag == 1,
-            "is_bundle": len(info) > 9 and info[9] == 2,
-            "thumbnail_id": info[10] if len(info) > 10 else item_id}
+            "rap": rap, "id": canonical_id, "source_id": item_id,
+            "is_tag": False, "is_projected": flag == 1,
+            "is_bundle": is_bundle, "thumbnail_id": canonical_id}
 
 
 def process_trade_ads(trade_ads, item_details, stats=None):
@@ -661,6 +671,7 @@ class TradeAlertsService(BaseService):
         self._session = None
         self._hold_cache = {}
         self._hold_known = {}
+        self._hold_cache_source = {}
         self._hold_rates = {}
         self._pending_holds = {}
 
@@ -718,11 +729,13 @@ class TradeAlertsService(BaseService):
         cached = self._hold_cache.get(str(player_id))
         if cached and now - cached[0] < 180:
             return cached[1]
+        source = None
         try:
             cookie = (config.ensure_ready().get("poster") or {}).get("roblox_cookie") or ""
             rows = inventory.fetch_collectibles(player_id, cookie, fetcher=self._hold_get, require_hold=True)
             known = {row["asset_id"] for row in rows}
             held = {row["asset_id"] for row in rows if row.get("is_on_hold")}
+            source = "roblox"
         except Exception:
             try:
                 response = self._hold_get(
@@ -741,6 +754,7 @@ class TradeAlertsService(BaseService):
                 if not hold_ids.issubset({str(copy) for copies in assets.values() for copy in copies}):
                     raise ValueError("unmapped held copies")
                 known = {str(asset) for asset in assets}
+                source = "rolimons"
             except Exception:
                 held, known = None, set()
         # Bound memory independently of the ad dedupe set.
@@ -748,8 +762,10 @@ class TradeAlertsService(BaseService):
         for key in expired:
             self._hold_cache.pop(key, None)
             self._hold_known.pop(key, None)
+            self._hold_cache_source.pop(key, None)
         self._hold_cache[str(player_id)] = (time.monotonic(), held)
         self._hold_known[str(player_id)] = known
+        self._hold_cache_source[str(player_id)] = source
         return held
 
     def _hold_blocked(self, trade, ctx):
@@ -763,6 +779,17 @@ class TradeAlertsService(BaseService):
             return False
         held = self._held_items(trade["player_id"])
         known = self._hold_known.get(str(trade["player_id"]))
+        if self._hold_cache_source.get(str(trade["player_id"])) == "rolimons":
+            source_to_canonical = {
+                str(item["source_id"]): str(item["id"])
+                for side in ("offer_items", "request_items")
+                for item in trade[side]
+                if not item["is_tag"] and item.get("is_bundle")
+            }
+            held = ({source_to_canonical.get(str(item_id), str(item_id))
+                     for item_id in held} if held is not None else None)
+            known = {source_to_canonical.get(str(item_id), str(item_id))
+                     for item_id in (known or set())}
         if held is None or (known is not None and not items.issubset(known)):
             self.log("hold status unknown - alerting normally")
             self._pending_holds.pop(signature, None)

@@ -75,6 +75,8 @@ def fetch_valued_items(fetcher=None, snipe_mode=True, snipe_ids=(),
     """
     from core.catalog import get_catalog
     raw = get_catalog(fetcher)
+    from core.catalog import bundle_ids
+    bundles = {str(item_id) for item_id in bundle_ids()}
     wanted = {str(i) for i in snipe_ids or []}
     banned = {str(i) for i in blacklist_ids or []}
     valued = {}
@@ -93,7 +95,7 @@ def fetch_valued_items(fetcher=None, snipe_mode=True, snipe_ids=(),
             value = (int(raw_value) if isinstance(raw_value, (int, float))
                      and raw_value > 0 else None)
             valued[item_id] = {"name": name, "value": value, "rap": rap,
-                               "sniped": True}
+                               "sniped": True, "is_bundle": item_id in bundles}
             continue
         value = details[3]
         if not isinstance(value, (int, float)) or value <= 0:
@@ -104,7 +106,7 @@ def fetch_valued_items(fetcher=None, snipe_mode=True, snipe_ids=(),
         if max_value is not None and value > max_value:
             continue
         valued[item_id] = {"name": name, "value": value, "rap": rap,
-                           "sniped": False}
+                           "sniped": False, "is_bundle": item_id in bundles}
     return valued
 
 
@@ -192,6 +194,13 @@ def find_deals(listings, valued_items, max_rate, payment_toggles, log=None):
                 log(f"skip {item_id} @${price}: no enabled payment method")
             continue
         item = valued_items[item_id]
+        is_bundle = bool(item.get("is_bundle"))
+        listing_kind = listing.get("limited_type")
+        if isinstance(listing_kind, str) and listing_kind.lower() in ("asset", "bundle"):
+            if (listing_kind.lower() == "bundle") != is_bundle:
+                if log:
+                    log(f"skip {item_id}: listing/catalog item kind mismatch")
+                continue
         raw_basis, basis_src = item.get("value"), "catalog Value"
         if not raw_basis:
             raw_basis, basis_src = item.get("rap"), "catalog RAP"
@@ -218,6 +227,7 @@ def find_deals(listings, valued_items, max_rate, payment_toggles, log=None):
             "listing_id": (listing.get("listing_id") or listing.get("option_id")
                            or f"{item_id}:{price}"),
             "item_id": item_id,
+            "is_bundle": is_bundle,
             "name": item.get("name"),
             "alias": listing.get("alias") or "",
             "value": item.get("value") or 0,
@@ -242,8 +252,11 @@ def _cv2_deal(deal, exchange_rate=0.0, user_id=""):
     import urllib.parse
     try:
         from core import thumbs as _th
-        url = _th.fetch_thumbnails([deal["item_id"]]).get(
-            str(deal["item_id"]), "")
+        item_id = str(deal["item_id"])
+        is_bundle = bool(deal.get("is_bundle"))
+        url = _th.fetch_thumbnails(
+            [item_id], bundle_ids={item_id} if is_bundle else ()).get(
+            item_id, "")
     except Exception:
         url = ""
     if not url:
@@ -257,7 +270,8 @@ def _cv2_deal(deal, exchange_rate=0.0, user_id=""):
     pays = [_md_escape(p, 24).replace("`", "") for p in deal["payment_labels"]]
     inner = [
         {"type": 9, "components": [{"type": 10, "content":
-            f"{ping}**[{name}](https://www.roblox.com/catalog/{deal['item_id']})**"
+            f"{ping}**[{name}](https://www.roblox.com/"
+            f"{'bundles' if deal.get('is_bundle') else 'catalog'}/{deal['item_id']})**"
             f"{(' (' + alias + ')') if alias else ''}"}],
          "accessory": {"type": 11, "media": {"url": url}},
          "components2": None},

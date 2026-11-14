@@ -246,7 +246,7 @@
   .invimg img.on{display:block}
   .invimg .ph{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--dim);font-size:24px}
   .invcopies{position:absolute;top:2px;left:4px;font-size:11px;color:var(--text);background:transparent;border-radius:4px;padding:0 3px;text-shadow:0 1px 2px rgba(0,0,0,.75)}
-  .cbadge{position:absolute;top:6px;right:6px;font-size:12px;line-height:1;font-family:inherit;filter:drop-shadow(0 1px 2px rgba(0,0,0,.55));pointer-events:none;z-index:2;background:transparent;color:var(--text);border-radius:4px;padding:1px 3px}
+  .cbadge{position:absolute;top:6px;right:6px;font-size:12px;line-height:1;font-family:inherit;filter:drop-shadow(0 1px 2px rgba(0,0,0,.55));pointer-events:auto;z-index:2;background:transparent;color:var(--text);border-radius:4px;padding:1px 3px}
   .fbadge{position:absolute;bottom:4px;right:4px;font-size:13px;line-height:1;color:var(--accent);background:transparent;border-radius:4px;padding:2px;pointer-events:none;z-index:2;display:flex}
   .cbadge .hold-art{width:12px;height:12px;object-fit:contain;vertical-align:-2px;margin-left:2px;background:transparent;border:0}
   .qbadge{position:absolute;top:2px;right:4px;font-size:11px;color:var(--text);background:transparent;border-radius:4px;padding:0 3px;text-shadow:0 1px 2px rgba(0,0,0,.75)}
@@ -265,7 +265,10 @@
   .demand{display:inline-flex;gap:2px;margin-left:5px;vertical-align:1px}
   .demand i{width:6px;height:6px;border:1px solid var(--line-strong);background:transparent}
   .demand i.f{background:var(--accent);border-color:var(--accent)}
-  .item-badges{display:inline-flex;flex-wrap:wrap;gap:4px;margin-left:5px;vertical-align:-4px}
+  .item-badges{display:inline-flex;flex-wrap:wrap;gap:2px;padding:2px}
+  .badge-overlay{position:absolute;z-index:3;pointer-events:auto}
+  .badge-overlay.top-left{top:4px;left:4px}
+  .badge-overlay.bottom-left{bottom:4px;left:4px}
   .item-badge{display:inline-flex;width:15px;height:15px;align-items:center;justify-content:center}
   .item-badge img{display:block;width:15px;height:15px;object-fit:contain;background:transparent;border:0;filter:none}
   .data-warning{margin:12px 0;padding:12px 14px;border:1px solid var(--warn-line);border-radius:8px;background:var(--warn-bg);color:var(--warn-text);font-size:14px;line-height:1.5;font-weight:600;overflow-wrap:anywhere}
@@ -1623,18 +1626,23 @@ function demandMark(c){
   const cells = [1,2,3,4,5].map(i=>`<i class="${i<=lvl+1?"f":""}"></i>`).join("");
   return `<span class="demand" aria-label="Demand: ${DEMAND_NAMES[lvl]}">${cells}</span>`;
 }
-const BADGE_LABELS = {projected:"Projected", hyped:"Hyped", hoarded:"Hoarded",
-  rare:"Rare", "ultra-rare":"Ultra-rare"};
+const BADGE_LABELS = {
+  projected:["Projected","The RAP looks inflated, so treat it with care."],
+  hyped:["Hyped","Lots of attention right now, so the price can swing."],
+  hoarded:["Hoarded","A few owners hold most of the copies, so the price can swing."],
+  rare:["Rare","Very few copies exist."],
+  "ultra-rare":["Ultra Rare","One of the rarest limiteds, very few copies exist."]
+};
 const BADGE_ORDER = ["projected", "hyped", "hoarded", "rare", "ultra-rare"];
 function itemBadges(c){
   const found = new Set((c.badges || []).filter(k=>Object.prototype.hasOwnProperty.call(BADGE_LABELS, k)));
   if(found.has("ultra-rare")) found.delete("rare");
   const html = BADGE_ORDER.filter(k=>found.has(k)).map(k=>
-    `<span class="item-badge" role="img" aria-label="${BADGE_LABELS[k]}" data-badge="${k}"><img src="/static/item-badges/${k}.png" alt=""></span>`
+    `<span class="item-badge" role="img" aria-label="${BADGE_LABELS[k][0]}: ${BADGE_LABELS[k][1]}" title="${BADGE_LABELS[k][0]}\n${BADGE_LABELS[k][1]}" data-badge="${k}"><img src="/static/item-badges/${k}.png" alt=""></span>`
   ).join("");
   return html ? `<span class="item-badges" aria-label="Item badges">${html}</span>` : "";
 }
-function cardMarks(c){ return demandMark(c) + itemBadges(c); }
+function cardMarks(c){ return demandMark(c); }
 
 let invFilterQ = "", invSortK = "", customFilterQ = "", customSortK = "";
 function aliasMatch(aliases,q){
@@ -1724,10 +1732,11 @@ function renderInvGrid(){
   const cards = invSlice(invCards, invFilterQ, invSortK);
   grid.innerHTML = cards.map(c=>`
     <div class="invcard ${invSel.has(c.id)?"sel":""} ${(c.held && c.held>=c.copies)?"allheld":""}" id="ic_${esc(c.id)}" role="button" tabindex="0" aria-keyshortcuts="F2 Shift+F10" onkeydown="alertCardKey(event)" onclick="toggleInv('${esc(c.id)}',this)" oncontextmenu="filterFromGrid('inv','${esc(c.id)}',this);return false">
-      ${c.held?`<div class="cbadge" aria-label="${c.held} on hold">${c.held}x${holdIcon}</div>`:""}
+      ${c.held?`<div class="cbadge" aria-label="On Hold: Roblox holds limiteds for 2 days after a trade and 7 days after a catalog buy." title="On Hold: Roblox holds limiteds for 2 days after a trade and 7 days after a catalog buy.">${c.held}x${holdIcon}</div>`:""}
       <div class="invimg">
         ${c.image_url?`<img alt="" decoding="async" src="${esc(img(c.image_url))}" onload="this.classList.add('on');const p=this.parentElement.querySelector('.ph');if(p)p.style.display='none';">`:""}
         <div class="ph">${IMG_PH}</div>
+        ${itemBadges(c)?`<span class="item-badges badge-overlay ${c.copies>1?'bottom-left':'top-left'}" aria-label="Item badges">${itemBadges(c)}</span>`:""}
       </div>
       ${c.copies>1?`<div class="invcopies">${c.copies}x</div>`:""}
       <div class="invname">${esc(c.name)}</div>
@@ -1760,10 +1769,11 @@ function searchCard(c, onclick, sel, qty, prefix, onctx){
     <div class="invimg">
       ${c.image_url?`<img alt="" decoding="async" src="${esc(img(c.image_url))}" onload="this.classList.add('on');const p=this.parentElement.querySelector('.ph');if(p)p.style.display='none';">`:""}
       <div class="ph">${IMG_PH}</div>
+      ${itemBadges(c)?`<span class="item-badges badge-overlay top-left" aria-label="Item badges">${itemBadges(c)}</span>`:""}
     </div>
-    ${qty?`<div class="qbadge">x${qty}</div>`:""}
-    <div class="invname">${esc(c.name)}</div>
-    <div class="invmeta">${valRap(c)}${cardMarks(c)}</div>
+      ${qty?`<div class="qbadge">x${qty}</div>`:""}
+      <div class="invname">${esc(c.name)}</div>
+      <div class="invmeta">${valRap(c)}${cardMarks(c)}</div>
   </div>`;
 }
 
@@ -2579,10 +2589,11 @@ function renderCustomGrid(){
   const cards = invSlice(customCards, customFilterQ, customSortK);
   grid.innerHTML = cards.map(c=>`
     <div class="invcard ${customSel.includes(c.id)?"sel":""} ${(c.held && c.held>=c.copies)?"allheld":""}" id="cc_${esc(c.id)}" onclick="addCustomSlot('${esc(c.id)}',this)">
-      ${c.held?`<div class="cbadge" aria-label="${c.held} on hold">${c.held}x${holdIcon}</div>`:""}
+      ${c.held?`<div class="cbadge" aria-label="On Hold: Roblox holds limiteds for 2 days after a trade and 7 days after a catalog buy." title="On Hold: Roblox holds limiteds for 2 days after a trade and 7 days after a catalog buy.">${c.held}x${holdIcon}</div>`:""}
       <div class="invimg">
         ${c.image_url?`<img alt="" decoding="async" src="${esc(img(c.image_url))}" onload="this.classList.add('on');const p=this.parentElement.querySelector('.ph');if(p)p.style.display='none';">`:""}
         <div class="ph">${IMG_PH}</div>
+        ${itemBadges(c)?`<span class="item-badges badge-overlay ${c.copies>1?'bottom-left':'top-left'}" aria-label="Item badges">${itemBadges(c)}</span>`:""}
       </div>
       ${c.copies>1?`<div class="invcopies">${c.copies}x</div>`:""}
       <div class="invname">${esc(c.name)}</div>

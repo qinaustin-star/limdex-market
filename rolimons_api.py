@@ -1,6 +1,8 @@
 """Shared Rolimons/Roblox API helpers: item-name cache, tags, ad posting, JWT."""
 import base64
 import json
+import re
+import threading
 import time
 
 import requests
@@ -25,6 +27,112 @@ _NAMES_CACHE_PATH = ("item caches", "item_names_cache.json")
 _NAMES_CACHE = {}
 _UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
        "(KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36")
+TRADE_AD_CREATE_URL = "https://www.rolimons.com/tradeadcreate"
+_TRADE_AD_MAP_LOCK = threading.Lock()
+_TRADE_AD_MAP_CACHE = {"at": 0.0, "data": None, "error": None}
+
+
+class TradeAdMapError(RuntimeError):
+    pass
+
+
+class UnmappedTradeAdBundle(TradeAdMapError):
+    def __init__(self, bundle_id):
+        self.bundle_id = str(bundle_id)
+        super().__init__(self.bundle_id)
+
+
+def _reset_trade_ad_item_map():
+    with _TRADE_AD_MAP_LOCK:
+        _TRADE_AD_MAP_CACHE.update(at=0.0, data=None, error=None)
+
+
+def parse_trade_ad_item_map(html):
+    """Parse Rolimons' own bundle-ID -> legacy asset-ID trade-ad mapping."""
+    match = re.search(r"\bvar\s+item_details\s*=\s*", html or "")
+    if not match:
+        raise TradeAdMapError("trade-ad item map missing")
+    def unique_object(pairs):
+        result = {}
+        for key, value in pairs:
+            if key in result:
+                raise TradeAdMapError("duplicate trade-ad item key")
+            result[key] = value
+        return result
+    try:
+        rows, _ = json.JSONDecoder(object_pairs_hook=unique_object).raw_decode(
+            html, match.end())
+    except (TypeError, ValueError) as exc:
+        raise TradeAdMapError("trade-ad item map malformed") from exc
+    if not isinstance(rows, dict):
+        raise TradeAdMapError("trade-ad item map malformed")
+
+    result = {}
+    for key, row in rows.items():
+        if not isinstance(key, str) or not key.startswith("2:"):
+            continue
+        bundle_id = key[2:]
+        if not re.fullmatch(r"[1-9][0-9]*", bundle_id):
+            continue
+        if (not isinstance(row, list) or len(row) < 12 or type(row[9]) is not int
+                or row[9] != 2 or str(row[10]) != bundle_id
+                or isinstance(row[10], bool) or type(row[11]) is not int
+                or row[11] <= 0):
+            continue
+        legacy_id = str(row[11])
+        previous = result.get(bundle_id)
+        if previous is not None and previous != legacy_id:
+            raise TradeAdMapError("conflicting bundle mapping")
+        result[bundle_id] = legacy_id
+    return result
+
+
+def trade_ad_item_map(fetcher=None, now=None):
+    """Cached public mapping; a failed fetch raises and is retried after 30s."""
+    now = time.time() if now is None else now
+    with _TRADE_AD_MAP_LOCK:
+        cache = _TRADE_AD_MAP_CACHE
+        ttl = 30 if cache["error"] else 1800
+        if cache["at"] and now - cache["at"] < ttl:
+            if cache["error"]:
+                raise TradeAdMapError(cache["error"])
+            return dict(cache["data"] or {})
+        try:
+            if fetcher is None:
+                from curl_cffi import requests as cffi_requests
+                fetcher = cffi_requests.get
+            response = fetcher(TRADE_AD_CREATE_URL, timeout=20,
+                               allow_redirects=False, impersonate="chrome")
+            if (response.status_code != 200 or
+                    response.url != TRADE_AD_CREATE_URL):
+                raise TradeAdMapError(
+                    f"trade-ad item map HTTP {response.status_code}")
+            data = parse_trade_ad_item_map(response.text)
+        except Exception as exc:
+            message = str(exc) or type(exc).__name__
+            cache.update(at=now, data=None, error=message)
+            raise TradeAdMapError(message) from exc
+        cache.update(at=now, data=data, error=None)
+        return dict(data)
+
+
+def trade_ad_payload_ids(trade, bundle_ids, item_map):
+    """Return a posting-only copy with canonical bundle IDs translated."""
+    bundles = {str(item_id) for item_id in bundle_ids}
+    result = dict(trade)
+    for key in ("offering", "asking_ids"):
+        converted = []
+        for item_id in trade.get(key, []):
+            text = str(item_id)
+            if text not in bundles:
+                converted.append(item_id)
+                continue
+            legacy = item_map.get(text)
+            if not legacy:
+                raise UnmappedTradeAdBundle(text)
+            converted.append(int(legacy))
+        result[key] = converted
+    return result
 
 
 def _cache_path():

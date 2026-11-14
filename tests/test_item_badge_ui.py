@@ -1,6 +1,7 @@
 """Offline checks for the real inventory, search and custom item renderers."""
 import hashlib
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -39,7 +40,7 @@ const gridBusy=()=>{}, setHint=()=>{}, renderCustomSlots=()=>{};
 const DEMAND_NAMES=["terrible","low","normal","high","amazing"];
 const IMG_PH='', inventoryWarning='', invFilterQ='', invSortK='';
 const customFilterQ='',customSortK='',invSel=new Set(),customSel=[];
-const full={id:'101',name:'Flagged Hat',copies:2,held:1,value:100,
+const full={id:'101',name:'A deliberately long flagged fixture hat name',copies:2,held:1,value:100,
   badges:['projected','hyped','hoarded','rare'],demand:3};
 const ultra={id:'202',name:'Ultra Hat',copies:1,held:0,value:50,
   badges:['rare','ultra-rare']};
@@ -86,16 +87,25 @@ class BadgeRendererTest(unittest.TestCase):
                 self.assertIn('src="/static/item-badges/hoarded.png"', markup)
                 self.assertIn('src="/static/item-badges/rare.png"', markup)
                 self.assertIn('src="/static/item-badges/hold.png"', markup)
-                self.assertIn('1 on hold', markup)
+                self.assertIn('On Hold: Roblox holds limiteds for 2 days after a trade and 7 days after a catalog buy.', markup)
                 self.assertIn('2x', markup)
                 order = [markup.index(f'data-badge="{key}"')
                          for key in ("projected", "hyped", "hoarded", "rare")]
                 self.assertEqual(order, sorted(order))
         self.assertIn('src="/static/item-badges/ultra-rare.png"', search)
         self.assertNotIn('src="/static/item-badges/rare.png"', search)
-        self.assertIn('aria-label="Ultra-rare"', search)
+        self.assertIn('aria-label="Ultra Rare: One of the rarest limiteds, very few copies exist."', search)
         self.assertNotIn("item-badge", plain)
         self.assertNotIn('class="cbadge rare"', inventory)
+
+    def test_badges_have_exact_accessible_tooltips_and_corner_containers(self):
+        source, cards = rendered_cards()
+        inventory, search, custom, _ = cards
+        self.assertIn('title="Rare\nVery few copies exist."', inventory)
+        self.assertIn('aria-label="Rare: Very few copies exist."', inventory)
+        self.assertIn('badge-overlay top-left', search)
+        self.assertIn("bottom-left", custom)
+        self.assertIn('On Hold: Roblox holds limiteds for 2 days after a trade and 7 days after a catalog buy.', source)
 
     def test_badge_artwork_is_transparent_in_both_themes(self):
         try:
@@ -146,6 +156,26 @@ class BadgeRendererTest(unittest.TestCase):
                                     self.assertEqual(page.locator(selector).first.evaluate(
                                         "e=>getComputedStyle(e).backgroundColor"), "rgba(0, 0, 0, 0)")
                             self.assertEqual(errors, [])
+                            problems = page.locator(".badge-overlay").evaluate_all("""rails => {
+                               const bad=[], box=e=>e.getBoundingClientRect();
+                               const overlap=(a,b)=>a.left<b.right&&b.left<a.right&&a.top<b.bottom&&b.top<a.bottom;
+                               for(const rail of rails){
+                                 const art=box(rail.closest(".invimg")), r=box(rail);
+                                 if(r.left<art.left-1||r.right>art.right+1||r.top<art.top-1||r.bottom>art.bottom+1) bad.push("outside art");
+                                 const card=rail.closest(".invcard");
+                                 for(const badge of rail.querySelectorAll(".item-badge")){
+                                   const a=box(badge);
+                                   for(const control of card.querySelectorAll(".cbadge,.qbadge,.invcopies,.invname,.invmeta")){
+                                     if(overlap(a,box(control))) bad.push("overlap "+control.className);
+                                   }
+                                 }
+                               }
+                               return bad;
+                            }""")
+                            self.assertEqual(problems, [])
+                            if os.environ.get("BADGE_SCREENSHOT_DIR"):
+                                page.screenshot(animations="disabled", path=str(Path(os.environ["BADGE_SCREENSHOT_DIR"]) /
+                                                        f"rolimons-{width}-{theme}.png"))
                             page.close()
             finally:
                 browser.close()

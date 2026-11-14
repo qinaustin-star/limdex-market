@@ -11,6 +11,7 @@ import logging
 import os
 import re
 import threading
+import time
 import uuid
 
 import discord
@@ -18,6 +19,43 @@ import discord
 # discord.py logs gateway/HTTP chatter (request detail included) to stderr,
 # which main.py tees straight into app.log. Keep that file free of it.
 logging.getLogger("discord").disabled = True
+
+_global_retry_lock = threading.Lock()
+_global_retry_deadline = 0.0
+
+
+class _GlobalRateLimitHandler(logging.Handler):
+    """Carry server retry delays across retirement without retaining requests."""
+    def emit(self, record):
+        global _global_retry_deadline
+        if record.name != "discord.http" or not isinstance(record.args, tuple):
+            return
+        if record.msg == "Global rate limit has been hit. Retrying in %.2f seconds.":
+            delay_arg = record.args[0]
+        elif record.msg in (
+                "We are being rate limited. %s %s responded with 429. Retrying in %.2f seconds.",
+                "We are being rate limited. %s %s responded with 429. Timeout of %.2f was too long, erroring instead."):
+            delay_arg = record.args[2]
+        else:
+            return
+        try:
+            delay = max(0.0, float(delay_arg))
+        except (TypeError, ValueError):
+            return
+        with _global_retry_lock:
+            _global_retry_deadline = max(
+                _global_retry_deadline, time.monotonic() + delay)
+
+
+_http_logger = logging.getLogger("discord.http")
+_http_logger.setLevel(logging.WARNING)
+_http_logger.propagate = False
+_http_logger.addHandler(_GlobalRateLimitHandler())
+
+
+def _global_retry_after():
+    with _global_retry_lock:
+        return max(0.0, _global_retry_deadline - time.monotonic())
 
 
 class DiscordError(Exception):
@@ -326,20 +364,34 @@ class DiscordManager:
 
     @staticmethod
     def _blank():
-        return {"connected": False, "connecting": False, "user": None,
+        return {"connected": False, "connecting": False, "recovery_required": False,
+                "user": None,
                 "user_id": None, "avatar": None, "display_name": None,
                 "created": None, "premium": "", "accent": None, "error": None}
 
     # ---- lifecycle ----
     def status(self):
         with self._lock:
-            return dict(self._state)
+            out = dict(self._state)
+        retry_after = _global_retry_after()
+        if retry_after:
+            out["retry_after"] = retry_after
+        return out
 
     def connect(self, token, timeout=45, wait=True):
         token = (token or "").strip()
         if not token:
             raise DiscordError("no Discord token configured")
+        retry_after = _global_retry_after()
+        if retry_after:
+            raise DiscordError(
+                f"Discord rate limit active; retry in {retry_after:.1f}s")
         with self._lock:
+            if self._state.get("recovery_required"):
+                raise DiscordError(
+                    "previous send timed out with unknown delivery; disconnect "
+                    "explicitly before reconnecting, after respecting any Discord retry delay",
+                    outcome="unknown")
             # same-token login already connected or in flight: do NOT restart
             # it - a second connect() used to kill the running login mid-
             # handshake and pay the whole ~9s gateway wait again
@@ -387,9 +439,16 @@ class DiscordManager:
                 pass
         if thread is not None and thread.is_alive():
             thread.join(10)
+            if thread.is_alive():
+                with self._lock:
+                    self._state.update(connected=False, connecting=False,
+                                       recovery_required=True)
+                raise DiscordError("Discord cleanup is still running; retry disconnect later",
+                                   outcome="unknown")
         with self._lock:
             self._thread = None
             self._state.update(connected=False, connecting=False,
+                               recovery_required=False,
                                user=None, user_id=None, avatar=None,
                                display_name=None, created=None, premium="",
                                accent=None)
@@ -432,6 +491,11 @@ class DiscordManager:
             self._fail(str(e))
         finally:
             try:
+                pending = asyncio.all_tasks(loop)
+                for task in pending:
+                    task.cancel()
+                if pending:
+                    loop.run_until_complete(asyncio.gather(*pending, return_exceptions=True))
                 loop.close()
             except Exception:
                 pass
@@ -465,12 +529,25 @@ class DiscordManager:
             else:
                 self._fail(f"connection error: {e}")
 
+        finally:
+            await client.close()
+
     # ---- sync dispatch ----
     def _client_now(self):
         with self._lock:
             return self._client
 
-    def _call(self, coro, timeout=30):
+    @staticmethod
+    def _send_stage(diagnostic, stage):
+        if diagnostic is None:
+            return
+        now = time.monotonic()
+        if "stage" in diagnostic and "started" in diagnostic:
+            diagnostic.setdefault("stages", []).append(
+                (diagnostic["stage"], now - diagnostic["started"]))
+        diagnostic.update(stage=stage, started=now)
+
+    def _call(self, coro, timeout=30, diagnostic=None):
         with self._lock:
             loop, connected = self._loop, self._state["connected"]
             error = self._state.get("error")
@@ -483,14 +560,42 @@ class DiscordManager:
             # a timed-out call keeps running on the gateway loop - cancel it
             # or later sends queue behind a wedged request
             fut.cancel()
-            raise DiscordError(f"timed out after {timeout}s",
+            stage = diagnostic.get("stage", "request") if diagnostic else "request"
+            elapsed = (time.monotonic() - diagnostic["started"]
+                       if diagnostic and "started" in diagnostic else timeout)
+            finished = (", ".join(f"{name}={duration:.1f}s"
+                                  for name, duration in diagnostic.get("stages", []))
+                        if diagnostic else "")
+            message = (f"Discord request timed out after {timeout}s "
+                       f"(stage={stage}, elapsed={elapsed:.1f}s"
+                       f"{'; completed ' + finished if finished else ''})")
+            with self._lock:
+                self._state.update(connected=False, connecting=False,
+                                   recovery_required=True, error=message)
+                client = self._client
+            if client is not None and loop.is_running():
+                closing = client.close()
+                try:
+                    cleanup = asyncio.run_coroutine_threadsafe(closing, loop)
+                    cleanup.add_done_callback(
+                        lambda done: None if done.cancelled() else done.exception())
+                except Exception:
+                    closing.close()
+            raise DiscordError(message,
                                outcome="unknown")
         except DiscordError:
             raise
         except Exception as e:
             rejected = (isinstance(e, discord.HTTPException)
                         and 400 <= (e.status or 0) < 500)
-            raise DiscordError(str(e),
+            status = getattr(e, "status", None)
+            retry_after = getattr(e, "retry_after", None)
+            detail = type(e).__name__
+            if isinstance(status, int):
+                detail += f", status={status}"
+            if isinstance(retry_after, (int, float)) and retry_after >= 0:
+                detail += f", retry_after={retry_after:g}s"
+            raise DiscordError(f"Discord request failed ({detail})",
                                outcome="rejected" if rejected else "unknown")
 
     # ---- read API ----
@@ -574,16 +679,22 @@ class DiscordManager:
             # uploads need room; a bare text post answers in seconds, so a
             # short cap fails fast instead of sitting on "Sending..." for 2 min
             timeout = 120 if files else 45
-        return self._call(self._send(channel_id, content, files),
-                          timeout=timeout)
+        diagnostic = {"stage": "channel lookup", "started": time.monotonic()}
+        return self._call(self._send(channel_id, content, files, diagnostic),
+                          timeout=timeout, diagnostic=diagnostic)
 
-    async def _send(self, channel_id, content, file_paths):
+    async def _send(self, channel_id, content, file_paths, diagnostic=None):
         client = self._client_now()
+        self._send_stage(diagnostic, "channel lookup")
         channel = client.get_channel(int(channel_id))
         if channel is None:
             channel = await client.fetch_channel(int(channel_id))
-        files = [discord.File(p) for p in file_paths]
+        self._send_stage(diagnostic, "file preparation")
+        files = []
         try:
+            for path in file_paths:
+                files.append(discord.File(path))
+            self._send_stage(diagnostic, "Discord send request")
             msg = await channel.send(content=(content or None), files=files or None)
         finally:
             for f in files:
