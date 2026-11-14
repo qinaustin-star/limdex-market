@@ -141,10 +141,10 @@ class BadgeRendererTest(unittest.TestCase):
                                 self.assertEqual(badge.evaluate("e=>getComputedStyle(e).backgroundColor"),
                                                  "rgba(0, 0, 0, 0)")
                                 self.assertEqual(badge.evaluate("e=>getComputedStyle(e).borderTopWidth"), "0px")
-                            self.assertEqual(page.locator(".item-badge").first.evaluate(
-                                "e=>getComputedStyle(e).backgroundColor"), "rgba(0, 0, 0, 0)")
-                            self.assertEqual(page.locator(".cbadge").first.evaluate(
-                                "e=>getComputedStyle(e).backgroundColor"), "rgba(0, 0, 0, 0.65)")
+                            for selector in (".item-badge", ".cbadge", ".invcopies", ".qbadge"):
+                                with self.subTest(selector=selector):
+                                    self.assertEqual(page.locator(selector).first.evaluate(
+                                        "e=>getComputedStyle(e).backgroundColor"), "rgba(0, 0, 0, 0)")
                             self.assertEqual(errors, [])
                             page.close()
             finally:
