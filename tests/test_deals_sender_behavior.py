@@ -76,6 +76,7 @@ function renderStagedFilters(){ renderCalls.push("filters"); }
 function renderSnipeStats(){ renderCalls.push("stats"); }
 function renderStagedPane(){ renderCalls.push("pane"); }
 function pickerSearch(){ renderCalls.push("picker"); }
+function resolveStagedThumbs(){}
 function stagedStatText(){ return "staged"; }
 let lastMsg = null;
 function dcSetMsg(t, ok){ lastMsg = {text: t, ok: ok}; }
@@ -230,6 +231,20 @@ async function caseSendSaveFailed(){
   return {msg: lastMsg, sends: sendCount()};
 }
 
+async function caseLoadFilters(ids, saveStatus){
+  resetDealsUI();
+  cfg = {adurite:{snipe_mode:false}};
+  fetchImpl = async url => {
+    if(url === "/api/export/run") return mkResp(200, {ids, skipped: []});
+    if(saveStatus === "throw") throw new Error("connection lost");
+    return mkResp(saveStatus, {});
+  };
+  await runExportFilters();
+  return {active: [...snipeSel], staged: stagedInfo.ids, writes: saveCount(),
+          mode: cfg.adurite.snipe_mode,
+          status: $("appExportHint").textContent};
+}
+
 const out = {};
 async function run(name, fn){
   try{ out[name] = await fn(); }
@@ -241,6 +256,10 @@ async function main(){
   await run("bd3_http500", () => caseBd3Fail(500));
   await run("bd3_transport", () => caseBd3Fail("throw"));
   await run("bd3_declined", caseBd3Declined);
+  await run("filters_empty", () => caseLoadFilters([], 200));
+  await run("filters_loaded", () => caseLoadFilters([44], 200));
+  await run("filters_failed", () => caseLoadFilters([44], 500));
+  await run("filters_unconfirmed", () => caseLoadFilters([44], "throw"));
   await run("bd7_success", () => caseSendOutcome([200, {ok: true, id: "123"}]));
   await run("bd7_reject_401", () => caseSendOutcome([401, {error: "denied"}]));
   await run("bd7_reject_403", () => caseSendOutcome([403, {error: "denied"}]));
@@ -282,6 +301,9 @@ class UiBehaviorTest(unittest.TestCase):
                          _extract("dcPersistComposer"),
                          _extract("dcSendTestRun"),
                          _extract("dcSendTest"),
+                         _extract("extBlockHint"),
+                         _extract("applyLoadedIds"),
+                         _extract("runExportFilters"),
                          _extract("clearDealsExtension"),
                          _JS_CASES])
         with tempfile.NamedTemporaryFile("w", suffix=".mjs", delete=False,
@@ -316,15 +338,15 @@ class UiBehaviorTest(unittest.TestCase):
                          "the staged export must not be touched by Clear")
         self.assertNotIn("pending_app_export", patch["adurite"])
 
-    def test_clear_success_reports_retained_export(self):
+    def test_clear_confirms_retained_export_and_keeps_success_brief(self):
         r = self._case("bd3_success")
         self.assertEqual((0, 0, 0, ""),
                          (r["snipe"], r["ext"], r["staged"], r["search"]))
         self.assertNotIn("cannot be undone", r["confirm"])
         self.assertIn("snipe mode", r["confirm"])
         self.assertIn("loaded again", r["confirm"])
-        self.assertIn("snipe mode", r["hint"])
-        self.assertIn("loaded again", r["hint"])
+        self.assertIn("snipe mode", r["hint"].lower())
+        self.assertLess(len(r["hint"]), 60)
 
     def test_clear_http_error_keeps_everything(self):
         r = self._case("bd3_http500")
@@ -347,6 +369,21 @@ class UiBehaviorTest(unittest.TestCase):
         r = self._case("bd3_declined")
         self.assertEqual(0, r["fetches"])
         self.assertEqual((2, 2, 3), (r["snipe"], r["ext"], r["staged"]))
+
+    def test_load_filters_keeps_active_selection_until_a_nonempty_result_saves(self):
+        for case, active, writes, status in (
+            ("filters_empty", ["11", "22"], 0, "No matches. Selection unchanged."),
+            ("filters_loaded", ["44"], 1, "Loaded 1 item."),
+            ("filters_failed", ["11", "22"], 1, "Load failed (HTTP 500)."),
+            ("filters_unconfirmed", ["11", "22"], 1, "Load not confirmed."),
+        ):
+            with self.subTest(case=case):
+                result = self._case(case)
+                self.assertEqual(result["active"], active)
+                self.assertEqual(result["staged"], [101, 202, 303])
+                self.assertEqual(result["writes"], writes)
+                self.assertEqual(result["mode"], case == "filters_loaded")
+                self.assertIn(status, result["status"])
 
     def test_send_once_success(self):
         r = self._case("bd7_success")
@@ -550,6 +587,10 @@ def _http_exc(status):
 
 
 class TestCallOutcome(unittest.TestCase):
+    def setUp(self):
+        folder = self.enterContext(tempfile.TemporaryDirectory())
+        self.enterContext(mock.patch("core.config.data_dir", return_value=folder))
+
     def _manager_with_loop(self):
         loop = asyncio.new_event_loop()
         t = threading.Thread(target=loop.run_forever, daemon=True)
@@ -629,7 +670,7 @@ class TestCallOutcome(unittest.TestCase):
         mgr = dc.DiscordManager()
         seen = []
 
-        def fake_call(coro, timeout=30):
+        def fake_call(coro, timeout=30, **kwargs):
             coro.close()
             seen.append(timeout)
             return {"id": "1"}

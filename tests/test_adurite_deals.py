@@ -55,7 +55,8 @@ class TestValuedItems(unittest.TestCase):
             fetcher=lambda *a, **k: _Resp({"assets": self.DETAILS, "bundles": {}}),
             snipe_mode=True, snipe_ids=["101", "103"])
         self.assertEqual(valued["101"], {"name": "Target", "value": 1000,
-                                         "rap": 900, "sniped": True})
+                                         "rap": 900, "sniped": True,
+                                         "is_bundle": False})
         self.assertEqual(valued["103"]["value"], None)
         self.assertEqual(valued["103"]["rap"], 1200)
         self.assertNotIn("102", valued)

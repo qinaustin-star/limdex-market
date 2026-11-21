@@ -144,9 +144,8 @@ class TestSendAlert(unittest.TestCase):
                 ta.send_trade_alert("", "u", self.trade, self.analysis,
                                     set(), set(), False, 10, True, "t", "c")
 
-    def test_429_single_retry_bounded_wait(self):
-        for wait, want_sleep in ((9000.0, 30), (0.5, 0.5), (float("nan"), 2.0),
-                                 (float("inf"), 2.0), (-3.0, 0.0), ("x", 2.0)):
+    def test_429_single_retry_full_server_wait(self):
+        for wait, want_sleep in ((9000.0, 9000), (0.5, 0.5), (0, 0.25)):
             seq = iter([(False, 429, wait), (True, 200, 0)])
             with mock.patch("core.discord_bot.post",
                             side_effect=lambda *a, **k: next(seq)) as post, \
@@ -157,6 +156,17 @@ class TestSendAlert(unittest.TestCase):
             self.assertTrue(ok)
             self.assertEqual(post.call_count, 2)
             sleep.assert_called_once_with(want_sleep)
+
+    def test_invalid_write_retry_hint_is_not_promoted_to_a_safe_retry(self):
+        from core.discord_bot import DeliveryUnknown
+        for wait in (None, float("nan"), float("inf"), -3, "x"):
+            with mock.patch("core.discord_bot.post", return_value=(False, 429, wait)) as post, \
+                 mock.patch.object(ta.time, "sleep") as sleep:
+                with self.assertRaises(DeliveryUnknown):
+                    ta.send_trade_alert("", "u", self.trade, self.analysis,
+                                        set(), set(), False, 10, True, "t", "c")
+            self.assertEqual(post.call_count, 1)
+            sleep.assert_not_called()
 
 
 class TestHandleTrade(unittest.TestCase):

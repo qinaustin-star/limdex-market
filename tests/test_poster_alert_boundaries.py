@@ -413,7 +413,7 @@ class TestAlertStopBoundary(unittest.TestCase):
         self.assertEqual(len(calls), 1)
         self.assertEqual(out, [False])
 
-    def test_service_retry_uses_bounded_sleep(self):
+    def test_service_retry_honors_full_server_wait(self):
         svc = ta.TradeAlertsService()
         seq = iter([(False, 429, 9000.0), (True, 200, 0)])
         with mock.patch.object(ta, "render_trade_card",
@@ -424,7 +424,7 @@ class TestAlertStopBoundary(unittest.TestCase):
             ok = self._send(svc)
         self.assertTrue(ok)
         self.assertEqual(post.call_count, 2)
-        sleep.assert_called_once_with(30)
+        sleep.assert_called_once_with(9000)
 
     def test_standalone_retry_unchanged(self):
         seq = iter([(False, 429, 0.5), (True, 200, 0)])
@@ -510,7 +510,18 @@ class TestHandleTradeStop(unittest.TestCase):
 class TestScrapeHealth(unittest.TestCase):
     def setUp(self):
         _block_net(self)
+        from core import rate_limits
+        patch = mock.patch.dict(rate_limits._deadlines, {}, clear=True)
+        patch.start()
+        self.addCleanup(patch.stop)
+        from types import SimpleNamespace
+        self.clock = 100.0
+        clock_patch = mock.patch.object(rate_limits, "time", SimpleNamespace(
+            monotonic=lambda: self.clock, time=lambda: 1800000000))
+        clock_patch.start()
+        self.addCleanup(clock_patch.stop)
         self.svc = ta.TradeAlertsService()
+        self.svc.sleep = lambda seconds: setattr(self, "clock", self.clock + seconds)
 
     def _resp(self, status=200, text="", headers=None):
         r = mock.Mock()
@@ -540,7 +551,7 @@ class TestScrapeHealth(unittest.TestCase):
             self._scrape(status=429, headers={"Retry-After": "12.5"})
         self.assertEqual(cm.exception.stage, "http")
         self.assertEqual(self.svc._stats["last_http_status"], 429)
-        self.assertEqual(self.svc._stats["retry_after"], "12.5")
+        self.assertEqual(self.svc._stats["retry_after"], 12.5)
 
     def test_500_http_failure(self):
         with self.assertRaises(ta.ScrapeError) as cm:
@@ -630,7 +641,7 @@ class TestScrapeHealth(unittest.TestCase):
         with self.assertRaises(ta.ScrapeError):
             self._scrape(status=429, headers={"Retry-After": "5"})
         self.assertEqual(self.svc._stats["last_http_status"], 429)
-        self.assertEqual(self.svc._stats["retry_after"], "5")
+        self.assertEqual(self.svc._stats["retry_after"], 5)
         with self.assertRaises(ta.ScrapeError) as cm:
             self._scrape(exc=requests.Timeout("slow"))
         self.assertEqual(cm.exception.stage, "fetch")

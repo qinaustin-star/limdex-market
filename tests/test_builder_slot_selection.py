@@ -60,7 +60,7 @@ const document = {getElementById: id => lwEls[id] || null, activeElement: null,
     remove(){ this._rm = true; }})};
 const esc = String, fmtVal = String;
 const IC = {x: 'X', plus: '+', dice: 'D', check: 'C'};
-const slotImg = () => '', rankSVG = () => '', padRow = r => r.join('');
+const slotImg = () => '', slotMarks = () => '', rankSVG = () => '', padRow = r => r.join('');
 const cardById = id => customCards.find(c => c.id === String(id)) || outCache[String(id)] || null;
 const previewTop4 = () => [], copyPool = () => [];
 const effectiveValue = c => (c.value || 0) > 0 ? c.value : (c.rap || 0);

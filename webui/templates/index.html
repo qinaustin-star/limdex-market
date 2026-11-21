@@ -130,6 +130,7 @@
   .btn-warn:hover{filter:brightness(1.15)}
   .btn-danger{background:var(--danger-line);border-color:var(--danger-line);color:#fff}
   .btn-danger:hover{filter:brightness(1.15)}
+  .btn.clear-targets{font-size:var(--fs-md)}
   .btn:disabled{opacity:.45;cursor:not-allowed}
   .log{background:var(--sunken);border:1px solid var(--line-strong);border-radius:8px;padding:8px 10px;
     font:12px/1.5 Consolas,monospace;white-space:pre-wrap;max-height:320px;overflow-y:auto}
@@ -245,12 +246,12 @@
   .invimg img{width:95%;height:95%;object-fit:contain;display:none}
   .invimg img.on{display:block}
   .invimg .ph{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--dim);font-size:24px}
-  .invcopies{position:absolute;top:2px;left:4px;font-size:11px;color:#fff;background:rgba(0,0,0,.55);border-radius:4px;padding:0 4px}
-  .cbadge{position:absolute;top:6px;right:6px;font-size:12px;line-height:1;font-family:inherit;filter:drop-shadow(0 1px 2px rgba(0,0,0,.7));pointer-events:none;z-index:2;background:rgba(0,0,0,.65);color:#fff;border-radius:4px;padding:1px 4px}
-  .fbadge{position:absolute;bottom:4px;right:4px;font-size:13px;line-height:1;color:var(--accent);background:var(--sunken);border-radius:4px;padding:2px;pointer-events:none;z-index:2;display:flex}
-  .cbadge.rare{left:4px;right:auto}
-  .cbadge.rare + .invcopies{top:22px}
-  .qbadge{position:absolute;top:2px;right:4px;font-size:11px;color:#fff;background:rgba(0,0,0,.55);border-radius:4px;padding:0 4px}
+  .invcopies{position:absolute;top:6px;left:6px;font-size:12px;line-height:1;font-family:inherit;color:var(--text);background:transparent;border-radius:4px;padding:1px 3px;text-shadow:0 1px 2px rgba(0,0,0,.75)}
+  .cbadge{position:absolute;top:6px;right:6px;font-size:12px;line-height:1;font-family:inherit;filter:drop-shadow(0 1px 2px rgba(0,0,0,.55));pointer-events:auto;z-index:2;background:transparent;color:var(--text);border-radius:4px;padding:1px 3px}
+  .fbadge{position:absolute;bottom:4px;right:4px;font-size:13px;line-height:1;color:var(--accent);background:transparent;border-radius:4px;padding:2px;pointer-events:none;z-index:2;display:flex}
+  .cbadge .hold-art{width:12px;height:12px;object-fit:contain;vertical-align:-2px;margin-left:2px;background:transparent;border:0}
+  .qbadge{position:absolute;top:6px;right:6px;font-size:12px;line-height:1;font-family:inherit;color:var(--text);background:transparent;border-radius:4px;padding:1px 3px;text-shadow:0 1px 2px rgba(0,0,0,.75)}
+  [data-theme="light"] .invcopies,[data-theme="light"] .qbadge{text-shadow:none}
   .iclock{width:11px;height:11px;margin-left:2px;vertical-align:-1px}
   .ic{width:1em;height:1em;vertical-align:-.12em;flex-shrink:0}
   .slot .ic{width:22px;height:22px;color:var(--dim)}
@@ -265,7 +266,12 @@
   .demand{display:inline-flex;gap:2px;margin-left:5px;vertical-align:1px}
   .demand i{width:6px;height:6px;border:1px solid var(--line-strong);background:transparent}
   .demand i.f{background:var(--accent);border-color:var(--accent)}
-  .proj{display:inline-block;margin-left:5px;font-size:12px;line-height:1;color:var(--warn-text);vertical-align:1px}
+  .item-badges{display:inline-flex;flex-wrap:wrap;gap:2px;padding:2px}
+  .badge-overlay{position:absolute;z-index:3;pointer-events:auto}
+  .badge-overlay.top-left{top:4px;left:4px}
+  .badge-overlay.bottom-left{bottom:4px;left:4px}
+  .item-badge{display:inline-flex;width:15px;height:15px;align-items:center;justify-content:center}
+  .item-badge img{display:block;width:15px;height:15px;object-fit:contain;background:transparent;border:0;filter:none}
   .data-warning{margin:12px 0;padding:12px 14px;border:1px solid var(--warn-line);border-radius:8px;background:var(--warn-bg);color:var(--warn-text);font-size:14px;line-height:1.5;font-weight:600;overflow-wrap:anywhere}
   .wantlist{max-height:420px;overflow-y:auto;padding:2px}
   .wantrow{display:flex;gap:10px;align-items:center;background:var(--panel2);border:1px solid var(--line-strong);border-radius:8px;padding:6px 10px;margin-bottom:6px}
@@ -302,6 +308,9 @@
   .slot{position:relative;aspect-ratio:1/1;background:var(--sunken);border:1px solid var(--line-strong);border-radius:8px;overflow:hidden;display:flex;align-items:center;justify-content:center;cursor:pointer}
 
   .slot img{width:90%;height:90%;object-fit:contain}
+  .slot .badge-overlay{max-width:calc(100% - 8px)}
+  .slot .item-badges{display:flex;max-width:100%;box-sizing:border-box}
+  .slot .item-badge img{width:15px;height:15px}
   /* A Roblox thumbnail url that has expired fails to load. The item grid hides
      its <img> until onload, so it already degrades to the .ph placeholder; the
      slots and loop previews did not, and showed a broken-image box instead. */
@@ -326,8 +335,8 @@
   .miniprev img{width:34px;height:34px;border-radius:6px;background:var(--sunken);object-fit:contain}
   .miniprev .arr{color:var(--dim);font-size:13px}
   .rbxwrap{display:inline-flex;align-items:center;gap:3px}
-  .miniprev img.rbx{width:13px;height:14px;background:none;border-radius:0}
-  [data-theme="light"] img.rbx{filter:invert(1)}
+  .miniprev img.rbx{width:16px;height:16px;background:none;border-radius:0}
+  [data-theme="light"] img.rbx{filter:brightness(.55)}
   .countbadge{display:inline-block;min-width:14px;padding:2px 6px;border-radius:8px;background:var(--panel2);color:var(--dim);font-size:12px;font-variant-numeric:tabular-nums;text-align:center}
   .miniprev .mini{width:34px;height:34px;border-radius:6px;background:var(--sunken);
     display:inline-flex;align-items:center;justify-content:center;font-size:16px;color:var(--dim)}
@@ -385,6 +394,9 @@
   .modal{background:var(--panel);border:1px solid var(--line-strong);border-radius:var(--radius-lg);padding:var(--space-4);width:min(900px,94vw);box-shadow:var(--shadow-2)}
   .modal-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
   .modal-top h2{margin:0;font-size:16px}
+  #settingsOverlay .modal{display:flex;flex-direction:column;max-height:86vh;overflow:hidden}
+  #tab-settings{min-height:0;overflow-y:auto;padding:2px}
+  #settingsOverlay .settings-actions{flex:none;margin-top:12px;justify-content:space-between}
   .subtab{padding-top:10px}
   #snipePanel:not(:has(.subtab.on)){padding-top:var(--space-2);padding-bottom:var(--space-2)}
   #snipePanel .subtabs{padding-top:0;margin-bottom:0}
@@ -443,7 +455,7 @@
       </div>
       <div class="subtab" id="subtab-output" data-subpane="output">
       <div class="field"><label>Tags</label><div class="row" id="loopTags"><span class="hint">loading…</span></div><span class="hint" id="outMsg" role="status" aria-live="polite"></span></div>
-      <div class="row" style="margin-top:8px"><input type="text" id="loopSearch" placeholder="Search the Rolimons catalog…" autocomplete="off" style="width:100%;flex:1"><button class="btn" id="loopClearBtn" onclick="clearSearch('loopSearch','loopWantList')" aria-label="Clear search">×</button></div>
+      <div class="row" style="margin-top:8px"><input type="text" id="loopSearch" placeholder="Search catalog" autocomplete="off" aria-label="Search the Rolimons catalog by name, Rolimons or Routility acronym, or ID" style="width:100%;flex:1"><button class="btn" id="loopClearBtn" onclick="clearSearch('loopSearch','loopWantList')" aria-label="Clear search">×</button></div>
       <div class="catgrid" id="loopWantList" style="margin-top:8px"><span class="hint">type to search</span></div>
       </div>
     </div>
@@ -494,7 +506,7 @@
         <span class="hint" id="invGridStatus" role="status" aria-live="polite"></span>
       </div>
       <div class="subtab" id="alertsPaneWant" data-subpane="want">
-        <div class="row"><input type="text" id="wantSearch" placeholder="Search the Rolimons catalog…" autocomplete="off" aria-label="Search the Rolimons catalog" style="flex:1"><button class="btn" id="wantClearBtn" onclick="clearSearch('wantSearch','wantList')" aria-label="Clear search">×</button></div>
+        <div class="row"><input type="text" id="wantSearch" placeholder="Search catalog" autocomplete="off" aria-label="Search the Rolimons catalog by name, Rolimons or Routility acronym, or ID" style="flex:1"><button class="btn" id="wantClearBtn" onclick="clearSearch('wantSearch','wantList')" aria-label="Clear search">×</button></div>
         <div class="invgrid" id="wantList" style="margin-top:8px" aria-busy="false"><span class="hint">type to search</span></div>
         <span class="hint" id="wantListStatus" role="status" aria-live="polite"></span>
       </div>
@@ -527,21 +539,25 @@
         <span class="hint" id="dealsMode" role="status" aria-live="polite" hidden></span>
       </div>
       <div class="subtab" data-subpane="selector">
-        <div class="row"><input type="text" id="snipeSearch" placeholder="Search the Rolimons catalog… (name, acronym or ID)" autocomplete="off" aria-label="Search the Rolimons catalog" style="flex:1"><button class="btn" onclick="clearSearch('snipeSearch','snipeList')" aria-label="Clear search">×</button><span class="hint" id="snipeSaved"></span></div>
+        <div class="row"><input type="text" id="snipeSearch" placeholder="Search catalog" autocomplete="off" aria-label="Search the Rolimons catalog by name, Rolimons or Routility acronym, or ID" style="flex:1"><button class="btn" onclick="clearSearch('snipeSearch','snipeList')" aria-label="Clear search">×</button><span class="hint" id="snipeSaved"></span></div>
         <div class="statline" style="margin-top:8px">Selected: <b id="snipeCount">0</b> item(s) — Value <b id="snipeTotV">0</b> · RAP <b id="snipeTotR">0</b>
-          <button class="btn btn-danger" id="snipeClearBtn" style="margin-left:10px;padding:2px 10px" onclick="clearSnipeSel()" disabled>Clear</button></div>
+          <button class="btn btn-danger clear-targets" id="snipeClearBtn" style="margin-left:8px" onclick="clearSnipeSel()" disabled>Clear targets</button></div>
         <div class="invgrid" id="snipeList" style="margin-top:8px"><span class="hint">searching…</span></div>
       </div>
       <div class="subtab" data-subpane="extension">
         <div class="statline" id="appExportInfo"></div>
-        <div class="statline" id="stagedFiltersInfo" style="display:none"></div>
+        <details id="stagedDetails" hidden>
+          <summary>Export details</summary>
+          <div class="statline" id="stagedSavedAt"></div>
+          <div class="statline" id="stagedFiltersInfo" style="display:none"></div>
+        </details>
         <span class="hint" id="exportSkipped" role="status" aria-live="polite"></span>
-        <div class="row"><input type="text" id="stagedSearch" placeholder="Filter staged items (name, acronym or ID)…" autocomplete="off" aria-label="Filter staged items by name, acronym or ID" style="flex:1"><button class="btn" onclick="stagedFilterClear()" aria-label="Clear filter">×</button></div>
+        <div class="row"><input type="text" id="stagedSearch" placeholder="Filter staged items" autocomplete="off" aria-label="Filter staged items by name, Rolimons or Routility acronym, or ID" style="flex:1"><button class="btn" onclick="stagedFilterClear()" aria-label="Clear filter">×</button></div>
         <div class="invgrid" id="stagedCell" style="margin-top:8px"><div class="state"><div class="state-title">Nothing Staged</div></div></div>
         <div class="row" style="margin-top:8px">
           <button class="btn btn-primary" id="btn-load-app-export" onclick="loadAppExport()">Load</button>
           <button class="btn" id="btn-run-export-filters" onclick="runExportFilters()" style="margin-left:8px">Load filters</button>
-          <button class="btn btn-danger" id="btn-clear-app-export" onclick="clearDealsExtension()" style="margin-left:8px">Clear</button>
+          <button class="btn btn-danger clear-targets" id="btn-clear-app-export" onclick="clearDealsExtension()" style="margin-left:8px">Clear targets</button>
           <span class="hint" id="appExportHint" style="margin-left:8px"></span></div>
       </div>
     </div>
@@ -577,6 +593,7 @@
           <div class="hint dcprof-sub"><span class="dcprof-sub-rest" id="dcWhoSub"></span><span class="dcprof-sub-alt" id="dcWhoAlt"></span></div>
         </div>
       </div>
+      <button type="button" class="btn" id="dcReconnect" onclick="dcReconnect()" style="display:none;margin-top:10px">Reconnect</button>
       <div class="row" id="dcTokenRow" style="margin-top:10px">
         <input type="password" id="dcToken" placeholder="paste your Discord token…" spellcheck="false" autocomplete="off" aria-label="Discord token" style="flex:1" onkeydown="if(event.key==='Enter')dcSaveToken()">
         <button type="button" class="btn secret-eye" data-secret-for="dcToken" onclick="toggleSecret('dcToken',this)" aria-label="Show Discord token" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button>
@@ -706,12 +723,12 @@
         <span class="hint" id="blackSaved"></span></div>
       <div class="field"><label for="s_adurite_channel_id">Bot Alert Channel ID</label><input type="text" id="s_adurite_channel_id" placeholder="right-click channel - Copy Channel ID"></div>
     </details>
-    <div class="row" style="margin-top:12px;justify-content:space-between">
+      </div>
+    <div class="row settings-actions">
       <button class="btn btn-ghost" onclick="closeSettings()">Close</button>
       <span class="hint" id="settingsSaved"></span>
-      <button class="btn" id="settingsSave" onclick="saveCfg('settings')" disabled>Save changes</button>
+      <button class="btn btn-primary" id="settingsSave" onclick="saveCfg('settings')" disabled>Save changes</button>
     </div>
-      </div>
     </div>
   </div>
 
@@ -724,7 +741,7 @@
       </div>
       <div id="unavailBody"></div>
       <div class="row" style="margin-top:14px;justify-content:flex-end;flex-wrap:wrap;gap:8px">
-        <button class="btn" onclick="closeUnavailable()">Cancel</button>
+        <button class="btn" id="unavailCancelBtn" onclick="closeUnavailable()">Cancel</button>
         <button class="btn" id="unavailLoadBtn" onclick="unavailLoadAnyway()">Load anyway</button>
         <button class="btn btn-warn" id="unavailRemoveBtn" onclick="unavailRemoveBad()">Remove bad trades and load</button>
         <button class="btn btn-danger" id="unavailDeleteBtn" onclick="unavailDeleteSave()">Delete this save</button>
@@ -779,13 +796,12 @@ function toggleSecret(id, button){
   const label = button.getAttribute("aria-label") || "Show secret";
   button.setAttribute("aria-label", label.replace(/^(Show|Hide)/, reveal ? "Hide" : "Show"));
 }
-const iclockSVG = '<svg class="iclock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>';
-// Lucide icons (ISC) - stroke=currentColor so they follow the theme like the sun/moon.
+const holdIcon = '<img class="hold-art" src="/static/item-badges/hold.png" alt="">';
+// Lucide controls (ISC); item rarity uses the verified Routility gem artwork.
 const IC_SVG = p => `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
 const IC = {
   dice: IC_SVG('<rect width="12" height="12" x="2" y="10" rx="2" ry="2"/><path d="m17.92 14 3.5-3.5a2.24 2.24 0 0 0 0-3l-5-4.92a2.24 2.24 0 0 0-3 0L10 6"/><path d="M6 18h.01"/><path d="M10 14h.01"/><path d="M15 6h.01"/><path d="M18 9h.01"/>'),
   warn: IC_SVG('<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>'),
-  gem:  IC_SVG('<path d="M6 3h12l4 6-10 13L2 9Z"/><path d="M11 3 8 9l4 13 4-13-3-6"/><path d="M2 9h20"/>'),
   x:    IC_SVG('<path d="M18 6 6 18"/><path d="m6 6 12 12"/>'),
   up:   IC_SVG('<path d="m5 12 7-7 7 7"/><path d="M12 19V5"/>'),
   down: IC_SVG('<path d="M12 5v14"/><path d="m19 12-7 7-7-7"/>'),
@@ -826,7 +842,7 @@ async function getInventory(){
       const samePlayer = !data.player_id || data.player_id === String(((cfg||{}).poster||{}).player_id);
       if(samePlayer && (!data.revision || Number(data.revision) > inventoryRevision)){
         if(data.revision) inventoryRevision = Number(data.revision);
-        afterInventoryRefresh(data.cards || []);
+        afterInventoryRefresh(data.cards || [], data.warning || "");
       }
       return {...data, cards:customCards};
     })();
@@ -866,6 +882,14 @@ function cardById(id){
   return (customCards || []).find(c=>c.id === String(id)) || outCache[String(id)] || null;
 }
 
+function slotMarks(c, showHold=false){
+  if(!c) return "";
+  const held=showHold ? Number(c.held)||0 : 0;
+  const badges=itemBadges(c);
+  return (badges ? `<div class="badge-overlay ${held?'bottom-left':'top-left'}">${badges}</div>` : "")
+    + (held ? `<div class="cbadge" aria-label="On Hold: Roblox holds limiteds for 2 days after a trade and 7 days after a catalog buy." title="On Hold: Roblox holds limiteds for 2 days after a trade and 7 days after a catalog buy.">${held}x${holdIcon}</div>` : "");
+}
+
 // Shared slot-grid pieces (builder + alerts cells): one rule for which
 // slots render. Filled tiles + dashed empties padded to a full row of 4.
 function emptySlotHTML(attrs, label){
@@ -899,8 +923,8 @@ function renderBuilder(){
       const c = s ? cardById(s.id) : null;
       if(c){ oVal += Math.max(0, effectiveValue(c)); oRap += Math.max(0, c.rap || 0); }
       return c && c.image_url
-        ? `<div class="slot rk${i+1}" title="${esc(c.name)}">${slotImg(c.image_url, c.name)}</div>`
-        : c ? `<div class="slot rk${i+1}" title="${esc(c.name)}">${rankSVG(i+1)}</div>`
+        ? `<div class="slot rk${i+1}" title="${esc(c.name)}">${slotImg(c.image_url, c.name)}${slotMarks(c,true)}</div>`
+        : c ? `<div class="slot rk${i+1}" title="${esc(c.name)}">${rankSVG(i+1)}${slotMarks(c,true)}</div>`
             : `<div class="slot">${rankSVG(i+1)}</div>`;
     }
     if(!s) return emptySlotHTML(`onclick="armSlot('off',${i})"`, armedOff===i?"SELECT":IC.plus);
@@ -911,8 +935,8 @@ function renderBuilder(){
       ? `<div class="slot"><span aria-label="Random">${IC.dice}</span></div>`
       : `<div class="slot" role="button" tabindex="0" aria-label="Remove random item" onclick="removeBuilderSlot(${i})" onkeydown="if(event.target===this&&(event.key==='Enter'||event.key===' ')){event.preventDefault();event.stopPropagation();this.click();}"><span>${IC.dice}</span><span class="slot-remove" aria-hidden="true">−</span></div>`;
     if(presetKind)
-      return `<div class="slot" title="${esc(c ? c.name : "ID:"+s.id)}">${slotImg(c && c.image_url, c ? c.name : "ID:"+s.id)}</div>`;
-    return `<div class="slot" role="button" tabindex="0" title="${esc(c ? c.name : "ID:"+s.id)}" onclick="removeBuilderSlot(${i})" onkeydown="if(event.target===this&&(event.key==='Enter'||event.key===' ')){event.preventDefault();event.stopPropagation();this.click();}">${slotImg(c && c.image_url, c ? c.name : "ID:"+s.id)}<span class="slot-remove" aria-hidden="true">−</span></div>`;
+      return `<div class="slot" title="${esc(c ? c.name : "ID:"+s.id)}">${slotImg(c && c.image_url, c ? c.name : "ID:"+s.id)}${slotMarks(c,true)}</div>`;
+    return `<div class="slot" role="button" tabindex="0" title="${esc(c ? c.name : "ID:"+s.id)}" onclick="removeBuilderSlot(${i})" onkeydown="if(event.target===this&&(event.key==='Enter'||event.key===' ')){event.preventDefault();event.stopPropagation();this.click();}">${slotImg(c && c.image_url, c ? c.name : "ID:"+s.id)}${slotMarks(c,true)}<span class="slot-remove" aria-hidden="true">−</span></div>`;
   }).join("");
   const reqIds = [...outOrder];
   const tagQ = [...outTags];
@@ -923,7 +947,7 @@ function renderBuilder(){
       const c = outCache[id];
       if(c){ rVal += Math.max(0, effectiveValue(c)); rRap += Math.max(0, c.rap || 0); }
       if(armedReq === i) return emptySlotHTML(`onclick="armSlot('req',${i})"`, "SELECT");
-      return `<div class="slot" role="button" tabindex="0" title="${esc(c ? c.name : "ID:"+id)}" onclick="removeOutAt(${i})" onkeydown="if(event.target===this&&(event.key==='Enter'||event.key===' ')){event.preventDefault();event.stopPropagation();this.click();}">${slotImg(c && c.image_url, c ? c.name : "ID:"+id)}<span class="slot-remove" aria-hidden="true">−</span></div>`;
+      return `<div class="slot" role="button" tabindex="0" title="${esc(c ? c.name : "ID:"+id)}" onclick="removeOutAt(${i})" onkeydown="if(event.target===this&&(event.key==='Enter'||event.key===' ')){event.preventDefault();event.stopPropagation();this.click();}">${slotImg(c && c.image_url, c ? c.name : "ID:"+id)}${slotMarks(c)}<span class="slot-remove" aria-hidden="true">−</span></div>`;
     }
     const tg = tagQ.shift();
     if(tg === undefined)
@@ -1180,6 +1204,7 @@ async function loadCfg(){
   if(ws && !ws.dataset.wired){
     ws.dataset.wired = "1";
     ws.addEventListener("input", ()=>{
+      ++wantSeq;
       clearTimeout(wantTimer);
       wantTimer = setTimeout(searchCatalog, 250);
     });
@@ -1193,6 +1218,7 @@ async function loadCfg(){
   if(ss && !ss.dataset.wired){
     ss.dataset.wired = "1";
     ss.addEventListener("input", ()=>{
+      ++snipeSeq;
       clearTimeout(snipeTimer);
       snipeTimer = setTimeout(pickerSearch, 250);
     });
@@ -1517,7 +1543,9 @@ function alertSlot(id, c, onToggle){
 // auto-pruned (with a quiet save), and loop rows offering sold items get a
 // warning mark - far earlier than the next save-load "outdated" modal.
 let staleLoopIds = new Set();
-function afterInventoryRefresh(cards){
+let inventoryWarning = "";
+function afterInventoryRefresh(cards, warning = ""){
+  inventoryWarning = warning;
   customCards = cards;
   invCards = cards;
   const owned = new Set((cards || []).map(c => String(c.id)));
@@ -1556,7 +1584,7 @@ async function syncPosterInventory(revision){
     const snapshot = await response.json();
     if(snapshot.player_id !== String(((cfg||{}).poster||{}).player_id) || snapshot.revision <= inventoryRevision) return;
     if(!Array.isArray(snapshot.cards)) return;
-    afterInventoryRefresh(snapshot.cards);
+    afterInventoryRefresh(snapshot.cards, snapshot.warning || "");
     inventoryRevision = Number(snapshot.revision);
   }catch(e){ /* Preserve the last successful preview; retry on the next status poll. */ }
   finally{ inventorySyncBusy = false; }
@@ -1620,15 +1648,35 @@ function demandMark(c){
   const cells = [1,2,3,4,5].map(i=>`<i class="${i<=lvl+1?"f":""}"></i>`).join("");
   return `<span class="demand" aria-label="Demand: ${DEMAND_NAMES[lvl]}">${cells}</span>`;
 }
-function projMark(c){
-  return c.projected ? `<span class="proj" aria-label="Projected">${IC.warn}</span>` : "";
+const BADGE_LABELS = {
+  projected:["Projected","The RAP looks inflated, so treat it with care."],
+  hyped:["Hyped","Lots of attention right now, so the price can swing."],
+  hoarded:["Hoarded","A few owners hold most of the copies, so the price can swing."],
+  rare:["Rare","Very few copies exist."],
+  "ultra-rare":["Ultra Rare","One of the rarest limiteds, very few copies exist."]
+};
+const BADGE_ORDER = ["projected", "hyped", "hoarded", "rare", "ultra-rare"];
+function itemBadges(c){
+  const found = new Set((c.badges || []).filter(k=>Object.prototype.hasOwnProperty.call(BADGE_LABELS, k)));
+  if(found.has("ultra-rare")) found.delete("rare");
+  const html = BADGE_ORDER.filter(k=>found.has(k)).map(k=>
+    `<span class="item-badge" role="img" aria-label="${BADGE_LABELS[k][0]}: ${BADGE_LABELS[k][1]}" title="${BADGE_LABELS[k][0]}\n${BADGE_LABELS[k][1]}" data-badge="${k}"><img src="/static/item-badges/${k}.png" alt=""></span>`
+  ).join("");
+  return html ? `<span class="item-badges" aria-label="Item badges">${html}</span>` : "";
 }
-function cardMarks(c){ return demandMark(c) + projMark(c); }
+function cardMarks(c){ return demandMark(c); }
 
 let invFilterQ = "", invSortK = "", customFilterQ = "", customSortK = "";
+function aliasMatch(aliases,q){
+  return (aliases||[]).some(alias=>{
+    const a=String(alias||"").trim().toLowerCase();
+    return a===q || (q.length>=2 && a.startsWith(q));
+  });
+}
 function invMatch(c, q){
   q = (q||"").trim().toLowerCase();
-  return !q || (c.name||"").toLowerCase().includes(q) || String(c.id).includes(q);
+  return !q || (c.name||"").toLowerCase().includes(q) || String(c.id).includes(q)
+    || aliasMatch([c.acronym,...(c.search_aliases||[])],q);
 }
 function invSortFn(k){
   return (a,b)=> k === "value" ? (b.value||0)-(a.value||0)
@@ -1696,21 +1744,22 @@ async function loadInvGrid(){
   if(data.migrated && data.migrated.pending_txt)
     parts.push("text list ignored - ids already set (" +
       data.migrated.pending_txt.join(", ") + ")");
-  if(parts.length) msg.textContent = "migrated from text lists: " + parts.join("; ");
   renderInvGrid();
+  if(parts.length) msg.textContent = [inventoryWarning, "migrated from text lists: " + parts.join("; ")].filter(Boolean).join("; ");
 }
 
 function renderInvGrid(){
+  $("invMsg").textContent = inventoryWarning;
   const grid = $("invGrid");
   const cards = invSlice(invCards, invFilterQ, invSortK);
   grid.innerHTML = cards.map(c=>`
     <div class="invcard ${invSel.has(c.id)?"sel":""} ${(c.held && c.held>=c.copies)?"allheld":""}" id="ic_${esc(c.id)}" role="button" tabindex="0" aria-keyshortcuts="F2 Shift+F10" onkeydown="alertCardKey(event)" onclick="toggleInv('${esc(c.id)}',this)" oncontextmenu="filterFromGrid('inv','${esc(c.id)}',this);return false">
-      ${c.held?`<div class="cbadge" aria-label="${c.held} on hold">${c.held}x${iclockSVG}</div>`:""}
+      ${c.held?`<div class="cbadge" aria-label="On Hold: Roblox holds limiteds for 2 days after a trade and 7 days after a catalog buy." title="On Hold: Roblox holds limiteds for 2 days after a trade and 7 days after a catalog buy.">${c.held}x${holdIcon}</div>`:""}
       <div class="invimg">
         ${c.image_url?`<img alt="" decoding="async" src="${esc(img(c.image_url))}" onload="this.classList.add('on');const p=this.parentElement.querySelector('.ph');if(p)p.style.display='none';">`:""}
         <div class="ph">${IMG_PH}</div>
+        ${itemBadges(c)?`<span class="item-badges badge-overlay ${c.copies>1?'bottom-left':'top-left'}" aria-label="Item badges">${itemBadges(c)}</span>`:""}
       </div>
-      ${c.rare?`<div class="cbadge rare" aria-label="Rare">${IC.gem}</div>`:""}
       ${c.copies>1?`<div class="invcopies">${c.copies}x</div>`:""}
       <div class="invname">${esc(c.name)}</div>
       <div class="invmeta">${valRap(c)}${cardMarks(c)}</div>
@@ -1742,18 +1791,31 @@ function searchCard(c, onclick, sel, qty, prefix, onctx){
     <div class="invimg">
       ${c.image_url?`<img alt="" decoding="async" src="${esc(img(c.image_url))}" onload="this.classList.add('on');const p=this.parentElement.querySelector('.ph');if(p)p.style.display='none';">`:""}
       <div class="ph">${IMG_PH}</div>
+      ${itemBadges(c)?`<span class="item-badges badge-overlay top-left" aria-label="Item badges">${itemBadges(c)}</span>`:""}
     </div>
-    ${c.rare?`<div class="cbadge rare" aria-label="Rare">${IC.gem}</div>`:""}
-    ${qty?`<div class="qbadge">x${qty}</div>`:""}
-    <div class="invname">${esc(c.name)}</div>
-    <div class="invmeta">${valRap(c)}${cardMarks(c)}</div>
+      ${qty?`<div class="qbadge">x${qty}</div>`:""}
+      <div class="invname">${esc(c.name)}</div>
+      <div class="invmeta">${valRap(c)}${cardMarks(c)}</div>
   </div>`;
 }
 
 function clearSearch(inputId, listId){
-  $(inputId).value = "";
-  $(listId).innerHTML = emptyState("Search", "");
-  if(listId === "wantList") gridBusy("wantList", "wantListStatus", "", false);
+  const input = $(inputId), list = $(listId);
+  input.value = "";
+  list.innerHTML = "";
+  list.style.opacity = "1";
+  if(listId === "wantList"){
+    ++wantSeq;
+    clearTimeout(wantTimer);
+    gridBusy("wantList", "wantListStatus", "", false);
+  } else if(listId === "snipeList"){
+    ++snipeSeq;
+    clearTimeout(snipeTimer);
+  } else if(listId === "loopWantList"){
+    ++loopSeq;
+    clearTimeout(loopSearchTimer);
+  }
+  input.focus();
 }
 
 async function searchCatalog(){
@@ -1779,7 +1841,7 @@ async function searchCatalog(){
   list.innerHTML = rows.map(c=>searchCard(c, `toggleWant('${esc(c.id)}',this)`,
                                           wantSel.has(c.id), 0, "wl_",
                                           `filterFromGrid('want','${esc(c.id)}',this)`)).join("")
-    || emptyState("No matches", `Nothing matched "${q}".`, '<button class="btn" onclick="clearSearch(\'wantSearch\',\'wantList\')">Clear search</button>');
+    || emptyState("No matches", "", '<button class="btn" onclick="clearSearch(\'wantSearch\',\'wantList\')">Clear search</button>');
   list.style.opacity = "1";
   gridBusy("wantList", "wantListStatus",
     rows.length ? rows.length + " result" + (rows.length === 1 ? "" : "s") : "No matches",
@@ -2123,7 +2185,7 @@ function stagedAgeText(){
 }
 function stagedStatText(){
   const n = (stagedInfo.ids || []).length;
-  return n ? `${n} item${n !== 1 ? "s" : ""} staged — saved ${stagedAgeText()}` : "";
+  return n ? `${n} item${n !== 1 ? "s" : ""} staged` : "";
 }
 function renderExtStagedHint(){
   const el = $("extStagedHint");
@@ -2192,6 +2254,9 @@ function stagedFiltersText(){
 function renderStagedFilters(){
   const el = $("stagedFiltersInfo");
   if(!el) return;
+  const details=$("stagedDetails"), saved=$("stagedSavedAt");
+  if(details) details.hidden=!(stagedInfo.ids || []).length;
+  if(saved) saved.textContent=stagedInfo.saved_at ? "Saved " + stagedAgeText() : "";
   const sk = $("exportSkipped");
   if(sk) sk.textContent = "";
   const text = stagedFiltersText();
@@ -2209,7 +2274,7 @@ function stagedMatches(){
   if(!q) return ids;
   return ids.filter(id=>{
     const c = snipeCache[id];
-    return (c && c.name.toLowerCase().includes(q)) || String(id).includes(q);
+    return invMatch(c||{id},q);
   });
 }
 
@@ -2293,7 +2358,7 @@ async function pickerSearch(){
   list.innerHTML = shown.map(c=>searchCard(c, `toggleSnipe('${esc(c.id)}',this)`,
                                           snipeSel.has(String(c.id)), 0,
                                           "sn_")).join("")
-    || emptyState("No matches", q ? ('Nothing matched "' + q + '".') : "No items to show.", '<button class="btn" onclick="clearSearch(\'snipeSearch\',\'snipeList\')">Clear search</button>');
+    || emptyState("No matches", "", '<button class="btn" onclick="clearSearch(\'snipeSearch\',\'snipeList\')">Clear search</button>');
   list.style.opacity = "1";
   // snipeCache is filled asynchronously above, so the totals computed before
   // it resolved are stale. Without this a 490-item extension load reports
@@ -2326,16 +2391,25 @@ async function loadAppExport(){
     hint.textContent = "Nothing staged.";
     return;
   }
-  if(!await applyLoadedIds(ids)){ hint.textContent = "Load failed: HTTP error"; return; }
+  if(!await applyLoadedIds(ids, hint)) return;
   hint.textContent = `Loaded ${ids.length} item${ids.length !== 1 ? "s" : ""}.`;
   setTimeout(()=>{ hint.textContent = ""; }, 3000);
 }
 
-async function applyLoadedIds(ids){
-  const patch = {adurite:{snipe_item_ids: ids, ext_loaded_ids: ids}};
-  const r = await fetch("/api/config",{method:"POST",headers:{"Content-Type":"application/json"},
-    body:JSON.stringify(patch)});
-  if(!r.ok) return false;
+async function applyLoadedIds(ids, hint){
+  const patch = {adurite:{snipe_item_ids: ids, ext_loaded_ids: ids, snipe_mode: true}};
+  let r;
+  try{
+    r = await fetch("/api/config",{method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify(patch)});
+  }catch(e){
+    hint.textContent = "Load not confirmed. Reopen the app to check the selection.";
+    return false;
+  }
+  if(!r.ok){
+    hint.textContent = `Load failed (HTTP ${r.status}).`;
+    return false;
+  }
   if(cfg){ cfg.adurite = cfg.adurite || {}; Object.assign(cfg.adurite, patch.adurite); }
   snipeSel = new Set(ids.map(String));
   extLoaded = new Set(ids.map(String));
@@ -2379,7 +2453,7 @@ async function clearDealsExtension(){
   renderSnipeStats();
   renderStagedPane();
   pickerSearch();
-  if(hint){ hint.textContent = "Selection cleared and snipe mode is off — the staged export is kept and can be loaded again."; setTimeout(()=>{ hint.textContent = ""; }, 3000); }
+  if(hint){ hint.textContent = "Selection cleared. Snipe mode off."; setTimeout(()=>{ hint.textContent = ""; }, 3000); }
 }
 
 // "Load filters": re-runs the staged export filters server-side against
@@ -2398,13 +2472,14 @@ async function runExportFilters(){
     if(!r.ok) throw new Error(data.error || ("HTTP "+r.status));
   }catch(e){ hint.textContent = "Load filters failed: "+e; return; }
   const ids = (data.ids || []).map(Number).filter(n=>Number.isFinite(n) && n > 0);
-  if(!await applyLoadedIds(ids)){ hint.textContent = "Load filters failed: HTTP error"; return; }
   const skipped = data.skipped || [];
   if(skEl) skEl.textContent = skipped.length
     ? "Not evaluated (data unavailable): " + skipped.map(s =>
         String(s).replace(/^.*filter-button-/, "").replace(/-/g, " ")).join(", ")
     : "";
-  hint.textContent = `Fresh result: ${ids.length} item${ids.length !== 1 ? "s" : ""}.`;
+  if(!ids.length){ hint.textContent = "No matches. Selection unchanged."; return; }
+  if(!await applyLoadedIds(ids, hint)) return;
+  hint.textContent = `Loaded ${ids.length} item${ids.length !== 1 ? "s" : ""}.`;
   setTimeout(()=>{ hint.textContent = ""; }, 5000);
 }
 
@@ -2557,16 +2632,17 @@ function cardName(id){
 }
 
 function renderCustomGrid(){
+  setHint("customMsg", inventoryWarning);
   const grid = $("customGrid");
   const cards = invSlice(customCards, customFilterQ, customSortK);
   grid.innerHTML = cards.map(c=>`
     <div class="invcard ${customSel.includes(c.id)?"sel":""} ${(c.held && c.held>=c.copies)?"allheld":""}" id="cc_${esc(c.id)}" onclick="addCustomSlot('${esc(c.id)}',this)">
-      ${c.held?`<div class="cbadge" aria-label="${c.held} on hold">${c.held}x${iclockSVG}</div>`:""}
+      ${c.held?`<div class="cbadge" aria-label="On Hold: Roblox holds limiteds for 2 days after a trade and 7 days after a catalog buy." title="On Hold: Roblox holds limiteds for 2 days after a trade and 7 days after a catalog buy.">${c.held}x${holdIcon}</div>`:""}
       <div class="invimg">
         ${c.image_url?`<img alt="" decoding="async" src="${esc(img(c.image_url))}" onload="this.classList.add('on');const p=this.parentElement.querySelector('.ph');if(p)p.style.display='none';">`:""}
         <div class="ph">${IMG_PH}</div>
+        ${itemBadges(c)?`<span class="item-badges badge-overlay ${c.copies>1?'bottom-left':'top-left'}" aria-label="Item badges">${itemBadges(c)}</span>`:""}
       </div>
-      ${c.rare?`<div class="cbadge rare" aria-label="Rare">${IC.gem}</div>`:""}
       ${c.copies>1?`<div class="invcopies">${c.copies}x</div>`:""}
       <div class="invname">${esc(c.name)}</div>
       <div class="invmeta">${valRap(c)}${cardMarks(c)}</div>
@@ -2715,7 +2791,7 @@ function miniIcon(url, title, cls, showTitle = true){
   return `<img alt="${esc(title || "")}"${showTitle?` title="${esc(title || "")}"`:""} src="${esc(img(url))}"${cls?` class="${cls}"`:""} onerror="this.remove()">`;
 }
 
-const ROBUX_ICON = "data:image/png;base64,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";
+const ROBUX_ICON = "/static/item-badges/robux.png";
 { const rbxImg = $("builderRobuxIcon"); if(rbxImg) rbxImg.src = ROBUX_ICON; }
 
 function loopPreview(t){
@@ -2840,9 +2916,9 @@ function applyEditTrade(t){
 
 let loopSearchTimer = null;
 function searchCatalogLoop(){
+  const my = ++loopSeq;
   clearTimeout(loopSearchTimer);
   loopSearchTimer = setTimeout(async ()=>{
-    const my = ++loopSeq;
     const q = $("loopSearch").value.trim(), list = $("loopWantList");
     list.style.opacity = "0.6";
     let data;
@@ -2850,13 +2926,18 @@ function searchCatalogLoop(){
     const r = await fetch("/api/catalog/search?q="+encodeURIComponent(q)+"&limit=21");
     data = await r.json();
     if(!r.ok) throw new Error(data.error || ("HTTP "+r.status));
-  }catch(e){ list.innerHTML = emptyState("Search failed", String(e), '<button class="btn" onclick="searchCatalogLoop()">Retry</button>'); list.style.opacity = "1"; return; }
+  }catch(e){
+    if(my !== loopSeq) return;
+    list.innerHTML = emptyState("Search failed", String(e), '<button class="btn" onclick="searchCatalogLoop()">Retry</button>');
+    list.style.opacity = "1";
+    return;
+  }
   if(my !== loopSeq) return;  // a newer keystroke owns the grid now
   const rows = data.rows || [];
   for(const c of rows) outCache[String(c.id)] = c;
     list.innerHTML = rows.map(c=>searchCard(c, `addOut('${esc(c.id)}',this)`,
                                             outQty(c.id) > 0, outQty(c.id), "lw_")).join("")
-      || emptyState("No matches", q ? ('Nothing matched "' + q + '".') : "Type a name to search the catalog.", '<button class="btn" onclick="clearSearch(\'loopSearch\',\'loopWantList\')">Clear search</button>');
+      || emptyState("No matches", "", '<button class="btn" onclick="clearSearch(\'loopSearch\',\'loopWantList\')">Clear search</button>');
     list.style.opacity = "1";
     renderBuilder();
     if(loopTrades.length) renderLoop();  // outCache fills seeded asking icons
@@ -3086,7 +3167,7 @@ async function verifyOfferables(trades){
   return {state: "ok", problems: unavailableOfferings(trades, d.cards || [])};
 }
 
-let unavailCtx = null;
+let unavailCtx = null, unavailReturnFocus = null;
 
 function showUnavailable(name, trades, problems, note, mode){
   unavailCtx = {name, trades, problems, note, mode: mode || "loop"};
@@ -3113,13 +3194,19 @@ function showUnavailable(name, trades, problems, note, mode){
   // whole save from a single-trade edit modal is a foot-gun, so it hides there
   $("unavailRemoveBtn").style.display = (!note && problems.length && !single) ? "" : "none";
   $("unavailDeleteBtn").style.display = (note || single) ? "none" : "";
-  $("unavailableOverlay").classList.add("open");
+  const overlay = $("unavailableOverlay");
+  if(!overlay._trapped){ overlay._trapped = true; trapTab(overlay); }
+  if(!overlay.classList.contains("open")) unavailReturnFocus = document.activeElement;
+  overlay.classList.add("open");
+  $("unavailCancelBtn").focus();
 }
 
 // Cancel: nothing is loaded and nothing is deleted.
 function closeUnavailable(){
   $("unavailableOverlay").classList.remove("open");
   unavailCtx = null;
+  unavailReturnFocus?.focus();
+  unavailReturnFocus = null;
 }
 
 async function commitLoop(name, trades){
@@ -3258,6 +3345,7 @@ async function svc(name, action){
   const r = await fetch(`/api/${name}/${action}`,{method:"POST"});
   const d = await r.json().catch(()=>({}));
   if(!r.ok) flashSaved(SVC_SECTION[name] || name, false, d.error || `HTTP ${r.status}`);
+  else if(name === "dsender" && action === "start") dcSetMsg("");
 }
 
 function renderAlertDataWarning(st){
@@ -3299,7 +3387,8 @@ async function pollSvc(name){
     if(name === "alerts") renderAlertDataWarning(st);
     const extra = ["sent","posted","deals","alerts","scans","errors"]
       .filter(k=>st[k]!==undefined).map(k=>`${k} ${st[k]}`).join(" | ");
-    $(name+"Stat").innerHTML = `<b class="${st.running?'ok':'err'}">${running}</b>${extra?` | ${extra}`:""}`;
+    const statusClass = st.running ? "ok" : st.last_error ? "err" : "";
+    $(name+"Stat").innerHTML = `<b class="${statusClass}">${running}</b>${extra?` | ${extra}`:""}`;
     if(name === "poster"){
       syncPosterInventory(st.inventory_revision);
       const used = $("adsUsed");
@@ -3350,6 +3439,7 @@ function connCheck(allFailed){
 // ================= Discord Sender =================
 let dcGuilds = [], dcFolders = [], dcGuild = null, dcChannel = null;
 let dcAtts = [], dcChanMap = {}, dcStage = "servers", dcAutoTried = false;
+let dcReconnectBusy = false;
 
 const dcSection = () => (((cfg||{}).discord_sender) || {});
 function dcSetMsg(text, ok){
@@ -3363,6 +3453,15 @@ async function pollDiscordState(){
   try{
     const st = await (await fetch("/api/discord/state")).json();
     const el = $("dcWhoName"), dot = $("dcWhoDot"), av = $("dcWhoAvatar");
+    const recovery = $("dcReconnect");
+    if(recovery){
+      const wait = Math.max(0, Math.ceil(Number(st.retry_after) || 0));
+      recovery.style.display = st.recovery_required ||
+        (!st.connected && !st.connecting && st.error) ? "" : "none";
+      recovery.disabled = dcReconnectBusy || wait > 0;
+      recovery.textContent = dcReconnectBusy ? "Reconnecting…"
+        : wait ? `Reconnect in ${wait}s` : st.sender_running ? "Stop & reconnect" : "Reconnect";
+    }
     if(st.connected){
       // Profile card: avatar + presence dot + display name say who we are.
       el.textContent = st.display_name || st.user;
@@ -3383,7 +3482,7 @@ async function pollDiscordState(){
       $("dcTokenRow").style.display = "none";
       if(!dcGuilds.length) dcLoadGuilds();
     } else {
-      el.textContent = st.connecting ? "connecting…"
+      el.textContent = st.recovery_required ? "Reconnect required" : st.connecting ? "connecting…"
         : (st.error ? ("not connected: " + st.error) : "not connected");
       el.style.color = st.error ? "var(--err)" : "var(--dim)";
       dot.className = "dcid-dot" + (st.error ? " err" : "");
@@ -3394,7 +3493,7 @@ async function pollDiscordState(){
       $("dcProfileCard").classList.remove("has-alt");
       // No connect button: a saved token connects itself, a missing one gets
       // the paste box instead of a trip to Settings.
-      $("dcTokenRow").style.display = st.connecting ? "none" : "";
+      $("dcTokenRow").style.display = st.connecting || st.recovery_required ? "none" : "";
       if(!st.connecting && !dcGuilds.length)
         $("dcServers").innerHTML = emptyState("Not connected",
           "Paste your token above to pick a server and channel.");
@@ -3413,11 +3512,43 @@ async function dcConnect(){
   try{
     r = await fetch("/api/discord/connect",{method:"POST",
       headers:{"Content-Type":"application/json"}, body:"{}"});
-  }catch(e){ dcSetMsg("connect failed: " + e, false); return; }
+  }catch(e){ dcSetMsg("connect failed: " + e, false); return false; }
   const d = await r.json().catch(()=>({}));
-  if(!r.ok){ dcSetMsg(d.error || ("connect failed: HTTP " + r.status), false); return; }
+  if(!r.ok){ dcSetMsg(d.error || ("connect failed: HTTP " + r.status), false); return false; }
   dcSetMsg("", true);  // the profile card carries the state - nothing to echo
   dcLoadGuilds();
+  return true;
+}
+
+async function dcReconnect(){
+  if(dcReconnectBusy) return;
+  dcReconnectBusy = true;
+  $("dcReconnect").disabled = true;
+  dcSetMsg("Closing the previous Discord connection…");
+  try{
+    const sr = await fetch("/api/dsender/status");
+    if(!sr.ok){ dcSetMsg("Could not check sending status.", false); return; }
+    const sender = await sr.json();
+    if(sender.running){
+      const stop = await fetch("/api/dsender/stop", {method:"POST"});
+      if(!stop.ok){ dcSetMsg("Could not stop sending.", false); return; }
+      const check = await fetch("/api/dsender/status");
+      if(!check.ok || (await check.json()).running){
+        dcSetMsg("Waiting for the in-flight send to finish. Reconnect afterwards.", false);
+        return;
+      }
+    }
+    const r = await fetch("/api/discord/disconnect", {method:"POST"});
+    const d = await r.json().catch(()=>({}));
+    if(!r.ok){ dcSetMsg(d.error || `Disconnect failed: HTTP ${r.status}`, false); return; }
+    dcAutoTried = true;
+    if(await dcConnect()) dcSetMsg("Reconnecting — sending remains stopped.");
+  }catch(e){
+    dcSetMsg("Reconnect failed — check Activity details.", false);
+  }finally{
+    dcReconnectBusy = false;
+    await pollDiscordState();
+  }
 }
 
 // Paste-in-place token entry: same config key Settings writes, then connect

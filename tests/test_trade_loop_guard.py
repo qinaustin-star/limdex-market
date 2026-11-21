@@ -261,13 +261,14 @@ class DisplayedTotalsTest(unittest.TestCase):
                 decls.append("let %s = %s;" % (k, json.dumps(v)))
         src = "\n".join(
             ["const els = {};",
+             "const document = {activeElement: null};",
              *["els[%s] = {textContent:'', innerHTML:''};" % json.dumps(e)
                for e in self._ELS],
              "const $ = id => id === 's_exclude_hold' ? {checked: %s}"
              " : (els[id] || null);"
              % json.dumps(bool(merged.get("_excl", True))),
              "const fmtVal = String, esc = String;",
-             "const slotImg = () => '', rankSVG = () => '', "
+             "const slotImg = () => '', slotMarks = () => '', rankSVG = () => '', "
              "alertSlot = () => '', emptySlotHTML = () => '';",
              "const padRow = r => r.join(''), IC = {plus:'', dice:''};",
              "const robuxCheck = () => ({ok: true});",

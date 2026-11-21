@@ -116,11 +116,11 @@ class RolimonsSchemaContracts(unittest.TestCase):
         response = mock.Mock(status_code=200)
         response.json.return_value = {"data": [{"assetId": 139578207, "name": "Tri-Laser 333", "isOnHold": False}], "nextPageCursor": None}
         fetcher = mock.Mock(return_value=response)
-        rows = inventory.fetch_collectibles(0, fetcher=fetcher, require_hold=True)
+        rows = inventory.fetch_collectibles(123, fetcher=fetcher, require_hold=True)
         self.assertEqual(rows, [{"asset_id": "139578207", "name": "Tri-Laser 333", "is_on_hold": False}])
         response.json.return_value["data"][0]["isOnHold"] = "false"
         with self.assertRaises(inventory.InventoryError):
-            inventory.fetch_collectibles(0, fetcher=fetcher, require_hold=True)
+            inventory.fetch_collectibles(123, fetcher=fetcher, require_hold=True)
 
 
 if __name__ == "__main__":

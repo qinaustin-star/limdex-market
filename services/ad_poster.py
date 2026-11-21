@@ -14,6 +14,7 @@ from contextlib import nullcontext
 
 import requests
 
+import rolimons_api
 from core import config as core_config
 from core import state
 from rolimons_api import (fetch_item_names, load_item_names_cache,
@@ -299,10 +300,10 @@ class AdPosterService(BaseService):
             self._inventory_sequence += 1
             return self._inventory_sequence
 
-    def _publish_inventory(self, copies, catalog, player_id, revision=None):
+    def _publish_inventory(self, copies, catalog, player_id, revision=None, warning=""):
         from core.inventory import enrich_inventory
         revision = self._begin_inventory_refresh() if revision is None else revision
-        snapshot = {"revision": revision, "player_id": str(player_id),
+        snapshot = {"revision": revision, "player_id": str(player_id), "warning": warning,
                     "cards": enrich_inventory(copies, catalog, {})}
         with self._inventory_lock:
             if self._inventory_snapshot and self._inventory_snapshot["revision"] > revision:
@@ -325,7 +326,7 @@ class AdPosterService(BaseService):
 
     def _post_one(self, entry, cfg, player_id, roli, cookie, catalog,
                     label="Trade"):
-        from core.inventory import InventoryError
+        from core.inventory import InventoryError, PUBLIC_INVENTORY_WARNING
         from core.inventory import fetch_collectibles as fetch_inv
         entry = dict(entry)
         kind = entry.get("kind", "custom")
@@ -343,7 +344,8 @@ class AdPosterService(BaseService):
         except InventoryError as e:
             self.log(f"skip '{name}' - {e}")
             return "skip"
-        self._publish_inventory(copies, catalog, player_id, inventory_revision)
+        self._publish_inventory(copies, catalog, player_id, inventory_revision,
+                                warning="" if cookie else PUBLIC_INVENTORY_WARNING)
         raw = [{"assetId": int(c["asset_id"]), "isOnHold": c["is_on_hold"]}
                for c in copies if str(c.get("asset_id") or "").isdigit()]
         self.dlog(f"post_one '{name}': {len(raw)} collectible copies fetched")
@@ -400,11 +402,37 @@ class AdPosterService(BaseService):
                  "offer_robux": offer_robux,
                  "asking_ids": entry.get("asking_ids", []),
                  "asking_tags": entry.get("asking_tags", [])}
+        trade_payload = trade
+        from core import catalog as _catalog
+        # run() has already loaded the full catalog; do not start another
+        # network fetch from this posting boundary or perturb asset-only ads.
+        bundle_ids = {str(item_id)
+                      for item_id in (_catalog._CACHE.get("bundles") or set())}
+        has_bundle = any(str(item_id) in bundle_ids
+                         for key in ("offering", "asking_ids")
+                         for item_id in trade.get(key, []))
+        if has_bundle:
+            try:
+                item_map = rolimons_api.trade_ad_item_map()
+            except rolimons_api.TradeAdMapError as exc:
+                self._log_once(
+                    f"bundle-map:{name}",
+                    f"skip '{name}' - bundle ID map unavailable: {exc}")
+                return "skip"
+            try:
+                trade_payload = rolimons_api.trade_ad_payload_ids(
+                    trade, bundle_ids, item_map)
+            except rolimons_api.UnmappedTradeAdBundle as exc:
+                self._log_once(
+                    f"bundle-map:{name}",
+                    f"skip '{name}' - bundle {exc.bundle_id} is not listed "
+                    "in the Rolimons trade-ad map")
+                return "skip"
         with self._send_boundary() as admitted:
             if not admitted:
                 self.log(f"skip '{name}' - stopped")
                 return "skip"
-            ok, msg = post_trade_ad(trade, player_id, roli)
+            ok, msg = post_trade_ad(trade_payload, player_id, roli)
         self.dlog(f"post_one '{name}': createad ok={ok} msg={msg}")
         if ok:
             self.log(f"posted '{name}'")

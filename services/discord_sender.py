@@ -7,12 +7,38 @@ with the webui (core.discord_client.manager) and stays up after Stop.
 """
 import random
 import time
+from datetime import datetime
 
 from services.base import BaseService
 
 
 class DiscordSenderService(BaseService):
     NAME = "dsender"
+
+    def status(self):
+        from core import discord_client
+        out = super().status()
+        progress = discord_client.manager.status().get("send")
+        if out["running"] and progress and progress["state"] == "sending":
+            stage = progress["stage"]
+            wait = progress.get("retry_after", 0)
+            if wait > 0:
+                stage = f"Discord rate-limit wait ({wait:.0f}s remaining)"
+            out["activity"] = (f"{stage} — {progress['elapsed']:.0f}s / "
+                               f"{progress['timeout']:g}s deadline")
+            if out["phase"] == "stopping":
+                out["activity"] = "Stopping — " + out["activity"]
+        return out
+
+    def log_tail(self, n=200):
+        from core import discord_diagnostics
+        lines = discord_diagnostics.tail(n) + super().log_tail(n)
+        return sorted(lines, key=lambda line: line[:23])[-n:]
+
+    def log(self, message):
+        from core.debug import scrub
+        self._log.append(datetime.now().isoformat(
+            sep=" ", timespec="milliseconds") + " " + scrub(message))
 
     def _cfg(self):
         from core import config as core_config
@@ -84,7 +110,12 @@ class DiscordSenderService(BaseService):
             return
 
         try:
-            if not discord_client.manager.status().get("connected"):
+            status = discord_client.manager.status()
+            if status.get("recovery_required"):
+                raise discord_client.DiscordError(
+                    "previous send timed out with unknown delivery; "
+                    "explicitly disconnect before reconnecting")
+            if not status.get("connected"):
                 discord_client.manager.connect(token)
             self.log(f"connected as {discord_client.manager.status().get('user')}")
         except discord_client.DiscordError as e:
@@ -94,6 +125,7 @@ class DiscordSenderService(BaseService):
 
         auto_stop = self._auto_stop(cfg)
         self._stats.update({"sent": 0, "errors": 0})
+        self._stats.pop("last_error", None)
         self.log(f"sending every {lo:g}-{hi:g} min"
                  + (f", auto-stop after {auto_stop}" if auto_stop else ""))
 
@@ -105,10 +137,18 @@ class DiscordSenderService(BaseService):
             message = cfg.get("message") or ""
             files = self._files(cfg)
             lo, hi = self._interval(cfg)
+            channel_id = cfg.get("channel_id")
+            if not channel_id:
+                self.log("no channel selected - stopping")
+                self._stats["last_error"] = "no channel selected"
+                return
 
             self._stats["activity"] = "Sending message…"
             try:
-                discord_client.manager.send(channel_id, message, files)
+                with self._send_boundary() as admitted:
+                    if not admitted:
+                        return
+                    discord_client.manager.send(channel_id, message, files)
                 try:
                     shared = core_config.ensure_ready()
                     tok = shared.get("app", {}).get("bot_token") or ""
@@ -129,6 +169,8 @@ class DiscordSenderService(BaseService):
                 self._stats["errors"] += 1
                 self._stats["last_error"] = str(e)
                 self.log(f"send failed: {e} - stopping")
+                from core.debug import scrub
+                print(f"[Discord Sender] send failed: {scrub(e)}")
                 return
 
             if auto_stop and self._stats["sent"] >= auto_stop:

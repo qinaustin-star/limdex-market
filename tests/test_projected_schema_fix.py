@@ -52,11 +52,12 @@ class ProjectedSchemaTest(unittest.TestCase):
                                    for r, g, b, a in image.getdata()), 2000)
         self.assertIn('webui\\projected_icon.png;webui', (root / 'build.bat').read_text())
 
-    def test_bundle_art_uses_actual_target_without_rewriting_ad_identity(self):
+    def test_bundle_art_uses_canonical_identity_and_actual_target(self):
         from services import trade_alerter as ta
         row = ['Bundle', None, 100, None, None, None, None, None, '', 2, 939596]
         entry = ta._item_entry(16413496, {'16413496': row})
-        self.assertEqual(entry['id'], 16413496)
+        self.assertEqual(entry['id'], 939596)
+        self.assertEqual(entry['source_id'], 16413496)
         self.assertTrue(entry['is_bundle'])
         self.assertEqual(entry['thumbnail_id'], 939596)
         from pathlib import Path

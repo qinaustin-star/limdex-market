@@ -16,8 +16,10 @@ from contextlib import nullcontext
 from datetime import datetime
 
 import requests
+import hashlib
 
 from services.base import BaseService
+from core import rate_limits
 
 TRADES_URL = "https://www.rolimons.com/trades"
 ALERT_INTERVAL = 30
@@ -164,11 +166,21 @@ def _item_entry(item_id, item_details, problems=None):
             return reject('invalid RAP/value metadata')
     except OverflowError:
         return reject('RAP/value exceeds supported numeric range')
+    is_bundle = len(info) > 9 and type(info[9]) is int and info[9] == 2
+    canonical_id = item_id
+    if is_bundle:
+        if len(info) <= 10:
+            return reject("missing canonical bundle ID")
+        canonical_id = info[10]
+        canonical_text = str(canonical_id)
+        if (isinstance(canonical_id, bool) or
+                not re.fullmatch(r"[1-9][0-9]*", canonical_text)):
+            return reject("invalid canonical bundle ID")
+        canonical_id = int(canonical_text)
     return {"name": info[0], "value": value if value > 0 else rap,
-            "rap": rap, "id": item_id, "is_tag": False,
-            "is_projected": flag == 1,
-            "is_bundle": len(info) > 9 and info[9] == 2,
-            "thumbnail_id": info[10] if len(info) > 10 else item_id}
+            "rap": rap, "id": canonical_id, "source_id": item_id,
+            "is_tag": False, "is_projected": flag == 1,
+            "is_bundle": is_bundle, "thumbnail_id": canonical_id}
 
 
 def process_trade_ads(trade_ads, item_details, stats=None):
@@ -631,24 +643,23 @@ def send_trade_alert(webhook_url, discord_user_id, trade, analysis, inventory, w
         return False
     ok, status, wait = result
     if status == 429:
-        # single retry, using the retry_after the post helper parsed - a bad
-        # or non-finite value falls back to a fixed backoff, never stalls
-        try:
-            wait = float(wait)
-        except (TypeError, ValueError, OverflowError):
-            wait = 2.0
-        if not math.isfinite(wait):
-            wait = 2.0
+        wait = rate_limits.number(wait)
+        if wait is None:
+            raise discord_bot.DeliveryUnknown("Unrecognized alert rejection; no automatic retry")
         if service is not None:
-            service.sleep(min(max(wait, 0.0), 30))
+            service._stats["activity"] = "Discord notification cooldown"
+            service.log(f"Discord notification cooldown: {wait:.1f}s")
+            service.sleep(max(wait, 0.25))
         else:
-            time.sleep(min(max(wait, 0.0), 30))
+            time.sleep(max(wait, 0.25))
         result = _post()
         if result is None:
             return False
         ok, status, wait = result
     if not ok:
-        raise requests.HTTPError(f"discord post failed: HTTP {status}")
+        if status >= 500 or (status == 429 and rate_limits.number(wait) is None):
+            raise discord_bot.DeliveryUnknown("Alert delivery unknown; no automatic retry")
+        raise discord_bot.Rejected(status)
     return True
 
 
@@ -657,10 +668,13 @@ class TradeAlertsService(BaseService):
 
     def __init__(self):
         super().__init__()
+        self._uncertain_alerts = set()
+        self._blocked_notifications = set()
         self.processed_ads = set()
         self._session = None
         self._hold_cache = {}
         self._hold_known = {}
+        self._hold_cache_source = {}
         self._hold_rates = {}
         self._pending_holds = {}
 
@@ -669,9 +683,10 @@ class TradeAlertsService(BaseService):
         from core.inventory import InventoryError
         from urllib.parse import urlsplit
         host = urlsplit(url).hostname
-        if host not in ("inventory.roblox.com", "api.rolimons.com"):
+        roblox_hosts = ("inventory.roblox.com", "trades.roblox.com")
+        if host not in (*roblox_hosts, "api.rolimons.com"):
             raise InventoryError("unexpected hold source")
-        source = "roblox" if host == "inventory.roblox.com" else "rolimons"
+        source = "roblox" if host in roblox_hosts else "rolimons"
         rate = self._hold_rates.setdefault(source, {"next": 0, "until": 0, "failures": 0})
         now = time.monotonic()
         if now < rate["until"]:
@@ -681,33 +696,24 @@ class TradeAlertsService(BaseService):
             raise InventoryError("stopped")
         rate["next"] = time.monotonic() + 1.1
         response = self._http().get(url, **kwargs)
-        headers = {str(k).lower(): str(v) for k, v in response.headers.items()}
-        def numbers(key):
-            values = []
-            for part in headers.get(key, "").split(","):
-                try:
-                    values.append(max(0, float(part.split(";")[0].strip())))
-                except ValueError:
-                    pass
-            return values
+        headers = rate_limits.headers_of(getattr(response, "headers", {}))
+        if headers.get("cf-mitigated", "").lower() == "challenge":
+            raise InventoryError("hold source blocked by challenge")
         now = time.monotonic()
+        # Preserve this hold path's existing Roblox relative-reset policy;
+        # no reset-unit assumption is made for the Rolimons API fallback.
+        profile = "roblox_open_cloud" if source == "roblox" else "retry_after_only"
         if response.status_code == 429:
             rate["failures"] += 1
-            retry = numbers("retry-after")
-            if not retry and headers.get("retry-after"):
-                from email.utils import parsedate_to_datetime
-                try:
-                    retry = [max(0, parsedate_to_datetime(headers["retry-after"]).timestamp() - time.time())]
-                except (ValueError, TypeError, OverflowError):
-                    pass
-            delay = max(retry or numbers("x-ratelimit-reset") or [min(900, 60 * 2 ** min(rate["failures"] - 1, 4))])
+            delay, _ = rate_limits.rate_delay(profile, 429, headers,
+                fallback_delay=min(900, 60 * 2 ** min(rate["failures"] - 1, 4)))
             rate["until"] = now + max(1, delay)
             raise InventoryError("hold source rate limited")
         if response.status_code == 200:
             rate["failures"] = 0
-        remaining = numbers("x-ratelimit-remaining")
-        if remaining and min(remaining) <= 0:
-            rate["until"] = now + max(numbers("x-ratelimit-reset") or [60])
+        delay, _ = rate_limits.rate_delay(profile, response.status_code, headers)
+        if delay is not None:
+            rate["until"] = now + delay
         return response
 
     def _held_items(self, player_id):
@@ -717,11 +723,13 @@ class TradeAlertsService(BaseService):
         cached = self._hold_cache.get(str(player_id))
         if cached and now - cached[0] < 180:
             return cached[1]
+        source = None
         try:
             cookie = (config.ensure_ready().get("poster") or {}).get("roblox_cookie") or ""
             rows = inventory.fetch_collectibles(player_id, cookie, fetcher=self._hold_get, require_hold=True)
             known = {row["asset_id"] for row in rows}
             held = {row["asset_id"] for row in rows if row.get("is_on_hold")}
+            source = "roblox"
         except Exception:
             try:
                 response = self._hold_get(
@@ -740,6 +748,7 @@ class TradeAlertsService(BaseService):
                 if not hold_ids.issubset({str(copy) for copies in assets.values() for copy in copies}):
                     raise ValueError("unmapped held copies")
                 known = {str(asset) for asset in assets}
+                source = "rolimons"
             except Exception:
                 held, known = None, set()
         # Bound memory independently of the ad dedupe set.
@@ -747,8 +756,10 @@ class TradeAlertsService(BaseService):
         for key in expired:
             self._hold_cache.pop(key, None)
             self._hold_known.pop(key, None)
+            self._hold_cache_source.pop(key, None)
         self._hold_cache[str(player_id)] = (time.monotonic(), held)
         self._hold_known[str(player_id)] = known
+        self._hold_cache_source[str(player_id)] = source
         return held
 
     def _hold_blocked(self, trade, ctx):
@@ -762,6 +773,17 @@ class TradeAlertsService(BaseService):
             return False
         held = self._held_items(trade["player_id"])
         known = self._hold_known.get(str(trade["player_id"]))
+        if self._hold_cache_source.get(str(trade["player_id"])) == "rolimons":
+            source_to_canonical = {
+                str(item["source_id"]): str(item["id"])
+                for side in ("offer_items", "request_items")
+                for item in trade[side]
+                if not item["is_tag"] and item.get("is_bundle")
+            }
+            held = ({source_to_canonical.get(str(item_id), str(item_id))
+                     for item_id in held} if held is not None else None)
+            known = {source_to_canonical.get(str(item_id), str(item_id))
+                     for item_id in (known or set())}
         if held is None or (known is not None and not items.issubset(known)):
             self.log("hold status unknown - alerting normally")
             self._pending_holds.pop(signature, None)
@@ -819,6 +841,11 @@ class TradeAlertsService(BaseService):
             self.log(f"WARNING: skipped ad {ad_id}, {problem['side']} item {item_id}: {problem['reason']}")
 
     def scrape(self):
+        scope = ("rolimons_web",)
+        if rate_limits.remaining(scope) > 0:
+            self._stats["activity"] = "Rolimons request cooldown"
+        if not rate_limits.wait_ready(scope, stop_check=self._stop_event.is_set, sleep=self.sleep):
+            raise ScrapeError("stopped", "scan stopped")
         self._stats["scan_state"] = "fetching"
         for k in ("last_http_status", "retry_after", "malformed"):
             self._stats.pop(k, None)
@@ -827,15 +854,19 @@ class TradeAlertsService(BaseService):
         except Exception:
             raise ScrapeError("fetch", "trade page fetch failed")
         self._stats["last_http_status"] = response.status_code
-        retry_after = response.headers.get("Retry-After")
-        if retry_after is None:
-            self._stats.pop("retry_after", None)
-        else:
-            self._stats["retry_after"] = str(retry_after)[:128]
+        headers = rate_limits.headers_of(getattr(response, "headers", {}))
+        if headers.get("cf-mitigated", "").lower() == "challenge":
+            raise ScrapeError("blocked", "Rolimons request blocked by challenge")
+        delay, basis = rate_limits.rate_delay("rolimons_web", response.status_code, headers,
+            fallback_delay=rate_limits.backoff(ALERT_INTERVAL, self._stats.get("scrape_errors", 0)))
+        if delay is not None:
+            rate_limits.defer(scope, max(0.25, delay) if response.status_code == 429 else delay)
+            self._stats["retry_after"] = delay
+            self.log(f"Rolimons request cooldown: {delay:.1f}s ({basis})")
         self.dlog(f"scrape HTTP {response.status_code}, {len(response.text)} chars")
         if response.status_code == 403:
             raise ScrapeError("blocked",
-                              "Rolimons blocked the request (Cloudflare 403)")
+                              "Rolimons request forbidden (HTTP 403)")
         if response.status_code != 200:
             raise ScrapeError("http", f"trade page HTTP {response.status_code}")
         self._stats["last_fetch_at"] = time.time()
@@ -893,6 +924,9 @@ class TradeAlertsService(BaseService):
         if self._stop_event.is_set():
             return _skip("stopped")
         signature = get_trade_signature(trade)
+        uncertain_key = (str(ctx.get("bot_channel")), signature)
+        if uncertain_key in self._uncertain_alerts:
+            return _skip("delivery unknown")
         if signature in self.processed_ads:
             self.dlog(f"trade {trade['id']} by {trade['player_name']}: "
                       f"skip (already processed)")
@@ -924,6 +958,10 @@ class TradeAlertsService(BaseService):
             self.log(f"no bot token/channel - match from {trade['player_name']} "
                      f"({value_note})")
             return _skip("no bot credentials")
+        destination = (hashlib.sha256(str(ctx["bot_token"]).encode()).hexdigest(),
+                       str(ctx["bot_channel"]))
+        if destination in self._blocked_notifications:
+            return _skip("notifications unavailable")
         if self._hold_blocked(trade, ctx):
             return _skip("on hold")
         self.dlog(f"trade {trade['id']} by {trade['player_name']}: posting "
@@ -944,9 +982,14 @@ class TradeAlertsService(BaseService):
                                          ctx.get("bot_channel"),
                                          service=self, alternative_ids=alternatives or None)
         except Exception as e:
-            # one failed post must not abort the whole scan batch (and the
-            # trade stays unprocessed, so it is retried next scan). Log it,
-            # count it, keep going.
+            from core import discord_bot
+            if getattr(e, "outcome", None) == "unknown" or isinstance(
+                    e, (requests.Timeout, requests.ConnectionError)):
+                self._uncertain_alerts.add(uncertain_key)
+                self.log("Alert delivery unknown; not retried this run. Check the channel "
+                         "before restarting: restart does not prove delivery failed.")
+            elif isinstance(e, discord_bot.Rejected) and e.status != 429:
+                self._blocked_notifications.add(destination)
             self._stats["errors"] = self._stats.get("errors", 0) + 1
             self.log(f"alert send FAILED for {trade['player_name']} "
                      f"({value_note}): {e}")
@@ -993,6 +1036,8 @@ class TradeAlertsService(BaseService):
                 "filters": _filters_normalize(cfg.get("value_filters"))}
 
     def run(self):
+        self._uncertain_alerts.clear()
+        self._blocked_notifications.clear()
         cfg = self._cfg()
         from core import config as core_config
         shared = core_config.ensure_ready()
@@ -1048,7 +1093,8 @@ class TradeAlertsService(BaseService):
                     msg += " | skipped: " + ", ".join(
                         f"{label} x{n}" for label, n in skips.most_common())
                 self.log(msg)
-                self._stats["activity"] = (f"Waiting {ALERT_INTERVAL}s until next scan "
+                wait = max(ALERT_INTERVAL, rate_limits.remaining(("rolimons_web",)))
+                self._stats["activity"] = (f"Waiting {wait:.0f}s until next scan "
                                            f"({self._stats['alerts']} alert(s) so far)")
             except ScrapeError as e:
                 self._stats["errors"] += 1
@@ -1056,10 +1102,11 @@ class TradeAlertsService(BaseService):
                     self._stats.get("scrape_errors", 0) + 1
                 self._stats["scan_state"] = "failed"
                 self._stats["last_failure_stage"] = e.stage
-                self._stats["activity"] = (f"Scan failed - {e}; "
-                                           f"retrying in {ALERT_INTERVAL}s")
+                wait = max(ALERT_INTERVAL, rate_limits.remaining(("rolimons_web",)))
+                self._stats["activity"] = (f"Scan failed - {e}; retrying in {wait:.0f}s")
                 self.log(f"scan failed ({e.stage}): {e}")
             except Exception as e:
                 self._stats["errors"] += 1
                 self.log(f"scan failed: {e}")
-            self.sleep(ALERT_INTERVAL)
+            # Normal cadence remains intact; only an active server limit extends it.
+            self.sleep(max(ALERT_INTERVAL, rate_limits.remaining(("rolimons_web",))))
