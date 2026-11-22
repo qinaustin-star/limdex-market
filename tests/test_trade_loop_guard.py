@@ -246,7 +246,7 @@ class DisplayedTotalsTest(unittest.TestCase):
         "armedOff": -1, "armedReq": -1, "lastOfferRap": 0,
         "lastOfferUnresolved": False, "invCards": [], "wantCache": {},
         "invSel": [], "wantSel": [], "stalePickIds": [], "snipeSel": [],
-        "snipeCache": {},
+        "snipeCache": {}, "invCounts": {},
     }
 
     def _run(self, globs, body):
@@ -260,7 +260,7 @@ class DisplayedTotalsTest(unittest.TestCase):
             else:
                 decls.append("let %s = %s;" % (k, json.dumps(v)))
         src = "\n".join(
-            ["const els = {};",
+            ['globalThis.StableDOM ||= {render:(host,html)=>(host.innerHTML=html)};', "const els = {};",
              "const document = {activeElement: null};",
              *["els[%s] = {textContent:'', innerHTML:''};" % json.dumps(e)
                for e in self._ELS],

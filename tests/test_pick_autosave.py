@@ -67,7 +67,7 @@ class PickAutoSaveSourceTest(unittest.TestCase):
         html = HTML.read_text(encoding='utf-8')
         script = '''
 const assert = require('node:assert/strict');
-let invSel=new Set(['old']), wantSel=new Set(), valueFilters={}, picksWrite=Promise.resolve();
+let invCounts={},invSel=new Set(['old']), wantSel=new Set(), valueFilters={}, picksWrite=Promise.resolve();
 const flashSaved=()=>{};
 let requests=[], release;
 const fetch=async (url, opts)=>{
@@ -107,6 +107,7 @@ filterSaving=false; await flushPickSave(); assert.equal(calls,1);})().catch(e=>{
     def test_inflight_autosave_does_not_repeat_during_filter_save(self):
         html = HTML.read_text(encoding='utf-8')
         script = '''
+globalThis.StableDOM ||= {render:(host,html)=>(host.innerHTML=html)};
 const assert=require('node:assert/strict');
 let picksSaveTmr=null, picksSaveBusy=false, picksSaveAgain=false, filterSaving=false, calls=0, release;
 const persistPicks=async()=>{calls++; if(calls===1) await new Promise(r=>release=r)};
@@ -149,7 +150,7 @@ assert.equal(scheduleCalls, 1);  // nothing to prune, no extra save
         html = HTML.read_text(encoding='utf-8')
         script = '''
 const assert = require('node:assert/strict');
-let customCards=[], invCards=[], loopTrades=[], staleLoopIds=new Set(),
+let invCounts={},customCards=[], invCards=[], loopTrades=[], staleLoopIds=new Set(),
     invSel=new Set(['1']), wantSel=new Set(), valueFilters={},
     picksSaveTmr=null, picksSaveBusy=false, picksSaveAgain=false,
     flashTimers={}, picksWrite=Promise.resolve(), filterSaving=false;

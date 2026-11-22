@@ -88,32 +88,13 @@ class SnipeTotalsTest(unittest.TestCase):
 class DestructiveActionGuardTest(unittest.TestCase):
     """Clears that destroy persisted data or a credential must confirm first."""
 
-    def test_guarded_clears_call_the_shared_helper(self):
+    def test_target_clears_do_not_show_confirmation(self):
         for name in ("clearSnipeSel", "clearDealsExtension"):
-            self.assertIn(
-                "confirmDestructive",
-                _function_body(name),
-                "%s destroys data but never asks" % name,
-            )
+            self.assertNotIn("confirmDestructive", _function_body(name))
 
-    def test_guard_actually_stops_the_action(self):
-        """The confirm must gate the work, not merely appear in the source."""
-        for name in ("clearSnipeSel", "clearDealsExtension"):
-            body = _function_body(name)
-            self.assertIn(
-                "return",
-                body.split("confirmDestructive", 1)[1][:200],
-                "%s calls the guard but does not bail when it is declined" % name,
-            )
-
-    def test_guard_is_awaited(self):
-        """A promise is always truthy, so an un-awaited guard never blocks and
-        the Clear silently does nothing."""
-        for name in ("clearSnipeSel", "clearDealsExtension"):
-            self.assertIn(
-                "await confirmDestructive", _function_body(name),
-                "%s does not await the confirm, so it can never cancel" % name,
-            )
+    def test_target_clears_still_persist(self):
+        self.assertIn("persistSel()", _function_body("clearSnipeSel"))
+        self.assertIn('fetch("/api/config"', _function_body("clearDealsExtension"))
 
     def test_does_not_use_native_confirm(self):
         """window.confirm never resolves in the pywebview embedded browser, so

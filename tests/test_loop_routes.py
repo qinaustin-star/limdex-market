@@ -178,11 +178,11 @@ class LoopUiWiringTest(unittest.TestCase):
         self.assertIn("onRename: (s, d) => loopSubmitRename", self.html)
         self.assertIn("loopDeleteSave", self.html)
 
-    def test_name_field_and_picker_are_one_combo(self):
-        """Naming and overwriting share one control: the name input is the
-        default, its fused caret opens the saves list."""
-        self.assertIn('ddsel combo" id="loopSaveDD"', self.html)
-        self.assertIn('id="loopSaveName" placeholder="name a save', self.html)
+    def test_save_name_and_named_picker_share_the_row(self):
+        self.assertIn('class="ddsel combo" id="loopSaveDD"', self.html)
+        self.assertIn("loadLoop($('loopSel').value)", self.html)
+        self.assertIn('id="loopSel"', self.html)
+        self.assertIn('id="loopSaveName" placeholder="Save name" aria-label="Save name"', self.html)
         self.assertNotIn("savePickReplace", self.html)
 
 

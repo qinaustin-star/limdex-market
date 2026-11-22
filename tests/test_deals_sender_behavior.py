@@ -38,6 +38,7 @@ def _extract(name):
 
 _JS_HARNESS = r"""
 const realSetTimeout = globalThis.setTimeout;
+globalThis.StableDOM ||= {render:(host,html)=>(host.innerHTML=html)};
 const els = {};
 function mkEl(){ return {textContent:"", value:"", disabled:false, style:{},
                          innerHTML:""}; }
@@ -151,6 +152,7 @@ async function caseBd3Fail(mode){
 async function caseBd3Declined(){
   resetDealsUI();
   confirmResult = false;
+  fetchImpl = async () => mkResp(200, {ok: true});
   await clearDealsExtension();
   return {fetches: fetchCalls.length, snipe: snipeSel.size,
           ext: extLoaded.size, staged: stagedInfo.ids.length};
@@ -342,9 +344,7 @@ class UiBehaviorTest(unittest.TestCase):
         r = self._case("bd3_success")
         self.assertEqual((0, 0, 0, ""),
                          (r["snipe"], r["ext"], r["staged"], r["search"]))
-        self.assertNotIn("cannot be undone", r["confirm"])
-        self.assertIn("snipe mode", r["confirm"])
-        self.assertIn("loaded again", r["confirm"])
+        self.assertIsNone(r["confirm"])
         self.assertIn("snipe mode", r["hint"].lower())
         self.assertLess(len(r["hint"]), 60)
 
@@ -365,10 +365,10 @@ class UiBehaviorTest(unittest.TestCase):
                          "a lost response must not claim the save failed")
         self.assertIn("unchanged", r["hint"])
 
-    def test_clear_declined_sends_nothing(self):
+    def test_clear_does_not_ask_for_confirmation(self):
         r = self._case("bd3_declined")
-        self.assertEqual(0, r["fetches"])
-        self.assertEqual((2, 2, 3), (r["snipe"], r["ext"], r["staged"]))
+        self.assertEqual(1, r["fetches"])
+        self.assertEqual((0, 0, 0), (r["snipe"], r["ext"], r["staged"]))
 
     def test_load_filters_keeps_active_selection_until_a_nonempty_result_saves(self):
         for case, active, writes, status in (

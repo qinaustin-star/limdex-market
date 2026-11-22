@@ -1,11 +1,4 @@
-"""Temporary debug logging: app.log only, gated by app.debug in config.
-
-Lines go to stdout, which main.py redirects into dist/app.log. Nothing is
-written to the service ring buffers, so the UI stays clean.
-
-TEMPORARY: once the hiccups are gone, delete this module, BaseService.dlog,
-and every dlog() call site.
-"""
+"""Redacted file logging. Normal events are always kept; detail is opt-in."""
 import re
 import time
 
@@ -38,3 +31,8 @@ def dlog(tag, msg, cfg=None):
     """Print one timestamped debug line (lands in app.log). No-op when off."""
     if enabled(cfg):
         print(f"{time.strftime('%H:%M:%S')} [DEBUG][{tag}] {scrub(msg)}")
+
+
+def event(tag, msg):
+    """Keep important actions and failures in app.log in normal mode too."""
+    print(f"{time.strftime('%Y-%m-%d %H:%M:%S')} [INFO][{tag}] {scrub(msg)}")

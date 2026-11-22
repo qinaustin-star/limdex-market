@@ -8,3 +8,4 @@ data/
 caches/
 .playwright-cli/
 .impeccable/
+debug.log

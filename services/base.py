@@ -73,7 +73,8 @@ class BaseService:
             self.log(f"[ERROR] {e}")
             # self.log only reaches the UI ring - without this the traceback
             # exists NOWHERE (not even app.log, via the stdout tee)
-            traceback.print_exc()
+            from core.debug import event
+            event(self.NAME, traceback.format_exc())
         finally:
             # a service that dies or returns mid-cycle leaves its last
             # activity line behind - the UI would show e.g. "Sending..."
@@ -87,13 +88,19 @@ class BaseService:
 
     # ---- helpers ----
     def log(self, msg):
-        from core.debug import scrub
+        from core.debug import scrub, event
         self._log.append(time.strftime("%H:%M:%S ") + scrub(msg))
+        event(self.NAME, msg)
 
     def dlog(self, msg):
         """Temporary debug line -> app.log only (gated by app.debug)."""
         from core import debug as _debug
         _debug.dlog(self.NAME, msg, self._debug_cfg)
+
+    def log_exception(self, msg):
+        self.log(msg)
+        from core.debug import event
+        event(self.NAME, traceback.format_exc())
 
     def log_tail(self, n=200):
         return list(self._log)[-n:]

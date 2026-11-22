@@ -113,11 +113,16 @@ class DataWarningTest(unittest.TestCase):
             bodies.append(html[match.start():html.index('\n}', match.start()) + 2])
         script = '''
 const assert=require('node:assert/strict');
+const esc=s=>String(s??'').replaceAll('<','&lt;');
 let st={running:true,data_warning:'WARNING: <img src=x> missing item data'},uiMode=true;
 const els={};const $=id=>els[id]||(els[id]={style:{},dataset:{},hidden:true,textContent:'',scrollHeight:0,scrollTop:0,clientHeight:0});
 Object.defineProperty($('alertsDataWarning'),'innerHTML',{set(){throw Error('unsafe warning HTML')}});
 const document={querySelector:()=>null};
-const fetch=async url=>({json:async()=>url.endsWith('/status')?st:{lines:[]}});
+let statusOk=true, logOk=true;
+const fetch=async url=>{
+  const status=url.endsWith('/status');
+  return {ok:status?statusOk:logOk,json:async()=>status?st:{lines:[]}};
+};
 const renderSvcUI=()=>{};
 ''' + '\n'.join(bodies) + '''
 (async()=>{
@@ -129,6 +134,15 @@ for(const mode of [true,false]){
 st={running:true};await pollSvc('alerts');
 assert.equal($('alertsDataWarning').hidden,true);
 assert.equal($('alertsDataWarning').textContent,'');
+logOk=false;assert.equal(await pollSvc('alerts'),true);
+assert.match($('alertsStat').innerHTML,/Running/);
+assert.equal($('alertsLog').innerHTML,undefined);
+statusOk=false;assert.equal(await pollSvc('alerts'),false);
+assert.equal($('alertsStat').textContent,'Status unavailable');
+statusOk=logOk=true;st={running:false};
+assert.equal(await pollSvc('alerts'),true);
+assert.match($('alertsStat').innerHTML,/Stopped/);
+assert.equal($('alertsLog').innerHTML,undefined);
 })();
 '''
         result = subprocess.run([shutil.which('node'), '-e', script], capture_output=True, text=True)

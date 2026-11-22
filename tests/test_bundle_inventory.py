@@ -344,6 +344,7 @@ class TestInventoryCoverageUi(unittest.TestCase):
                 start -= 6
             functions.append(template[start:template.index("\n}", start) + 2])
         script = """
+globalThis.StableDOM ||= {render:(host,html)=>(host.innerHTML=html)};
 const assert = require('node:assert/strict');
 let _invFlight=null,inventoryRevision=0,inventorySyncBusy=false,inventoryWarning='',cfgLoaded=true;
 let cfg={poster:{player_id:123}},customCards=[],invCards=[],invSel=new Set(),loopTrades=[],staleLoopIds;

@@ -705,7 +705,7 @@ class TestScanSummaries(unittest.TestCase):
                       text=_page(ads=[], details={}), headers={})
         self._run_once(svc, sess_get=lambda *a, **k: r)
         self.assertEqual(svc._stats["scan_state"], "empty")
-        self.assertIn("scan complete - no trade ads",
+        self.assertNotIn("scan complete - no trade ads",
                       "\n".join(svc.log_tail()))
 
     def test_no_match_summary(self):
@@ -713,7 +713,7 @@ class TestScanSummaries(unittest.TestCase):
         r = mock.Mock(status_code=200, text=_page(), headers={})
         self._run_once(svc, sess_get=lambda *a, **k: r)
         self.assertEqual(svc._stats["scan_state"], "no_match")
-        self.assertIn("scan complete - no matching good deals",
+        self.assertNotIn("scan complete - no matching good deals",
                       "\n".join(svc.log_tail()))
 
     def test_match_summary(self):
@@ -723,7 +723,7 @@ class TestScanSummaries(unittest.TestCase):
                        handle=lambda *a, **k: True)
         self.assertEqual(svc._stats["scan_state"], "matches")
         self.assertEqual(svc._stats["alerts"], 1)
-        self.assertIn("scan complete - 1 new good deal(s)",
+        self.assertIn("scan complete - 1 new match(es)",
                       "\n".join(svc.log_tail()))
 
 

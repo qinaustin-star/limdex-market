@@ -164,13 +164,14 @@ class DealsService(BaseService):
                 else:
                     listings, rate = result
                     new = self._handle_market(listings, rate, valued, ctx)
-                    self.log(f"{len(new)} new deal(s) from {len(listings)} listing(s)"
-                             if new else
-                             f"no new deals from {len(listings)} listing(s)")
+                    if new:
+                        self.log(f"{len(new)} new deal(s) from {len(listings)} listing(s)")
+                    else:
+                        self.dlog(f"no new deals from {len(listings)} listing(s)")
                     self._stats["activity"] = (
                         f"Watching {len(valued)} item(s) — "
                         f"{self._stats['deals']} deal(s) found so far")
             except Exception as e:
                 self._stats["errors"] += 1
-                self.log(f"deals scan failed: {e}")
+                self.log_exception(f"deals scan failed: {e}")
             self.sleep(ctx["interval"])

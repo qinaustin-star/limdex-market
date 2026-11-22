@@ -25,7 +25,7 @@ class ProjectedSchemaTest(unittest.TestCase):
         self.assertFalse(should_alert_trade(trade, {'2'}, set(), False, True))
         self.assertTrue(should_alert_trade(trade, {'2'}, set(), False, False))
 
-    def test_icons_on_either_side_change_only_the_projected_tile(self):
+    def test_icons_on_either_side_stay_in_the_badge_rail(self):
         from services import trade_alerter as ta
         from tests.test_request_alternatives import trade
         ad = trade([100, 110])
@@ -35,13 +35,23 @@ class ProjectedSchemaTest(unittest.TestCase):
             normal = render()
             ad['offer_items'][0]['is_projected'] = True
             left = render()
-            self.assertIsNotNone(ImageChops.difference(normal, left).getbbox())
             ad['offer_items'][0]['is_projected'] = False
             ad['request_items'][0]['is_projected'] = True
             right = render()
-            bbox = ImageChops.difference(normal, right).getbbox()
-            self.assertIsNotNone(bbox)
-            self.assertGreater(bbox[0], normal.width // 2)
+            rail_top = 18 + 34 + 120
+            art_bounds = (0, 0, normal.width, rail_top)
+            for marked in (left, right):
+                self.assertEqual(marked.height - normal.height, ta._badge_rail_height(1))
+                self.assertIsNone(ImageChops.difference(
+                    normal.crop(art_bounds), marked.crop(art_bounds)).getbbox())
+            middle = normal.width // 2
+            rail_bottom = rail_top + ta._badge_rail_height(1)
+            for start, end in ((0, middle), (middle, normal.width)):
+                bounds = (start, rail_top, end, rail_bottom)
+                diff = ImageChops.difference(left.crop(bounds), right.crop(bounds)).getbbox()
+                self.assertIsNotNone(diff)
+                self.assertLessEqual(diff[2] - diff[0], 18)
+                self.assertLessEqual(diff[3] - diff[1], 18)
 
     def test_projected_asset_is_local_packaged_and_rgba(self):
         from pathlib import Path

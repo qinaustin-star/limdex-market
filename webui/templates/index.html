@@ -141,6 +141,15 @@
   .log .ln.dim{color:var(--dim)}
   .statline{font-size:13px;margin-bottom:8px}
   .statline b.ok{color:var(--ok)} .statline b.err{color:var(--err)}
+  .service-head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px 14px;flex-wrap:wrap}
+  .service-head .statline{margin:0}
+  .service-panel > .hint:not(:empty){margin:8px 0 0}
+  .service-error:not(:empty){color:var(--err);font-size:13px;margin-top:8px}
+  #dealsMode{margin-left:auto;align-self:center;font-size:13px;color:var(--dim)}
+  .service-actions{margin:0 0 0 auto}
+  .service-panel .uicard,.service-panel details{margin-top:8px}
+  .service-panel .log{margin-top:6px}
+  .service-panel > .hint:empty{display:none}
   .uicard{background:var(--sunken);border:1px solid var(--line-strong);border-radius:8px;padding:14px}
   .uistate{display:flex;align-items:center;gap:8px;font-weight:600;font-size:14px;margin-bottom:12px}
   .uistate.off{color:var(--dim)}
@@ -164,8 +173,8 @@
   #tab-settings .field:has(textarea){flex-direction:column;align-items:stretch}
   #tab-settings .field:has(textarea)>label{flex:none}
   /* save-picker dropdown: the list items carry their own rename/delete */
-  .ddsel{position:relative;display:inline-flex}
-  .ddsel-btn{display:inline-flex;align-items:center;
+  .ddsel{position:relative;display:inline-flex;gap:6px}
+  .ddsel-btn{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;
     background:var(--panel2);border:1px solid var(--line-strong);color:var(--text);
     border-radius:var(--radius-sm);padding:6px 9px;font:inherit;cursor:pointer;
     transition:border-color var(--dur-fast) var(--ease-out)}
@@ -181,15 +190,6 @@
     transition:background-color var(--dur-fast) var(--ease-out),opacity var(--dur-fast) var(--ease-out)}
   .ddsel-btn:hover::after,.ddsel-btn[aria-expanded="true"]::after{
     background-color:var(--text);opacity:1}
-  /* combo: name input fused with the picker caret - typing is the default,
-     the dropdown picks an existing save to overwrite/rename/delete */
-  .ddsel.combo input{border-right:0;border-radius:var(--radius-sm) 0 0 var(--radius-sm)}
-  .ddsel.combo .ddsel-btn{padding:6px 11px;
-    border-left:0;border-radius:0 var(--radius-sm) var(--radius-sm) 0}
-  /* any focus inside the combo lights the WHOLE outline - lighting only the
-     button half after a caret click was the partial-blue bug */
-  .ddsel.combo:focus-within input,
-  .ddsel.combo:focus-within .ddsel-btn{border-color:var(--accent)}
   /* discord identity chip: presence dot + avatar + name */
   .dcid{display:inline-flex;align-items:center;gap:7px;font-size:13px}
   .dcid-dot{width:8px;height:8px;border-radius:50%;background:var(--dim);flex:none}
@@ -204,6 +204,7 @@
   .dcprof-info{min-width:0}
   .dcprof-name{display:flex;align-items:center;gap:8px;font-weight:600;font-size:15px}
   .dcprof-badge{font-size:10px;font-weight:700;letter-spacing:.04em;padding:1px 8px;border-radius:var(--radius-full);background:var(--accent);color:#fff}
+  .dc-workspace:not(:has(#dcCrumb:not([hidden]),#dcMsg:not(:empty),#dcServers:not(:empty))){display:none}
   .dcrow{display:flex;gap:var(--space-3);flex-wrap:wrap}
   .dcprof-cell{flex:1 1 320px}
   .dcsaves-cell{flex:0 1 auto;display:flex;flex-direction:column;justify-content:center}
@@ -221,7 +222,12 @@
     border-radius:var(--radius-sm);cursor:pointer;font-size:13px}
   .ddsel-item:hover{background:var(--sunken)}
   .ddsel-item.sel{box-shadow:inset 0 0 0 1px var(--accent)}
-  .ddsel-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .ddsel-name{flex:1;min-width:0;overflow-wrap:anywhere;text-align:left;background:none;
+    color:var(--text);border:0;padding:3px;cursor:pointer;font:inherit}
+  .ddsel-item .btn{padding:6px 12px;background:var(--panel2);border:1px solid var(--line-strong);border-radius:6px;min-height:30px}
+  .dcrow:has(.has-alt) .panel{padding-block:8px}
+  .staged-actions{margin-block:8px}
+  #stagedCell{height:clamp(320px,43vh,440px);overflow:auto;align-content:start}
   .ddsel-ico{flex:none;border:0;background:transparent;color:var(--dim);cursor:pointer;
     font:inherit;font-size:13px;line-height:1;padding:3px 5px;border-radius:3px}
   .ddsel-ico:hover{background:var(--line);color:var(--text)}
@@ -255,6 +261,8 @@
   .iclock{width:11px;height:11px;margin-left:2px;vertical-align:-1px}
   .ic{width:1em;height:1em;vertical-align:-.12em;flex-shrink:0}
   .slot .ic{width:22px;height:22px;color:var(--dim)}
+  .offcell.pick .slots{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .offcell.pick .slot{width:100%;min-width:0}
   .btn .ic{width:12px;height:12px}
   .invcard .ph .ic{color:var(--dim)}
   .fbadge .ic{width:1em;height:1em;color:inherit}
@@ -263,6 +271,8 @@
   .invcard.allheld{opacity:.5}
   .invname{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .invmeta{font-size:11px;color:var(--dim)}
+  .invcard .invname{white-space:normal;overflow-wrap:anywhere;height:2.7em;line-height:1.35;overflow:auto;text-overflow:clip;scrollbar-width:thin}
+  #snipePanel .invmeta{font-size:12px}
   .demand{display:inline-flex;gap:2px;margin-left:5px;vertical-align:1px}
   .demand i{width:6px;height:6px;border:1px solid var(--line-strong);background:transparent}
   .demand i.f{background:var(--accent);border-color:var(--accent)}
@@ -284,6 +294,9 @@
   .offcell{background:var(--panel2);border:1px solid var(--line-strong);border-radius:10px;padding:12px}
   .offcell h3, .offcell h2{margin:0 0 8px;text-align:center;font-size:14px}
   .offcell.singleline{display:flex;align-items:center;justify-content:center;font-size:14px}
+  .poster-usage{margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;gap:8px 16px;flex-wrap:wrap}
+  .poster-usage input{width:64px}
+  @media(max-height:650px){.poster-usage{margin-bottom:6px}}
   .offcell.pick{cursor:pointer}
   .offcell.pick:hover{border-color:var(--accent)}
   .offcell.active{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
@@ -320,6 +333,7 @@
   .slot:not(.empty){cursor:pointer}
   .slot.empty span{color:var(--dim);font-size:20px}
   .slot.empty .pp{opacity:0;transition:opacity .12s}
+  .offcell.pick .slot.empty .pp{opacity:.65}
   .slot.empty:hover .pp,.slot.empty:focus-visible .pp{opacity:1}
   .slot .qx{position:absolute;top:2px;right:4px;font-size:11px;color:#fff;background:rgba(0,0,0,.55);border-radius:4px;padding:0 4px}
   .slot .slot-remove{position:absolute;inset:0;display:grid;place-items:center;background:rgba(0,0,0,.65);color:#fff;font-size:34px;line-height:1;opacity:0;pointer-events:none}
@@ -338,6 +352,7 @@
   .miniprev img.rbx{width:16px;height:16px;background:none;border-radius:0}
   [data-theme="light"] img.rbx{filter:brightness(.55)}
   .countbadge{display:inline-block;min-width:14px;padding:2px 6px;border-radius:8px;background:var(--panel2);color:var(--dim);font-size:12px;font-variant-numeric:tabular-nums;text-align:center}
+  .countbadge[hidden]{display:none}
   .miniprev .mini{width:34px;height:34px;border-radius:6px;background:var(--sunken);
     display:inline-flex;align-items:center;justify-content:center;font-size:16px;color:var(--dim)}
   .miniprev .mini svg{width:20px;height:20px}
@@ -406,13 +421,61 @@
   .setgroup[open]>summary::after{transform:rotate(180deg)}
   .setgroup[open]>summary{margin-bottom:10px}
   .setgroup>summary .hint{font-weight:400}
+
+  .selection-total{display:inline-flex;align-items:center;gap:5px;margin-right:14px;font-size:12px}
+  .clear-targets{width:30px;min-height:30px;padding:0;display:inline-grid;place-items:center;font-size:18px}
+  .unit-field{position:relative;display:block}
+  .unit-field input{width:100%;padding-right:76px}
+  .unit-field>span{position:absolute;right:12px;top:50%;transform:translateY(-50%);color:var(--dim);pointer-events:none;font-size:12px}
+
+  #settingsOverlay{align-items:center;padding:20px 16px;--settings-surface:#1a1a1c;--settings-group:#2a2a2d;--settings-field:#2a2a2d;--settings-line:#38383a;--dim:#9a9aa0;--muted:#9a9aa0}
+  [data-theme="light"] #settingsOverlay{--settings-surface:#f5f5f7;--settings-group:#fff;--settings-field:#fff;--settings-line:#d2d2d7;--dim:#6e6e73;--muted:#6e6e73}
+  #settingsOverlay .modal{width:min(900px,92vw);padding:22px;border-radius:12px;background:var(--settings-surface);border-color:var(--settings-line);animation:none;box-shadow:0 12px 40px rgba(0,0,0,.4);font-size:13px}
+  #settingsOverlay details{background:var(--settings-group);border:1px solid var(--settings-line);border-radius:8px;padding:10px 14px;margin:0 0 10px}
+  #settingsOverlay summary{font-size:13px}
+  #settingsOverlay input,#settingsOverlay select,#settingsOverlay textarea{background:var(--settings-field);border-color:var(--settings-line);font-size:13px}
+  #settingsOverlay .settings-actions{margin-top:16px}
+
+  #settingsOverlay h2,#settingsOverlay h3{font-size:16px;font-weight:600}
+  #settingsOverlay input[type="checkbox"]{width:16px;height:16px;accent-color:var(--fill)}
+  #settingsOverlay input:not([type="checkbox"]),#settingsOverlay select,#settingsOverlay textarea{border-radius:8px;padding:8px 12px}
+
+  #settingsOverlay .modal{max-height:calc(100dvh - 40px);min-height:0;box-sizing:border-box}
+  #settingsOverlay .modal>h3,#settingsOverlay .modal-top,#settingsOverlay .settings-actions{flex:0 0 auto}
+  #settingsBody,#settingsOverlay #tab-settings{flex:1 1 auto;min-height:0;overflow:auto;padding:2px 4px 12px 2px;scroll-padding:12px;display:block}
+  #settingsOverlay details{flex:none;overflow:visible}
+  #settingsOverlay input[type="checkbox"]{appearance:none;-webkit-appearance:none;box-sizing:border-box;flex:0 0 16px!important;width:16px!important;min-width:16px;max-width:16px;height:16px!important;min-height:16px;max-height:16px;padding:0!important;margin:0;border:1px solid #606067;border-radius:4px;background:var(--settings-field);cursor:pointer;vertical-align:middle}
+  #settingsOverlay input[type="checkbox"]:checked{background-color:#1470c9;border-color:#1470c9;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m3.5 8 3 3 6-6' stroke='white' stroke-width='2' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-size:14px;background-position:center;background-repeat:no-repeat}
+  #settingsOverlay input[type="checkbox"]::after{content:none}
+  #settingsOverlay input[type="checkbox"]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  #settingsOverlay input[type="checkbox"]:disabled{opacity:.5}
+
+  .ddsel.combo input{border-right:0;border-radius:var(--radius-sm) 0 0 var(--radius-sm)}
+
+  .ddsel.combo .ddsel-btn{padding:6px 11px;
+    border-left:0;border-radius:0 var(--radius-sm) var(--radius-sm) 0}
+
+  .ddsel.combo:focus-within input,
+  .ddsel.combo:focus-within .ddsel-btn{border-color:var(--accent)}
+  .ddsel.combo{gap:0}.ddsel.combo input{border-top-right-radius:0;border-bottom-right-radius:0}
+  .ddsel.combo .ddsel-btn{border-top-left-radius:0;border-bottom-left-radius:0;border-left:0;padding:0 9px}
+  .ddsel-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .invcard .invname{height:1.35em;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .service-head .statline{min-width:0;flex:1;display:flex;flex-direction:column;gap:3px;height:38px;line-height:17px;overflow:hidden}
+  .service-phase{display:block;min-height:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--dim);font-size:12px}
+  .service-head .statline>b{font-size:13px}
+  .extra-enable:checked::after{border-color:#fff}
+  .extra-enable{flex:none}
+  .invgrid{grid-template-columns:repeat(7,minmax(0,1fr))}
+  #stagedCell{height:408px;max-height:none}
+@media(max-width:700px){.invgrid{grid-template-columns:repeat(auto-fill,minmax(110px,1fr))}}
 </style>
 </head>
 <body>
 <header>
   <h1>Rolimons App</h1>
-  <button class="btn btn-ghost" id="settingsBtn" onclick="openSettings()" style="margin-left:auto"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg> Settings</button>
-  <button class="btn btn-ghost" id="themeBtn" onclick="cycleTheme()"><span id="themeLbl">Dark</span></button>
+  <button class="btn btn-ghost" id="settingsBtn" onclick="openSettings()" aria-label="Settings" style="margin-left:auto"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
+  <button class="btn btn-ghost" id="themeBtn" onclick="cycleTheme()" aria-label="Switch to light theme"><span id="themeLbl" aria-hidden="true"></span></button>
   <span class="winbtns">
     <button class="winbtn" onclick="winMin()" aria-label="Minimize">&#xE921;</button>
     <button class="winbtn" onclick="winTray()" aria-label="Hide to tray">&#xE896;</button>
@@ -436,9 +499,9 @@
         <label style="flex:1;text-align:center">Ad Delay: <input type="number" id="p_delay_minutes" value="24" min="15" style="width:64px"> Minutes</label>
       </div>
       <div class="offreq">
-        <div class="offcell pick" id="pOffCell" role="button" tabindex="0" aria-label="Click to add to your offer" onclick="posterFocus('offer',event)" onkeydown="cellKey(event,()=>posterFocus('offer'))"><h2>Offer</h2><div class="slots" id="offSlots"></div>
+        <div class="offcell pick" id="pOffCell" role="button" tabindex="0" aria-label="Add to offer" aria-expanded="false" aria-controls="subtab-input" onclick="posterFocus('offer',event)" onkeydown="cellKey(event,()=>posterFocus('offer'))"><h2>Offer</h2><div class="slots" id="offSlots"></div>
           <div class="totals"><span>Value <b id="offVal">0</b></span><span>RAP <b id="offRap">0</b></span></div></div>
-        <div class="offcell pick" id="pReqCell" role="button" tabindex="0" aria-label="Click to add to your request" onclick="posterFocus('request',event)" onkeydown="cellKey(event,()=>posterFocus('request'))"><h2>Request<span id="outCount" hidden>0</span></h2><div class="slots" id="reqSlots"></div>
+        <div class="offcell pick" id="pReqCell" role="button" tabindex="0" aria-label="Add to request" aria-expanded="false" aria-controls="subtab-output" onclick="posterFocus('request',event)" onkeydown="cellKey(event,()=>posterFocus('request'))"><h2>Request<span id="outCount" hidden>0</span></h2><div class="slots" id="reqSlots"></div>
           <div class="totals"><span>Value <b id="reqVal">0</b></span><span>RAP <b id="reqRap">0</b></span></div></div>
       </div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:center;margin:8px 0"><div style="justify-self:end;display:flex;align-items:center;gap:6px"><img id="builderRobuxIcon" class="rbx" alt="" style="height:20px;width:auto"><input type="number" id="loopRobux" value="0" style="width:90px" oninput="renderBuilder()" aria-label="Robux"></div><button class="btn btn-primary" id="genTradeBtn" style="justify-self:start" onclick="generateTrade()">Generate trade</button></div>
@@ -447,7 +510,7 @@
       <div class="row" style="margin-bottom:8px">
         <button class="btn" id="presetTop4Btn" onclick="addPreset('top4')">+ Top 4</button>
         <button class="btn" id="presetRnd4Btn" onclick="addPreset('random4')">+ Random 4</button>
-        <button class="btn" onclick="loadCustomGrid()">Refresh cards</button><input type="search" id="customFilter" placeholder="Filter your items by name or id…" autocomplete="off" aria-label="Filter your items by name or id" oninput="customFilterQ=this.value;renderCustomGrid()" style="flex:1;min-width:140px;padding:8px"><select id="customSort" onchange="customSortK=this.value;renderCustomGrid()" aria-label="Sort inventory" style="padding:8px 26px 8px 8px"><option value="">Default order</option><option value="name">Name (A–Z)</option><option value="value">Value (High–Low)</option><option value="rap">RAP (High–Low)</option><option value="demand">Demand (High–Low)</option></select><span class="hint" id="customMsg" role="status" aria-live="polite"></span>
+        <button class="btn" onclick="loadCustomGrid()">Refresh</button><input type="search" id="customFilter" placeholder="Filter inventory" autocomplete="off" aria-label="Filter your items by name or id" oninput="customFilterQ=this.value;renderCustomGrid()" style="flex:1;min-width:140px;padding:8px"><select id="customSort" onchange="customSortK=this.value;renderCustomGrid()" aria-label="Sort inventory" style="padding:8px 26px 8px 8px"><option value="">Default order</option><option value="name">Name (A–Z)</option><option value="value">Value (High–Low)</option><option value="rap">RAP (High–Low)</option><option value="demand">Demand (High–Low)</option></select><span class="hint" id="customMsg" role="status" aria-live="polite"></span>
       </div>
       <div class="field">
         <div class="invgrid" id="customGrid"><span class="hint">loading…</span></div>
@@ -456,36 +519,35 @@
       <div class="subtab" id="subtab-output" data-subpane="output">
       <div class="field"><label>Tags</label><div class="row" id="loopTags"><span class="hint">loading…</span></div><span class="hint" id="outMsg" role="status" aria-live="polite"></span></div>
       <div class="row" style="margin-top:8px"><input type="text" id="loopSearch" placeholder="Search catalog" autocomplete="off" aria-label="Search the Rolimons catalog by name, Rolimons or Routility acronym, or ID" style="width:100%;flex:1"><button class="btn" id="loopClearBtn" onclick="clearSearch('loopSearch','loopWantList')" aria-label="Clear search">×</button></div>
-      <div class="catgrid" id="loopWantList" style="margin-top:8px"><span class="hint">type to search</span></div>
+      <div class="catgrid" id="loopWantList" style="margin-top:8px"></div>
       </div>
     </div>
     <div class="panel">
       <div class="row">
         <div class="row">
-          <select id="loopSel" style="min-width:150px"><option value="">load…</option></select>
-          <button class="btn" onclick="loadLoop()">Load</button>
-          <div class="ddsel combo" id="loopSaveDD">
-            <input type="text" id="loopSaveName" placeholder="name a save…" autocomplete="off" style="width:150px" onkeydown="if(event.key==='Enter')saveLoop()">
-            <button type="button" class="ddsel-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="Saved loops"></button>
-            <div class="ddsel-pop" role="listbox" aria-label="Saved loops"></div>
+          <select id="loopSel" aria-label="Saved loops" style="min-width:140px"><option value="">Load</option></select><button class="btn" onclick="loadLoop($('loopSel').value)">Load</button><div class="ddsel combo" id="loopSaveDD">
+          <input type="text" id="loopSaveName" placeholder="Save name" aria-label="Save name" autocomplete="off" style="width:150px" onkeydown="if(event.key==='Enter')saveLoop()">
+          <button type="button" class="ddsel-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="Saved loops"></button>
+          <div class="ddsel-pop" role="listbox" aria-label="Saved loops"></div>
           </div>
           <button class="btn btn-primary" onclick="saveLoop()">Save</button>
-          <span class="hint" id="loopMsg"></span>
-        </div>
-        <div class="row" style="margin-left:auto;flex-wrap:nowrap">
-          <button class="btn btn-ghost" id="posterCredWarn" style="display:none" onclick="openCredSettings()"></button>
-          <button class="btn btn-ok" id="posterStart" onclick="svc('poster','start')">Start poster</button>
-          <button class="btn btn-warn" id="posterStop" onclick="svc('poster','stop')">Stop</button>
-          <span class="hint" id="posterSaved"></span>
+          <span class="hint" id="loopMsg" role="status"></span>
         </div>
       </div>
       <h2 style="margin:14px 0 8px">Trade loop <span class="countbadge" id="loopCount">0</span></h2>
-      <div id="loopList"><div class="state"><div class="state-title">No Trades Yet</div></div></div>
+      <div id="loopList"><div class="state"><div class="state-title">No trades yet</div></div></div>
     </div>
-    <div class="panel">
-      <div class="statline" id="posterStat"></div>
-      <details><summary class="hint">Activity details</summary><div class="log" id="posterLog">log idle</div></details>
-      <div class="uicard" id="posterUI" style="display:none"></div>
+    <div class="panel service-panel">
+      <div class="service-head">
+        <div class="statline" id="posterStat" role="status"></div>
+        <div class="row service-actions">
+          <button class="btn btn-ghost" id="posterCredWarn" style="display:none" onclick="openCredSettings()"></button>
+          <button class="btn btn-ok" id="posterStart" onclick="svc('poster','start')">Start poster</button>
+          <button class="btn btn-warn" id="posterStop" onclick="svc('poster','stop')" disabled>Stop</button>
+        </div>
+      </div>
+      <div class="hint" id="posterSaved" role="status"></div>
+      <div class="service-error" id="posterRunError" role="status"></div>
     </div>
   </section>
 
@@ -494,34 +556,37 @@
     <div class="data-warning" id="alertsDataWarning" role="status" aria-live="polite" hidden></div>
     <div class="panel">
       <div class="offreq" style="margin-bottom:10px">
-        <div class="offcell pick" id="aInvCell" role="button" tabindex="0" aria-label="Click to add to your inventory" aria-expanded="false" aria-controls="alertsPaneInv" onclick="alertsFocus('inv',event)" onkeydown="cellKey(event,()=>alertsFocus('inv'))"><h2>Inventory</h2><div class="slots" id="invCell" style="grid-template-columns:repeat(4,1fr)"><div class="state"><div class="state-title">Nothing Tracked</div></div></div>
+        <div class="offcell pick" id="aInvCell" role="button" tabindex="0" aria-label="Add to inventory" aria-expanded="false" aria-controls="alertsPaneInv" onclick="alertsFocus('inv',event)" onkeydown="cellKey(event,()=>alertsFocus('inv'))"><h2>Inventory</h2><div class="slots" id="invCell" style="grid-template-columns:repeat(4,1fr)"><div class="state"><div class="state-title">Nothing tracked</div></div></div>
           <div class="totals"><span>Value <b id="invTotV">0</b></span><span>RAP <b id="invTotR">0</b></span></div></div>
-        <div class="offcell pick" id="aWantCell" role="button" tabindex="0" aria-label="Click to add to your wanted list" aria-expanded="false" aria-controls="alertsPaneWant" onclick="alertsFocus('want',event)" onkeydown="cellKey(event,()=>alertsFocus('want'))"><h2>Wanted</h2><div class="slots" id="wantCell" style="grid-template-columns:repeat(4,1fr)"><div class="state"><div class="state-title">Nothing Tracked</div></div></div>
+        <div class="offcell pick" id="aWantCell" role="button" tabindex="0" aria-label="Add to wanted list" aria-expanded="false" aria-controls="alertsPaneWant" onclick="alertsFocus('want',event)" onkeydown="cellKey(event,()=>alertsFocus('want'))"><h2>Wanted</h2><div class="slots" id="wantCell" style="grid-template-columns:repeat(4,1fr)"><div class="state"><div class="state-title">Nothing tracked</div></div></div>
           <div class="totals"><span>Value <b id="wantTotV">0</b></span><span>RAP <b id="wantTotR">0</b></span></div></div>
       </div>
       <span class="hint" id="alertStatus" role="status" aria-live="polite"></span>
       <div class="subtab" id="alertsPaneInv" data-subpane="inv">
-        <div class="invctl" style="margin-bottom:8px"><button class="btn" onclick="loadInvGrid()">Refresh</button><input type="search" id="invFilter" placeholder="Filter your items by name or id…" autocomplete="off" aria-label="Filter inventory by name or id" oninput="invFilterQ=this.value;renderInvGrid()" style="grid-column:2/6;min-width:0;padding:8px"><div class="tail"><select id="invSort" onchange="invSortK=this.value;renderInvGrid()" aria-label="Sort inventory" style="padding:8px 26px 8px 8px;flex:1;min-width:0"><option value="">Default order</option><option value="name">Name (A–Z)</option><option value="value">Value (High–Low)</option><option value="rap">RAP (High–Low)</option><option value="demand">Demand (High–Low)</option></select><span class="hint" id="invMsg"></span></div></div>
+        <div class="invctl" style="margin-bottom:8px"><button class="btn" onclick="loadInvGrid()">Refresh</button><input type="search" id="invFilter" placeholder="Filter inventory" autocomplete="off" aria-label="Filter inventory by name or id" oninput="invFilterQ=this.value;renderInvGrid()" style="grid-column:2/6;min-width:0;padding:8px"><div class="tail"><select id="invSort" onchange="invSortK=this.value;renderInvGrid()" aria-label="Sort inventory" style="padding:8px 26px 8px 8px;flex:1;min-width:0"><option value="">Default order</option><option value="name">Name (A–Z)</option><option value="value">Value (High–Low)</option><option value="rap">RAP (High–Low)</option><option value="demand">Demand (High–Low)</option></select><span class="hint" id="invMsg"></span></div></div>
         <div class="invgrid" id="invGrid" aria-busy="false"><span class="hint">loading…</span></div>
         <span class="hint" id="invGridStatus" role="status" aria-live="polite"></span>
       </div>
       <div class="subtab" id="alertsPaneWant" data-subpane="want">
         <div class="row"><input type="text" id="wantSearch" placeholder="Search catalog" autocomplete="off" aria-label="Search the Rolimons catalog by name, Rolimons or Routility acronym, or ID" style="flex:1"><button class="btn" id="wantClearBtn" onclick="clearSearch('wantSearch','wantList')" aria-label="Clear search">×</button></div>
-        <div class="invgrid" id="wantList" style="margin-top:8px" aria-busy="false"><span class="hint">type to search</span></div>
+        <div class="invgrid" id="wantList" style="margin-top:8px" aria-busy="false"></div>
         <span class="hint" id="wantListStatus" role="status" aria-live="polite"></span>
       </div>
     </div>
     <div class="panel">
-      <div class="row" style="margin-top:6px">
-        <button class="btn btn-ok" id="alertsStart" onclick="svc('alerts','start')">Start alerts</button>
-        <button class="btn btn-warn" id="alertsStop" onclick="svc('alerts','stop')">Stop</button>
+      <div class="row">
         <div class="extra-limit"><input type="checkbox" class="extra-enable" id="t_extra_enabled" aria-labelledby="extraLimitName" onchange="updateExtraLimit()"><span id="extraLimitName">Max extra value</span><span class="linked-value"><input type="number" id="t_extra_value" aria-label="Max extra value (%)" min="0" step="any" value="50"><span aria-hidden="true">%</span></span></div>
       </div>
     </div>
-    <div class="panel">
-      <div class="statline" id="alertsStat"></div>
-      <details><summary class="hint">Activity details</summary><div class="log" id="alertsLog">log idle</div></details>
-      <div class="uicard" id="alertsUI" style="display:none"></div>
+    <div class="panel service-panel">
+      <div class="service-head">
+        <div class="statline" id="alertsStat" role="status"></div>
+        <div class="row service-actions">
+          <button class="btn btn-ok" id="alertsStart" onclick="svc('alerts','start')">Start alerts</button>
+          <button class="btn btn-warn" id="alertsStop" onclick="svc('alerts','stop')" disabled>Stop</button>
+        </div>
+      </div>
+      <div class="service-error" id="alertsRunError" role="status"></div>
     </div>
   </section>
 
@@ -534,51 +599,51 @@
     <div class="panel" id="snipePanel">
       <div class="tabs subtabs" role="tablist" style="margin:0 0 10px">
         <button role="tab" data-subtab="selector" onclick="showSubTab('tab-deals','selector',this)">Item Selector</button>
-        <button role="tab" data-subtab="extension" onclick="showSubTab('tab-deals','extension',this)">Extension</button>
-        <span class="hint" id="extStagedHint" hidden></span>
-        <span class="hint" id="dealsMode" role="status" aria-live="polite" hidden></span>
+        <button role="tab" data-subtab="extension" onclick="showSubTab('tab-deals','extension',this)">Extension <span class="countbadge" id="stagedTabCount" hidden></span></button>
+        <span id="dealsMode" hidden></span>
       </div>
       <div class="subtab" data-subpane="selector">
         <div class="row"><input type="text" id="snipeSearch" placeholder="Search catalog" autocomplete="off" aria-label="Search the Rolimons catalog by name, Rolimons or Routility acronym, or ID" style="flex:1"><button class="btn" onclick="clearSearch('snipeSearch','snipeList')" aria-label="Clear search">×</button><span class="hint" id="snipeSaved"></span></div>
-        <div class="statline" style="margin-top:8px">Selected: <b id="snipeCount">0</b> item(s) — Value <b id="snipeTotV">0</b> · RAP <b id="snipeTotR">0</b>
-          <button class="btn btn-danger clear-targets" id="snipeClearBtn" style="margin-left:8px" onclick="clearSnipeSel()" disabled>Clear targets</button></div>
+        <div class="statline" style="margin-top:8px"><span class="selection-total"><b id="snipeCount">0</b> selected</span><span class="selection-total">Value <b id="snipeTotV">0</b></span><span class="selection-total">RAP <b id="snipeTotR">0</b></span>
+          <button class="btn clear-targets" id="snipeClearBtn" style="margin-left:8px" onclick="clearSnipeSel()" disabled aria-label="Clear targets">×</button></div>
         <div class="invgrid" id="snipeList" style="margin-top:8px"><span class="hint">searching…</span></div>
       </div>
       <div class="subtab" data-subpane="extension">
-        <div class="statline" id="appExportInfo"></div>
-        <details id="stagedDetails" hidden>
+        <div id="appExportInfo" hidden></div>
+        <details id="stagedDetails" hidden style="display:none">
           <summary>Export details</summary>
           <div class="statline" id="stagedSavedAt"></div>
           <div class="statline" id="stagedFiltersInfo" style="display:none"></div>
         </details>
         <span class="hint" id="exportSkipped" role="status" aria-live="polite"></span>
-        <div class="row"><input type="text" id="stagedSearch" placeholder="Filter staged items" autocomplete="off" aria-label="Filter staged items by name, Rolimons or Routility acronym, or ID" style="flex:1"><button class="btn" onclick="stagedFilterClear()" aria-label="Clear filter">×</button></div>
-        <div class="invgrid" id="stagedCell" style="margin-top:8px"><div class="state"><div class="state-title">Nothing Staged</div></div></div>
-        <div class="row" style="margin-top:8px">
-          <button class="btn btn-primary" id="btn-load-app-export" onclick="loadAppExport()">Load</button>
+        <div class="row staged-actions">
+          <button class="btn btn-primary" id="btn-load-app-export" onclick="loadAppExport()">Load staged items</button>
           <button class="btn" id="btn-run-export-filters" onclick="runExportFilters()" style="margin-left:8px">Load filters</button>
-          <button class="btn btn-danger clear-targets" id="btn-clear-app-export" onclick="clearDealsExtension()" style="margin-left:8px">Clear targets</button>
-          <span class="hint" id="appExportHint" style="margin-left:8px"></span></div>
+          <button class="btn clear-targets" id="btn-clear-app-export" onclick="clearDealsExtension()" style="margin-left:8px" aria-label="Clear targets">×</button>
+          <span class="hint" id="appExportHint" role="status"></span></div>
+        <div class="row"><input type="text" id="stagedSearch" placeholder="Filter staged items" autocomplete="off" aria-label="Filter staged items by name, Rolimons or Routility acronym, or ID" style="flex:1"><button class="btn" onclick="stagedFilterClear()">Clear search</button></div>
+        <div class="invgrid" id="stagedCell" role="region" aria-label="Staged items" tabindex="0" style="margin-top:8px"><div class="state"><div class="state-title">Nothing staged</div></div></div>
       </div>
     </div>
     <div class="panel">
       <div class="grid2">
         <div class="field"><label for="a_min_value">Min value</label><input type="number" id="a_min_value"></div>
-        <div class="field"><label for="a_max_value">Max value (blank = no cap)</label><input type="number" id="a_max_value"></div>
+        <div class="field"><label for="a_max_value">Max value</label><input type="number" id="a_max_value"></div>
         <div class="field"><label for="a_max_rate">Max rate ($ per 1k value)</label><input type="number" step="0.1" id="a_max_rate"></div>
-        <div class="field"><label for="a_poll_interval">Poll interval (seconds)</label><input type="number" id="a_poll_interval"></div>
+        <div class="field"><label for="a_poll_interval">Poll interval</label><span class="unit-field"><input type="number" id="a_poll_interval"><span>seconds</span></span></div>
       </div>
       <div class="field"><label>Payment methods</label><div class="row" id="a_payRow"></div></div>
-      <div class="row" style="margin-top:6px">
-        <button class="btn btn-ok" id="dealsStart" onclick="svc('deals','start')">Start deals</button>
-        <button class="btn btn-warn" id="dealsStop" onclick="svc('deals','stop')">Stop</button>
-        <span class="hint" id="dealsSaved"></span>
-      </div>
     </div>
-    <div class="panel">
-      <div class="statline" id="dealsStat"></div>
-      <details><summary class="hint">Activity details</summary><div class="log" id="dealsLog">log idle</div></details>
-      <div class="uicard" id="dealsUI" style="display:none"></div>
+    <div class="panel service-panel">
+      <div class="service-head">
+        <div class="statline" id="dealsStat" role="status"></div>
+        <div class="row service-actions">
+          <button class="btn btn-ok" id="dealsStart" onclick="svc('deals','start')">Start deals</button>
+          <button class="btn btn-warn" id="dealsStop" onclick="svc('deals','stop')" disabled>Stop</button>
+        </div>
+      </div>
+      <div class="hint" id="dealsSaved" role="status"></div>
+      <div class="service-error" id="dealsRunError" role="status"></div>
     </div>
   </section>
 
@@ -589,23 +654,21 @@
       <div class="dcprof">
         <span class="dcprof-av"><img id="dcWhoAvatar" alt="" style="display:none"><span class="dcid-dot" id="dcWhoDot"></span></span>
         <div class="dcprof-info">
-          <div class="dcprof-name"><span id="dcWhoName">not connected</span><span class="dcprof-badge" id="dcWhoBadge" style="display:none">Nitro</span></div>
+          <div class="dcprof-name"><span id="dcWhoName">Not connected</span><span class="dcprof-badge" id="dcWhoBadge" style="display:none">Nitro</span></div>
           <div class="hint dcprof-sub"><span class="dcprof-sub-rest" id="dcWhoSub"></span><span class="dcprof-sub-alt" id="dcWhoAlt"></span></div>
         </div>
       </div>
       <button type="button" class="btn" id="dcReconnect" onclick="dcReconnect()" style="display:none;margin-top:10px">Reconnect</button>
       <div class="row" id="dcTokenRow" style="margin-top:10px">
-        <input type="password" id="dcToken" placeholder="paste your Discord token…" spellcheck="false" autocomplete="off" aria-label="Discord token" style="flex:1" onkeydown="if(event.key==='Enter')dcSaveToken()">
+        <input type="password" id="dcToken" placeholder="Discord token" spellcheck="false" autocomplete="off" aria-label="Discord token" style="flex:1" onkeydown="if(event.key==='Enter')dcSaveToken()">
         <button type="button" class="btn secret-eye" data-secret-for="dcToken" onclick="toggleSecret('dcToken',this)" aria-label="Show Discord token" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button>
         <button class="btn btn-primary" onclick="dcSaveToken()">Save & connect</button>
       </div>
     </div>
     <div class="panel dcsaves-cell">
       <div class="row">
-        <select id="dcSetupSel" style="min-width:150px" aria-label="Load saved setup"><option value="">saved setups…</option></select>
-        <button class="btn" onclick="dcLoadSel()">Load</button>
-        <div class="ddsel combo" id="dcSaveDD">
-          <input type="text" id="dcSaveName" placeholder="name a setup…" autocomplete="off" style="width:150px" aria-label="Save current composer as" onkeydown="if(event.key==='Enter')dcSaveSetup()">
+        <select id="dcSetupSel" aria-label="Saved setups" style="min-width:140px"><option value="">Load</option></select><button class="btn" onclick="dcLoadSetup($('dcSetupSel').value)">Load</button><div class="ddsel combo" id="dcSaveDD">
+          <input type="text" id="dcSaveName" placeholder="Setup name" autocomplete="off" style="width:150px" onkeydown="if(event.key==='Enter')dcSaveSetup()">
           <button type="button" class="ddsel-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="Saved setups"></button>
           <div class="ddsel-pop" role="listbox" aria-label="Saved setups"></div>
         </div>
@@ -617,13 +680,13 @@
       <div class="row" id="dcProfileWarn" style="display:none;margin-top:8px"></div>
     </div>
     </div>
-    <div class="panel">
+    <div class="panel dc-workspace">
       <div class="row" style="margin-bottom:10px">
-        <span class="statline" id="dcCrumb" style="margin:0">Pick a server</span>
+        <span class="statline" id="dcCrumb" style="margin:0" hidden></span>
         <span class="hint" id="dcMsg" role="status" aria-live="polite"></span>
         <button class="btn" id="dcBack" onclick="dcBack()" style="display:none;margin-left:auto">← Back</button>
       </div>
-      <div id="dcServers"><span class="hint">connect to load your servers</span></div>
+      <div id="dcServers"></div>
       <div id="dcChannels" style="display:none"></div>
       <div id="dcComposer" style="display:none">
       <div class="tabs subtabs" role="tablist" style="margin:0">
@@ -631,39 +694,39 @@
           <button role="tab" data-subtab="send" onclick="showSubTab('tab-dsender','send',this)">Sending</button>
         </div>
         <div class="subtab on" data-subpane="msg">
-          <div class="field"><label for="dcMessage">Message</label>
-            <textarea id="dcMessage" spellcheck="false" style="min-height:120px" placeholder="Type the message to send…"></textarea>
+          <div class="field"><textarea id="dcMessage" aria-label="Message" placeholder="Write a message" spellcheck="false" style="min-height:120px"></textarea>
             <span class="hint" id="dcMsgCount"></span></div>
-          <div class="field"><label>Attachments</label>
+          <div class="field">
             <div class="row">
               <input type="file" id="dcFiles" multiple style="display:none" aria-label="Add attachments" onchange="dcUploadFiles(this.files)">
               <button class="btn" onclick="$('dcFiles').click()">Add files</button>
-              <span class="hint" id="dcAttMsg"></span>
+              <span class="hint" id="dcAttMsg" role="status"></span>
             <span class="hint" id="dcAttNotice" role="status" aria-live="polite"></span>
             </div>
             <div id="dcAttList" style="margin-top:8px"></div></div>
         </div>
         <div class="subtab" data-subpane="send">
           <div class="grid2">
-            <div class="field"><label for="dcMinInterval">Min interval (minutes)</label><input type="number" min="0" step="0.5" id="dcMinInterval"></div>
-            <div class="field"><label for="dcMaxInterval">Max interval (minutes)</label><input type="number" min="0" step="0.5" id="dcMaxInterval"></div>
-            <div class="field"><label for="dcAutoStop">Auto-stop after (messages — blank = never)</label><input type="number" min="1" id="dcAutoStop"></div>
+            <div class="field"><label for="dcMinInterval">Min interval</label><span class="unit-field"><input type="number" min="0" step="0.5" id="dcMinInterval"><span>minutes</span></span></div>
+            <div class="field"><label for="dcMaxInterval">Max interval</label><span class="unit-field"><input type="number" min="0" step="0.5" id="dcMaxInterval"><span>minutes</span></span></div>
+            <div class="field"><label for="dcAutoStop">Auto-stop after</label><div class="unit-field"><input type="number" min="1" id="dcAutoStop"><span>messages</span></div></div>
           </div>
-          <span class="hint" id="dcRangeHint"></span>
-          <div class="row" style="margin-top:8px">
-            <button class="btn btn-ok" id="dsenderStart" onclick="svc('dsender','start')">Start sending</button>
-            <button class="btn btn-warn" id="dsenderStop" onclick="svc('dsender','stop')">Stop</button>
-            <button class="btn" id="dcSendOnce" onclick="dcSendTest()">Send once now</button>
-            <span class="hint" id="dsenderSaved"></span>
-          </div>
+          <span id="dcRangeHint" hidden></span>
         </div>
       </div>
     </div>
 
-    <div class="panel">
-      <div class="statline" id="dsenderStat"></div>
-      <details><summary class="hint">Activity details</summary><div class="log" id="dsenderLog">log idle</div></details>
-      <div class="uicard" id="dsenderUI" style="display:none"></div>
+    <div class="panel service-panel">
+      <div class="service-head">
+        <div class="statline" id="dsenderStat" role="status"></div>
+        <div class="row service-actions">
+          <button class="btn" id="dcSendOnce" onclick="dcSendTest()" hidden>Send once</button>
+          <button class="btn btn-ok" id="dsenderStart" onclick="svc('dsender','start')" hidden>Start sending</button>
+          <button class="btn btn-warn" id="dsenderStop" onclick="svc('dsender','stop')" disabled hidden>Stop</button>
+        </div>
+      </div>
+      <div class="hint" id="dsenderSaved" role="status"></div>
+      <div class="service-error" id="dsenderRunError" role="status"></div>
     </div>
   </section>
 
@@ -671,14 +734,14 @@
   <div class="modal-back" id="settingsOverlay">
     <div class="modal" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
       <div class="modal-top"><h2 id="settingsTitle">Settings</h2>
-        <button class="btn" onclick="closeSettings()" aria-label="Close">&#x2715;</button></div>
+</div>
       <div id="tab-settings">
-    <details class="setgroup" open>
-      <summary>Identity</summary>
-      <div class="field"><label class="check"><input type="checkbox" id="s_debug"><span>Debug Mode — Verbose Logging to app.log</span></label></div>
-      <div class="field"><label class="check"><input type="checkbox" id="s_ui_mode"><span>UI Mode — Status Cards Instead of Raw Logs</span></label></div>
-      <div class="field"><label class="check"><input type="checkbox" id="s_ping_wanted"><span>Ping me on wanted-item / sniped-target matches</span></label></div>
-      <div class="field"><label class="check"><input type="checkbox" id="s_ping_generic"><span>Ping me on other matches</span></label></div>
+    <details class="setgroup">
+      <summary>General</summary>
+      <div class="field"><label class="check"><input type="checkbox" id="s_debug"><span>Debug logging</span></label></div>
+<input type="checkbox" id="s_ui_mode" hidden>
+      <div class="field"><label class="check"><input type="checkbox" id="s_ping_wanted"><span>Ping on wanted matches</span></label></div>
+      <div class="field"><label class="check"><input type="checkbox" id="s_ping_generic"><span>Ping on other matches</span></label></div>
       <div class="field"><label for="s_discord_user_id">Discord User ID</label><input type="text" id="s_discord_user_id"></div>
       <div class="field"><label for="s_player_id">Roblox Player ID</label><input type="number" id="s_player_id"></div>
     </details>
@@ -784,6 +847,7 @@
   <div class="connlost" id="connLost" style="display:none" role="alert">Connection lost — the app server stopped responding. Restart the app.</div>
 </main>
 
+<script src="/static/stable-dom.js"></script>
 <script>
 "use strict";
 const $ = id => document.getElementById(id);
@@ -822,6 +886,7 @@ const rankSVG = n => {
 let cfg = null;
 let cfgLoaded = false;  // loadCfg sets this; saves refuse until it is true
 let uiMode = false;
+let invCounts = {};
 let invCards = [], invSel = new Set(), wantSel = new Set(), wantTimer = null, wantCache = {}, wantSeq = 0;
 let valueFilters = {};  // trade_alerts.value_filters: item id -> {min, max}
 let loopTrades = [], customCards = [], customSel = [], presetKind = null, presetStash = [];
@@ -917,7 +982,7 @@ function renderBuilder(){
   else if(presetKind === "random4") offer = [{rnd: 1}, {rnd: 1}, {rnd: 1}, {rnd: 1}];
   else offer = customSel.map(id=>id == null ? null
     : id === "__RANDOM__" ? {rnd: 1} : {id: String(id)});
-  off.innerHTML = [0, 1, 2, 3].map(i=>{
+  StableDOM.render(off, [0, 1, 2, 3].map(i=>{
     const s = offer[i];
     if(presetKind === "top4"){
       const c = s ? cardById(s.id) : null;
@@ -927,35 +992,35 @@ function renderBuilder(){
         : c ? `<div class="slot rk${i+1}" title="${esc(c.name)}">${rankSVG(i+1)}${slotMarks(c,true)}</div>`
             : `<div class="slot">${rankSVG(i+1)}</div>`;
     }
-    if(!s) return emptySlotHTML(`onclick="armSlot('off',${i})"`, armedOff===i?"SELECT":IC.plus);
+    if(!s) return emptySlotHTML(`onclick="armSlot('off',${i},event)"`, armedOff===i?"SELECT":IC.plus);
     const c = s.rnd ? null : cardById(s.id);
     if(c){ oVal += Math.max(0, effectiveValue(c)); oRap += Math.max(0, c.rap || 0); }
-    if(armedOff === i) return emptySlotHTML(`onclick="armSlot('off',${i})"`, "SELECT");
+    if(armedOff === i) return emptySlotHTML(`onclick="armSlot('off',${i},event)"`, "SELECT");
     if(s.rnd) return presetKind
       ? `<div class="slot"><span aria-label="Random">${IC.dice}</span></div>`
-      : `<div class="slot" role="button" tabindex="0" aria-label="Remove random item" onclick="removeBuilderSlot(${i})" onkeydown="if(event.target===this&&(event.key==='Enter'||event.key===' ')){event.preventDefault();event.stopPropagation();this.click();}"><span>${IC.dice}</span><span class="slot-remove" aria-hidden="true">−</span></div>`;
+      : `<div class="slot" role="button" tabindex="0" aria-label="Remove random item" onclick="event.stopPropagation();removeBuilderSlot(${i})" onkeydown="if(event.target===this&&(event.key==='Enter'||event.key===' ')){event.preventDefault();event.stopPropagation();this.click();}"><span>${IC.dice}</span><span class="slot-remove" aria-hidden="true">−</span></div>`;
     if(presetKind)
       return `<div class="slot" title="${esc(c ? c.name : "ID:"+s.id)}">${slotImg(c && c.image_url, c ? c.name : "ID:"+s.id)}${slotMarks(c,true)}</div>`;
-    return `<div class="slot" role="button" tabindex="0" title="${esc(c ? c.name : "ID:"+s.id)}" onclick="removeBuilderSlot(${i})" onkeydown="if(event.target===this&&(event.key==='Enter'||event.key===' ')){event.preventDefault();event.stopPropagation();this.click();}">${slotImg(c && c.image_url, c ? c.name : "ID:"+s.id)}${slotMarks(c,true)}<span class="slot-remove" aria-hidden="true">−</span></div>`;
-  }).join("");
+    return `<div class="slot" role="button" tabindex="0" title="${esc(c ? c.name : "ID:"+s.id)}" onclick="event.stopPropagation();removeBuilderSlot(${i})" onkeydown="if(event.target===this&&(event.key==='Enter'||event.key===' ')){event.preventDefault();event.stopPropagation();this.click();}">${slotImg(c && c.image_url, c ? c.name : "ID:"+s.id)}${slotMarks(c,true)}<span class="slot-remove" aria-hidden="true">−</span></div>`;
+  }).join(""));
   const reqIds = [...outOrder];
   const tagQ = [...outTags];
   let rVal = 0, rRap = 0;
-  req.innerHTML = [0, 1, 2, 3].map(i=>{
+  StableDOM.render(req, [0, 1, 2, 3].map(i=>{
     const id = i < reqIds.length ? reqIds[i] : undefined;
     if(id != null){
       const c = outCache[id];
       if(c){ rVal += Math.max(0, effectiveValue(c)); rRap += Math.max(0, c.rap || 0); }
-      if(armedReq === i) return emptySlotHTML(`onclick="armSlot('req',${i})"`, "SELECT");
-      return `<div class="slot" role="button" tabindex="0" title="${esc(c ? c.name : "ID:"+id)}" onclick="removeOutAt(${i})" onkeydown="if(event.target===this&&(event.key==='Enter'||event.key===' ')){event.preventDefault();event.stopPropagation();this.click();}">${slotImg(c && c.image_url, c ? c.name : "ID:"+id)}${slotMarks(c)}<span class="slot-remove" aria-hidden="true">−</span></div>`;
+      if(armedReq === i) return emptySlotHTML(`onclick="armSlot('req',${i},event)"`, "SELECT");
+      return `<div class="slot" role="button" tabindex="0" title="${esc(c ? c.name : "ID:"+id)}" onclick="event.stopPropagation();removeOutAt(${i})" onkeydown="if(event.target===this&&(event.key==='Enter'||event.key===' ')){event.preventDefault();event.stopPropagation();this.click();}">${slotImg(c && c.image_url, c ? c.name : "ID:"+id)}${slotMarks(c)}<span class="slot-remove" aria-hidden="true">−</span></div>`;
     }
     const tg = tagQ.shift();
     if(tg === undefined)
-      return emptySlotHTML(`onclick="armSlot('req',${i})"`, armedReq===i?"SELECT":IC.plus);
-    if(armedReq === i) return emptySlotHTML(`onclick="armSlot('req',${i})"`, "SELECT");
+      return emptySlotHTML(`onclick="armSlot('req',${i},event)"`, armedReq===i?"SELECT":IC.plus);
+    if(armedReq === i) return emptySlotHTML(`onclick="armSlot('req',${i},event)"`, "SELECT");
     const t = tagList.find(t=>t.id === tg) || {};
     return `<div class="slot" role="button" tabindex="0" aria-label="Remove tag ${esc(t.label || tg)}" onclick="toggleTag(${tg})" onkeydown="if(event.target===this&&(event.key==='Enter'||event.key===' ')){event.preventDefault();event.stopPropagation();this.click();}">${slotImg(t.icon)}<span class="slot-remove" aria-hidden="true">−</span></div>`;
-  }).join("");
+  }).join(""));
   $("offVal").textContent = fmtVal(oVal);
   $("offRap").textContent = fmtVal(oRap);
   $("reqVal").textContent = fmtVal(rVal);
@@ -1010,7 +1075,9 @@ function robuxCheck(){
   return {ok: true, skipped: true};
 }
 
-function armSlot(side, i){
+function armSlot(side, i, ev){
+  const cancelling = (side === "off" ? armedOff : armedReq) === i;
+  if(cancelling && ev) ev.stopPropagation();
   if(side === "off") armedOff = (armedOff === i) ? -1 : i;
   else armedReq = (armedReq === i) ? -1 : i;
   renderBuilder();
@@ -1039,7 +1106,7 @@ function removeBuilderSlot(i){
   customSel[i] = null;
   clearArmed();
   const card = id && document.getElementById("cc_"+id);
-  if(card) card.classList.remove("sel");
+  if(card) card.classList.toggle("sel", customSel.some(item=>String(item)===String(id)));
   if(filledCount(customSel) < 4 && $("customMsg") && $("customMsg").textContent === IN_CAP_MSG)
     setHint("customMsg", "");
   renderCustomSlots();
@@ -1086,6 +1153,7 @@ function showSubTab(tab, name, btn){
   const scope = document.getElementById(tab);
   const pane = scope.querySelector(`[data-subpane="${name}"]`);
   const wasOn = pane.classList.contains("on");
+  if(wasOn && tab === "tab-dsender") return;
   scope.querySelectorAll(".subtab").forEach(t=>t.classList.remove("on"));
   scope.querySelectorAll(".subtabs button").forEach(b=>{b.classList.remove("on");b.setAttribute("aria-selected","false");});
   if(!wasOn){
@@ -1093,13 +1161,39 @@ function showSubTab(tab, name, btn){
     btn.classList.add("on");
     btn.setAttribute("aria-selected","true");
   }
+  if(tab === "tab-dsender") syncDiscordActions();
 }
+
+document.querySelectorAll('[role="tablist"]').forEach(list=>{
+  const tabs=[...list.querySelectorAll('[role="tab"]')];
+  tabs.forEach(tab=>{
+    const main=tab.dataset.tab;
+    const pane=main ? $("tab-"+main) : tab.closest(".tab").querySelector(`[data-subpane="${tab.dataset.subtab}"]`);
+    if(!pane) return;
+    if(!pane.id) pane.id=tab.closest(".tab").id+"-"+tab.dataset.subtab;
+    if(!tab.id) tab.id=pane.id+"-trigger";
+    tab.setAttribute("aria-controls",pane.id);
+    tab.setAttribute("aria-selected",String(tab.classList.contains("on")));
+    pane.setAttribute("role","tabpanel");
+    pane.setAttribute("aria-labelledby",tab.id);
+  });
+  list.addEventListener("keydown",event=>{
+    const index=tabs.indexOf(event.target);
+    const last=tabs.length-1;
+    const next={ArrowLeft:(index+last)%tabs.length,ArrowRight:(index+1)%tabs.length,Home:0,End:last}[event.key];
+    if(index<0||next===undefined) return;
+    event.preventDefault();
+    tabs[next].focus();
+    if(next!==index) tabs[next].click();
+  });
+});
 
 // Click-the-cell focus: the trade cells are the side selector - clicking a
 // cell shows its picker pane, clicking the active cell collapses it. A slot
 // click bubbling up is an item action, not a collapse request, so those
 // only ever (re)focus their side.
 function _cellFocus(scopeId, paneName, cellIds, focusId, ev){
+  if(ev && ev.target.closest(".slot:not(.empty)")) return;
   const scope = document.getElementById(scopeId);
   const off = $(focusId).classList.contains("active")
               && !(ev && ev.target.closest(".slot"));
@@ -1110,6 +1204,8 @@ function cellKey(e, fn){ if(e.key === "Enter" || e.key === " "){ e.preventDefaul
 function posterFocus(side, ev){
   const on = side === "offer";
   _cellFocus("tab-poster", on ? "input" : "output", ["pOffCell","pReqCell"], on ? "pOffCell" : "pReqCell", ev);
+  for(const id of ["pOffCell","pReqCell"])
+    $(id).setAttribute("aria-expanded", String($(id).classList.contains("active")));
 }
 function alertsFocus(side, ev){
   const on = side === "inv";
@@ -1148,6 +1244,8 @@ async function loadCfg(){
   $("s_include_requesting_adds").checked = T.include_requesting_adds !== false;
   $("s_hold_scope").value = T.hold_scope || "off";
   $("s_ta_channel_id").value = T.channel_id || "";
+  invCounts = {};
+  for(const id of T.inventory_ids || []) invCounts[String(id)]=(invCounts[String(id)]||0)+1;
   invSel = new Set((T.inventory_ids || []).map(String));
   wantSel = new Set((T.wanted_ids || []).map(String));
   valueFilters = T.value_filters || {};
@@ -1282,8 +1380,6 @@ function renderPosterCredWarn(){
 
 function openCredSettings(){
   openSettings();
-  const g = $("roliCreds");
-  if(g) g.open = true;
   const f = $(($("posterCredWarn").dataset || {}).focus || "s_roli_verification");
   const d = f && f.closest("details");
   if(d) d.open = true;
@@ -1594,17 +1690,17 @@ function renderPickCells(){
   const inv = $("invCell"), want = $("wantCell");
   if(!inv || !want) return;
   let iV = 0, iR = 0, wV = 0, wR = 0;
-  inv.innerHTML = padRow([...invSel].map(id=>{
+  StableDOM.render(inv, padRow([...invSel].flatMap(id=>Array.from({length:invCounts[id]||1},()=>id)).map((id,index)=>{
     const c = (invCards || []).find(c=>c.id === id) || wantCache[id];
     if(c){ iV += Math.max(0, effectiveValue(c)); iR += Math.max(0, c.rap || 0); }
-    return alertSlot(id, c, "toggleInv");
-  }));
-  want.innerHTML = padRow([...wantSel].map(id=>{
+    return alertSlot(id, c, "toggleInv").replace('id="ai_'+esc(id)+'"','id="ai_'+esc(id)+'_'+index+'"');
+  })));
+  StableDOM.render(want, padRow([...wantSel].map(id=>{
     const c = wantCache[id]
       || (invCards || []).find(c=>c.id === id);
     if(c){ wV += Math.max(0, effectiveValue(c)); wR += Math.max(0, c.rap || 0); }
     return alertSlot(id, c, "toggleWant");
-  }));
+  })));
   $("invTotV").textContent = fmtVal(iV);
   $("invTotR").textContent = fmtVal(iR);
   $("wantTotV").textContent = fmtVal(wV);
@@ -1727,7 +1823,7 @@ function inventoryErrorState(e, retryFnName){
 async function loadInvGrid(){
   const grid = $("invGrid"), msg = $("invMsg");
   gridBusy("invGrid", "invGridStatus", "Loading inventory…", true);
-  grid.innerHTML = skeletonGrid(12);
+  if(!grid.querySelector(".invcard")) grid.innerHTML = skeletonGrid(12);
   msg.textContent = "";
   let data;
   try{
@@ -1752,7 +1848,7 @@ function renderInvGrid(){
   $("invMsg").textContent = inventoryWarning;
   const grid = $("invGrid");
   const cards = invSlice(invCards, invFilterQ, invSortK);
-  grid.innerHTML = cards.map(c=>`
+  StableDOM.render(grid, cards.map(c=>`
     <div class="invcard ${invSel.has(c.id)?"sel":""} ${(c.held && c.held>=c.copies)?"allheld":""}" id="ic_${esc(c.id)}" role="button" tabindex="0" aria-keyshortcuts="F2 Shift+F10" onkeydown="alertCardKey(event)" onclick="toggleInv('${esc(c.id)}',this)" oncontextmenu="filterFromGrid('inv','${esc(c.id)}',this);return false">
       ${c.held?`<div class="cbadge" aria-label="On Hold: Roblox holds limiteds for 2 days after a trade and 7 days after a catalog buy." title="On Hold: Roblox holds limiteds for 2 days after a trade and 7 days after a catalog buy.">${c.held}x${holdIcon}</div>`:""}
       <div class="invimg">
@@ -1761,21 +1857,27 @@ function renderInvGrid(){
         ${itemBadges(c)?`<span class="item-badges badge-overlay ${c.copies>1?'bottom-left':'top-left'}" aria-label="Item badges">${itemBadges(c)}</span>`:""}
       </div>
       ${c.copies>1?`<div class="invcopies">${c.copies}x</div>`:""}
-      <div class="invname">${esc(c.name)}</div>
+      <div class="invname" title="${esc(c.name)}" data-item-name="${esc(c.name)}" data-item-acronym="${esc(c.acronym||'')}">${esc(c.name)}</div>
       <div class="invmeta">${valRap(c)}${cardMarks(c)}</div>
     </div>`).join("") || (invCards.length
       ? emptyState("No items match", "")
-      : emptyState("No collectibles yet", "", '<button class="btn" onclick="loadInvGrid()">Reload inventory</button>'));
+      : emptyState("No collectibles yet", "", '<button class="btn" onclick="loadInvGrid()">Reload inventory</button>')));
   gridBusy("invGrid", "invGridStatus",
-    cards.length ? cards.length + " item" + (cards.length === 1 ? "" : "s")
-                 : (invCards.length ? "No items match the filter" : "No items in inventory"),
+    cards.length ? "" : (invCards.length ? "No items match the filter" : "No items in inventory"),
     false);
 }
 
 function toggleInv(id, el){
   id = String(id);
-  if(invSel.has(id)) invSel.delete(id);
-  else invSel.add(id);
+  const adding = !!el;
+  const cardInfo = (invCards || []).find(c=>String(c.id)===id);
+  const count = invSel.has(id) ? (invCounts[id]||1) : 0;
+  if(adding){
+    const cap=Math.max(1,Number(cardInfo?.copies)||1);
+    if(count>=cap) return;
+    invCounts[id]=count+1;invSel.add(id);
+  }else if(count>1) invCounts[id]=count-1;
+  else {invSel.delete(id);delete invCounts[id];}
   if(!invSel.has(id) && !wantSel.has(id)) delete valueFilters[id];
   if(el && el.classList) el.classList.toggle("sel", invSel.has(id));
   const card = document.getElementById("ic_"+id);
@@ -1794,7 +1896,7 @@ function searchCard(c, onclick, sel, qty, prefix, onctx){
       ${itemBadges(c)?`<span class="item-badges badge-overlay top-left" aria-label="Item badges">${itemBadges(c)}</span>`:""}
     </div>
       ${qty?`<div class="qbadge">x${qty}</div>`:""}
-      <div class="invname">${esc(c.name)}</div>
+      <div class="invname" title="${esc(c.name)}" data-item-name="${esc(c.name)}" data-item-acronym="${esc(c.acronym||'')}">${esc(c.name)}</div>
       <div class="invmeta">${valRap(c)}${cardMarks(c)}</div>
   </div>`;
 }
@@ -1802,7 +1904,6 @@ function searchCard(c, onclick, sel, qty, prefix, onctx){
 function clearSearch(inputId, listId){
   const input = $(inputId), list = $(listId);
   input.value = "";
-  list.innerHTML = "";
   list.style.opacity = "1";
   if(listId === "wantList"){
     ++wantSeq;
@@ -1815,6 +1916,9 @@ function clearSearch(inputId, listId){
     ++loopSeq;
     clearTimeout(loopSearchTimer);
   }
+  if(listId === "wantList") searchCatalog();
+  else if(listId === "snipeList") pickerSearch();
+  else if(listId === "loopWantList") searchCatalogLoop();
   input.focus();
 }
 
@@ -1830,7 +1934,7 @@ async function searchCatalog(){
     if(!r.ok) throw new Error(data.error || ("HTTP "+r.status));
   }catch(e){
     if(my !== wantSeq) return;
-    list.innerHTML = emptyState("Search failed", String(e), '<button class="btn" onclick="searchCatalog()">Retry</button>');
+    StableDOM.render(list, emptyState("Search failed", String(e), '<button class="btn" onclick="searchCatalog()">Retry</button>'));
     list.style.opacity = "1";
     gridBusy("wantList", "wantListStatus", "Search failed", false);
     return;
@@ -1838,19 +1942,19 @@ async function searchCatalog(){
   if(my !== wantSeq) return;  // a newer keystroke owns the grid now
   const rows = data.rows || [];
   for(const c of rows) wantCache[String(c.id)] = c;
-  list.innerHTML = rows.map(c=>searchCard(c, `toggleWant('${esc(c.id)}',this)`,
+  StableDOM.render(list, rows.map(c=>searchCard(c, `toggleWant('${esc(c.id)}',this)`,
                                           wantSel.has(c.id), 0, "wl_",
                                           `filterFromGrid('want','${esc(c.id)}',this)`)).join("")
-    || emptyState("No matches", "", '<button class="btn" onclick="clearSearch(\'wantSearch\',\'wantList\')">Clear search</button>');
+    || emptyState("No matches", "", '<button class="btn" onclick="clearSearch(\'wantSearch\',\'wantList\')">Clear search</button>'));
   list.style.opacity = "1";
   gridBusy("wantList", "wantListStatus",
-    rows.length ? rows.length + " result" + (rows.length === 1 ? "" : "s") : "No matches",
+    rows.length ? "" : "No matches",
     false);
 }
 
 function toggleWant(id, el){
   id = String(id);
-  if(wantSel.has(id)) wantSel.delete(id);
+  if(wantSel.has(id)){ if(el) return; wantSel.delete(id); }
   else wantSel.add(id);
   if(!invSel.has(id) && !wantSel.has(id)) delete valueFilters[id];
   if(el && el.classList && el.classList.contains("invcard"))
@@ -1933,7 +2037,7 @@ function refreshFilterBadges(id){
 }
 let picksWrite = Promise.resolve();
 async function persistPicks(inventory = invSel, wanted = wantSel, filters = valueFilters){
-  const body = JSON.stringify({trade_alerts:{inventory_ids: [...inventory], wanted_ids: [...wanted], value_filters: filters}});
+  const body = JSON.stringify({trade_alerts:{inventory_ids: [...inventory].flatMap(id=>Array(invCounts[id]||1).fill(id)), wanted_ids: [...wanted], value_filters: filters}});
   const previous = picksWrite;
   let release;
   picksWrite = new Promise(resolve => { release = resolve; });
@@ -2129,9 +2233,6 @@ function syncClearBtns(){
 
 async function clearSnipeSel(){
   const n = snipeSel.size;
-  if(n && !await confirmDestructive(
-    "Clear " + n + " selected item" + (n === 1 ? "" : "s") +
-    "? This cannot be undone. Clearing the last target returns to value-window mode.")) return;
   snipeSel = new Set();
   extLoaded = new Set();
   const s = $("snipeSearch"); if(s) s.value = "";
@@ -2149,7 +2250,7 @@ function toggleSnipe(id, el){
     // (Unload first). Unselecting stays allowed.
     if(extLoaded.size){
       const hint = $("snipeSaved");
-      if(hint){ hint.textContent = "Unload the extension load before selecting manually.";
+      if(hint){ hint.textContent = "Clear targets before selecting manually.";
         setTimeout(()=>{ hint.textContent = ""; }, 3000); }
       return;
     }
@@ -2187,28 +2288,16 @@ function stagedStatText(){
   const n = (stagedInfo.ids || []).length;
   return n ? `${n} item${n !== 1 ? "s" : ""} staged` : "";
 }
-function renderExtStagedHint(){
-  const el = $("extStagedHint");
-  if(el) el.textContent = (stagedInfo.ids || []).length
-    ? `${stagedInfo.ids.length} staged — not automatically applied` : "";
-}
 function renderDealsMode(){
   const el = $("dealsMode");
   if(!el) return;
   const A = (cfg && cfg.adurite) || {};
   const ids = A.snipe_item_ids || [];
   const flag = A.snipe_mode === undefined ? true : !!A.snipe_mode;
-  if(!(flag && ids.length)){
-    el.textContent = "Configured watch mode: Value-window — no active snipe targets. "
-      + "Value bounds apply to value-window mode.";
-    return;
-  }
-  const ext = A.ext_loaded_ids || [];
-  const m = ids.filter(id => ext.includes(id)).length;
-  const src = m === 0 ? "manual picks" : m === ids.length ? "extension load" : "manual + extension";
-  el.textContent = `Configured watch mode: Snipe list — ${ids.length} active target`
-    + `${ids.length !== 1 ? "s" : ""} (${src}). Value bounds apply to value-window mode; `
-    + "snipe targets may use RAP when Value unavailable.";
+  const text = flag && ids.length
+    ? `${ids.length} active target${ids.length === 1 ? "" : "s"}`
+    : "Value window";
+  if(el.textContent !== text) el.textContent = text;
 }
 
 // Human-readable one-liner of the staged export filters (the raw rcf_*
@@ -2244,7 +2333,7 @@ function stagedFiltersText(){
     else if(s === "category-only-projecteds") toggles.push("projecteds only");
   }
   if(toggles.length) parts.push(toggles.join(", "));
-  if(f.rcf_drop_enabled === "true") parts.push("drop detection enabled in export snapshot — no live listing result shown here");
+  if(f.rcf_drop_enabled === "true") parts.push("drop detection");
   let deleted = 0;
   try{ deleted = JSON.parse(f.rcf_deleted_items || "[]").length; }catch(e){}
   if(deleted) parts.push(deleted + " deleted");
@@ -2255,13 +2344,20 @@ function renderStagedFilters(){
   const el = $("stagedFiltersInfo");
   if(!el) return;
   const details=$("stagedDetails"), saved=$("stagedSavedAt");
-  if(details) details.hidden=!(stagedInfo.ids || []).length;
+  const count=(stagedInfo.ids || []).length;
+  if(details) details.hidden=!count;
+  const badge=$("stagedTabCount");
+  if(badge){
+    badge.hidden=true;
+    badge.textContent="";
+    badge.setAttribute("aria-label", `${count} staged items`);
+  }
   if(saved) saved.textContent=stagedInfo.saved_at ? "Saved " + stagedAgeText() : "";
   const sk = $("exportSkipped");
   if(sk) sk.textContent = "";
   const text = stagedFiltersText();
   el.style.display = text ? "" : "none";
-  if(text) el.textContent = "Export snapshot filters: " + text;
+  if(text) el.textContent = "Filters: " + text;
 }
 
 // Extension pane: staged cards filtered by the pane's search box (name,
@@ -2282,15 +2378,14 @@ function renderStagedPane(){
   const el = $("stagedCell");
   if(!el) return;
   const shown = stagedMatches().slice(0, SNIPE_CAP);
-  el.innerHTML = shown.length
+  StableDOM.render(el, shown.length
     ? shown.map(id=>{
         const c = snipeCache[id] || {id, name:"ID:"+id, value:0, rap:0};
         return searchCard(c, "void(0)", false, 0, "st_");
       }).join("")
     : ((stagedInfo.ids || []).length
         ? emptyState("No Matches in the Staged Set", "", '<button class="btn" onclick="stagedFilterClear()">Clear Filter</button>')
-        : emptyState("Nothing Staged", ""));
-  renderExtStagedHint();
+        : emptyState("Nothing staged", "")));
   syncClearBtns();
 }
 
@@ -2341,7 +2436,7 @@ async function pickerSearch(){
       +"&limit="+(21 + selIds.length));
     data = await r.json();
     if(!r.ok) throw new Error(data.error || ("HTTP "+r.status));
-  }catch(e){ if(seq === snipeSeq){ list.innerHTML = emptyState("Search failed", String(e), '<button class="btn" onclick="pickerSearch()">Retry</button>'); list.style.opacity = "1"; } return; }
+  }catch(e){ if(seq === snipeSeq){ StableDOM.render(list, emptyState("Search failed", String(e), '<button class="btn" onclick="pickerSearch()">Retry</button>')); list.style.opacity = "1"; } return; }
   if(seq !== snipeSeq) return;
   for(const c of (data.rows||[])) snipeCache[String(c.id)] = c;
   const rows = data.rows || [];
@@ -2355,10 +2450,10 @@ async function pickerSearch(){
   const seen = new Set(pinned);
   const rest = rows.filter(c=>!seen.has(String(c.id)));
   const shown = [...pinned.map(id=>snipeCache[id] || {id, name:"ID:"+id, value:0, rap:0}), ...rest].slice(0, 21);
-  list.innerHTML = shown.map(c=>searchCard(c, `toggleSnipe('${esc(c.id)}',this)`,
+  StableDOM.render(list, shown.map(c=>searchCard(c, `toggleSnipe('${esc(c.id)}',this)`,
                                           snipeSel.has(String(c.id)), 0,
                                           "sn_")).join("")
-    || emptyState("No matches", "", '<button class="btn" onclick="clearSearch(\'snipeSearch\',\'snipeList\')">Clear search</button>');
+    || emptyState("No matches", "", '<button class="btn" onclick="clearSearch(\'snipeSearch\',\'snipeList\')">Clear search</button>'));
   list.style.opacity = "1";
   // snipeCache is filled asynchronously above, so the totals computed before
   // it resolved are stale. Without this a 490-item extension load reports
@@ -2371,7 +2466,7 @@ async function pickerSearch(){
 // an active extension load may be re-Loaded (it replaces).
 function extBlockHint(){
   if(snipeSel.size && !extLoaded.size)
-    return "You have manually selected items — Clear them first.";
+    return "Clear manual targets first.";
   return null;
 }
 
@@ -2426,10 +2521,6 @@ async function applyLoadedIds(ids, hint){
 async function clearDealsExtension(){
   const hint = $("appExportHint");
   const n = (stagedInfo.ids || []).length;
-  if(n && !await confirmDestructive(
-    "Clear the active selection and turn snipe mode off? The " + n +
-    " staged item" + (n === 1 ? "" : "s") + " stay" + (n === 1 ? "s" : "") +
-    " on disk and can be loaded again.")) return;
   const patch = {adurite:{snipe_item_ids: [], ext_loaded_ids: [], snipe_mode: false}};
   let r;
   try{
@@ -2464,7 +2555,7 @@ async function runExportFilters(){
   if(skEl) skEl.textContent = "";
   const blocked = extBlockHint();
   if(blocked){ hint.textContent = blocked; return; }
-  hint.textContent = "Running filters on fresh catalog data…";
+  hint.textContent = "Running filters…";
   let data;
   try{
     const r = await fetch("/api/export/run",{method:"POST",headers:{"Content-Type":"application/json"}, body:"{}"});
@@ -2495,7 +2586,6 @@ function queueLoopPublish(){
   if(!cfgLoaded) return;
   activeSave = "";  // manual edit diverged from whichever save was loaded
   clearTimeout(loopPubTimer);
-  if($("loopSel")) $("loopSel").value = "";
   const p = $("loopSaveDD");
   if(p && p._picker) p._picker.mark("");
   loopPubTimer = setTimeout(async ()=>{
@@ -2537,8 +2627,8 @@ function renderOutTags(){
   renderBuilder();
 }
 
-const OUT_CAP_MSG = "output capped at 4 items + tags";
-const IN_CAP_MSG = "max 4 input slots";
+const OUT_CAP_MSG = "";
+const IN_CAP_MSG = "";
 function setHint(el, msg, err){
   if(typeof el === "string") el = $(el);
   if(!el) return;
@@ -2615,7 +2705,7 @@ function cappedOutput(){
 
 async function loadCustomGrid(){
   const grid = $("customGrid"), msg = $("customMsg");
-  grid.innerHTML = skeletonGrid(12);
+  if(!grid.querySelector(".invcard")) grid.innerHTML = skeletonGrid(12);
   setHint(msg, "");
   let data;
   try{
@@ -2635,7 +2725,7 @@ function renderCustomGrid(){
   setHint("customMsg", inventoryWarning);
   const grid = $("customGrid");
   const cards = invSlice(customCards, customFilterQ, customSortK);
-  grid.innerHTML = cards.map(c=>`
+  StableDOM.render(grid, cards.map(c=>`
     <div class="invcard ${customSel.includes(c.id)?"sel":""} ${(c.held && c.held>=c.copies)?"allheld":""}" id="cc_${esc(c.id)}" onclick="addCustomSlot('${esc(c.id)}',this)">
       ${c.held?`<div class="cbadge" aria-label="On Hold: Roblox holds limiteds for 2 days after a trade and 7 days after a catalog buy." title="On Hold: Roblox holds limiteds for 2 days after a trade and 7 days after a catalog buy.">${c.held}x${holdIcon}</div>`:""}
       <div class="invimg">
@@ -2644,7 +2734,7 @@ function renderCustomGrid(){
         ${itemBadges(c)?`<span class="item-badges badge-overlay ${c.copies>1?'bottom-left':'top-left'}" aria-label="Item badges">${itemBadges(c)}</span>`:""}
       </div>
       ${c.copies>1?`<div class="invcopies">${c.copies}x</div>`:""}
-      <div class="invname">${esc(c.name)}</div>
+      <div class="invname" title="${esc(c.name)}" data-item-name="${esc(c.name)}" data-item-acronym="${esc(c.acronym||'')}">${esc(c.name)}</div>
       <div class="invmeta">${valRap(c)}${cardMarks(c)}</div>
     </div>`).join("") + (customFilterQ ? "" : `
     <div class="invcard" id="cc___RANDOM__" onclick="addCustomSlot('__RANDOM__',this)">
@@ -2654,7 +2744,7 @@ function renderCustomGrid(){
       <div class="invname">+ Random</div>
     </div>`) || (customCards.length
       ? emptyState("No items match", "")
-      : emptyState("No collectibles yet", "", '<button class="btn" onclick="loadCustomGrid()">Reload inventory</button>'));
+      : emptyState("No collectibles yet", "", '<button class="btn" onclick="loadCustomGrid()">Reload inventory</button>')));
   renderCustomSlots();
 }
 
@@ -2706,7 +2796,11 @@ function addCustomSlot(id, el){
     renderCustomGrid();
     return;
   }
-  if(customSel.includes(id) && customSel[armedOff] !== id) return;  // removal happens in the builder
+  id = String(id);
+  const owned = Number(customCards.find(c=>String(c.id)===id)?.copies || 0);
+  const selected = customSel.filter((item,index)=>index!==armedOff && String(item)===id).length;
+  if(selected >= owned) return;  // Bottom cards add; only the top slots remove.
+
   if(armedOff >= 0) fillSlot(customSel, armedOff, id);
   else { const h = firstHole(customSel); if(h >= 0) customSel[h] = id; else customSel.push(id); }
   clearArmed();
@@ -2791,7 +2885,7 @@ function miniIcon(url, title, cls, showTitle = true){
   return `<img alt="${esc(title || "")}"${showTitle?` title="${esc(title || "")}"`:""} src="${esc(img(url))}"${cls?` class="${cls}"`:""} onerror="this.remove()">`;
 }
 
-const ROBUX_ICON = "/static/item-badges/robux.png";
+const ROBUX_ICON = "/static/robux_icon.png";
 { const rbxImg = $("builderRobuxIcon"); if(rbxImg) rbxImg.src = ROBUX_ICON; }
 
 function loopPreview(t){
@@ -2852,7 +2946,7 @@ async function backfillLoopCards(){
 function renderLoop(){
   const box = $("loopList");
   $("loopCount").textContent = loopTrades.length;
-  box.innerHTML = loopTrades.map((t, i)=>`
+  StableDOM.render(box, loopTrades.map((t, i)=>`
     <div class="wantrow">
       <div class="wn"><b>Trade ${i + 1}</b>${(t.offering || []).some(x => staleLoopIds.has(String(x)))
           ? ` <span class="hint" style="color:var(--warn-text)">${IC.warn} offers items you no longer own</span>` : ""}${!(t.asking_ids || []).length && !(t.asking_tags || []).length
@@ -2862,7 +2956,7 @@ function renderLoop(){
       <button class="btn" onclick="moveTrade(${i},1)" aria-label="Move trade ${i + 1} down">${IC.down}</button>
       <button class="btn" onclick="editTrade(${i})" aria-label="Edit trade ${i + 1}">Edit</button>
       <button class="btn btn-warn" onclick="removeTrade(${i})" aria-label="Remove trade ${i + 1}">${IC.x}</button>
-    </div>`).join("") || emptyState("No Trades Yet", "");
+    </div>`).join("") || emptyState("No trades yet", ""));
 }
 
 function moveTrade(i, d){
@@ -2928,16 +3022,16 @@ function searchCatalogLoop(){
     if(!r.ok) throw new Error(data.error || ("HTTP "+r.status));
   }catch(e){
     if(my !== loopSeq) return;
-    list.innerHTML = emptyState("Search failed", String(e), '<button class="btn" onclick="searchCatalogLoop()">Retry</button>');
+    StableDOM.render(list, emptyState("Search failed", String(e), '<button class="btn" onclick="searchCatalogLoop()">Retry</button>'));
     list.style.opacity = "1";
     return;
   }
   if(my !== loopSeq) return;  // a newer keystroke owns the grid now
   const rows = data.rows || [];
   for(const c of rows) outCache[String(c.id)] = c;
-    list.innerHTML = rows.map(c=>searchCard(c, `addOut('${esc(c.id)}',this)`,
+    StableDOM.render(list, rows.map(c=>searchCard(c, `addOut('${esc(c.id)}',this)`,
                                             outQty(c.id) > 0, outQty(c.id), "lw_")).join("")
-      || emptyState("No matches", "", '<button class="btn" onclick="clearSearch(\'loopSearch\',\'loopWantList\')">Clear search</button>');
+      || emptyState("No matches", "", '<button class="btn" onclick="clearSearch(\'loopSearch\',\'loopWantList\')">Clear search</button>'));
     list.style.opacity = "1";
     renderBuilder();
     if(loopTrades.length) renderLoop();  // outCache fills seeded asking icons
@@ -2983,9 +3077,9 @@ let loopList = [];
 async function refreshLoopSel(){
   try{
     const r = await fetch("/api/loops");
+    if(!r.ok) throw new Error();
     loopList = (await r.json()).loops || [];
-    $("loopSel").innerHTML = '<option value="">load…</option>' +
-      loopList.map(l=>`<option value="${esc(l.name)}"${l.name===activeSave?" selected":""}>${esc(l.name)}</option>`).join("");
+    $("loopSel").innerHTML = '<option value="">Load</option>' + loopList.map(l=>`<option value="${esc(l.name)}"${l.name===activeSave?" selected":""}>${esc(l.name)}</option>`).join("");
     const p = $("loopSaveDD");
     if(p && p._picker){ p._picker.mark(activeSave); p._picker.refresh(); }
   }catch(e){}
@@ -3013,12 +3107,10 @@ function makeSavePicker(rootId, cfg){
       it.className = "ddsel-item" + (n === picked ? " sel" : "");
       it.setAttribute("role", "option");
       it.setAttribute("aria-selected", n === picked ? "true" : "false");
+      it.tabIndex = 0;
+      it.addEventListener("keydown",e=>{if(e.target===it&&(e.key==="Enter"||e.key===" ")){e.preventDefault();pick(n);}});
       const nm = document.createElement("span");
-      nm.className = "ddsel-name"; nm.textContent = n;
-      nm.tabIndex = 0;
-      nm.addEventListener("keydown", e => {
-        if(e.key === "Enter" || e.key === " "){ e.preventDefault(); pick(n); }
-      });
+      nm.className = "ddsel-name"; nm.textContent = n; nm.title = n;
       const rn = document.createElement("button");
       rn.type = "button"; rn.className = "ddsel-ico"; rn.setAttribute("aria-label", "Rename " + n);
       rn.innerHTML = "&#9998;";
@@ -3027,7 +3119,7 @@ function makeSavePicker(rootId, cfg){
       dl.type = "button"; dl.className = "ddsel-ico ddsel-x"; dl.setAttribute("aria-label", "Delete " + n);
       dl.innerHTML = "&times;";
       dl.addEventListener("click", async e => { e.stopPropagation(); await cfg.onDelete(n); render(); });
-      it.addEventListener("click", e => { if(e.target === it || e.target === nm) pick(n); });
+      it.addEventListener("click", () => pick(n));
       it.append(nm, rn, dl);
       pop.appendChild(it);
     }
@@ -3037,6 +3129,9 @@ function makeSavePicker(rootId, cfg){
   btn.addEventListener("click", e => { e.stopPropagation(); pop.classList.contains("open") ? close() : open(); });
   document.addEventListener("click", e => { if(!root.contains(e.target)) close(); });
   pop.addEventListener("keydown", e => { if(e.key === "Escape"){ e.stopPropagation(); close(); btn.focus(); } });
+  root.addEventListener("keydown", e=>{
+    if(e.key==="Escape" && pop.classList.contains("open")){e.stopPropagation();close();btn.focus();}
+  });
   function pick(n){ picked = n; close(); cfg.onPick(n); }
   function beginRename(it, old){
     // Inline edit on the item itself - Enter commits, Escape cancels.
@@ -3120,7 +3215,8 @@ async function loopSubmitRename(src, dst, fail){
 }
 makeSavePicker("loopSaveDD", {
   names: loopNames,
-  onPick(n){ $("loopSaveName").value = n; if(loopNames().includes(n)) $("loopSel").value = n; },
+  onPick(n){ $("loopSaveName").value = n; },
+  onLoad: loadLoop,
   onRename: (s, d) => loopSubmitRename(s, d, t => { $("loopMsg").textContent = t; }),
   async onDelete(n){
     if(await loopDeleteSave(n, t => { $("loopMsg").textContent = t; }))
@@ -3212,7 +3308,6 @@ function closeUnavailable(){
 async function commitLoop(name, trades){
   loopTrades = trades;
   activeSave = name || "";
-  if($("loopSel")) $("loopSel").value = activeSave;
   const p = $("loopSaveDD");
   if(p && p._picker) p._picker.mark(activeSave);
   renderLoop();
@@ -3267,11 +3362,16 @@ async function unavailDeleteSave(){
 }
 
 async function loadLoop(name){
-  name = name || $("loopSel").value;
-  if(!name){ $("loopMsg").textContent = "pick a loop first"; return; }
-  const r = await fetch("/api/loops/"+encodeURIComponent(name));
-  if(!r.ok){ $("loopMsg").textContent = "load failed: HTTP "+r.status; return; }
-  const data = await r.json();
+  if(!name){ $("loopMsg").textContent="Pick a saved loop";return; }
+  let data;
+  try{
+    const r = await fetch("/api/loops/"+encodeURIComponent(name));
+    if(!r.ok) throw new Error("HTTP " + r.status);
+    data = await r.json();
+  }catch(e){
+    $("loopMsg").textContent = "Could not load loop.";
+    return;
+  }
   const trades = Array.isArray(data.trades) ? data.trades : [];
   const check = await verifyOfferables(trades);
   if(check.state === "unknown"){ showUnavailable(name, trades, [], check.note); return; }
@@ -3342,7 +3442,13 @@ async function svc(name, action){
       return;
     }
   }
-  const r = await fetch(`/api/${name}/${action}`,{method:"POST"});
+  let r;
+  try{
+    r = await fetch(`/api/${name}/${action}`,{method:"POST"});
+  }catch{
+    flashSaved(SVC_SECTION[name] || name, false, "Could not confirm the change. Check service status.");
+    return;
+  }
   const d = await r.json().catch(()=>({}));
   if(!r.ok) flashSaved(SVC_SECTION[name] || name, false, d.error || `HTTP ${r.status}`);
   else if(name === "dsender" && action === "start") dcSetMsg("");
@@ -3363,68 +3469,57 @@ function renderSvcUI(name, st){
   const counters = ["sent","posted","deals","alerts","scans","errors"]
     .filter(k=>st[k]!==undefined)
     .map(k=>`<div class="uistat"><b>${st[k]}</b><span>${k}</span></div>`).join("");
-  let act = st.activity || (running ? "Working…" : "Stopped — press Start to run");
+  let act = st.activity || "";
   if(running && st.next_post_at){
     const secs = Math.max(0, Math.round(st.next_post_at - Date.now() / 1000));
     const mm = String(Math.floor(secs / 60)).padStart(2, "0");
     const ss = String(secs % 60).padStart(2, "0");
     act = `Next ad in ${mm}:${ss}`;
   }
-  el.innerHTML = `<div class="uistate ${running?'on':'off'}"><span class="uidot"></span>${running?'Running':esc(act)||'Stopped'}${running&&act?`<span class="uiphase">${esc(act)}</span>`:""}</div>`
-    + (counters?`<div class="uirow">${counters}</div>`:"")
-    + (name === "dsender" && st.last_error
-      ? `<div class="hint hint-err" style="margin-top:8px">Last run error: ${esc(st.last_error)} — Review Activity details; check channel access if needed.</div>`
-      : "");
+  const html = (act ? `<div class="uistate ${running?'on':'off'}"><span class="uiphase">${esc(act)}</span></div>` : "")
+    + (counters?`<div class="uirow">${counters}</div>`:"");
+  if(el.innerHTML !== html) el.innerHTML = html;
 }
 
 async function pollSvc(name){
+  const status = $(name+"Stat");
+  const read = async part=>{
+    const response = await fetch(`/api/${name}/${part}`);
+    if(!response.ok) throw new Error();
+    return response.json();
+  };
   try{
-    const [st, lg] = await Promise.all([
-      fetch(`/api/${name}/status`).then(r=>r.json()),
-      fetch(`/api/${name}/log`).then(r=>r.json()),
-    ]);
+    const st = await read("status");
+    if(typeof st.running !== "boolean") throw new Error();
     const running = st.running ? "Running" : "Stopped";
     if(name === "alerts") renderAlertDataWarning(st);
     const extra = ["sent","posted","deals","alerts","scans","errors"]
       .filter(k=>st[k]!==undefined).map(k=>`${k} ${st[k]}`).join(" | ");
-    const statusClass = st.running ? "ok" : st.last_error ? "err" : "";
-    $(name+"Stat").innerHTML = `<b class="${statusClass}">${running}</b>${extra?` | ${extra}`:""}`;
+    const statusClass = st.running ? "ok" : "";
+    let phase = st.activity || "";
+    if(st.running && st.next_post_at){
+      const seconds = Math.max(0, Math.ceil(st.next_post_at - Date.now()/1000));
+      phase = `Next ad in ${Math.floor(seconds/60)}:${String(seconds%60).padStart(2,"0")}`;
+    }
+    const statusHtml = `<span><b class="${statusClass}">${running}</b>${extra && !uiMode?` <span class="hint">${esc(extra)}</span>`:""}</span><span class="service-phase" title="${esc(phase)}">${esc(phase)}</span>`;
+    if(status.innerHTML !== statusHtml) status.innerHTML = statusHtml;
     if(name === "poster"){
       syncPosterInventory(st.inventory_revision);
       const used = $("adsUsed");
       if(used) used.textContent = `${st.daily_posted ?? st.posted ?? 0} / ${st.daily_cap ?? 60}`;
     }
-    const box = $(name+"Log");
-    const card = $(name+"UI");
-    const det = box.parentElement && box.parentElement.tagName === "DETAILS"
-      ? box.parentElement : null;
-    if(det && det.dataset.mode !== String(uiMode)){
-      det.dataset.mode = String(uiMode);
-      det.open = !uiMode;
-    }
-    if(card) card.style.display = uiMode ? "" : "none";
-    box.style.display = "";
-    const stat = $(name+"Stat");
-    if(stat) stat.style.display = uiMode ? "none" : "";
-    if(uiMode && card) renderSvcUI(name, st);
-    {
-      const lines = lg.lines || [];
-      const text = lines.join("\n") || "log idle";
-      if(box.dataset.raw !== text){
-        box.dataset.raw = text;
-        // Pin to the newest line only while the reader is already there —
-        // yanking scroll every 1.5s makes the log unreadable on purpose.
-        const nearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
-        box.innerHTML = lines.length ? lines.slice(-500).map(logLine).join("") : '<span class="ln dim">log idle</span>';
-        if(nearBottom) box.scrollTop = box.scrollHeight;
-      }
-    }
+    const error = $(name+"RunError");
+    if(error && error.textContent !== (st.last_error || "")) error.textContent=st.last_error || "";
     $(name+"Start").disabled = !!st.running;
     $(name+"Stop").disabled = !st.running;
+    if(name === "dsender") syncDiscordActions();
     const tab = document.querySelector('.tabs button[data-tab="'+name+'"]');
     if(tab) tab.classList.toggle("run", !!st.running);
     return true;
-  }catch(e){ return false; /* server gone - window is closing */ }
+  }catch{
+    if(status.textContent !== "Status unavailable") status.textContent = "Status unavailable";
+    return false;
+  }
 }
 
 // Two consecutive rounds with every service unreachable = the backend is
@@ -3463,12 +3558,14 @@ async function pollDiscordState(){
         : wait ? `Reconnect in ${wait}s` : st.sender_running ? "Stop & reconnect" : "Reconnect";
     }
     if(st.connected){
+      $("dcCrumb").hidden = false;
       // Profile card: avatar + presence dot + display name say who we are.
       el.textContent = st.display_name || st.user;
       el.style.color = "";
       dot.className = "dcid-dot on";
       if(st.avatar){
-        av.src = "/api/img?u=" + encodeURIComponent(st.avatar);
+        const avatarSrc = "/api/img?u=" + encodeURIComponent(st.avatar);
+        if(av.getAttribute("src") !== avatarSrc) av.src = avatarSrc;
         av.style.display = "";
       } else av.style.display = "none";
       av.parentElement.style.borderColor = st.accent || "";
@@ -3482,21 +3579,22 @@ async function pollDiscordState(){
       $("dcTokenRow").style.display = "none";
       if(!dcGuilds.length) dcLoadGuilds();
     } else {
-      el.textContent = st.recovery_required ? "Reconnect required" : st.connecting ? "connecting…"
-        : (st.error ? ("not connected: " + st.error) : "not connected");
+      el.textContent = st.recovery_required ? "Reconnect required" : st.connecting ? "Connecting…"
+        : (st.error ? ("Not connected: " + st.error) : "Not connected");
       el.style.color = st.error ? "var(--err)" : "var(--dim)";
       dot.className = "dcid-dot" + (st.error ? " err" : "");
       av.style.display = "none";
       $("dcWhoBadge").style.display = "none";
-      $("dcWhoSub").textContent = "";
+      $("dcWhoSub").textContent = st.recovery_required ? (st.error || "") : "";
       $("dcWhoAlt").textContent = "";
       $("dcProfileCard").classList.remove("has-alt");
       // No connect button: a saved token connects itself, a missing one gets
       // the paste box instead of a trip to Settings.
       $("dcTokenRow").style.display = st.connecting || st.recovery_required ? "none" : "";
-      if(!st.connecting && !dcGuilds.length)
-        $("dcServers").innerHTML = emptyState("Not connected",
-          "Paste your token above to pick a server and channel.");
+      if(!st.connecting && !dcGuilds.length){
+        $("dcCrumb").hidden = true;
+        $("dcServers").innerHTML = "";
+      }
       const hasToken = !!(dcSection().token || "").trim();
       if(!st.connecting && !st.error && hasToken && !dcAutoTried){
         dcAutoTried = true;
@@ -3544,7 +3642,7 @@ async function dcReconnect(){
     dcAutoTried = true;
     if(await dcConnect()) dcSetMsg("Reconnecting — sending remains stopped.");
   }catch(e){
-    dcSetMsg("Reconnect failed — check Activity details.", false);
+    dcSetMsg("Reconnect failed. Check app.log.", false);
   }finally{
     dcReconnectBusy = false;
     await pollDiscordState();
@@ -3567,8 +3665,16 @@ async function dcSaveToken(){
   dcConnect();
 }
 
+function syncDiscordActions(){
+  const sending = dcStage === "composer";
+  $("dsenderStart").hidden = !sending;
+  $("dcSendOnce").hidden = !sending;
+  $("dsenderStop").hidden = !sending && $("dsenderStop").disabled;
+}
+
 function dcShowStage(stage){
   dcStage = stage;
+  syncDiscordActions();
   $("dcBack").style.display = stage === "servers" ? "none" : "";
   $("dcServers").style.display = stage === "servers" ? "" : "none";
   $("dcChannels").style.display = stage === "channels" ? "" : "none";
@@ -3587,7 +3693,7 @@ function dcBack(){
 async function dcLoadGuilds(keepStage){
   // .dcgrid gives the skeleton tiles the same 104px track as real guilds -
   // without it each card stretched full-width into a giant shimmering block
-  $("dcServers").innerHTML = '<div class="dcgrid">' + skeletonGrid(6) + '</div>';
+  if(!$("dcServers").querySelector(".dcguild")) $("dcServers").innerHTML = '<div class="dcgrid">' + skeletonGrid(6) + '</div>';
   try{
     const r = await fetch("/api/discord/guilds");
     const d = await r.json();
@@ -3625,7 +3731,7 @@ function dcRenderServers(){
   const rest = dcGuilds.filter(g => !used.has(g.id));
   if(rest.length)
     html += `<div class="dcgrid" style="margin-top:8px">${rest.map(dcGuildCard).join("")}</div>`;
-  $("dcServers").innerHTML = html || emptyState("No Servers", "Reconnect to load your Discord servers.", '<button class="btn" onclick="dcConnect()">Reconnect</button>');
+  StableDOM.render($("dcServers"), html || emptyState("No servers", "", '<button class="btn" onclick="dcConnect()">Reconnect</button>'));
 }
 
 async function dcPickGuild(id){
@@ -3642,7 +3748,7 @@ async function dcPickGuild(id){
   }catch(e){
     $("dcChannels").innerHTML = emptyState("Could not load channels", String(e),
       '<button class="btn" onclick="dcPickGuild(\'' + esc(id) + '\')">Retry</button>'
-      + '<button class="btn" style="margin-left:8px" onclick="dcBack()">Back — choose another server</button>');
+      + '<button class="btn" style="margin-left:8px" onclick="dcBack()">Back</button>');
   }
 }
 
@@ -3712,7 +3818,7 @@ function dcRangeHint(){
   const el = $("dcRangeHint");
   const a = $("dcMinInterval").value.trim() === "" ? NaN : lo;
   const b = $("dcMaxInterval").value.trim() === "" ? NaN : hi;
-  if(isNaN(a) && isNaN(b)){ el.textContent = "set an interval in minutes"; return; }
+  if(isNaN(a) && isNaN(b)){ el.textContent = ""; return; }
   const x = isNaN(a) ? b : a, y = isNaN(b) ? a : b;
   el.textContent = x === y ? `sends every ${x} min`
     : `sends every ${Math.min(x,y)}–${Math.max(x,y)} min`;
@@ -3778,14 +3884,14 @@ function dcPruneOrphans(){
 
 // ---- attachments ----
 function dcRenderAtts(){
-  $("dcAttList").innerHTML = dcAtts.map((n, i) =>
+  StableDOM.render($("dcAttList"), dcAtts.map((n, i) =>
     `<span class="dcatt">`
     + (dcIsImageName(n)
       ? `<button class="btn" style="padding:0;border:none;background:none" onclick="dcViewAtt(${i})" title="Click to view full size" aria-label="Preview ${esc(n.replace(/^[0-9a-f]{8}_/, ""))}"><img src="/api/discord/attachment/${encodeURIComponent(n)}" alt="" style="cursor:zoom-in" onerror="this.outerHTML='Preview unavailable'"></button>`
       : `<span style="flex:none;width:28px;height:28px;display:inline-flex;align-items:center;justify-content:center;color:var(--dim)">${IMG_PH}</span>`)
     + `<span>${esc(n.replace(/^[0-9a-f]{8}_/, ""))}</span>`
     + `<button onclick="dcRemoveAtt('${esc(n)}')" aria-label="Remove attachment">×</button></span>`
-  ).join("") || emptyState("No Attachments", "Add files to send with the message.");
+  ).join(""));
 }
 function dcRemoveAtt(name){
   dcAtts = dcAtts.filter(n => n !== name);
@@ -3814,7 +3920,7 @@ async function dcUploadFiles(files){
   }
   $("dcFiles").value = "";
   $("dcAttMsg").textContent = bad
-    ? `${done} uploaded, ${bad} failed: ${why}` : dcAtts.length + " file(s)";
+    ? `${done} uploaded, ${bad} failed: ${why}` : "";
   dcRenderAtts();
 }
 
@@ -3940,13 +4046,7 @@ async function dcRefreshSetups(){
   dcRenderSetups();
 }
 function dcRenderSetups(){
-  const sel = $("dcSetupSel");
-  if(sel) sel.innerHTML = '<option value="">saved setups…</option>'
-    + dcSetups.map(s =>
-      '<option value="' + esc(s.name) + '"'
-      + (s.name === dcLoadedSetup ? " selected" : "") + '>'
-      + esc(s.name)
-      + "</option>").join("");
+  $("dcSetupSel").innerHTML = '<option value="">Load</option>' + dcSetups.map(s=>{ const n=typeof s==="string"?s:s.name;return `<option value="${esc(n)}"${n===dcLoadedSetup?" selected":""}>${esc(n)}</option>`; }).join("");
   const p = $("dcSaveDD");
   if(p && p._picker){ p._picker.mark(dcLoadedSetup); p._picker.refresh(); }
   const src = $("dcSetupSrc");
@@ -3954,7 +4054,6 @@ function dcRenderSetups(){
     ? "Loaded from saved setup: " + dcLoadedSetup + " — composer edits are not automatically saved"
     : "";
 }
-function dcLoadSel(){ dcLoadSetup($("dcSetupSel").value); }
 function dcProfileMsg(text, ok){
   const el = $("dcProfileMsg");
   if(!el) return;
@@ -4130,7 +4229,8 @@ async function dcDeleteSetup(name, fail){
 }
 makeSavePicker("dcSaveDD", {
   names: () => dcSetups.map(s => s.name),
-  onPick(n){ $("dcSaveName").value = n; $("dcSetupSel").value = n; },
+  onPick(n){ $("dcSaveName").value = n; },
+  onLoad: dcLoadSetup,
   onRename: (s, d) => dcSubmitRename(s, d, dcProfileMsg),
   async onDelete(n){
     if(await dcDeleteSetup(n, dcProfileMsg)) $("dcSaveDD")._picker.clearIf(n);
@@ -4202,7 +4302,9 @@ function applyTheme(){
   const t = document.documentElement.getAttribute("data-theme") === "light" ? "light" : "dark";
   document.documentElement.setAttribute("data-theme", t);
   const l = $("themeLbl");
-  if(l) l.innerHTML = (t === "light" ? SUN_ICO : MOON_ICO) + (t === "light" ? " Light" : " Dark");
+  if(l) l.innerHTML = t === "light" ? SUN_ICO : MOON_ICO;
+  const label = t === "light" ? "Switch to dark theme" : "Switch to light theme";
+  $("themeBtn").setAttribute("aria-label", label);
 }
 function cycleTheme(){
   const next = document.documentElement.getAttribute("data-theme") === "light" ? "dark" : "light";
@@ -4213,11 +4315,11 @@ function cycleTheme(){
 let settingsReturnFocus = null;
 function openSettings(){
   settingsReturnFocus = document.activeElement;
+  $("roliCreds").open = false;
   $("settingsOverlay").classList.add("open");
-  const g = document.querySelector("#tab-settings .setgroup");
-  if(g) g.open = true;
-  const f = $("settingsOverlay").querySelector("input,select,textarea");
-  if(f) f.focus();
+  document.querySelectorAll("#tab-settings .setgroup").forEach(group=>group.open=false);
+  $("settingsTitle").setAttribute("tabindex","-1");
+  $("settingsTitle").focus();
 }
 function closeSettings(){
   document.querySelectorAll('#tab-settings [data-secret-for][aria-pressed="true"]').forEach(button =>
@@ -4307,7 +4409,10 @@ function winApi(){ return (window.pywebview && window.pywebview.api) || null; }
 function winMin(){ var a = winApi(); if(a) a.minimize(); }
 function winMax(){ var a = winApi(); if(!a) return; var r = a.toggle_maximize();
   if(r && r.then) r.then(function(m){ var b = document.getElementById("winMaxBtn");
-    if(b) b.innerHTML = m ? "&#xE923;" : "&#xE922;"; }); }
+    if(b){
+      b.innerHTML = m ? "&#xE923;" : "&#xE922;";
+      b.setAttribute("aria-label", m ? "Restore window" : "Maximize");
+    } }); }
 function winClose(){ var a = winApi(); if(a) a.close(); }
 function winTray(){ var a = winApi(); if(a) a.hide_to_tray(); }
 (function(){
@@ -4363,6 +4468,37 @@ wireAutosave();
 wireLiveExtraLimit();
 loadCfg().then(dcPruneOrphans).catch(e=>console.error(e));
 applyTheme();
+
+// Debug traces record control names, never typed values or credentials.
+for(const kind of ['click','change']) document.addEventListener(kind,event=>{
+  if(!cfg?.app?.debug) return;
+  const control=event.target.closest('button,input,select,textarea,summary,[role="button"]');
+  if(control) fetch('/api/ui/event',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({action:kind,control:control.id||control.getAttribute('aria-label')||control.tagName})}).catch(()=>{});
+});
+window.addEventListener('error',event=>{
+  fetch('/api/ui/event',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({action:'error',message:event.message+' at '+event.filename.split('/').pop()+':'+event.lineno})}).catch(()=>{});
+});
+
+window.addEventListener('unhandledrejection',event=>{
+  fetch('/api/ui/event',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({action:'error',message:String(event.reason?.stack||event.reason||'Unhandled promise rejection')})}).catch(()=>{});
+});
+</script>
+<script>
+function fitItemNames(root=document){
+  for(const el of root.querySelectorAll('[data-item-name]')){
+    if(!el.clientWidth) continue;
+    const full=el.dataset.itemName, short=el.dataset.itemAcronym;
+    const canvas=fitItemNames.canvas ||= document.createElement('canvas');
+    const ctx=canvas.getContext('2d');ctx.font=getComputedStyle(el).font;
+    const text=short && ctx.measureText(full).width>el.clientWidth ? short : full;
+    if(el.textContent!==text) el.textContent=text;
+  }
+}
+new MutationObserver(()=>fitItemNames()).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:["class","style"]});
+new ResizeObserver(()=>fitItemNames()).observe(document.documentElement);
 </script>
 </body>
 </html>

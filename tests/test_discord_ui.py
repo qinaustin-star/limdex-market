@@ -91,9 +91,11 @@ class ViewerTest(unittest.TestCase):
 
 class SaveSystemTest(unittest.TestCase):
     def test_save_controls_live_in_the_row_not_a_modal(self):
-        """Setup name field + Save sit in the main row as one combo."""
+        """Setup name, Save and the named picker sit in the main row."""
         html = _html()
-        self.assertIn('ddsel combo" id="dcSaveDD"', html)
+        self.assertIn('class="ddsel combo" id="dcSaveDD"', html)
+        self.assertIn("dcLoadSetup($('dcSetupSel').value)", html)
+        self.assertIn('id="dcSetupSel"', html)
         self.assertIn('id="dcSaveName"', html)
         self.assertIn('onclick="dcSaveSetup()"', html)
         self.assertNotIn('id="saveOverlay"', html)

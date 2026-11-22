@@ -9,8 +9,9 @@ import math
 import os
 import re
 import time
+import traceback
 
-from flask import Flask, g, jsonify, request, render_template, send_file
+from flask import Flask, g, jsonify, request, render_template, send_file, got_request_exception
 
 from core import config as core_config
 from core import imgcache
@@ -108,6 +109,41 @@ def _origin_allowed(origin):
 
 def create_app():
     app = Flask(__name__)
+
+    @app.before_request
+    def _action_timer():
+        g.action_started = time.perf_counter()
+
+    @app.after_request
+    def _action_log(response):
+        from core.debug import dlog, event
+        elapsed = (time.perf_counter() - getattr(g, "action_started", time.perf_counter())) * 1000
+        message = f"{request.method} {request.path} -> {response.status_code} ({elapsed:.0f}ms)"
+        if request.path != "/api/ui/event":
+            if request.method in ("POST", "PUT", "PATCH", "DELETE") or response.status_code >= 400:
+                event("api", message)
+            else:
+                dlog("api", message)
+        return response
+
+    def _unhandled_error(sender, exception, **extra):
+        from core.debug import event
+        event("error", f"{request.method} {request.path}: {type(exception).__name__}: {exception}\n" +
+              "".join(traceback.format_exception(type(exception), exception, exception.__traceback__)))
+
+    got_request_exception.connect(_unhandled_error, sender=app, weak=False)
+
+    @app.post("/api/ui/event")
+    def ui_event():
+        from core.debug import dlog, event
+        data = request.get_json(silent=True) or {}
+        action = str(data.get("action", ""))[:30]
+        control = str(data.get("control", ""))[:120]
+        if action == "error":
+            event("ui", str(data.get("message", "UI error"))[:2000])
+        else:
+            dlog("ui", f"{action} {control}")
+        return jsonify({"ok": True})
     # one request may carry a message plus attachments; Discord's own cap is
     # 25 MB, so refuse anything larger before the handler ever sees it
     app.config["MAX_CONTENT_LENGTH"] = 26 * 1024 * 1024

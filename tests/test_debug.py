@@ -23,6 +23,42 @@ class TestHelper(unittest.TestCase):
 
 
 class TestDlogOutput(unittest.TestCase):
+    def test_important_service_messages_reach_file_output_in_normal_mode(self):
+        import io
+        from contextlib import redirect_stdout
+        service = deals_mod.DealsService()
+        output = io.StringIO()
+        with redirect_stdout(output):
+            service.log("request failed for https://discord.com/api/webhooks/123/secret-token")
+        self.assertIn("[INFO][deals]", output.getvalue())
+        self.assertIn("request failed", output.getvalue())
+        self.assertNotIn("secret-token", output.getvalue())
+        self.assertIn("request failed", service.log_tail()[0])
+
+    def test_api_normal_actions_and_debug_reads_are_separate(self):
+        import io
+        from contextlib import redirect_stdout
+        from unittest.mock import patch
+        from webui.server import create_app
+        app = create_app()
+        app.add_url_rule('/probe', 'probe', lambda: {'ok':True}, methods=['GET','POST'])
+        client = app.test_client()
+        with patch.object(core_config, 'ensure_ready', return_value=OFF):
+            output = io.StringIO()
+            with redirect_stdout(output):
+                client.get('/probe?token=do-not-log')
+            self.assertEqual(output.getvalue(), '')
+            with redirect_stdout(output):
+                client.post('/probe', json={'token':'do-not-log'})
+            self.assertIn('POST /probe -> 200', output.getvalue())
+            self.assertNotIn('do-not-log', output.getvalue())
+        with patch.object(core_config, 'ensure_ready', return_value=ON):
+            output = io.StringIO()
+            with redirect_stdout(output):
+                client.get('/probe?token=do-not-log')
+            self.assertIn('[DEBUG][api]', output.getvalue())
+            self.assertNotIn('do-not-log', output.getvalue())
+
     def test_prints_when_on(self):
         import io
         from contextlib import redirect_stdout
@@ -107,7 +143,7 @@ class TestAlerterCtx(unittest.TestCase):
         self.assertEqual(ctx["min_profit"], float("-inf"))
         self.assertFalse(ctx["avoid_projected"])
         self.assertTrue(ctx["require_all"])
-        self.assertEqual(ctx["inventory"], {"101"})
+        self.assertEqual(ctx["inventory"], {"101": 1})
         self.assertEqual(ctx["wanted"], {"202"})
         self.assertNotIn("webhook", ctx)
         self.assertEqual(ctx["user_id"], "7")

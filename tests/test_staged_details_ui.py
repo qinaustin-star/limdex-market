@@ -27,15 +27,9 @@ class StagedDetailsUiTests(unittest.TestCase):
                 """ + functions + """
                   $("appExportInfo").textContent=stagedStatText();renderStagedFilters();
                 """)
-                self.assertEqual(page.locator("#appExportInfo").inner_text(), "2 items staged")
-                details = page.locator("#stagedDetails")
-                self.assertEqual(details.count(), 1)
-                self.assertFalse(details.evaluate("el => el.open"))
-                self.assertFalse(page.locator("#stagedSavedAt").is_visible())
-                details.locator("summary").click()
-                self.assertIn("2023", page.locator("#stagedSavedAt").inner_text())
-                self.assertIn("drop detection", page.locator("#stagedFiltersInfo").inner_text())
-                page.evaluate('stagedInfo.ids=[];renderStagedFilters()')
-                self.assertFalse(details.is_visible())
+                self.assertFalse(page.locator("#appExportInfo").is_visible())
+                self.assertFalse(page.locator("#stagedDetails").is_visible())
+                self.assertFalse(page.locator("#stagedTabCount").is_visible())
+                self.assertFalse(page.get_by_text("Export details",exact=True).is_visible())
             finally:
                 browser.close()

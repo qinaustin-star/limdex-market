@@ -34,6 +34,7 @@ def rendered_cards():
     constants = re.search(r"const BADGE_LABELS = .*?\nconst BADGE_ORDER = .*?;", source, re.S).group(0)
     hold = re.search(r"const holdIcon = .*?;", source).group(0)
     script = "\n".join((icons, constants, hold, functions)) + r"""
+globalThis.StableDOM ||= {render:(host,html)=>(host.innerHTML=html)};
 const elements={};
 const $=id=>elements[id]||(elements[id]={innerHTML:'',textContent:''});
 const esc=x=>String(x), img=x=>x, invSlice=cards=>cards, valRap=c=>'Value '+c.value;
@@ -67,6 +68,7 @@ def rendered_builder():
     constants = re.search(r"const BADGE_LABELS = .*?\nconst BADGE_ORDER = .*?;", source, re.S).group(0)
     hold = re.search(r"const holdIcon = .*?;", source).group(0)
     script = "\n".join([constants, hold, *functions]) + r"""
+globalThis.StableDOM ||= {render:(host,html)=>(host.innerHTML=html)};
 const elements={};
 const $=id=>elements[id]||(elements[id]={innerHTML:'',textContent:''});
 const esc=x=>String(x), img=x=>x, fmtVal=x=>String(x), effectiveValue=c=>c.value;
