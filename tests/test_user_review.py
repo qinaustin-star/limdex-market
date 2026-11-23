@@ -68,7 +68,7 @@ const fetch=async url=>{urls.push(url);return {ok:true,json:async()=>({rows:[{id
         self.assertNotIn('<summary class="hint">Activity</summary>',SOURCE)
         self.assertNotIn('if(g) g.open = true',function('openSettings'))
         self.assertIn('group.open=false',function('openSettings'))
-        self.assertNotIn('class="btn btn-danger clear-targets"',SOURCE)
+        self.assertIn('class="btn btn-danger clear-targets"',SOURCE)
 
 
 

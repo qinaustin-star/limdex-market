@@ -141,8 +141,8 @@ class BadgeRendererTest(unittest.TestCase):
         self.assertIn('aria-label="Ultra Rare: One of the rarest limiteds, very few copies exist."', search)
         self.assertNotIn("item-badge", plain)
         self.assertNotIn('class="cbadge rare"', inventory)
-        self.assertIn('class="item-badges badge-overlay top-left"', search)
-        self.assertLess(search.index('class="item-badges badge-overlay top-left"'),
+        self.assertIn('class="badge-overlay top-left card-badges', search)
+        self.assertLess(search.index('class="badge-overlay top-left card-badges'),
                         search.index('<div class="invmeta">'))
 
     def test_badges_have_exact_accessible_tooltips_and_corner_containers(self):
@@ -151,7 +151,7 @@ class BadgeRendererTest(unittest.TestCase):
         self.assertIn('title="Rare\nVery few copies exist."', inventory)
         self.assertIn('aria-label="Rare: Very few copies exist."', inventory)
         self.assertIn('badge-overlay top-left', search)
-        self.assertIn("bottom-left", custom)
+        self.assertIn("below-count", custom)
         self.assertIn('On Hold: Roblox holds limiteds for 2 days after a trade and 7 days after a catalog buy.', source)
 
     def test_badge_artwork_is_transparent_in_both_themes(self):
@@ -223,8 +223,8 @@ class BadgeRendererTest(unittest.TestCase):
                                const bad=[], box=e=>e.getBoundingClientRect();
                                const overlap=(a,b)=>a.left<b.right&&b.left<a.right&&a.top<b.bottom&&b.top<a.bottom;
                                for(const rail of rails){
-                                  const art=box(rail.closest(".invimg,.slot")), r=box(rail);
-                                 if(r.left<art.left-1||r.right>art.right+1||r.top<art.top-1||r.bottom>art.bottom+1) bad.push("outside art");
+                                  const art=box(rail.closest(".invcard,.slot")), r=box(rail);
+                                 if(r.left<art.left-1||r.right>art.right+1||r.top<art.top-1||r.bottom>art.bottom+1) bad.push("outside cell");
                                   const card=rail.closest(".invcard,.slot");
                                  for(const badge of rail.querySelectorAll(".item-badge")){
                                    const a=box(badge);
@@ -236,6 +236,13 @@ class BadgeRendererTest(unittest.TestCase):
                                return bad;
                             }""")
                             self.assertEqual(problems, [])
+                            anchors = page.locator(".invgrid .card-badges")
+                            measure = "es=>es.map(e=>{const a=e.getBoundingClientRect(),c=e.closest('.invcard').getBoundingClientRect();return [a.left-c.left,a.top-c.top]})"
+                            before = anchors.evaluate_all(measure)
+                            self.assertTrue(before)
+                            self.assertTrue(anchors.evaluate_all("es=>es.every(e=>e.parentElement.matches('.invcard'))"))
+                            page.locator(".invgrid .invimg").evaluate_all("es=>es.forEach(e=>{e.style.width='36px';e.style.marginLeft='20px'})")
+                            self.assertEqual(anchors.evaluate_all(measure), before)
                             if os.environ.get("BADGE_SCREENSHOT_DIR"):
                                 page.screenshot(animations="disabled", path=str(Path(os.environ["BADGE_SCREENSHOT_DIR"]) /
                                                         f"rolimons-{width}-{theme}.png"))

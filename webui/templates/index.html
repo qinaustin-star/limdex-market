@@ -82,8 +82,14 @@
   .sk-line{height:10px;border-radius:4px;margin-top:8px;background:linear-gradient(90deg,var(--panel2),var(--panel),var(--panel2));background-size:200% 100%;animation:shimmer 1.5s linear infinite}
   .sk-line.w80{width:80%} .sk-line.w60{width:60%}
   @keyframes shimmer{from{background-position:200% 0}to{background-position:-200% 0}}
-  main{padding:14px 16px;max-width:1100px;margin:0 auto}
-  .tabs{display:flex;gap:2px;margin-bottom:14px;flex-wrap:wrap;border-bottom:1px solid var(--line-soft);position:sticky;top:var(--hdr,52px);z-index:30;background:var(--bg);padding-top:6px}
+  html{height:100%;overflow:hidden}
+  body{display:flex;flex-direction:column;height:100dvh;overflow:hidden}
+  body>header{flex:none}
+  main{flex:1;min-height:0;width:100%;max-width:none;margin:0;box-sizing:border-box;
+    padding:0 max(16px,calc((100% - 1068px)/2)) 14px;overflow-y:auto;scrollbar-gutter:stable;scroll-padding-top:64px}
+  main::-webkit-scrollbar-track{margin-block:8px}
+  main>.tabs{padding-top:20px}
+  .tabs{display:flex;gap:2px;margin-bottom:14px;flex-wrap:wrap;border-bottom:1px solid var(--line-soft);position:sticky;top:0;z-index:30;background:var(--bg);padding-top:6px}
   .tabs.subtabs{position:static;top:auto;z-index:auto}
   .tabs button{background:none;border:none;border-bottom:2px solid transparent;color:var(--dim);
     padding:8px 14px;margin-bottom:-1px;border-radius:0;cursor:pointer;font:inherit;
@@ -123,13 +129,9 @@
   .btn:hover{border-color:var(--accent)}
   .btn:active:not(:disabled){transform:scale(.98)}
   .btn-primary{background:var(--fill);border-color:var(--fill);color:var(--on-fill);font-weight:600}
-  .btn-primary:hover{background:#0f6fd6;border-color:#0f6fd6}
   .btn-ok{background:var(--ok-line);border-color:var(--ok-line);color:#fff}
-  .btn-ok:hover{filter:brightness(1.15)}
   .btn-warn{background:var(--danger-line);border-color:var(--danger-line);color:#fff}
-  .btn-warn:hover{filter:brightness(1.15)}
   .btn-danger{background:var(--danger-line);border-color:var(--danger-line);color:#fff}
-  .btn-danger:hover{filter:brightness(1.15)}
   .btn.clear-targets{font-size:var(--fs-md)}
   .btn:disabled{opacity:.45;cursor:not-allowed}
   .log{background:var(--sunken);border:1px solid var(--line-strong);border-radius:8px;padding:8px 10px;
@@ -271,7 +273,7 @@
   .invcard.allheld{opacity:.5}
   .invname{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .invmeta{font-size:11px;color:var(--dim)}
-  .invcard .invname{white-space:normal;overflow-wrap:anywhere;height:2.7em;line-height:1.35;overflow:auto;text-overflow:clip;scrollbar-width:thin}
+  .invcard .invname{white-space:normal;overflow-wrap:anywhere;height:2.7em;line-height:1.35;overflow:auto;text-overflow:clip;}
   #snipePanel .invmeta{font-size:12px}
   .demand{display:inline-flex;gap:2px;margin-left:5px;vertical-align:1px}
   .demand i{width:6px;height:6px;border:1px solid var(--line-strong);background:transparent}
@@ -280,6 +282,11 @@
   .badge-overlay{position:absolute;z-index:3;pointer-events:auto}
   .badge-overlay.top-left{top:4px;left:4px}
   .badge-overlay.bottom-left{bottom:4px;left:4px}
+  .invcard>.card-badges{top:4px;left:4px;bottom:auto;max-width:calc(100% - 8px)}
+  .invcard>.card-badges.below-count{top:24px}
+  .invcard>.card-badges.with-hold:not(.below-count){max-width:calc(100% - 48px)}
+  .invcard>.card-badges.with-quantity{max-width:calc(100% - 40px)}
+  .invcard>.card-badges .item-badges{display:flex;max-width:100%;box-sizing:border-box}
   .item-badge{display:inline-flex;width:15px;height:15px;align-items:center;justify-content:center}
   .item-badge img{display:block;width:15px;height:15px;object-fit:contain;background:transparent;border:0;filter:none}
   .data-warning{margin:12px 0;padding:12px 14px;border:1px solid var(--warn-line);border-radius:8px;background:var(--warn-bg);color:var(--warn-text);font-size:14px;line-height:1.5;font-weight:600;overflow-wrap:anywhere}
@@ -386,22 +393,18 @@
   /* tab/pane entrance */
   @keyframes fadeIn{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:none}}
   /* scrollbars */
-  .log::-webkit-scrollbar,.invgrid::-webkit-scrollbar,.wantlist::-webkit-scrollbar{width:10px;height:10px}
-  .log::-webkit-scrollbar-thumb,.invgrid::-webkit-scrollbar-thumb,.wantlist::-webkit-scrollbar-thumb{background:var(--line-strong);border-radius:var(--radius-full)}
-  .log::-webkit-scrollbar-thumb:hover,.invgrid::-webkit-scrollbar-thumb:hover,.wantlist::-webkit-scrollbar-thumb:hover{background:var(--dim)}
-  .log::-webkit-scrollbar-track,.invgrid::-webkit-scrollbar-track,.wantlist::-webkit-scrollbar-track{background:transparent}
-  /* reduced motion */
+/* reduced motion */
   @media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
   /* header actions (.btn-ghost) + icon */
   .btn-ghost{background:transparent;color:var(--dim);border:1px solid var(--line)}
   .btn-ghost:hover:not(:disabled){color:var(--text);border-color:var(--dim)}
   .ico{width:1em;height:1em;display:inline-block;vertical-align:-.125em;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
   /* frameless window controls */
-  header{position:sticky;top:0;z-index:100;background:var(--panel);padding-right:194px;cursor:default;user-select:none}
+  header{position:relative;top:auto;z-index:100;background:var(--panel);padding-right:194px;cursor:default;user-select:none}
   .winbtns{position:absolute;top:50%;transform:translateY(-50%);right:8px;display:flex;gap:4px}
   .winbtn{width:42px;height:32px;display:inline-flex;align-items:center;justify-content:center;background:transparent;border:0;border-radius:6px;color:var(--dim);padding:0;font-family:"Segoe MDL2 Assets","Segoe Fluent Icons",var(--sans);font-size:13px;line-height:1;cursor:pointer}
   .winbtn:hover{background:var(--panel2);color:var(--text)}
-  .winbtn.close:hover{background:var(--danger-line);color:#fff}
+  .winbtn.close:hover{background:var(--action-danger);color:#fff}
   /* modal overlay (settings) */
   .modal-back{display:none;position:fixed;inset:0;z-index:200;background:rgba(0,0,0,.55);align-items:flex-start;justify-content:center;padding:40px 16px;overflow-y:auto}
   [data-theme="light"] .modal-back{background:rgba(0,0,0,.3)}
@@ -413,8 +416,14 @@
   #tab-settings{min-height:0;overflow-y:auto;padding:2px}
   #settingsOverlay .settings-actions{flex:none;margin-top:12px;justify-content:space-between}
   .subtab{padding-top:10px}
-  #snipePanel:not(:has(.subtab.on)){padding-top:var(--space-2);padding-bottom:var(--space-2)}
-  #snipePanel .subtabs{padding-top:0;margin-bottom:0}
+  #snipePanel{padding-top:0;padding-bottom:0}
+  #snipePanel .subtabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:0;margin:0 -16px!important;gap:0;background:transparent;border:0;border-radius:9px;overflow:hidden}
+  #snipePanel .subtabs button{position:relative;width:100%;min-width:0;height:44px;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;margin:0;padding:10px 40px;border:0;border-radius:0;background:transparent;color:var(--dim);font-weight:600;line-height:20px;white-space:nowrap}
+  #snipePanel .subtabs button+button{border-left:1px solid var(--line-strong)}
+  #snipePanel .subtabs button:hover{background:var(--panel2);color:var(--text)}
+  #snipePanel .subtabs button.on{background:var(--panel2);color:var(--text);box-shadow:inset 0 -2px var(--action-primary)}
+  #snipePanel .subtab{padding:16px 0}
+  #snipePanel #stagedTabCount{position:absolute;right:6px;top:50%;transform:translateY(-50%);padding:0 4px;font-size:11px;line-height:16px}
   .setgroup>summary{cursor:pointer;font-weight:600;font-size:14px;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:8px;margin:0;padding:2px 0}
   .setgroup>summary::-webkit-details-marker{display:none}
   .setgroup>summary::after{content:"\25BE";color:var(--dim);font-size:12px;transition:transform var(--dur-fast) var(--ease-out)}
@@ -422,8 +431,15 @@
   .setgroup[open]>summary{margin-bottom:10px}
   .setgroup>summary .hint{font-weight:400}
 
-  .selection-total{display:inline-flex;align-items:center;gap:5px;margin-right:14px;font-size:12px}
-  .clear-targets{width:30px;min-height:30px;padding:0;display:inline-grid;place-items:center;font-size:18px}
+  .selection-summary{display:flex;align-items:center;flex-wrap:wrap;gap:8px 16px;min-height:36px;margin:8px 0 10px;font:inherit;font-variant-numeric:normal}
+  .selection-count{white-space:nowrap}
+  .selection-metrics{display:flex;align-items:center;gap:16px;margin-left:0;color:var(--dim)}
+  .selection-metrics>span{display:inline-flex;align-items:baseline;gap:6px;white-space:nowrap}
+  .selection-summary b{font-weight:600;color:var(--text)}
+  .selection-summary>.clear-targets{flex:none;margin-left:0}
+  .selection-metrics[hidden]+.clear-targets{margin-left:0}
+  .tabs.subtabs{position:static}
+  .selector-x,.clear-targets{box-sizing:border-box;flex:0 0 36px;width:36px;height:36px;min-width:36px;min-height:36px;padding:0;display:inline-flex;align-items:center;justify-content:center}
   .unit-field{position:relative;display:block}
   .unit-field input{width:100%;padding-right:76px}
   .unit-field>span{position:absolute;right:12px;top:50%;transform:translateY(-50%);color:var(--dim);pointer-events:none;font-size:12px}
@@ -445,7 +461,7 @@
   #settingsBody,#settingsOverlay #tab-settings{flex:1 1 auto;min-height:0;overflow:auto;padding:2px 4px 12px 2px;scroll-padding:12px;display:block}
   #settingsOverlay details{flex:none;overflow:visible}
   #settingsOverlay input[type="checkbox"]{appearance:none;-webkit-appearance:none;box-sizing:border-box;flex:0 0 16px!important;width:16px!important;min-width:16px;max-width:16px;height:16px!important;min-height:16px;max-height:16px;padding:0!important;margin:0;border:1px solid #606067;border-radius:4px;background:var(--settings-field);cursor:pointer;vertical-align:middle}
-  #settingsOverlay input[type="checkbox"]:checked{background-color:#1470c9;border-color:#1470c9;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m3.5 8 3 3 6-6' stroke='white' stroke-width='2' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-size:14px;background-position:center;background-repeat:no-repeat}
+  #settingsOverlay input[type="checkbox"]:checked{background-color:var(--action-primary);border-color:var(--action-primary);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m3.5 8 3 3 6-6' stroke='white' stroke-width='2' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-size:14px;background-position:center;background-repeat:no-repeat}
   #settingsOverlay input[type="checkbox"]::after{content:none}
   #settingsOverlay input[type="checkbox"]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
   #settingsOverlay input[type="checkbox"]:disabled{opacity:.5}
@@ -469,7 +485,10 @@
   .invgrid{grid-template-columns:repeat(7,minmax(0,1fr))}
   #stagedCell{height:408px;max-height:none}
 @media(max-width:700px){.invgrid{grid-template-columns:repeat(auto-fill,minmax(110px,1fr))}}
+
 </style>
+<link rel="stylesheet" href="{{ url_for('static', filename='buttons.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='scrollbars.css') }}">
 </head>
 <body>
 <header>
@@ -518,7 +537,7 @@
       </div>
       <div class="subtab" id="subtab-output" data-subpane="output">
       <div class="field"><label>Tags</label><div class="row" id="loopTags"><span class="hint">loading…</span></div><span class="hint" id="outMsg" role="status" aria-live="polite"></span></div>
-      <div class="row" style="margin-top:8px"><input type="text" id="loopSearch" placeholder="Search catalog" autocomplete="off" aria-label="Search the Rolimons catalog by name, Rolimons or Routility acronym, or ID" style="width:100%;flex:1"><button class="btn" id="loopClearBtn" onclick="clearSearch('loopSearch','loopWantList')" aria-label="Clear search">×</button></div>
+      <div class="row" style="margin-top:8px"><input type="text" id="loopSearch" placeholder="Search catalog" autocomplete="off" aria-label="Search the Rolimons catalog by name, Rolimons or Routility acronym, or ID" style="width:100%;flex:1"><button class="btn" id="loopClearBtn" onclick="clearSearch('loopSearch','loopWantList')" aria-label="Clear search"><svg class="control-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
       <div class="catgrid" id="loopWantList" style="margin-top:8px"></div>
       </div>
     </div>
@@ -568,7 +587,7 @@
         <span class="hint" id="invGridStatus" role="status" aria-live="polite"></span>
       </div>
       <div class="subtab" id="alertsPaneWant" data-subpane="want">
-        <div class="row"><input type="text" id="wantSearch" placeholder="Search catalog" autocomplete="off" aria-label="Search the Rolimons catalog by name, Rolimons or Routility acronym, or ID" style="flex:1"><button class="btn" id="wantClearBtn" onclick="clearSearch('wantSearch','wantList')" aria-label="Clear search">×</button></div>
+        <div class="row"><input type="text" id="wantSearch" placeholder="Search catalog" autocomplete="off" aria-label="Search the Rolimons catalog by name, Rolimons or Routility acronym, or ID" style="flex:1"><button class="btn" id="wantClearBtn" onclick="clearSearch('wantSearch','wantList')" aria-label="Clear search"><svg class="control-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
         <div class="invgrid" id="wantList" style="margin-top:8px" aria-busy="false"></div>
         <span class="hint" id="wantListStatus" role="status" aria-live="polite"></span>
       </div>
@@ -603,9 +622,12 @@
         <span id="dealsMode" hidden></span>
       </div>
       <div class="subtab" data-subpane="selector">
-        <div class="row"><input type="text" id="snipeSearch" placeholder="Search catalog" autocomplete="off" aria-label="Search the Rolimons catalog by name, Rolimons or Routility acronym, or ID" style="flex:1"><button class="btn" onclick="clearSearch('snipeSearch','snipeList')" aria-label="Clear search">×</button><span class="hint" id="snipeSaved"></span></div>
-        <div class="statline" style="margin-top:8px"><span class="selection-total"><b id="snipeCount">0</b> selected</span><span class="selection-total">Value <b id="snipeTotV">0</b></span><span class="selection-total">RAP <b id="snipeTotR">0</b></span>
-          <button class="btn clear-targets" id="snipeClearBtn" style="margin-left:8px" onclick="clearSnipeSel()" disabled aria-label="Clear targets">×</button></div>
+        <div class="row"><input type="text" id="snipeSearch" placeholder="Search catalog" autocomplete="off" aria-label="Search the Rolimons catalog by name, Rolimons or Routility acronym, or ID" style="flex:1"><button class="btn selector-x" id="snipeSearchClear" onclick="clearSearch('snipeSearch','snipeList')" aria-label="Clear search"><svg class="control-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
+        <div class="hint" id="snipeSaved" role="status" hidden></div>
+        <div class="selection-summary">
+          <span class="selection-count"><b id="snipeCount">0</b> selected</span>
+          <div class="selection-metrics" id="snipeTotals" hidden><span>Value <b id="snipeTotV">0</b></span><span>RAP <b id="snipeTotR">0</b></span></div>
+          <button class="btn btn-danger clear-targets" id="snipeClearBtn" onclick="clearSnipeSel()" disabled aria-label="Clear targets"><svg class="control-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
         <div class="invgrid" id="snipeList" style="margin-top:8px"><span class="hint">searching…</span></div>
       </div>
       <div class="subtab" data-subpane="extension">
@@ -619,7 +641,7 @@
         <div class="row staged-actions">
           <button class="btn btn-primary" id="btn-load-app-export" onclick="loadAppExport()">Load staged items</button>
           <button class="btn" id="btn-run-export-filters" onclick="runExportFilters()" style="margin-left:8px">Load filters</button>
-          <button class="btn clear-targets" id="btn-clear-app-export" onclick="clearDealsExtension()" style="margin-left:8px" aria-label="Clear targets">×</button>
+          <button class="btn btn-danger clear-targets" id="btn-clear-app-export" onclick="clearDealsExtension()" style="margin-left:8px" aria-label="Clear targets"><svg class="control-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
           <span class="hint" id="appExportHint" role="status"></span></div>
         <div class="row"><input type="text" id="stagedSearch" placeholder="Filter staged items" autocomplete="off" aria-label="Filter staged items by name, Rolimons or Routility acronym, or ID" style="flex:1"><button class="btn" onclick="stagedFilterClear()">Clear search</button></div>
         <div class="invgrid" id="stagedCell" role="region" aria-label="Staged items" tabindex="0" style="margin-top:8px"><div class="state"><div class="state-title">Nothing staged</div></div></div>
@@ -674,7 +696,7 @@
         </div>
         <button class="btn btn-primary" onclick="dcSaveSetup()">Save</button>
         <span class="hint" id="dcProfileMsg" aria-live="polite"></span>
-        <button class="btn btn-ghost" id="dcProfileMsgX" style="display:none;padding:2px 8px" onclick="dcProfileMsg('')" aria-label="Dismiss setup message">×</button>
+        <button class="btn btn-ghost" id="dcProfileMsgX" style="display:none;padding:2px 8px" onclick="dcProfileMsg('')" aria-label="Dismiss setup message"><svg class="control-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
         <span class="hint" id="dcSetupSrc" hidden></span>
       </div>
       <div class="row" id="dcProfileWarn" style="display:none;margin-top:8px"></div>
@@ -800,7 +822,7 @@
     <div class="modal" role="dialog" aria-modal="true" aria-labelledby="unavailTitle" style="width:min(620px,94vw)">
       <div class="modal-top">
         <h2 id="unavailTitle">Some items are no longer yours</h2>
-        <button class="btn" onclick="closeUnavailable()" aria-label="Close">&#x2715;</button>
+        <button class="btn" onclick="closeUnavailable()" aria-label="Close"><svg class="control-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
       </div>
       <div id="unavailBody"></div>
       <div class="row" style="margin-top:14px;justify-content:flex-end;flex-wrap:wrap;gap:8px">
@@ -816,7 +838,7 @@
   <div class="modal-back" id="filterModal" onkeydown="filterDialogKey(event)">
     <div class="modal" role="dialog" aria-modal="true" aria-labelledby="filterTitle" tabindex="-1" style="width:min(420px,94vw)">
       <div class="modal-top"><h2 id="filterTitle">Value range</h2>
-        <button class="btn" onclick="closeFilter()" aria-label="Close">&#x2715;</button></div>
+        <button class="btn" onclick="closeFilter()" aria-label="Close"><svg class="control-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
       <div class="field"><label for="fMin">Min</label><input type="number" id="fMin" name="minimum_value" min="0" step="any" autocomplete="off" aria-describedby="filterErr"></div>
       <div class="field"><label for="fMax">Max</label><input type="number" id="fMax" name="maximum_value" min="0" step="any" autocomplete="off" aria-describedby="filterErr"></div>
       <div class="hint" id="filterErr" role="status" aria-live="polite" style="color:var(--warn-text)"></div>
@@ -833,12 +855,12 @@
     <div class="modal" role="dialog" aria-modal="true" aria-labelledby="attViewerName" style="width:auto;max-width:min(1000px,94vw)">
       <div class="modal-top">
         <h2 id="attViewerName">Attachment</h2>
-        <button class="btn" onclick="dcCloseViewer()" aria-label="Close">&#x2715;</button>
+        <button class="btn" onclick="dcCloseViewer()" aria-label="Close"><svg class="control-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
       </div>
       <div class="row" style="align-items:center;justify-content:center;gap:8px;flex-wrap:nowrap">
-        <button class="btn" id="attPrev" onclick="dcStepViewer(-1)" aria-label="Previous">&#x2039;</button>
+        <button class="btn" id="attPrev" onclick="dcStepViewer(-1)" aria-label="Previous"><svg class="control-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></button>
         <img id="attViewerImg" alt="" style="max-width:100%;max-height:70vh;object-fit:contain;border-radius:6px;background:var(--sunken)">
-        <button class="btn" id="attNext" onclick="dcStepViewer(1)" aria-label="Next">&#x203A;</button>
+        <button class="btn" id="attNext" onclick="dcStepViewer(1)" aria-label="Next"><svg class="control-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
       </div>
       <div class="hint" id="attViewerNote" style="display:none;text-align:center;padding:10px"></div>
     </div>
@@ -1854,8 +1876,8 @@ function renderInvGrid(){
       <div class="invimg">
         ${c.image_url?`<img alt="" decoding="async" src="${esc(img(c.image_url))}" onload="this.classList.add('on');const p=this.parentElement.querySelector('.ph');if(p)p.style.display='none';">`:""}
         <div class="ph">${IMG_PH}</div>
-        ${itemBadges(c)?`<span class="item-badges badge-overlay ${c.copies>1?'bottom-left':'top-left'}" aria-label="Item badges">${itemBadges(c)}</span>`:""}
       </div>
+      ${itemBadges(c)?`<div class="badge-overlay top-left card-badges ${c.copies>1?'below-count':''} ${c.held?'with-hold':''}">${itemBadges(c)}</div>`:""}
       ${c.copies>1?`<div class="invcopies">${c.copies}x</div>`:""}
       <div class="invname" title="${esc(c.name)}" data-item-name="${esc(c.name)}" data-item-acronym="${esc(c.acronym||'')}">${esc(c.name)}</div>
       <div class="invmeta">${valRap(c)}${cardMarks(c)}</div>
@@ -1893,8 +1915,8 @@ function searchCard(c, onclick, sel, qty, prefix, onctx){
     <div class="invimg">
       ${c.image_url?`<img alt="" decoding="async" src="${esc(img(c.image_url))}" onload="this.classList.add('on');const p=this.parentElement.querySelector('.ph');if(p)p.style.display='none';">`:""}
       <div class="ph">${IMG_PH}</div>
-      ${itemBadges(c)?`<span class="item-badges badge-overlay top-left" aria-label="Item badges">${itemBadges(c)}</span>`:""}
     </div>
+      ${itemBadges(c)?`<div class="badge-overlay top-left card-badges ${qty?'with-quantity':''}">${itemBadges(c)}</div>`:""}
       ${qty?`<div class="qbadge">x${qty}</div>`:""}
       <div class="invname" title="${esc(c.name)}" data-item-name="${esc(c.name)}" data-item-acronym="${esc(c.acronym||'')}">${esc(c.name)}</div>
       <div class="invmeta">${valRap(c)}${cardMarks(c)}</div>
@@ -2170,10 +2192,10 @@ function stagedFilterClear(){
 function flashPicker(ok, text){
   const el = $("snipeSaved");
   if(!el) return;
-  el.textContent = ok ? (text || "Saved") : (text || "Save failed");
-  el.style.color = ok ? "" : "var(--err)";
   clearTimeout(el._t);
-  if(ok) el._t = setTimeout(()=>{ el.textContent = ""; }, 3000);
+  el.textContent = ok ? "" : (text || "Save failed");
+  el.hidden = ok;
+  el.style.color = "var(--err)";
 }
 
 async function persistSel(){
@@ -2211,6 +2233,7 @@ function renderSnipeStats(){
     }
   }
   if($("snipeCount")) $("snipeCount").textContent = snipeSel.size;
+  if($("snipeTotals")) $("snipeTotals").hidden = snipeSel.size === 0;
   if($("snipeTotV")) $("snipeTotV").textContent = fmtVal(v);
   if($("snipeTotR")) $("snipeTotR").textContent = fmtVal(r);
   syncClearBtns();
@@ -2249,9 +2272,7 @@ function toggleSnipe(id, el){
     // While an extension load is active, adding anything manually is blocked
     // (Unload first). Unselecting stays allowed.
     if(extLoaded.size){
-      const hint = $("snipeSaved");
-      if(hint){ hint.textContent = "Clear targets before selecting manually.";
-        setTimeout(()=>{ hint.textContent = ""; }, 3000); }
+      flashPicker(false, "Clear targets before selecting manually.");
       return;
     }
     snipeSel.add(id);
@@ -2731,8 +2752,8 @@ function renderCustomGrid(){
       <div class="invimg">
         ${c.image_url?`<img alt="" decoding="async" src="${esc(img(c.image_url))}" onload="this.classList.add('on');const p=this.parentElement.querySelector('.ph');if(p)p.style.display='none';">`:""}
         <div class="ph">${IMG_PH}</div>
-        ${itemBadges(c)?`<span class="item-badges badge-overlay ${c.copies>1?'bottom-left':'top-left'}" aria-label="Item badges">${itemBadges(c)}</span>`:""}
       </div>
+      ${itemBadges(c)?`<div class="badge-overlay top-left card-badges ${c.copies>1?'below-count':''} ${c.held?'with-hold':''}">${itemBadges(c)}</div>`:""}
       ${c.copies>1?`<div class="invcopies">${c.copies}x</div>`:""}
       <div class="invname" title="${esc(c.name)}" data-item-name="${esc(c.name)}" data-item-acronym="${esc(c.acronym||'')}">${esc(c.name)}</div>
       <div class="invmeta">${valRap(c)}${cardMarks(c)}</div>
@@ -3113,11 +3134,11 @@ function makeSavePicker(rootId, cfg){
       nm.className = "ddsel-name"; nm.textContent = n; nm.title = n;
       const rn = document.createElement("button");
       rn.type = "button"; rn.className = "ddsel-ico"; rn.setAttribute("aria-label", "Rename " + n);
-      rn.innerHTML = "&#9998;";
+      rn.innerHTML = IC_SVG('<path d="m4 16-1 5 5-1L20 8l-4-4L4 16Zm10-10 4 4"/>');
       rn.addEventListener("click", e => { e.stopPropagation(); beginRename(it, n); });
       const dl = document.createElement("button");
       dl.type = "button"; dl.className = "ddsel-ico ddsel-x"; dl.setAttribute("aria-label", "Delete " + n);
-      dl.innerHTML = "&times;";
+      dl.innerHTML = IC.x;
       dl.addEventListener("click", async e => { e.stopPropagation(); await cfg.onDelete(n); render(); });
       it.addEventListener("click", () => pick(n));
       it.append(nm, rn, dl);
@@ -3890,7 +3911,7 @@ function dcRenderAtts(){
       ? `<button class="btn" style="padding:0;border:none;background:none" onclick="dcViewAtt(${i})" title="Click to view full size" aria-label="Preview ${esc(n.replace(/^[0-9a-f]{8}_/, ""))}"><img src="/api/discord/attachment/${encodeURIComponent(n)}" alt="" style="cursor:zoom-in" onerror="this.outerHTML='Preview unavailable'"></button>`
       : `<span style="flex:none;width:28px;height:28px;display:inline-flex;align-items:center;justify-content:center;color:var(--dim)">${IMG_PH}</span>`)
     + `<span>${esc(n.replace(/^[0-9a-f]{8}_/, ""))}</span>`
-    + `<button onclick="dcRemoveAtt('${esc(n)}')" aria-label="Remove attachment">×</button></span>`
+    + `<button onclick="dcRemoveAtt('${esc(n)}')" aria-label="Remove attachment"><svg class="control-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></span>`
   ).join(""));
 }
 function dcRemoveAtt(name){
