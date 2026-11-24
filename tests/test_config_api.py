@@ -2,10 +2,11 @@
 import shutil
 import tempfile
 import unittest
+from pathlib import Path
 from unittest import mock
 
 from core import config as core_config
-from core import state
+from core import routility_ads, state
 from webui import server as srv
 
 COOKIE = "REAL-ROBLOSECURITY-VALUE"
@@ -98,6 +99,47 @@ class TestConfigMasking(unittest.TestCase):
         self.assertEqual(body["poster"]["roblox_cookie"], COOKIE)
         self.assertEqual(body["poster"]["roli_verification"], JWT)
         self.assertEqual(body["adurite"]["cookies"]["session"], "SECRET-SESSION")
+
+    def test_alert_value_ranges_are_saved_independently(self):
+        for basis, price in (("routility_value", 1500), ("routility_usd", 15)):
+            result = self._post({"trade_alerts": {
+                "alert_value_basis": basis,
+                "value_filters_by_basis": {basis: {"101": {"max": price}}},
+            }})
+            self.assertEqual(result.status_code, 200)
+        settings = self._get("/api/config")["trade_alerts"]
+        self.assertEqual(settings["value_filters"], {})
+        self.assertEqual(settings["display_value_basis"], "rolimons_value")
+        self.assertEqual(settings["alert_value_basis"], "routility_usd")
+        self.assertEqual(settings["value_filters_by_basis"]["routility_value"]["101"]["max"], 1500)
+        self.assertEqual(settings["value_filters_by_basis"]["routility_usd"]["101"]["max"], 15)
+    def test_manual_routility_session_is_write_only_and_can_return_to_sync(self):
+        key = "routility_manual_session"
+        Path(state.store_path("routility-session.json")).write_text(
+            '{"session":"SYNCED"}', encoding="utf-8")
+        self.assertEqual(self._post({"poster": {
+            key: "Cookie: session=MANUAL; extra=a=b"
+        }}).status_code, 200)
+        for url in ("/api/config", "/api/config?full=1"):
+            self.assertEqual(self._get(url)["poster"][key], srv.MASK)
+        self.assertEqual(self._post({"poster": {key: srv.MASK}}).status_code, 200)
+        self.assertEqual(routility_ads.load_session(self._stored("poster", key)),
+                         {"session": "MANUAL", "extra": "a=b"})
+        self.assertEqual(self._post({"poster": {key: None}}).status_code, 200)
+        self.assertFalse(self._get("/api/config?full=1")["poster"][key])
+        self.assertEqual(routility_ads.load_session(self._stored("poster", key)),
+                         {"session": "SYNCED"})
+
+    def test_invalid_routility_cookie_headers_leave_stored_session_intact(self):
+        key = "routility_manual_session"
+        existing = "session=EXISTING"
+        self.assertEqual(self._post({"poster": {key: existing}}).status_code, 200)
+        for invalid in ("no-value", "session=first; session=second", "session=bad\r\nInjected: value", {}):
+            with self.subTest(value=invalid):
+                result = self._post({"poster": {key: invalid, "delay_minutes": 30}})
+                self.assertEqual(result.status_code, 400)
+                self.assertEqual(self._stored("poster", key), existing)
+                self.assertEqual(self._stored("poster", "delay_minutes"), 24)
 
     def test_masking_does_not_mutate_stored_config(self):
         self._get("/api/config")

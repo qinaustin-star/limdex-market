@@ -36,18 +36,29 @@ class ControlsTest(unittest.TestCase):
     @unittest.skipUnless(shutil.which('node'), 'Node required')
     def test_disable_preserve_and_payload_isolation(self):
         html = HTML.read_text(encoding='utf-8')
-        functions = '\n'.join(body(html, n) for n in ('updateRequestAlternatives', 'requestAlternativesConfig', 'saveCfg'))
+        functions = '\n'.join(body(html, n) for n in (
+            'updateRequestAlternatives', 'requestAlternativesConfig', 'saveCfg', 'saveFields', 'saveFieldValue'))
         script = '''
 const assert=require('node:assert/strict');
 const fields = {};
 for(const id of IDS) fields[id]={value:'',checked:false,disabled:false,validity:{valid:true},reportValidity(){}};
 const $=id=>fields[id];
+const document={querySelectorAll:()=>[$('s_routility_manual_session'),$('s_roli_verification')]};
 let cfgLoaded=true,cfg={},uiMode=false,dcAutoTried=false;
 const PAY_KEYS=[],snipeSel=new Set(),saveBaselines={},posts=[],errors=[];
-const parseCookies=()=>({}),saveFingerprint=()=>'',updateSaveButton=()=>{},tickSaved=()=>{},renderRoliExpiry=()=>{};
+const parseCookies=()=>({}),updateSaveButton=()=>{},tickSaved=()=>{},renderRoliExpiry=()=>{};
 const flashSaved=(s,ok,text)=>{if(!ok) errors.push(text);};
 const extraLimitConfig=()=>({max_side_ratio:150,max_side_ratio_enabled:true});
-const fetch=async(url,opts)=>{if(opts)posts.push(JSON.parse(opts.body));return {ok:true,json:async()=>({app:{}})};};
+let maskedSession='';
+const fetch=async(url,opts)=>{
+  if(opts){
+    const body=JSON.parse(opts.body);
+    posts.push(body);
+    if(Object.hasOwn(body.poster || {}, 'routility_manual_session'))
+      maskedSession=body.poster.routility_manual_session ? '••••••••' : '';
+  }
+  return {ok:true,json:async()=>({app:{},poster:{routility_manual_session:maskedSession}})};
+};
 ''' .replace('IDS', json.dumps(re.findall(r'\bid="([^"]+)"', html))) + functions + '''
 (async()=>{
 $('s_request_alternatives_tolerance_pct').value='7.5';
@@ -62,11 +73,24 @@ assert.equal($('s_request_alternatives_tolerance_pct').value,'7.5');
 await saveCfg('settings');
 assert.equal(posts[0].trade_alerts.request_alternatives_tolerance_pct,7.5);
 assert.equal(posts[0].trade_alerts.request_alternatives_enabled,true);
+assert.equal(Object.hasOwn(posts[0].poster,'routility_manual_session'),false);
 await saveCfg('trade_alerts'); await saveCfg('adurite');
 assert.deepEqual(posts[1],{trade_alerts:{max_side_ratio:150,max_side_ratio_enabled:true}});
 assert.equal(JSON.stringify(posts[2]).includes('request_alternatives'),false);
 $('s_request_alternatives_tolerance_pct').value=''; await saveCfg('settings');
 assert.equal(posts.length,3); assert.equal(errors.length,1);
+$('s_request_alternatives_tolerance_pct').value='7.5';
+const session=$('s_routility_manual_session');
+session.value='session=example';
+await saveCfg('settings');
+assert.equal(posts[3].poster.routility_manual_session,'session=example');
+assert.equal(session.value,'••••••••');
+await saveCfg('settings');
+assert.equal(Object.hasOwn(posts[4].poster,'routility_manual_session'),false);
+session.value='';
+await saveCfg('settings');
+assert.equal(posts[5].poster.routility_manual_session,null);
+assert.equal(session.value,'');
 })().catch(e=>{console.error(e);process.exit(1)});
 '''
         result = subprocess.run([shutil.which('node'), '-e', script], capture_output=True, text=True)

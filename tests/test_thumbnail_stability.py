@@ -11,7 +11,7 @@ from core.config import _DEFAULTS
 ROOT=Path(__file__).resolve().parents[1]
 app=Flask(__name__,template_folder=str(ROOT/'webui/templates'),static_folder=str(ROOT/'webui/static'))
 CARDS=[dict(id=str(n),name='Fixture crown '+str(n),acronym='FC',copies=3,held=0,
-            value=1000,rap=900,image_url='/static/item-badges/rare.png',badges=[])
+            value=1000,rap=900,demand=1,image_url='/static/item-badges/rare.png',badges=[])
        for n in (101,202,303)]
 
 @app.get('/')
@@ -26,6 +26,9 @@ def api(path):
         return jsonify(config)
     if path in ('inventory','poster/inventory'):
         return jsonify(cards=CARDS,revision=1,player_id='77')
+    if path == 'catalog/prices':
+        return jsonify(prices={str(item): {"routility_value": value, "demand": "high"}
+                               for item, value in ((101, 1300), (202, 1900), (303, 1400))})
     if path.startswith('catalog/'):
         return jsonify(rows=CARDS)
     if path.endswith('/start') or path.endswith('/send'):
@@ -107,3 +110,37 @@ class ThumbnailStabilityTests(unittest.TestCase):
         self.remember('#loopList img')
         self.page.evaluate('renderLoop();renderLoop()')
         self.unchanged('#loopList img')
+
+    def test_valuation_switch_preserves_cards_and_catalog_results(self):
+        self.page.evaluate("posterFocus('offer'); addCustomSlot('101');")
+        for load, selector in [('searchCatalog()', '#wantList .invcard'),
+                               ('searchCatalogLoop()', '#loopWantList .invcard'),
+                               ('pickerSearch()', '#snipeList .invcard')]:
+            self.page.evaluate(load)
+            self.page.locator(selector).first.wait_for(state='attached')
+        self.remember('#customGrid .invimg>img')
+        searches = []
+        self.page.on('request', lambda req: searches.append(req.url)
+                     if '/api/catalog/search?' in req.url else None)
+        self.page.locator('#alertDisplayBasis').click()
+        self.page.wait_for_function("displayValueBasis === 'routility_value' && !basisSaving")
+        self.unchanged('#customGrid .invimg>img')
+        self.assertEqual(self.page.locator('#cc_101 [data-valuation-item]').text_content(), 'Value 1.3k')
+        self.assertEqual(self.page.locator('#cc_101 .demand').get_attribute('aria-label'), 'Demand: high')
+        self.assertEqual(self.page.locator('#offVal').text_content(), '1.3k')
+        self.assertEqual(self.page.locator('#offRap').text_content(), '900')
+        self.assertEqual(searches, [])
+
+        self.page.locator('#alertDisplayBasis').click()
+        self.page.wait_for_function("displayValueBasis === 'rolimons_value' && !basisSaving")
+        self.assertEqual(self.page.locator('#cc_101 .demand').get_attribute('aria-label'), 'Demand: low')
+        self.page.locator('#customSort').select_option('value')
+        self.page.evaluate("""window.cardsById = Object.fromEntries(
+            [...document.querySelectorAll('#customGrid [id^="cc_"]')].map(card=>[card.id,card]));""")
+        self.page.locator('#alertDisplayBasis').click()
+        self.page.wait_for_function("displayValueBasis === 'routility_value' && !basisSaving")
+        self.assertEqual(self.page.evaluate("""[...document.querySelectorAll('#customGrid [id^="cc_"]')]
+                                             .map(card=>card.id)"""),
+                         ['cc_202', 'cc_303', 'cc_101', 'cc___RANDOM__'])
+        self.assertTrue(self.page.evaluate("Object.values(cardsById).every(card=>document.getElementById(card.id)===card)"))
+        self.assertEqual(searches, [])

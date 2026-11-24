@@ -68,6 +68,7 @@ class PickAutoSaveSourceTest(unittest.TestCase):
         script = '''
 const assert = require('node:assert/strict');
 let invCounts={},invSel=new Set(['old']), wantSel=new Set(), valueFilters={}, picksWrite=Promise.resolve();
+const alertValueBasis='rolimons_value';
 const flashSaved=()=>{};
 let requests=[], release;
 const fetch=async (url, opts)=>{
@@ -154,6 +155,7 @@ let invCounts={},customCards=[], invCards=[], loopTrades=[], staleLoopIds=new Se
     invSel=new Set(['1']), wantSel=new Set(), valueFilters={},
     picksSaveTmr=null, picksSaveBusy=false, picksSaveAgain=false,
     flashTimers={}, picksWrite=Promise.resolve(), filterSaving=false;
+const alertValueBasis='rolimons_value';
 const refreshFilterBadges=()=>{};
 const renderPickCells=()=>{}, renderCustomGrid=()=>{},
       renderInvGrid=()=>{}, renderLoop=()=>{};

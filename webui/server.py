@@ -14,15 +14,16 @@ import traceback
 from flask import Flask, g, jsonify, request, render_template, send_file, got_request_exception
 
 from core import config as core_config
-from core import imgcache
+from core import ad_valuation, imgcache, routility_ads
 from core import state
 
 
 MASK = "\u2022" * 8
+MANUAL_ROUTILITY_SESSION = "routility_manual_session"
 # section -> keys never sent to the UI in the clear. "cookies" is a dict of
 # name -> value; every value inside it is masked.
 SECRET_KEYS = {
-    "poster": ("roblox_cookie", "roli_verification", "webhook_url"),
+    "poster": ("roblox_cookie", "roli_verification", "webhook_url", MANUAL_ROUTILITY_SESSION),
     "trade_alerts": ("webhook_url",),
     "adurite": ("webhook_url", "cookies"),
     "discord_sender": ("token",),
@@ -30,10 +31,11 @@ SECRET_KEYS = {
 }
 
 
-def _masked_config(cfg):
+def _masked_config(cfg, *, full=False):
     """Copy of cfg with secret values replaced by MASK (empty stays empty)."""
     out = dict(cfg)
-    for section, keys in SECRET_KEYS.items():
+    masked_keys = {"poster": (MANUAL_ROUTILITY_SESSION,)} if full else SECRET_KEYS
+    for section, keys in masked_keys.items():
         values = cfg.get(section)
         if not isinstance(values, dict):
             continue
@@ -60,12 +62,12 @@ def _is_masked(value):
 def _keep_secret(section, key, value):
     """True when an incoming value must NOT overwrite what is stored: blank or
     a mask echo. Prevents a settings save from wiping a cookie or token.
-    Explicit JSON null clears webhook URLs (their Clear buttons send null);
-    every other secret keeps blank-means-unchanged."""
+    Explicit JSON null clears webhook URLs and the manual RoUtility session.
+    Other secrets keep blank-means-unchanged."""
     if key not in SECRET_KEYS.get(section, ()):
         return False
     if value is None:
-        return key != "webhook_url"
+        return key not in ("webhook_url", MANUAL_ROUTILITY_SESSION)
     if isinstance(value, str) and not value.strip():
         return True
     # empty dict = the cookie jar field was blank; keep what is stored
@@ -174,9 +176,10 @@ def create_app():
     @app.get("/api/config")
     def get_config():
         cfg = core_config.ensure_ready()
-        if request.args.get("full") == "1":
-            return jsonify(cfg)  # settings page: real values
-        return jsonify(_masked_config(cfg))
+        alerts = cfg.get("trade_alerts", {})
+        if (ranges := ad_valuation.item_filters(alerts)) is not None:
+            cfg = dict(cfg, trade_alerts=dict(alerts, item_value_filters=ranges))
+        return jsonify(_masked_config(cfg, full=request.args.get("full") == "1"))
 
     @app.get("/api/config/path")
     def get_config_path():
@@ -189,7 +192,49 @@ def create_app():
         body = request.get_json(silent=True) or {}
         if not isinstance(body, dict) or not body:
             return jsonify({"error": "body must be a JSON object"}), 400
+        poster = body.get("poster")
+        if isinstance(poster, dict) and isinstance(poster.get("trade_loop"), list):
+            if not ad_valuation.valid_loop_cash(poster["trade_loop"]):
+                return jsonify({"error": "USD amounts must be nonnegative with at most two decimal places."}), 400
+        if isinstance(poster, dict) and MANUAL_ROUTILITY_SESSION in poster:
+            value = poster[MANUAL_ROUTILITY_SESSION]
+            try:
+                if value is not None and not isinstance(value, str):
+                    raise ValueError
+                if not _keep_secret("poster", MANUAL_ROUTILITY_SESSION, value):
+                    jar = routility_ads.parse_session_header(value) if value is not None else {}
+                    poster[MANUAL_ROUTILITY_SESSION] = (
+                        ";".join(f"{name}={cookie}" for name, cookie in jar.items()) if jar else None
+                    )
+            except ValueError:
+                return jsonify({"error": "Paste RoUtility cookies as name=value pairs separated by semicolons."}), 400
         alerts = body.get("trade_alerts")
+        if isinstance(alerts, dict):
+            if "item_value_filters" in alerts:
+                item_filters = alerts["item_value_filters"]
+                if not isinstance(item_filters, dict) or any(
+                    not re.fullmatch(r"[1-9][0-9]{0,19}", item)
+                    or not isinstance(bounds, dict)
+                    or bounds.get("basis") not in tuple(ad_valuation.BASIS_LABELS)
+                    or any(bounds.get(key) is not None and ad_valuation.amount(bounds[key]) is None
+                           for key in ("min", "max"))
+                    for item, bounds in item_filters.items()
+                ):
+                    return jsonify({"error": "Invalid item valuation filters"}), 400
+            for key in ("alert_value_basis", "display_value_basis"):
+                if key in alerts and alerts[key] not in tuple(ad_valuation.BASIS_LABELS):
+                    return jsonify({"error": "Unknown valuation source"}), 400
+            if "usd_per_1000_robux" in alerts and alerts["usd_per_1000_robux"] != "":
+                if not ad_valuation.amount(alerts["usd_per_1000_robux"]):
+                    return jsonify({"error": "Enter a positive USD rate per 1,000 Robux, or clear the rate."}), 400
+            ranges = alerts.pop("value_filters_by_basis", None)
+            if ranges is not None and (not isinstance(ranges, dict) or any(
+                basis not in ("routility_value", ad_valuation.USD_BASIS) or not isinstance(filters, dict)
+                for basis, filters in ranges.items()
+            )):
+                return jsonify({"error": "Invalid provider ranges"}), 400
+        else:
+            ranges = None
         if isinstance(alerts, dict):
             if 'request_alternatives_enabled' in alerts and type(alerts['request_alternatives_enabled']) is not bool:
                 return jsonify({'error': 'request_alternatives_enabled must be boolean'}), 400
@@ -216,6 +261,10 @@ def create_app():
                     continue
                 cfg[section].update({k: v for k, v in values.items()
                                      if not _keep_secret(section, k, v)})
+            if ranges:
+                previous = cfg["trade_alerts"].get("value_filters_by_basis")
+                cfg["trade_alerts"]["value_filters_by_basis"] = {
+                    **(previous if isinstance(previous, dict) else {}), **ranges}
             core_config.save_config(cfg)
         from core import debug as _debug
         _debug.dlog("server", f"config saved: sections={sorted(body.keys())}")
@@ -330,6 +379,11 @@ def create_app():
         for card in cards:
             card["image_url"] = images.get(card["id"], "")
         return jsonify(dict(snapshot, cards=cards))
+
+    @app.get("/api/catalog/prices")
+    def catalog_prices():
+        from core.routility_aliases import get_prices
+        return jsonify({"prices": get_prices()})
 
     @app.get("/api/catalog/search")
     def catalog_search():
@@ -509,6 +563,9 @@ def create_app():
                 inv = {int(i) for i in (ta.get("inventory_ids") or [])}
                 if item_id not in inv:
                     (ta.get("value_filters") or {}).pop(str(item_id), None)
+                    if (item_filters := ad_valuation.item_filters(ta)) is not None:
+                        ta["item_value_filters"] = {key: bounds for key, bounds in item_filters.items()
+                                                    if key != str(item_id)}
                 core_config.save_config(cfg)
             from core import debug as _debug
             _debug.dlog("server", f"muted {label} via discord link")
@@ -586,6 +643,8 @@ def create_app():
         trades = body.get("trades")
         if not name or not isinstance(trades, list):
             return jsonify({"error": "need {name, trades[]}"}), 400
+        if not ad_valuation.valid_loop_cash(trades):
+            return jsonify({"error": "USD amounts must be nonnegative with at most two decimal places."}), 400
         path = os.path.join(_loops_dir(), name + ".json")
         if os.path.exists(path) and not body.get("overwrite"):
             return jsonify({"error": "a loop with that name already exists",

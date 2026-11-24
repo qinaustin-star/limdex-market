@@ -19,6 +19,7 @@ globalThis.StableDOM ||= {render:(host,html)=>(host.innerHTML=html)};
 const assert=require('node:assert/strict');
 const elements={},$=id=>elements[id]||(elements[id]={textContent:'',innerHTML:''});
 let invCounts={},invSel=new Set(),wantSel=new Set(),valueFilters={};
+const alertValueBasis='rolimons_value', displayValueBasis='rolimons_value';
 const invCards=[{id:'101',name:'Crown',copies:3,value:38000,rap:35000}],wantCache={};
 const document={getElementById:()=>null};
 const esc=String,fmtVal=String,effectiveValue=c=>c.value;
@@ -26,7 +27,8 @@ const padRow=items=>items.join(''),alertSlot=id=>'<div id="ai_'+id+'"></div>';
 const refreshFilterBadges=()=>{},schedulePickSave=()=>{},flashSaved=()=>{};
 let picksWrite=Promise.resolve(),saved;
 const fetch=async(url,options)=>{saved=JSON.parse(options.body);return {ok:true};};
-''' + '\n'.join(function(n) for n in ('toggleInv','toggleWant','renderPickCells','persistPicks')) + r'''
+''' + '\n'.join(function(n) for n in ('toggleInv','toggleWant','shownAdValue','setDisplayValueTotal',
+                                      'renderPickCells','persistPicks')) + r'''
 (async()=>{
  for(let n=0;n<4;n++) toggleInv('101',{});
  assert.equal(invCounts['101'],3);assert(invSel.has('101'));

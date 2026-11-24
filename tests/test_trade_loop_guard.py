@@ -234,7 +234,8 @@ class Top4PreviewTest(unittest.TestCase):
 @unittest.skipUnless(NODE, "node is required to execute the template's JS")
 class DisplayedTotalsTest(unittest.TestCase):
     _FUNCS = ("effectiveValue", "copyPool", "previewTop4", "cardById",
-              "valRap", "renderBuilder", "renderPickCells", "renderSnipeStats")
+              "valRap", "shownAdValue", "setDisplayValueTotal",
+              "renderBuilder", "renderPickCells", "renderSnipeStats")
     _ELS = ("offSlots", "reqSlots", "offVal", "offRap", "reqVal", "reqRap",
             "robuxNote", "invCell", "wantCell", "invStaleNote", "invTotV",
             "invTotR", "wantTotV", "wantTotR", "invPickCount", "wantPickCount",
@@ -246,7 +247,7 @@ class DisplayedTotalsTest(unittest.TestCase):
         "armedOff": -1, "armedReq": -1, "lastOfferRap": 0,
         "lastOfferUnresolved": False, "invCards": [], "wantCache": {},
         "invSel": [], "wantSel": [], "stalePickIds": [], "snipeSel": [],
-        "snipeCache": {}, "invCounts": {},
+        "snipeCache": {}, "invCounts": {}, "displayValueBasis": "rolimons_value",
     }
 
     def _run(self, globs, body):
@@ -361,6 +362,19 @@ class DisplayedTotalsTest(unittest.TestCase):
         self.assertEqual(res["v"], "1700")
         self.assertEqual(res["r"], "1600")
         self.assertEqual(res["n"], 2)
+
+    def test_source_switch_changes_builder_and_snipe_values_without_changing_rap(self):
+        card = {"id": "1", "value": 1000, "rap": 900}
+        res = self._run(
+            {"customCards": [card], "customSel": ["1"], "outOrder": ["1"],
+             "outCache": {"1": card}, "snipeCache": {"1": card}, "snipeSel": ["1"],
+             "displayValueBasis": "routility_value", "adPrices": {"1": {"routility_value": 1500}}},
+            "renderBuilder(); renderSnipeStats(); console.log(JSON.stringify({"
+            "offer: els.offVal.textContent, request: els.reqVal.textContent, "
+            "snipe: els.snipeTotV.textContent, rap: els.offRap.textContent, "
+            "postingRap: lastOfferRap}));")
+        self.assertEqual(res, {"offer": "1500", "request": "1500", "snipe": "1500",
+                               "rap": "900", "postingRap": 900})
 
 
 if __name__ == "__main__":

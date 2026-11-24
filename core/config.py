@@ -25,8 +25,11 @@ _EDIT_LOCK = threading.RLock()
 
 _DEFAULTS = {
     "poster": {
+        "rolimons_enabled": True,
+        "routility_enabled": True,
         "player_id": None,
         "roli_verification": "",
+        "routility_manual_session": "",
         "roblox_cookie": "",
         "delay_minutes": 24,
         "use_webhook": True,
@@ -37,6 +40,8 @@ _DEFAULTS = {
         "active_save": "",
     },
     "trade_alerts": {
+        "rolimons_enabled": True,
+        "routility_enabled": True,
         "webhook_url": "",
         "channel_id": "",
         "discord_user_id": "",
@@ -52,6 +57,10 @@ _DEFAULTS = {
         "inventory_ids": [],
         "wanted_ids": [],
         "value_filters": {},
+        "value_filters_by_basis": {},
+        "alert_value_basis": "rolimons_value",
+        "display_value_basis": "rolimons_value",
+        "usd_per_1000_robux": "",
     },
     "adurite": {
         "webhook_url": "",

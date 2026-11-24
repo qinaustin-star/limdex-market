@@ -268,6 +268,13 @@
   .btn .ic{width:12px;height:12px}
   .invcard .ph .ic{color:var(--dim)}
   .fbadge .ic{width:1em;height:1em;color:inherit}
+  .source-icon{width:16px;height:16px;object-fit:contain;vertical-align:-3px}
+  .source-button{display:inline-flex;align-items:center;gap:8px;min-height:36px}
+  .source-button:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+  .fbadge .source-icon{width:1em;height:1em}
+  .spin-source{animation:sourceSpin 420ms ease-out}
+  @keyframes sourceSpin{from{transform:rotate(0)}to{transform:rotate(360deg)}}
+  @media(prefers-reduced-motion:reduce){.spin-source{animation:none}}
   .iclock circle,.iclock path{stroke:#fff;stroke-width:2.2;fill:none;stroke-linecap:round}
   .ranksvg{width:60%;height:60%}
   .invcard.allheld{opacity:.5}
@@ -493,7 +500,8 @@
 <body>
 <header>
   <h1>Rolimons App</h1>
-  <button class="btn btn-ghost" id="settingsBtn" onclick="openSettings()" aria-label="Settings" style="margin-left:auto"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
+  <button class="btn btn-ghost" id="alertDisplayBasis" type="button" aria-label="Show values and demand from Rolimons" onclick="rotateAdBasis()" style="margin-left:auto"><img class="source-icon" src="/static/rolimons.svg" alt=""></button>
+  <button class="btn btn-ghost" id="settingsBtn" onclick="openSettings()" aria-label="Settings"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
   <button class="btn btn-ghost" id="themeBtn" onclick="cycleTheme()" aria-label="Switch to light theme"><span id="themeLbl" aria-hidden="true"></span></button>
   <span class="winbtns">
     <button class="winbtn" onclick="winMin()" aria-label="Minimize">&#xE921;</button>
@@ -524,6 +532,10 @@
           <div class="totals"><span>Value <b id="reqVal">0</b></span><span>RAP <b id="reqRap">0</b></span></div></div>
       </div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:center;margin:8px 0"><div style="justify-self:end;display:flex;align-items:center;gap:6px"><img id="builderRobuxIcon" class="rbx" alt="" style="height:20px;width:auto"><input type="number" id="loopRobux" value="0" style="width:90px" oninput="renderBuilder()" aria-label="Robux"></div><button class="btn btn-primary" id="genTradeBtn" style="justify-self:start" onclick="generateTrade()">Generate trade</button></div>
+      <div class="row" style="justify-content:center;flex-wrap:wrap">
+        <label>Offer USD <input type="number" id="loopOfferUsd" aria-label="Offer USD" min="0" max="1000000000" step="0.01" placeholder="0.00" style="width:92px"></label>
+        <label>Request USD <input type="number" id="loopRequestUsd" aria-label="Request USD" min="0" max="1000000000" step="0.01" placeholder="0.00" style="width:92px"></label>
+      </div>
       <div class="row" id="genMetaRow" style="justify-content:center"><span class="hint" id="genMsg" role="status" aria-live="polite"></span><span class="hint" id="robuxNote" style="color:var(--err)"></span></div>
       <div class="subtab" id="subtab-input" data-subpane="input">
       <div class="row" style="margin-bottom:8px">
@@ -778,14 +790,23 @@
         <button type="button" class="btn secret-eye" data-secret-for="s_roli_verification" onclick="toggleSecret('s_roli_verification',this)" aria-label="Show Rolimons verification" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button>
         </div><span class="hint" id="roliExpiry"></span>
       </div>
+      <div class="field"><label for="s_routility_manual_session">RoUtility session cookies (optional)</label>
+        <input type="password" id="s_routility_manual_session" placeholder="name=value; name=value" maxlength="16384" spellcheck="false" autocomplete="off" aria-describedby="routilitySessionHint">
+        <span class="hint" id="routilitySessionHint">Clear this field and save to use Credential Sync.</span>
+      </div>
     </details>
     <details class="setgroup">
       <summary>Ad Poster</summary>
+      <div class="field"><label class="check"><input type="checkbox" id="s_poster_rolimons"><span>Post to Rolimons</span></label></div>
+      <div class="field"><label class="check"><input type="checkbox" id="s_poster_routility"><span>Post to RoUtility when connected</span></label></div>
       <div class="field"><label class="check"><input type="checkbox" id="s_exclude_hold"><span>Exclude On-Hold Items From Presets + Random Slots</span></label></div>
       <div class="field"><label for="s_poster_channel_id">Bot Alert Channel ID</label><input type="text" id="s_poster_channel_id" placeholder="right-click channel - Copy Channel ID"></div>
     </details>
     <details class="setgroup">
       <summary>Trade Alerts</summary>
+      <div class="field"><label for="s_usd_per_1000_robux">USD per 1,000 Robux</label><input type="number" id="s_usd_per_1000_robux" min="0" step="any" placeholder="Optional"></div>
+      <div class="field"><label class="check"><input type="checkbox" id="s_alerts_rolimons"><span>Scan Rolimons</span></label></div>
+      <div class="field"><label class="check"><input type="checkbox" id="s_alerts_routility"><span>Scan RoUtility</span></label></div>
       <div class="field"><label class="check"><input type="checkbox" id="s_avoid_projected_offers"><span>Avoid Projected Offers</span></label></div>
       <div class="field"><label class="check"><input type="checkbox" id="s_require_all_requested" onchange="updateRequestAlternatives()"><span>Require All Requested Items Owned</span></label></div>
       <div class="field"><label class="check"><input type="checkbox" id="s_include_requesting_adds"><span>Include Trades Requesting Adds</span></label></div>
@@ -838,6 +859,7 @@
     <div class="modal" role="dialog" aria-modal="true" aria-labelledby="filterTitle" tabindex="-1" style="width:min(420px,94vw)">
       <div class="modal-top"><h2 id="filterTitle">Value range</h2>
         <button class="btn" onclick="closeFilter()" aria-label="Close"><svg class="control-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
+      <div class="field"><button class="btn btn-ghost source-button" id="alertFilterBasis" type="button" onclick="rotateFilterBasis()" aria-label="Alert values from Rolimons"><img class="source-icon" src="/static/rolimons.svg" alt=""><span>Alert values · Rolimons</span></button></div>
       <div class="field"><label for="fMin">Min</label><input type="number" id="fMin" name="minimum_value" min="0" step="any" autocomplete="off" aria-describedby="filterErr"></div>
       <div class="field"><label for="fMax">Max</label><input type="number" id="fMax" name="maximum_value" min="0" step="any" autocomplete="off" aria-describedby="filterErr"></div>
       <div class="hint" id="filterErr" role="status" aria-live="polite" style="color:var(--warn-text)"></div>
@@ -909,7 +931,13 @@ let cfgLoaded = false;  // loadCfg sets this; saves refuse until it is true
 let uiMode = false;
 let invCounts = {};
 let invCards = [], invSel = new Set(), wantSel = new Set(), wantTimer = null, wantCache = {}, wantSeq = 0;
-let valueFilters = {};  // trade_alerts.value_filters: item id -> {min, max}
+let valueFilters = {};  // Item ID -> {min, max, basis}
+const AD_BASES = ["rolimons_value", "routility_value", "routility_usd"];
+const AD_BASIS_LABELS = {rolimons_value:"Rolimons", routility_value:"RoUtility", routility_usd:"USD"};
+const AD_BASIS_ICONS = {rolimons_value:"rolimons.svg", routility_value:"routility.png", routility_usd:"usd.svg"};
+let filterDraftBasis = AD_BASES[0], displayValueBasis = AD_BASES[0];
+let filterDraftRanges = {};
+let adPrices = {}, basisSaving = false;
 let loopTrades = [], customCards = [], customSel = [], presetKind = null, presetStash = [];
 // Name of the save the working loop last came from - the tray menu radios it.
 let activeSave = "";
@@ -998,24 +1026,26 @@ function renderBuilder(){
   const ae = document.activeElement;
   const ref = ae && ae.parentElement === off ? ["off", [...off.children].indexOf(ae)]
             : ae && ae.parentElement === req ? ["req", [...req.children].indexOf(ae)] : null;
-  let offer = [], oVal = 0, oRap = 0;
+  let offer = [], oRap = 0;
+  const offerCards = [], requestCards = [];
   if(presetKind === "top4") offer = previewTop4().map(id=>({id}));
   else if(presetKind === "random4") offer = [{rnd: 1}, {rnd: 1}, {rnd: 1}, {rnd: 1}];
   else offer = customSel.map(id=>id == null ? null
     : id === "__RANDOM__" ? {rnd: 1} : {id: String(id)});
   StableDOM.render(off, [0, 1, 2, 3].map(i=>{
     const s = offer[i];
+    const c = s && !s.rnd ? cardById(s.id) : null;
+    if(s && !s.rnd){
+      offerCards.push(c);
+      oRap += Math.max(0, c?.rap || 0);
+    }
     if(presetKind === "top4"){
-      const c = s ? cardById(s.id) : null;
-      if(c){ oVal += Math.max(0, effectiveValue(c)); oRap += Math.max(0, c.rap || 0); }
       return c && c.image_url
         ? `<div class="slot rk${i+1}" title="${esc(c.name)}">${slotImg(c.image_url, c.name)}${slotMarks(c,true)}</div>`
         : c ? `<div class="slot rk${i+1}" title="${esc(c.name)}">${rankSVG(i+1)}${slotMarks(c,true)}</div>`
             : `<div class="slot">${rankSVG(i+1)}</div>`;
     }
     if(!s) return emptySlotHTML(`onclick="armSlot('off',${i},event)"`, armedOff===i?"SELECT":IC.plus);
-    const c = s.rnd ? null : cardById(s.id);
-    if(c){ oVal += Math.max(0, effectiveValue(c)); oRap += Math.max(0, c.rap || 0); }
     if(armedOff === i) return emptySlotHTML(`onclick="armSlot('off',${i},event)"`, "SELECT");
     if(s.rnd) return presetKind
       ? `<div class="slot"><span aria-label="Random">${IC.dice}</span></div>`
@@ -1026,12 +1056,13 @@ function renderBuilder(){
   }).join(""));
   const reqIds = [...outOrder];
   const tagQ = [...outTags];
-  let rVal = 0, rRap = 0;
+  let rRap = 0;
   StableDOM.render(req, [0, 1, 2, 3].map(i=>{
     const id = i < reqIds.length ? reqIds[i] : undefined;
     if(id != null){
       const c = outCache[id];
-      if(c){ rVal += Math.max(0, effectiveValue(c)); rRap += Math.max(0, c.rap || 0); }
+      requestCards.push(c);
+      rRap += Math.max(0, c?.rap || 0);
       if(armedReq === i) return emptySlotHTML(`onclick="armSlot('req',${i},event)"`, "SELECT");
       return `<div class="slot" role="button" tabindex="0" title="${esc(c ? c.name : "ID:"+id)}" onclick="event.stopPropagation();removeOutAt(${i})" onkeydown="if(event.target===this&&(event.key==='Enter'||event.key===' ')){event.preventDefault();event.stopPropagation();this.click();}">${slotImg(c && c.image_url, c ? c.name : "ID:"+id)}${slotMarks(c)}<span class="slot-remove" aria-hidden="true">−</span></div>`;
     }
@@ -1042,9 +1073,9 @@ function renderBuilder(){
     const t = tagList.find(t=>t.id === tg) || {};
     return `<div class="slot" role="button" tabindex="0" aria-label="Remove tag ${esc(t.label || tg)}" onclick="toggleTag(${tg})" onkeydown="if(event.target===this&&(event.key==='Enter'||event.key===' ')){event.preventDefault();event.stopPropagation();this.click();}">${slotImg(t.icon)}<span class="slot-remove" aria-hidden="true">−</span></div>`;
   }).join(""));
-  $("offVal").textContent = fmtVal(oVal);
+  setDisplayValueTotal("offVal", offerCards);
   $("offRap").textContent = fmtVal(oRap);
-  $("reqVal").textContent = fmtVal(rVal);
+  setDisplayValueTotal("reqVal", requestCards);
   $("reqRap").textContent = fmtVal(rRap);
   lastOfferRap = oRap;
   lastOfferUnresolved = !!presetKind || customSel.some(x=>x === "__RANDOM__");
@@ -1269,7 +1300,11 @@ async function loadCfg(){
   for(const id of T.inventory_ids || []) invCounts[String(id)]=(invCounts[String(id)]||0)+1;
   invSel = new Set((T.inventory_ids || []).map(String));
   wantSel = new Set((T.wanted_ids || []).map(String));
-  valueFilters = T.value_filters || {};
+  displayValueBasis = AD_BASES.includes(T.display_value_basis) ? T.display_value_basis : AD_BASES[0];
+  valueFilters = T.item_value_filters ?? Object.fromEntries(
+    Object.entries(T.value_filters || {}).map(([id,range])=>[id,{...range,basis:AD_BASES[0]}]));
+  updateAdBasisButton("alertDisplayBasis", displayValueBasis, "Show values and demand");
+  if(displayValueBasis !== AD_BASES[0]) loadAdDisplayPrices();
   renderPickCells();
   backfillPickCells();
   // adurite
@@ -1309,11 +1344,17 @@ async function loadCfg(){
   $("s_ping_wanted").checked = !!S.ping_wanted;
   $("s_ping_generic").checked = !!S.ping_generic;
   $("s_exclude_hold").checked = P.exclude_hold !== false;
+  $("s_poster_rolimons").checked = P.rolimons_enabled !== false;
+  $("s_poster_routility").checked = P.routility_enabled !== false;
+  $("s_alerts_rolimons").checked = T.rolimons_enabled !== false;
+  $("s_alerts_routility").checked = T.routility_enabled !== false;
+  $("s_usd_per_1000_robux").value = T.usd_per_1000_robux ?? "";
   $("s_poster_channel_id").value = P.channel_id || "";
   $("s_debug").checked = !!S.debug;
   $("s_ui_mode").checked = !!S.ui_mode;
   uiMode = !!S.ui_mode;
   $("s_roli_verification").value = P.roli_verification || "";
+  $("s_routility_manual_session").value = P.routility_manual_session || "";
   $("s_cookies").value = JSON.stringify(A.cookies || {}, null, 2);
   renderRoliExpiry();
   loadInvGrid();
@@ -1420,7 +1461,10 @@ async function saveCfg(section){
     flashSaved(section, false, "Config not loaded - press Reload first");
     return;
   }
-  const savedDraft = section === "settings" ? saveFingerprint(section) : null;
+  const settingsFields = section === "settings" ? saveFields(section) : null;
+  const savedDraft = settingsFields?.map(saveFieldValue);
+  const sessionField = settingsFields ? $("s_routility_manual_session") : null;
+  const sessionIndex = settingsFields?.indexOf(sessionField);
   let body;
   if(section === "poster"){
     // Manual-save only: the working list is never written here.
@@ -1452,8 +1496,13 @@ async function saveCfg(section){
       poster:{roli_verification: $("s_roli_verification").value.trim(),
               player_id: Number($("s_player_id").value) || null,
               exclude_hold: $("s_exclude_hold").checked,
+              rolimons_enabled: $("s_poster_rolimons").checked,
+              routility_enabled: $("s_poster_routility").checked,
               channel_id: $("s_poster_channel_id").value.trim()},
       trade_alerts:{avoid_projected_offers: $("s_avoid_projected_offers").checked,
+                     rolimons_enabled: $("s_alerts_rolimons").checked,
+                     routility_enabled: $("s_alerts_routility").checked,
+                     usd_per_1000_robux: $("s_usd_per_1000_robux").value.trim(),
                      ...alternatives,
                     require_all_requested: $("s_require_all_requested").checked,
                     include_requesting_adds: $("s_include_requesting_adds").checked,
@@ -1469,6 +1518,9 @@ async function saveCfg(section){
                channel_id: $("s_adurite_channel_id").value.trim()},
       discord_sender:{token: $("s_discord_token").value.trim()},
     };
+    const sessionBaseline = JSON.parse(saveBaselines.settings || "[]")[sessionIndex] ?? "";
+    if(savedDraft[sessionIndex] !== sessionBaseline)
+      body.poster.routility_manual_session = savedDraft[sessionIndex].trim() || null;
   }
   let r;
   try{
@@ -1490,9 +1542,18 @@ async function saveCfg(section){
     if(section === "settings") dcAutoTried = false;
     flashSaved(section, true);
     tickSaved(section);
-    if(savedDraft !== null){ saveBaselines[section] = savedDraft; updateSaveButton(section); }
+    if(savedDraft){
+      const masked = cfg.poster?.routility_manual_session || "";
+      if(sessionField.value === savedDraft[sessionIndex]) sessionField.value = masked;
+      savedDraft[sessionIndex] = masked;
+      saveBaselines[section] = JSON.stringify(savedDraft);
+      updateSaveButton(section);
+    }
   }
-  else flashSaved(section, false, "Save failed: HTTP "+r.status);
+  else {
+    const data = section === "settings" ? await r.json().catch(()=>null) : null;
+    flashSaved(section, false, data?.error || "Save failed: HTTP "+r.status);
+  }
 }
 
 const autoTicks = {};
@@ -1540,9 +1601,10 @@ function saveFields(section){
   return section === "settings" ? [...document.querySelectorAll('#tab-settings input,#tab-settings select,#tab-settings textarea')]
     : [$("t_extra_value"), $("t_extra_enabled")];
 }
-function saveFingerprint(section){
-  return JSON.stringify(saveFields(section).map(el=>el.type === "checkbox" ? el.checked : el.value));
+function saveFieldValue(el){
+  return el.type === "checkbox" ? el.checked : el.value;
 }
+function saveFingerprint(section){ return JSON.stringify(saveFields(section).map(saveFieldValue)); }
 function updateSaveButton(section){
   const dirty = saveFingerprint(section) !== saveBaselines[section];
   const button = $("settingsSave");
@@ -1642,12 +1704,95 @@ function wireAutosave(){
   // Settings use their single Save changes action; picker selections auto-save.
 }
 
+function adBasisIcon(basis){
+  return `<img class="source-icon" src="/static/${AD_BASIS_ICONS[basis]}" alt="">`;
+}
+function updateAdBasisButton(id, basis, label, showLabel = false){
+  const button = $(id);
+  const source = AD_BASIS_LABELS[basis];
+  button.setAttribute("aria-label", `${label} from ${source}`);
+  StableDOM.render(button, adBasisIcon(basis) + (showLabel ? `<span>${label} · ${source}</span>` : ""));
+}
+function spinAdBasis(id){
+  const icon = $(id).querySelector("img");
+  icon.classList.remove("spin-source");
+  requestAnimationFrame(()=>icon.classList.add("spin-source"));
+}
+function rotateFilterBasis(){
+  if(filterSaving || pendingFilterId == null) return;
+  filterDraftRanges[filterDraftBasis] = [$("fMin").value, $("fMax").value];
+  filterDraftBasis = AD_BASES[(AD_BASES.indexOf(filterDraftBasis)+1)%AD_BASES.length];
+  [$("fMin").value, $("fMax").value] = filterDraftRanges[filterDraftBasis] || ["", ""];
+  $("filterErr").textContent = "";
+  for(const id of ["fMin", "fMax"]) $(id).removeAttribute("aria-invalid");
+  updateAdBasisButton("alertFilterBasis", filterDraftBasis, "Alert values", true);
+  spinAdBasis("alertFilterBasis");
+}
+function refreshDisplayedValues(){
+  for(const label of document.querySelectorAll("[data-valuation-item]")){
+    const {valuationItem:id, value, rap} = label.dataset;
+    const text = valRap({id, value, rap});
+    if(label.textContent !== text) label.textContent = text;
+  }
+  for(const id of ["offVal", "reqVal", "invTotV", "wantTotV", "snipeTotV"]){
+    const cards = $(id)?.valuationCards;
+    if(cards) setDisplayValueTotal(id, cards);
+  }
+  for(const marker of document.querySelectorAll("[data-valuation-demand]")){
+    const {valuationDemand:id, demand} = marker.dataset;
+    StableDOM.render(marker, demandMark({id, demand}));
+  }
+  if(["value", "demand"].includes(invSortK)) reorderDisplayedGrid("invGrid", "ic_", invCards, invFilterQ, invSortK);
+  if(["value", "demand"].includes(customSortK)) reorderDisplayedGrid("customGrid", "cc_", customCards, customFilterQ, customSortK);
+}
+function reorderDisplayedGrid(id, prefix, cards, query, sort){
+  const grid = $(id);
+  let next = grid.firstElementChild;
+  for(const {id:itemId} of invSlice(cards, query, sort)){
+    const card = $(prefix + itemId);
+    if(card?.parentElement !== grid) continue;
+    if(card === next) next = next.nextElementSibling;
+    else grid.insertBefore(card, next);
+  }
+}
+async function loadAdDisplayPrices(){
+  try{
+    const response = await fetch("/api/catalog/prices");
+    if(!response.ok) throw new Error("Could not load prices");
+    adPrices = (await response.json()).prices || {};
+  }catch{
+    adPrices = {};
+  }
+  refreshDisplayedValues();
+}
+async function rotateAdBasis(){
+  if(!cfgLoaded || basisSaving) return;
+  const next = displayValueBasis === AD_BASES[0] ? AD_BASES[1] : AD_BASES[0];
+  const button = $("alertDisplayBasis");
+  basisSaving = button.disabled = true;
+  try{
+    const response = await fetch("/api/config",{method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({trade_alerts:{display_value_basis:next}})});
+    if(!response.ok) throw new Error("Could not save valuation source");
+    displayValueBasis = next;
+    updateAdBasisButton("alertDisplayBasis", next, "Show values and demand");
+    spinAdBasis("alertDisplayBasis");
+    if(next !== AD_BASES[0]) await loadAdDisplayPrices();
+    else refreshDisplayedValues();
+  }catch{
+    flashSaved("trade_alerts", false, "Could not save valuation source.");
+  }finally{
+    basisSaving = button.disabled = false;
+  }
+}
 function filterRangeText(f){
-  return (f.min == null ? "0" : fmtVal(f.min)) + "–" + (f.max == null ? "∞" : fmtVal(f.max));
+  const format = f.basis === "routility_usd" ? usdText : fmtVal;
+  return format(f.min ?? 0) + "–" + (f.max == null ? "∞" : format(f.max));
 }
 function filterBadge(id){
   const f = valueFilters[String(id)];
-  return f ? `<span class="fbadge" aria-label="Range ${esc(filterRangeText(f))}">${IC.filter}</span>` : "";
+  const basis = f?.basis || "rolimons_value";
+  return f ? `<span class="fbadge" aria-label="${AD_BASIS_LABELS[basis]} range ${esc(filterRangeText(f))}">${IC.filter}${adBasisIcon(basis)}</span>` : "";
 }
 function alertSlot(id, c, onToggle){
   const title = c && c.name && !String(c.name).startsWith("ID:")
@@ -1710,21 +1855,24 @@ async function syncPosterInventory(revision){
 function renderPickCells(){
   const inv = $("invCell"), want = $("wantCell");
   if(!inv || !want) return;
-  let iV = 0, iR = 0, wV = 0, wR = 0;
+  let iR = 0, wR = 0;
+  const inventoryCards = [], wantedCards = [];
   StableDOM.render(inv, padRow([...invSel].flatMap(id=>Array.from({length:invCounts[id]||1},()=>id)).map((id,index)=>{
     const c = (invCards || []).find(c=>c.id === id) || wantCache[id];
-    if(c){ iV += Math.max(0, effectiveValue(c)); iR += Math.max(0, c.rap || 0); }
+    inventoryCards.push(c);
+    if(c) iR += Math.max(0, c.rap || 0);
     return alertSlot(id, c, "toggleInv").replace('id="ai_'+esc(id)+'"','id="ai_'+esc(id)+'_'+index+'"');
   })));
   StableDOM.render(want, padRow([...wantSel].map(id=>{
     const c = wantCache[id]
       || (invCards || []).find(c=>c.id === id);
-    if(c){ wV += Math.max(0, effectiveValue(c)); wR += Math.max(0, c.rap || 0); }
+    wantedCards.push(c);
+    if(c) wR += Math.max(0, c.rap || 0);
     return alertSlot(id, c, "toggleWant");
   })));
-  $("invTotV").textContent = fmtVal(iV);
+  setDisplayValueTotal("invTotV", inventoryCards);
   $("invTotR").textContent = fmtVal(iR);
-  $("wantTotV").textContent = fmtVal(wV);
+  setDisplayValueTotal("wantTotV", wantedCards);
   $("wantTotR").textContent = fmtVal(wR);
 }
 
@@ -1749,15 +1897,42 @@ function effectiveValue(c){
   return (c.value || 0) > 0 ? c.value : (c.rap || 0);
 }
 
+function shownAdValue(c){
+  if(displayValueBasis === "rolimons_value") return c ? Math.max(0, effectiveValue(c)) : 0;
+  return c ? adPrices[String(c.id)]?.[displayValueBasis] ?? null : null;
+}
+function usdText(value){
+  return Number(value).toLocaleString("en-US",{style:"currency",currency:"USD"});
+}
 function valRap(c){
+  if(displayValueBasis !== "rolimons_value"){
+    const value = shownAdValue(c);
+    return `Value ${value == null ? "—" : displayValueBasis === "routility_usd" ? usdText(value) : fmtVal(value)}`;
+  }
   return (c.value || 0) > 0 ? `Value ${fmtVal(c.value)}` : `RAP ${fmtVal(c.rap)}`;
+}
+function itemValueLabel(c){
+  return `<span data-valuation-item="${esc(c.id)}" data-value="${esc(c.value ?? "")}" data-rap="${esc(c.rap ?? "")}">${valRap(c)}</span>`;
+}
+function setDisplayValueTotal(id, cards){
+  const target = $(id);
+  if(!target) return;
+  target.valuationCards = cards;
+  let total = 0, missing = false;
+  for(const card of cards){
+    const price = shownAdValue(card);
+    missing ||= price == null;
+    total += price ?? 0;
+  }
+  const text = missing ? "—" : fmtVal(total);
+  if(target.textContent !== text) target.textContent = text;
 }
 
 const DEMAND_NAMES = ["terrible","low","normal","high","amazing"];
 function demLvl(c){
-  let lvl = c.demand;
-  if(typeof lvl === "string") lvl = DEMAND_NAMES.indexOf(lvl.toLowerCase());
-  return (typeof lvl === "number" && lvl >= 0 && lvl <= 4) ? lvl : -1;
+  let lvl = displayValueBasis === "rolimons_value" ? c.demand : adPrices[String(c.id)]?.demand;
+  if(typeof lvl === "string") lvl = /^[0-4]$/.test(lvl) ? Number(lvl) : DEMAND_NAMES.indexOf(lvl.toLowerCase());
+  return Number.isInteger(lvl) && lvl >= 0 && lvl <= 4 ? lvl : -1;
 }
 function demandMark(c){
   const lvl = demLvl(c);
@@ -1781,7 +1956,9 @@ function itemBadges(c){
   ).join("");
   return html ? `<span class="item-badges" aria-label="Item badges">${html}</span>` : "";
 }
-function cardMarks(c){ return demandMark(c); }
+function cardMarks(c){
+  return `<span data-valuation-demand="${esc(c.id)}" data-demand="${esc(c.demand ?? "")}">${demandMark(c)}</span>`;
+}
 
 let invFilterQ = "", invSortK = "", customFilterQ = "", customSortK = "";
 function aliasMatch(aliases,q){
@@ -1796,7 +1973,7 @@ function invMatch(c, q){
     || aliasMatch([c.acronym,...(c.search_aliases||[])],q);
 }
 function invSortFn(k){
-  return (a,b)=> k === "value" ? (b.value||0)-(a.value||0)
+  return (a,b)=> k === "value" ? (shownAdValue(b) ?? -1)-(shownAdValue(a) ?? -1)
     : k === "rap" ? (b.rap||0)-(a.rap||0)
     : k === "demand" ? demLvl(b)-demLvl(a)
     : k === "name" ? (a.name||"").localeCompare(b.name||"") : 0;
@@ -1879,7 +2056,8 @@ function renderInvGrid(){
       ${itemBadges(c)?`<div class="badge-overlay top-left card-badges ${c.copies>1?'below-count':''} ${c.held?'with-hold':''}">${itemBadges(c)}</div>`:""}
       ${c.copies>1?`<div class="invcopies">${c.copies}x</div>`:""}
       <div class="invname" title="${esc(c.name)}" data-item-name="${esc(c.name)}" data-item-acronym="${esc(c.acronym||'')}">${esc(c.name)}</div>
-      <div class="invmeta">${valRap(c)}${cardMarks(c)}</div>
+      <div class="invmeta">${itemValueLabel(c)}${cardMarks(c)}</div>
+      ${invSel.has(c.id) ? filterBadge(c.id) : ""}
     </div>`).join("") || (invCards.length
       ? emptyState("No items match", "")
       : emptyState("No collectibles yet", "", '<button class="btn" onclick="loadInvGrid()">Reload inventory</button>')));
@@ -1918,7 +2096,8 @@ function searchCard(c, onclick, sel, qty, prefix, onctx){
       ${itemBadges(c)?`<div class="badge-overlay top-left card-badges ${qty?'with-quantity':''}">${itemBadges(c)}</div>`:""}
       ${qty?`<div class="qbadge">x${qty}</div>`:""}
       <div class="invname" title="${esc(c.name)}" data-item-name="${esc(c.name)}" data-item-acronym="${esc(c.acronym||'')}">${esc(c.name)}</div>
-      <div class="invmeta">${valRap(c)}${cardMarks(c)}</div>
+      <div class="invmeta">${itemValueLabel(c)}${cardMarks(c)}</div>
+      ${prefix === "wl_" && sel ? filterBadge(c.id) : ""}
   </div>`;
 }
 
@@ -2006,6 +2185,9 @@ function openFilter(id, list = null, source = document.activeElement){
   $("filterErr").textContent = "";
   $("fMin").removeAttribute("aria-invalid");
   $("fMax").removeAttribute("aria-invalid");
+  filterDraftBasis = AD_BASES.includes(f.basis) ? f.basis : AD_BASES[0];
+  filterDraftRanges = {};
+  updateAdBasisButton("alertFilterBasis", filterDraftBasis, "Alert values", true);
   $("filterTitle").textContent = "Value range — " + itemLabel(pendingFilterId);
   $("filterModal").classList.add("open");
   $("fMin").focus();
@@ -2053,12 +2235,14 @@ function refreshFilterBadges(id){
     if(!el) continue;
     const old = el.querySelector(".fbadge");
     if(old) old.remove();
-    el.classList.toggle("sel", (el.id.startsWith("ic_") ? invSel : wantSel).has(String(id)));
+    const selected = (el.id.startsWith("ic_") ? invSel : wantSel).has(String(id));
+    el.classList.toggle("sel", selected);
+    if(selected) el.insertAdjacentHTML("beforeend", filterBadge(id));
   }
 }
 let picksWrite = Promise.resolve();
 async function persistPicks(inventory = invSel, wanted = wantSel, filters = valueFilters){
-  const body = JSON.stringify({trade_alerts:{inventory_ids: [...inventory].flatMap(id=>Array(invCounts[id]||1).fill(id)), wanted_ids: [...wanted], value_filters: filters}});
+  const body = JSON.stringify({trade_alerts:{inventory_ids: [...inventory].flatMap(id=>Array(invCounts[id]||1).fill(id)), wanted_ids: [...wanted], item_value_filters: filters}});
   const previous = picksWrite;
   let release;
   picksWrite = new Promise(resolve => { release = resolve; });
@@ -2098,7 +2282,7 @@ async function flushPickSave(){
     picksSaveBusy = false;
   }
 }
-async function saveFilter(){
+async function saveFilter(clear = false){
   const id = pendingFilterId;
   if(id == null || filterSaving) return;
   const invalid = [$("fMin"), $("fMax")].find(input => !input.validity.valid);
@@ -2124,8 +2308,8 @@ async function saveFilter(){
   const inventory = new Set(invSel), wanted = new Set(wantSel), filters = {...valueFilters};
   if(pendingFilterList === "inv") inventory.add(id);
   if(pendingFilterList === "want") wanted.add(id);
-  if(lo === null && hi === null) delete filters[id];
-  else filters[id] = {min: lo, max: hi};
+  if(clear || (lo === null && hi === null && filterDraftBasis === "rolimons_value")) delete filters[id];
+  else filters[id] = {min: lo, max: hi, basis: filterDraftBasis};
   filterSaving = true;
   err.textContent = "";
   const controls = $("filterModal").querySelectorAll("button,input");
@@ -2156,7 +2340,7 @@ function clearFilter(){
   if(filterSaving) return;
   // blank bounds = no filter; saveFilter deletes the entry
   $("fMin").value = ""; $("fMax").value = "";
-  return saveFilter();
+  return saveFilter(true);
 }
 function filterFromGrid(list, id, source = document.activeElement){
   openFilter(id, list, source);
@@ -2221,19 +2405,11 @@ function noteSelChange(){
 // Selection lives in the search grid's green highlight; this line above the
 // grid is its record (count + totals over the FULL list, not just visible).
 function renderSnipeStats(){
-  let v = 0, r = 0;
-  for(const id of snipeSel){
-    const c = snipeCache[id];
-    if(c){
-      // unvalued items count their RAP as the value basis (matches the
-      // deals service, which falls back to RAP when value is missing)
-      v += Math.max(0, effectiveValue(c));
-      r += Math.max(0, c.rap || 0);
-    }
-  }
+  const cards = [...snipeSel].map(id=>snipeCache[id]);
+  const r = cards.reduce((total, c)=>total + Math.max(0, c?.rap || 0), 0);
   if($("snipeCount")) $("snipeCount").textContent = snipeSel.size;
   if($("snipeTotals")) $("snipeTotals").hidden = snipeSel.size === 0;
-  if($("snipeTotV")) $("snipeTotV").textContent = fmtVal(v);
+  setDisplayValueTotal("snipeTotV", cards);
   if($("snipeTotR")) $("snipeTotR").textContent = fmtVal(r);
   syncClearBtns();
   renderDealsMode();
@@ -2755,7 +2931,7 @@ function renderCustomGrid(){
       ${itemBadges(c)?`<div class="badge-overlay top-left card-badges ${c.copies>1?'below-count':''} ${c.held?'with-hold':''}">${itemBadges(c)}</div>`:""}
       ${c.copies>1?`<div class="invcopies">${c.copies}x</div>`:""}
       <div class="invname" title="${esc(c.name)}" data-item-name="${esc(c.name)}" data-item-acronym="${esc(c.acronym||'')}">${esc(c.name)}</div>
-      <div class="invmeta">${valRap(c)}${cardMarks(c)}</div>
+      <div class="invmeta">${itemValueLabel(c)}${cardMarks(c)}</div>
     </div>`).join("") + (customFilterQ ? "" : `
     <div class="invcard" id="cc___RANDOM__" onclick="addCustomSlot('__RANDOM__',this)">
       <div class="invimg">
@@ -2861,6 +3037,8 @@ function clearBuilder(){
   outTags.clear();
   clearReqCap();
   $("loopRobux").value = 0;         // robux belonged to the trade just generated;
+  $("loopOfferUsd").value = "";
+  $("loopRequestUsd").value = "";
   $("robuxNote").textContent = "";  // leaving it re-checks an empty builder
   renderCustomGrid();
   renderOutTags();  // repaints tag tiles, #outCount, and the builder
@@ -2868,14 +3046,24 @@ function clearBuilder(){
 
 function generateTrade(){
   const out = cappedOutput();
-  const chk = robuxCheck();
-  if(!chk.ok){ setHint("genMsg", chk.msg, true); return; }
-  if(!presetKind && !filledCount(customSel)){
-    setHint("genMsg", "pick 1-4 input items first", true);
+  const offerUsd = $("loopOfferUsd"), requestUsd = $("loopRequestUsd");
+  if(!offerUsd.reportValidity() || !requestUsd.reportValidity()) return;
+  const cash = {offer_usd:Number(offerUsd.value || 0), request_usd:Number(requestUsd.value || 0)};
+  const cashAd = !!(cash.offer_usd || cash.request_usd);
+  const offeringCount = presetKind ? 4 : filledCount(customSel);
+  if(cashAd && (offeringCount + Number(!!cash.offer_usd) + Number(!!loopRobux()) > 4 ||
+                 out.ids.length + out.tags.length + Number(!!cash.request_usd) > 4)){
+    setHint("genMsg", "RoUtility allows four slots per side, including currency and tags.", true);
     return;
   }
-  if(!out.ids.length && !out.tags.length){
-    setHint("genMsg", "pick at least 1 item or tag you're asking for", true);
+  const chk = robuxCheck();
+  if(!chk.ok){ setHint("genMsg", chk.msg, true); return; }
+  if(!offeringCount && (!cash.offer_usd || loopRobux())){
+    setHint("genMsg", "Pick an offered item, or enter an offer in USD.", true);
+    return;
+  }
+  if(!out.ids.length && !out.tags.length && !cash.request_usd){
+    setHint("genMsg", "Pick a requested item or tag, or enter a USD amount.", true);
     return;
   }
   clearArmed();
@@ -2884,12 +3072,14 @@ function generateTrade(){
     ? {kind: presetKind,
        offer_robux: loopRobux(),
        asking_ids: out.ids,
-       asking_tags: out.tags}
+       asking_tags: out.tags,
+       ...(cashAd ? cash : {})}
     : {kind: "custom",
        offering: customSel.filter(x=>x != null).map(id=>id === "__RANDOM__" ? "__RANDOM__" : Number(id)),
        offer_robux: loopRobux(),
        asking_ids: out.ids,
-       asking_tags: out.tags});
+       asking_tags: out.tags,
+       ...(cashAd ? cash : {})});
   clearBuilder();
   renderLoop();
   // next trade starts with offers - land on the inventory pane
@@ -2941,7 +3131,9 @@ function loopPreview(t){
       return tg.icon ? miniIcon(tg.icon, label, "", false)
                      : `<span class="mini" aria-label="${esc(label)}">${IMG_PH}</span>`;
     })].join("");
-  return `${off || '<span class="hint">—</span>'}<span class="arr">→</span>${ask || '<span class="hint">anything</span>'}${t.offer_robux?`<span class="hint rbxwrap">+<img class="rbx" src="${ROBUX_ICON}" alt="Robux">${(t.offer_robux).toLocaleString()}</span>`:""}`;
+  const offered = off + (t.offer_usd ? `<span class="hint">${usdText(t.offer_usd)}</span>` : "");
+  const requested = ask + (t.request_usd ? `<span class="hint">${usdText(t.request_usd)}</span>` : "");
+  return `${offered || '<span class="hint">—</span>'}<span class="arr">→</span>${requested || '<span class="hint">anything</span>'}${t.offer_robux?`<span class="hint rbxwrap">+<img class="rbx" src="${ROBUX_ICON}" alt="Robux">${(t.offer_robux).toLocaleString()}</span>`:""}`;
 }
 
 // Seeded loop rows render before any card data is around - one bulk catalog
@@ -2969,8 +3161,9 @@ function renderLoop(){
   StableDOM.render(box, loopTrades.map((t, i)=>`
     <div class="wantrow">
       <div class="wn"><b>Trade ${i + 1}</b>${(t.offering || []).some(x => staleLoopIds.has(String(x)))
-          ? ` <span class="hint" style="color:var(--warn-text)">${IC.warn} offers items you no longer own</span>` : ""}${!(t.asking_ids || []).length && !(t.asking_tags || []).length
+          ? ` <span class="hint" style="color:var(--warn-text)">${IC.warn} offers items you no longer own</span>` : ""}${!(t.asking_ids || []).length && !(t.asking_tags || []).length && !t.request_usd
           ? ` <span class="hint" style="color:var(--err)">${IC.warn} asks for nothing</span>` : ""}
+        ${t.offer_usd || t.request_usd ? ' <span class="hint">RoUtility only</span>' : ""}
         <div class="miniprev">${loopPreview(t)}</div></div>
       <button class="btn" onclick="moveTrade(${i},-1)" aria-label="Move trade ${i + 1} up">${IC.up}</button>
       <button class="btn" onclick="moveTrade(${i},1)" aria-label="Move trade ${i + 1} down">${IC.down}</button>
@@ -3024,6 +3217,8 @@ function applyEditTrade(t){
   outTags = new Set(t.asking_tags || []);
   renderOutTags();
   $("loopRobux").value = t.offer_robux || 0;
+  $("loopOfferUsd").value = t.offer_usd || "";
+  $("loopRequestUsd").value = t.request_usd || "";
   searchCatalogLoop();
   renderLoop();
 }
@@ -3269,6 +3464,8 @@ function unavailableOfferings(trades, cards){
 // Distinguishes "checked, fine" from "could not check" - reporting every item
 // as missing when the inventory call failed was actively misleading.
 async function verifyOfferables(trades){
+  if(trades.length && trades.every(t=>t.offer_usd && !(t.offering || []).length && t.kind==="custom"))
+    return {state:"ok", problems:[]};
   let r;
   try{ r = await fetch("/api/inventory"); }
   catch(e){ return {state: "unknown", note: "could not reach the inventory service"}; }
@@ -3496,6 +3693,7 @@ function renderSvcUI(name, st){
     const ss = String(secs % 60).padStart(2, "0");
     act = `Next ad in ${mm}:${ss}`;
   }
+  if(running && st.provider_status) act += ` · ${st.provider_status}`;
   const html = (act ? `<div class="uistate ${running?'on':'off'}"><span class="uiphase">${esc(act)}</span></div>` : "")
     + (counters?`<div class="uirow">${counters}</div>`:"");
   if(el.innerHTML !== html) el.innerHTML = html;
@@ -3521,6 +3719,7 @@ async function pollSvc(name){
       const seconds = Math.max(0, Math.ceil(st.next_post_at - Date.now()/1000));
       phase = `Next ad in ${Math.floor(seconds/60)}:${String(seconds%60).padStart(2,"0")}`;
     }
+    if(st.running && st.provider_status) phase += ` · ${st.provider_status}`;
     const statusHtml = `<span><b class="${statusClass}">${running}</b>${extra && !uiMode?` <span class="hint">${esc(extra)}</span>`:""}</span><span class="service-phase" title="${esc(phase)}">${esc(phase)}</span>`;
     if(status.innerHTML !== statusHtml) status.innerHTML = statusHtml;
     if(name === "poster"){

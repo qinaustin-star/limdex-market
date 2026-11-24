@@ -29,7 +29,7 @@ def _extract(fn_name):
 _FNS = ("armSlot", "clearArmed", "filledCount", "fillSlot", "firstHole",
         "emptySlotHTML", "addCustomSlot", "removeBuilderSlot", "addOut", "requestTagAtSlot",
         "refreshOutCard", "toggleTag", "outCount", "outQty",
-        "renderBuilder", "renderOutTags")
+        "setDisplayValueTotal", "renderBuilder", "renderOutTags")
 
 _STUBS = """
 globalThis.StableDOM ||= {render:(host,html)=>(host.innerHTML=html)};
@@ -65,6 +65,7 @@ const slotImg = () => '', slotMarks = () => '', rankSVG = () => '', padRow = r =
 const cardById = id => customCards.find(c => c.id === String(id)) || outCache[String(id)] || null;
 const previewTop4 = () => [], copyPool = () => [];
 const effectiveValue = c => (c.value || 0) > 0 ? c.value : (c.rap || 0);
+const shownAdValue = c => c ? effectiveValue(c) : 0;
 const valRap = () => '';
 const setHint = () => {}, reqCapMsg = () => {}, clearReqCap = () => {};
 const clearPreset = () => {}, renderCustomGrid = () => {};

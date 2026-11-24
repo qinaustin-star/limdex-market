@@ -9,6 +9,7 @@ and the one-time txt -> id migration.
 import io
 import json
 import math
+import os
 import re
 import time
 from collections import Counter
@@ -20,7 +21,7 @@ import requests
 import hashlib
 
 from services.base import BaseService
-from core import rate_limits
+from core import ad_valuation, rate_limits, routility_ads, state
 
 TRADES_URL = "https://www.rolimons.com/trades"
 ALERT_INTERVAL = 30
@@ -226,7 +227,7 @@ def _item_entry(item_id, item_details, problems=None):
             "is_bundle": is_bundle, "thumbnail_id": canonical_id}
 
 
-def process_trade_ads(trade_ads, item_details, stats=None):
+def process_trade_ads(trade_ads, item_details, stats=None, *, source=None):
     """Raw Rolimons JS arrays -> trade dicts with real requested items only.
 
     stats: optional dict receiving {"malformed": n} - the count of ads that
@@ -289,7 +290,15 @@ def process_trade_ads(trade_ads, item_details, stats=None):
                         problems.append({'item_id': item_id, 'reason': 'more than four item slots'})
                     for problem in problems:
                         stats.setdefault('item_problems', []).append(dict(problem, ad_id=ad_data[0], side=side))
-            if any(not item["is_tag"] for item in request_items):
+            if source:
+                trade["source"] = source
+                if (offer_data or {}).get("usd"):
+                    trade["offer_usd"] = float(offer_data["usd"])
+                if (request_data or {}).get("usd"):
+                    trade["request_usd"] = float(request_data["usd"])
+            if any(not item["is_tag"] for item in request_items) or (
+                source == "routility" and (trade["request_robux"] or trade.get("request_usd"))
+            ):
                 processed.append(trade)
             elif stats is not None:
                 stats["tag_only"] = stats.get("tag_only", 0) + 1
@@ -303,20 +312,31 @@ def process_trade_ads(trade_ads, item_details, stats=None):
 
 
 def get_trade_signature(trade):
+    if trade.get("source") == "routility":
+        return ("routility", trade["id"])
     return (str(trade["player_id"]),
             tuple(sorted(item["id"] for item in trade["offer_items"])),
             tuple(sorted(item["id"] for item in trade["request_items"])),
             trade.get("offer_robux", 0) or 0)
 
 
+def _request_cost(trade):
+    return trade["request_value"] + (
+        (trade.get("request_robux") or 0)
+        if trade.get("source") == "routility" and trade.get("value_basis") != ad_valuation.USD_BASIS
+        else 0)
+
+
 def analyze_trade(trade, min_profit_percent):
     try:
-        value_difference = trade["offer_value"] - trade["request_value"]
+        cost = _request_cost(trade)
+        value_difference = trade["offer_value"] - cost
         rap_difference = trade["offer_rap"] - trade["request_rap"]
-        robux_value = (trade["offer_robux"] or 0) * 0.7 if trade["offer_robux"] else 0
+        robux_value = ((trade["offer_robux"] or 0) * 0.7
+                       if trade.get("value_basis") != ad_valuation.USD_BASIS else 0)
         value_difference += robux_value
-        if trade["request_value"] > 0:
-            profit_percentage = (value_difference / trade["request_value"]) * 100
+        if cost > 0:
+            profit_percentage = (value_difference / cost) * 100
         else:
             profit_percentage = float("inf") if value_difference > 0 else 0
         return {"value_difference": value_difference, "rap_difference": rap_difference,
@@ -399,11 +419,43 @@ def _range_ok(trade, inventory, wanted, filters):
     lo, hi = filters[fid]
     totals = []
     if fid in offer_ids and fid in wanted:
-        totals.append(trade["request_value"])
+        totals.append(_request_cost(trade))
     if fid in request_ids and fid in inventory:
         totals.append(trade["offer_value"])
     return all((lo is None or t >= lo) and (hi is None or t <= hi)
                for t in totals)
+
+
+def _item_range_error(trade, ctx):
+    """Evaluate each matching item's range in its own units."""
+    filters = ctx.get("item_filters") or {}
+    cash = ad_valuation.has_cash(trade)
+    applicable = []
+    for side, picks, opposite in (("offer", ctx["wanted"], "request"),
+                                 ("request", ctx["inventory"], "offer")):
+        ids = {str(item["id"]) for item in trade[side + "_items"] if not item["is_tag"]}
+        applicable.extend((filters[item_id], opposite) for item_id in ids
+                          if item_id in picks and item_id in filters)
+    if cash and not applicable:
+        return "cash ads require a USD item filter"
+    totals = {}
+    for (basis, lo, hi), side in applicable:
+        if cash and basis != ad_valuation.USD_BASIS:
+            return "cash ads require a USD item filter"
+        key = (side, basis)
+        if key not in totals:
+            rated = trade if basis == ad_valuation.DEFAULT_BASIS else ad_valuation.price_trade(
+                trade, basis, ctx.get("prices", {}), ctx.get("usd_per_1000_robux"), sides=(side,))
+            if rated is None:
+                return "missing USD per 1,000 Robux" if (
+                    basis == ad_valuation.USD_BASIS and trade.get(side + "_robux")
+                    and not ctx.get("usd_per_1000_robux")
+                ) else "missing item valuation"
+            totals[key] = _request_cost(rated) if side == "request" else rated["offer_value"]
+        value = totals[key]
+        if (lo is not None and value < lo) or (hi is not None and value > hi):
+            return "filtered"
+    return None
 
 
 def _side_ratio_ok(trade, inventory, wanted, max_side_ratio):
@@ -419,7 +471,7 @@ def _side_ratio_ok(trade, inventory, wanted, max_side_ratio):
              if not i["is_tag"] and str(i["id"]) in inventory)
     cap = max_side_ratio / 100
     return not ((wv and trade["offer_value"] > wv * cap) or
-                (iv and trade["request_value"] > iv * cap))
+                (iv and _request_cost(trade) > iv * cap))
 
 
 def should_alert_trade(trade, inventory, wanted, require_all, avoid_projected,
@@ -446,7 +498,7 @@ def matching_request_alternatives(trade, inventory, wanted, require_all,
                                   include_requesting_adds=True, max_side_ratio=0,
                                   *, enabled=False, tolerance_pct=10.0):
     """Find individually qualifying selected requests without changing the ad."""
-    if enabled is not True or require_all or trade.get('request_robux') or trade.get('incomplete_offer'):
+    if enabled is not True or require_all or trade.get('request_robux') or trade.get('request_usd') or trade.get('incomplete_offer'):
         return []
     if not include_requesting_adds and trade.get('requesting_adds'):
         return []
@@ -683,6 +735,8 @@ def _cv2_trade(trade, analysis, inventory, wanted, min_profit, avoid_projected,
         raise ValueError("card_name required - the rendered card must "
                          "accompany every alert")
     inner = ([{"type": 10, "content": f"<@{user_id}>"}] if user_id else [])
+    if cash := ad_valuation.cash_caption(trade):
+        inner.append({"type": 10, "content": cash})
     if alternative_ids:
         selected = set(alternative_ids)
         names = [re.sub(r'([\\`*_{}\[\]()#+.!|>~])', r'\\\1', str(i['name']).replace('@', '@\u200b'))
@@ -691,8 +745,11 @@ def _cv2_trade(trade, analysis, inventory, wanted, min_profit, avoid_projected,
     inner.append({"type": 12, "items":
                   [{"media": {"url": "attachment://" + card_name}}]})
     inner.append({"type": 1, "components": [
-        {"type": 2, "style": 5, "label": "Rolimons Profile",
-         "url": f"https://www.rolimons.com/player/{trade['player_id']}"},
+        ({"type": 2, "style": 5, "label": "RoUtility Trade Ads",
+          "url": routility_ads.ORIGIN + "/trade-ads"}
+         if trade.get("source") == "routility" else
+         {"type": 2, "style": 5, "label": "Rolimons Profile",
+          "url": f"https://www.rolimons.com/player/{trade['player_id']}"}),
         {"type": 2, "style": 5, "label": "Send Trade",
          "url": f"https://www.roblox.com/users/{trade['player_id']}/trade"}]})
     return {"flags": 32768,
@@ -774,6 +831,82 @@ class TradeAlertsService(BaseService):
         self._hold_cache_source = {}
         self._hold_rates = {}
         self._pending_holds = {}
+        self._routility_since = 0
+        self._routility_seen = {}
+
+    def _load_routility_seen(self):
+        try:
+            with open(state.store_path("routility-alerted.json"), encoding="utf-8") as source:
+                saved = json.load(source)
+            if isinstance(saved, dict):
+                cutoff = time.time() - 7 * 86400
+                self._routility_seen = {key: stamp for key, stamp in saved.items()
+                                        if type(stamp) in (int, float) and cutoff <= stamp <= time.time()}
+        except (OSError, ValueError):
+            pass
+
+    def _save_routility_seen(self, ad_id):
+        self._routility_seen[ad_id] = time.time()
+        if len(self._routility_seen) > 10000:
+            del self._routility_seen[min(self._routility_seen, key=self._routility_seen.get)]
+        try:
+            path = state.store_path("routility-alerted.json")
+            with open(path + ".tmp", "w", encoding="utf-8") as target:
+                json.dump(self._routility_seen, target)
+            os.replace(path + ".tmp", path)
+        except OSError:
+            self.log("Could not save RoUtility alert history")
+
+    def _scrape_routility(self):
+        from core.catalog import bundle_ids, get_catalog
+        rows = routility_ads.fetch_ads(self._routility_since, self._stop_event.is_set)
+        if not rows or self._stop_event.is_set():
+            return []
+        tags = {name.lower(): key for key, name in SPECIAL_TAGS.items()}
+        details = get_catalog()
+        ads = [parsed for row in rows if (parsed := routility_ads.normalize_ad(row, tags, include_cash=True))]
+        item_ids = {str(item) for ad in ads for side in ad[4:] for item in side["items"]}
+        if item_ids.difference(details):
+            aliases = {legacy: canonical for canonical, legacy in routility_ads.bundle_item_ids().items()}
+            ads = [parsed for row in rows if (parsed := routility_ads.normalize_ad(
+                row, tags, aliases, include_cash=True))]
+            item_ids.update(aliases.get(item, item) for item in tuple(item_ids))
+        relevant_bundles = item_ids.intersection(bundle_ids())
+        if relevant_bundles:
+            details = {**details, **{
+                item: details[item][:9] + [2, item]
+                for item in relevant_bundles if len(details.get(item, [])) >= 9}}
+        trades = process_trade_ads(ads, details, source="routility")
+        if ads:
+            self._routility_since = max(self._routility_since, max(ad[1] for ad in ads) - 900)
+        return trades
+
+    def _scan_feeds(self, cfg):
+        rolimons = cfg.get("rolimons_enabled", True)
+        routility = cfg.get("routility_enabled", False)
+        trades, errors = [], []
+        if rolimons and (not routility or not rate_limits.remaining(("rolimons_web",))):
+            try:
+                trades.extend(self.scrape())
+            except ScrapeError as exc:
+                if not routility:
+                    raise
+                errors.append("Rolimons reconnecting")
+                self.log(f"Rolimons scan failed ({exc.stage}): {exc}")
+        elif rolimons:
+            errors.append("Rolimons cooling down")
+        if routility and not self._stop_event.is_set():
+            if rate_limits.remaining(routility_ads.FEED_SCOPE):
+                errors.append("RoUtility cooling down")
+            else:
+                try:
+                    trades.extend(self._scrape_routility())
+                except (requests.RequestException, ValueError) as exc:
+                    errors.append("RoUtility reconnecting")
+                    self.log(f"RoUtility scan failed ({type(exc).__name__})")
+        if errors:
+            self._stats["errors"] = self._stats.get("errors", 0) + 1
+        return trades, " · ".join(errors)
 
     def _hold_get(self, url, **kwargs):
         """Pace every page and share source cooldowns across all players."""
@@ -1024,25 +1157,52 @@ class TradeAlertsService(BaseService):
         uncertain_key = (str(ctx.get("bot_channel")), signature)
         if uncertain_key in self._uncertain_alerts:
             return _skip("delivery unknown")
-        if signature in self.processed_ads:
+        if signature in self.processed_ads or (
+            trade.get("source") == "routility" and trade["id"] in self._routility_seen
+        ):
             self.dlog(f"trade {trade['id']} by {trade['player_name']}: "
                       f"skip (already processed)")
             return _skip("already seen")
+        original = trade
+        basis = ctx.get("alert_value_basis", ad_valuation.DEFAULT_BASIS)
+        item_mode = ctx.get("item_filters") is not None
+        if item_mode and ad_valuation.has_cash(trade):
+            if reason := _item_range_error(trade, ctx):
+                return _skip(reason)
+            basis = ad_valuation.USD_BASIS
+        if ad_valuation.has_cash(trade) and basis != ad_valuation.USD_BASIS:
+            return _skip("cash ads require USD filters")
+        prices = ctx.get("prices", {})
+        rate = ctx.get("usd_per_1000_robux")
+        if basis == ad_valuation.USD_BASIS and not rate and (
+            trade.get("offer_robux") or trade.get("request_robux")
+        ):
+            return _skip("missing USD per 1,000 Robux")
+        if basis != ad_valuation.DEFAULT_BASIS:
+            trade = ad_valuation.price_trade(original, basis, prices, rate)
+            if trade is None:
+                return _skip("missing item valuation")
         normal_match = should_alert_trade(trade, ctx["inventory"], ctx["wanted"],
                                   ctx["require_all"], ctx["avoid_projected"],
                                   ctx.get("filters"),
                                   ctx.get("include_requesting_adds", True),
                                   ctx.get("max_side_ratio", 0))
+        range_error = _item_range_error(original, ctx) if item_mode and normal_match else None
+        normal_match = normal_match and not range_error
         alternatives = [] if normal_match else matching_request_alternatives(
             trade, ctx['inventory'], ctx['wanted'], ctx['require_all'], ctx['avoid_projected'],
             ctx.get('filters'), ctx.get('include_requesting_adds', True), ctx.get('max_side_ratio', 0),
             enabled=ctx.get('request_alternatives_enabled', False),
             tolerance_pct=ctx.get('request_alternatives_tolerance_pct', 10))
+        if item_mode and alternatives:
+            alternatives = [str(item["id"]) for item in original["request_items"]
+                            if str(item["id"]) in alternatives and not _item_range_error(
+                                dict(original, request_items=[item], request_value=item["value"]), ctx)]
         if not normal_match and not alternatives:
             self.dlog(f"trade {trade['id']} by {trade['player_name']}: "
                       f"skip (filters: offer_value={trade['offer_value']} "
                       f"request_value={trade['request_value']})")
-            return _skip("filtered")
+            return _skip(range_error or "filtered")
         analysis = analyze_trade(trade, float("-inf"))
         if analysis is None:
             self.dlog(f"trade {trade['id']} by {trade['player_name']}: "
@@ -1070,6 +1230,19 @@ class TradeAlertsService(BaseService):
             for i in trade["offer_items"])
         ping = ctx["user_id"] if ctx[
             "ping_wanted" if wanted_match else "ping_generic"] else ""
+        display = ctx.get("display_value_basis", ad_valuation.DEFAULT_BASIS)
+        shown = (original if display == ad_valuation.DEFAULT_BASIS else
+                 trade if display == basis else ad_valuation.price_trade(original, display, prices, rate))
+        if basis != ad_valuation.DEFAULT_BASIS or display != ad_valuation.DEFAULT_BASIS:
+            trade = dict(trade, pricing={
+                "display_source": "USD" if display == ad_valuation.USD_BASIS else "Value",
+                "display_unit": "usd" if display == ad_valuation.USD_BASIS else "value",
+                "offer_display_value": shown["offer_value"] if shown else None,
+                "request_display_value": shown["request_value"] if shown else None,
+                "usd_available": basis == ad_valuation.USD_BASIS,
+                "offer_usd": trade["offer_value"] if basis == ad_valuation.USD_BASIS else None,
+                "request_usd": trade["request_value"] if basis == ad_valuation.USD_BASIS else None,
+            })
         try:
             delivered = send_trade_alert("", ping, trade, analysis,
                                          ctx["inventory"], ctx["wanted"],
@@ -1100,6 +1273,8 @@ class TradeAlertsService(BaseService):
             return _skip("send skipped")
         self.log(f"alerted {trade['player_name']} ({value_note})")
         self._remember(signature)
+        if trade.get("source") == "routility":
+            self._save_routility_seen(trade["id"])
         return True
 
     def _build_ctx(self, cfg, shared):
@@ -1114,6 +1289,22 @@ class TradeAlertsService(BaseService):
         if not valid:
             self.log('invalid requested-item alternatives settings; fallback disabled')
             enabled, tolerance = False, 10.0
+        basis = cfg.get("alert_value_basis", ad_valuation.DEFAULT_BASIS)
+        display = cfg.get("display_value_basis", ad_valuation.DEFAULT_BASIS)
+        if basis not in tuple(ad_valuation.BASIS_LABELS):
+            basis = ad_valuation.DEFAULT_BASIS
+        if display not in tuple(ad_valuation.BASIS_LABELS):
+            display = ad_valuation.DEFAULT_BASIS
+        by_basis = cfg.get("value_filters_by_basis")
+        filters = (cfg.get("value_filters") if basis == ad_valuation.DEFAULT_BASIS else
+                   by_basis.get(basis) if isinstance(by_basis, dict) else {})
+        item_filters = ad_valuation.item_filters(cfg)
+        if item_filters is not None:
+            basis, filters = ad_valuation.DEFAULT_BASIS, {}
+            item_filters = {str(item_id): (bounds["basis"], *_filters_normalize(
+                {str(item_id): bounds}).get(str(item_id), (None, None)))
+                for item_id, bounds in item_filters.items()
+                if isinstance(bounds, dict) and bounds.get("basis") in tuple(ad_valuation.BASIS_LABELS)}
         return {"user_id": core_config.shared_mention(shared, "trade_alerts"),
                 "ping_wanted": bool(app.get("ping_wanted", True)),
                 "ping_generic": bool(app.get("ping_generic", True)),
@@ -1130,12 +1321,17 @@ class TradeAlertsService(BaseService):
                 "bot_channel": cfg.get("channel_id") or "",
                 "inventory": Counter(str(i) for i in cfg.get("inventory_ids", []) or []),
                 "wanted": {str(i) for i in cfg.get("wanted_ids", []) or []},
-                "filters": _filters_normalize(cfg.get("value_filters"))}
+                "alert_value_basis": basis,
+                "item_filters": item_filters,
+                "display_value_basis": display,
+                "usd_per_1000_robux": ad_valuation.amount(cfg.get("usd_per_1000_robux")),
+                "filters": _filters_normalize(filters)}
 
     def run(self):
         self._uncertain_alerts.clear()
         self._blocked_notifications.clear()
         cfg = self._cfg()
+        self._load_routility_seen()
         from core import config as core_config
         shared = core_config.ensure_ready()
         self._debug_cfg = shared
@@ -1158,15 +1354,22 @@ class TradeAlertsService(BaseService):
                 # scan (threshold, filters, lists, bot config) — no restart needed
                 shared = core_config.ensure_ready()
                 self._debug_cfg = shared
-                ctx = self._build_ctx(self._cfg(), shared)
+                cfg = self._cfg()
+                ctx = self._build_ctx(cfg, shared)
                 self._stats["scans"] += 1
-                self._stats["activity"] = (f"Scanning Rolimons trades "
+                self._stats["activity"] = (f"Scanning trade ads "
                                            f"(scan #{self._stats['scans']})")
                 self.dlog(f"scan #{self._stats['scans']}: "
                           f"inventory={len(ctx['inventory'])} wanted={len(ctx['wanted'])}")
                 found = 0
                 skips = Counter()
-                trades = self.scrape()
+                trades, provider_status = self._scan_feeds(cfg)
+                if trades and (ctx["alert_value_basis"] != ad_valuation.DEFAULT_BASIS or
+                               ctx["display_value_basis"] != ad_valuation.DEFAULT_BASIS or
+                               any(basis != ad_valuation.DEFAULT_BASIS
+                                   for basis, _, _ in (ctx["item_filters"] or {}).values())):
+                    from core.routility_aliases import get_prices
+                    ctx["prices"] = get_prices()
                 self._prune_pending(trades)
                 for trade in trades:
                     if self._stop_event.is_set():
@@ -1189,12 +1392,17 @@ class TradeAlertsService(BaseService):
                 if skips:
                     msg += " | skipped: " + ", ".join(
                         f"{label} x{n}" for label, n in skips.most_common())
+                price_status = [f"{count} skipped ({reason})" for reason, count in skips.items()
+                                if reason in ("missing item valuation", "missing USD per 1,000 Robux")]
+                provider_status = " · ".join(filter(None, (provider_status, *price_status)))
                 if found:
                     self.log(f"scan complete - {found} new match(es)")
                 self.dlog(msg)
-                wait = max(ALERT_INTERVAL, rate_limits.remaining(("rolimons_web",)))
+                wait = (ALERT_INTERVAL if cfg.get("routility_enabled", False) else
+                        max(ALERT_INTERVAL, rate_limits.remaining(("rolimons_web",))))
                 self._stats["activity"] = (f"Waiting {wait:.0f}s until next scan "
-                                           f"({self._stats['alerts']} alert(s) so far)")
+                                           f"({self._stats['alerts']} alert(s) so far)"
+                                           + (f" · {provider_status}" if provider_status else ""))
             except ScrapeError as e:
                 self._stats["errors"] += 1
                 self._stats["scrape_errors"] = \
@@ -1208,4 +1416,6 @@ class TradeAlertsService(BaseService):
                 self._stats["errors"] += 1
                 self.log_exception(f"scan failed: {e}")
             # Normal cadence remains intact; only an active server limit extends it.
-            self.sleep(max(ALERT_INTERVAL, rate_limits.remaining(("rolimons_web",))))
+            wait = (ALERT_INTERVAL if cfg.get("routility_enabled", False) else
+                    max(ALERT_INTERVAL, rate_limits.remaining(("rolimons_web",))))
+            self.sleep(wait)
