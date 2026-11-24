@@ -696,7 +696,6 @@
         </div>
         <button class="btn btn-primary" onclick="dcSaveSetup()">Save</button>
         <span class="hint" id="dcProfileMsg" aria-live="polite"></span>
-        <button class="btn btn-ghost" id="dcProfileMsgX" style="display:none;padding:2px 8px" onclick="dcProfileMsg('')" aria-label="Dismiss setup message"><svg class="control-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
         <span class="hint" id="dcSetupSrc" hidden></span>
       </div>
       <div class="row" id="dcProfileWarn" style="display:none;margin-top:8px"></div>
@@ -4078,17 +4077,10 @@ function dcRenderSetups(){
 function dcProfileMsg(text, ok){
   const el = $("dcProfileMsg");
   if(!el) return;
-  const err = ok !== true;
-  el.textContent = text || "";
-  el.style.color = text && err ? "var(--err)" : "";
-  el.setAttribute("role", text && err ? "alert" : "status");
-  const x = $("dcProfileMsgX");
-  if(x) x.style.display = text ? "" : "none";
-  clearTimeout(el._t);
-  if(text && ok === true)
-    el._t = setTimeout(()=>{
-      if(el.textContent === text){ el.textContent = ""; if(x) x.style.display = "none"; }
-    }, 4000);
+  const message = ok === true ? "" : (text || "");
+  el.textContent = message;
+  el.style.color = message ? "var(--err)" : "";
+  el.setAttribute("role", message ? "alert" : "status");
 }
 
 // Confirmations written straight to #loopMsg ("loaded x"/"deleted x") used to
