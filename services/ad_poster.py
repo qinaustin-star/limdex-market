@@ -540,13 +540,10 @@ class AdPosterService(BaseService):
         delay_minutes = _safe_delay(cfg)
         self._stats["scans"] = 0
         self._stats["daily_posted"] = read_daily_count()
-        saved = _load_state()
-        position = saved.get("rolimons_position")
-        idx = (position if names_sig is not None and saved.get("loop_signature") == names_sig
-               and type(position) is int and position >= 0 else 0)
+        idx = 0
         # a stop mid-wait keeps its absolute deadline: restarting before it
         # finishes the remaining wait, restarting after it posts at once
-        resume_at = float(saved.get("next_post_at") or 0)
+        resume_at = float(_load_state().get("next_post_at") or 0)
         while not self._stop_event.is_set():
             if resume_at > time.time():
                 self._stats["activity"] = "Resuming previous wait"
@@ -578,8 +575,7 @@ class AdPosterService(BaseService):
             self._stats["activity"] = (f"Waiting {delay_minutes} min until next post "
                                        f"({name} -> {result})")
             self._stats["next_post_at"] = time.time() + delay_minutes * 60
-            _save_state({"next_post_at": self._stats["next_post_at"],
-                         "loop_signature": names_sig, "rolimons_position": idx})
+            _save_state({"next_post_at": self._stats["next_post_at"]})
             self._sleep_until(self._stats["next_post_at"])
             self._stats.pop("next_post_at", None)
             if not self._stop_event.is_set():
@@ -625,7 +621,6 @@ class AdPosterService(BaseService):
                 sig = None
             if sig != names_sig:
                 names_sig = sig
-                idx = 0
                 ids = []
                 for t in loop:
                     ids += [i for i in t.get("offering", []) + t.get("asking_ids", [])
