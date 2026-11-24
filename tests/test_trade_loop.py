@@ -1,4 +1,5 @@
 """Tests for trade-loop resolvers + missing-id detection (no network)."""
+import json
 import unittest
 from unittest import mock
 
@@ -156,6 +157,35 @@ class TestSafeDelay(unittest.TestCase):
     def test_sane_values_pass(self):
         self.assertEqual(ap._safe_delay({"delay_minutes": 30}), 30)
         self.assertEqual(ap._safe_delay({"delay_minutes": "45"}), 45)
+
+
+class TestLoopResume(unittest.TestCase):
+    def test_resume_position_only_applies_to_the_same_loop(self):
+        loop = [{"offering": [1]}, {"offering": [2]}]
+        for signature, expected_position in ((json.dumps(loop, sort_keys=True), 1),
+                                             (json.dumps(loop[::-1], sort_keys=True), 0),
+                                             (None, 0)):
+            with self.subTest(signature=signature):
+                service = ap.AdPosterService()
+                saved = {"loop_signature": signature, "rolimons_position": 1}
+                with (
+                    mock.patch.object(service, "_cfg", return_value={"player_id": 7, "trade_loop": loop}),
+                    mock.patch.object(service, "_post_one", return_value="posted") as post,
+                    mock.patch.object(service, "_sleep_until", side_effect=lambda _: service._stop_event.set()),
+                    mock.patch("core.config.ensure_ready", return_value={"app": {}}),
+                    mock.patch("core.catalog.get_catalog", return_value=CATALOG),
+                    mock.patch.multiple(
+                        ap, _load_state=mock.Mock(return_value=saved), _save_state=mock.DEFAULT,
+                        read_daily_count=mock.Mock(return_value=0), load_item_names_cache=mock.Mock(),
+                        fetch_item_names=mock.Mock(return_value=(0, 0)),
+                    ) as state_mocks,
+                ):
+                    service.run()
+
+                self.assertEqual(post.call_args.args[0], loop[expected_position])
+                saved = state_mocks["_save_state"].call_args.args[0]
+                self.assertEqual(saved["rolimons_position"], expected_position + 1)
+                self.assertEqual(saved["loop_signature"], json.dumps(loop, sort_keys=True))
 
 
 class TestRobuxRule(unittest.TestCase):

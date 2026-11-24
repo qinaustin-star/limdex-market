@@ -1492,7 +1492,10 @@ async function saveCfg(section){
     tickSaved(section);
     if(savedDraft !== null){ saveBaselines[section] = savedDraft; updateSaveButton(section); }
   }
-  else flashSaved(section, false, "Save failed: HTTP "+r.status);
+  else {
+    const data = section === "settings" ? await r.json().catch(()=>null) : null;
+    flashSaved(section, false, data?.error || "Save failed: HTTP "+r.status);
+  }
 }
 
 const autoTicks = {};
@@ -1756,8 +1759,8 @@ function valRap(c){
 const DEMAND_NAMES = ["terrible","low","normal","high","amazing"];
 function demLvl(c){
   let lvl = c.demand;
-  if(typeof lvl === "string") lvl = DEMAND_NAMES.indexOf(lvl.toLowerCase());
-  return (typeof lvl === "number" && lvl >= 0 && lvl <= 4) ? lvl : -1;
+  if(typeof lvl === "string") lvl = /^[0-4]$/.test(lvl) ? Number(lvl) : DEMAND_NAMES.indexOf(lvl.toLowerCase());
+  return Number.isInteger(lvl) && lvl >= 0 && lvl <= 4 ? lvl : -1;
 }
 function demandMark(c){
   const lvl = demLvl(c);
@@ -1796,7 +1799,7 @@ function invMatch(c, q){
     || aliasMatch([c.acronym,...(c.search_aliases||[])],q);
 }
 function invSortFn(k){
-  return (a,b)=> k === "value" ? (b.value||0)-(a.value||0)
+  return (a,b)=> k === "value" ? effectiveValue(b)-effectiveValue(a)
     : k === "rap" ? (b.rap||0)-(a.rap||0)
     : k === "demand" ? demLvl(b)-demLvl(a)
     : k === "name" ? (a.name||"").localeCompare(b.name||"") : 0;
@@ -1880,6 +1883,7 @@ function renderInvGrid(){
       ${c.copies>1?`<div class="invcopies">${c.copies}x</div>`:""}
       <div class="invname" title="${esc(c.name)}" data-item-name="${esc(c.name)}" data-item-acronym="${esc(c.acronym||'')}">${esc(c.name)}</div>
       <div class="invmeta">${valRap(c)}${cardMarks(c)}</div>
+      ${invSel.has(c.id) ? filterBadge(c.id) : ""}
     </div>`).join("") || (invCards.length
       ? emptyState("No items match", "")
       : emptyState("No collectibles yet", "", '<button class="btn" onclick="loadInvGrid()">Reload inventory</button>')));
@@ -1919,6 +1923,7 @@ function searchCard(c, onclick, sel, qty, prefix, onctx){
       ${qty?`<div class="qbadge">x${qty}</div>`:""}
       <div class="invname" title="${esc(c.name)}" data-item-name="${esc(c.name)}" data-item-acronym="${esc(c.acronym||'')}">${esc(c.name)}</div>
       <div class="invmeta">${valRap(c)}${cardMarks(c)}</div>
+      ${prefix === "wl_" && sel ? filterBadge(c.id) : ""}
   </div>`;
 }
 
@@ -2053,7 +2058,9 @@ function refreshFilterBadges(id){
     if(!el) continue;
     const old = el.querySelector(".fbadge");
     if(old) old.remove();
-    el.classList.toggle("sel", (el.id.startsWith("ic_") ? invSel : wantSel).has(String(id)));
+    const selected = (el.id.startsWith("ic_") ? invSel : wantSel).has(String(id));
+    el.classList.toggle("sel", selected);
+    if(selected) el.insertAdjacentHTML("beforeend", filterBadge(id));
   }
 }
 let picksWrite = Promise.resolve();
