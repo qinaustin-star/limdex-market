@@ -31,7 +31,7 @@ class HoverCleanupTest(unittest.TestCase):
         script = '''
 const esc=s=>String(s??''), img=x=>x, IMG_PH='?', ROBUX_ICON='';
 const tagList=[{id:1,label:'Adds',icon:'adds.png'},{id:2,label:'Upgrade'}];
-''' + '\n'.join(function(n) for n in ('miniIcon', 'loopPreview')) + '''
+''' + '\n'.join(function(n) for n in ('miniIcon', 'robuxPreview', 'loopPreview')) + '''
 console.log(JSON.stringify(loopPreview({kind:'custom',offering:[],asking_tags:[1,2]})));
 '''
         result = subprocess.run([shutil.which('node'), '-e', script], capture_output=True, text=True)

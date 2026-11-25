@@ -61,12 +61,15 @@ def _parse(payload):
             raise ValueError("Routility item identity collision")
         entry = items.setdefault(item_id, {
             "identity": identity, "bundle": is_bundle, "aliases": [], "badges": []})
-        value = amount(row.get("value")) or amount(row.get("rap"))
+        assigned_value = amount(row.get("value"))
+        rap = amount(row.get("rap"))
+        value = assigned_value or rap
         usd = amount(row.get("usd"))
         raw_demand = row.get("demand")
         demand = raw_demand.strip().casefold() if isinstance(raw_demand, str) else None
         entry["prices"] = {"routility_value": float(value) if value else None,
                            "routility_usd": float(usd) if usd else None,
+                           "routility_uses_rap": not assigned_value and bool(rap),
                            "demand": demand if demand in _DEMAND_LEVELS else None}
         acronym = row.get("acr")
         if isinstance(acronym, str) and acronym.strip():

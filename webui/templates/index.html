@@ -91,6 +91,56 @@
   main>.tabs{padding-top:20px}
   .tabs{display:flex;gap:2px;margin-bottom:14px;flex-wrap:wrap;border-bottom:1px solid var(--line-soft);position:sticky;top:0;z-index:30;background:var(--bg);padding-top:6px}
   .tabs.subtabs{position:static;top:auto;z-index:auto}
+  #posterProviderTabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0;padding:0;margin:0 0 14px;background:var(--panel2);border:1px solid var(--line-strong);border-radius:var(--radius-md)}
+  #posterProviderTabs button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:42px;margin:0;padding:6px 10px;border-radius:0}
+  #posterProviderTabs button:first-child{border-radius:var(--radius-md) 0 0 var(--radius-md)}
+  #posterProviderTabs button:last-child{border-left:1px solid var(--line-strong);border-radius:0 var(--radius-md) var(--radius-md) 0}
+  #posterProviderTabs button.on,#posterProviderTabs button:hover{background:var(--panel)}
+  #posterProviderTabs button:focus-visible{outline:2px solid var(--accent);outline-offset:-4px}
+  .poster-shared{display:grid;gap:12px}
+  .loop-save-controls{margin-bottom:8px}
+  .loop-save-controls #loopSel{min-width:140px}
+  .loop-save-controls #loopSaveName{width:150px}
+  .loop-save-controls #loopSel,.loop-save-controls #loopSaveName{padding-block:8px}
+  .loop-save-controls #loopMsg:empty{display:none}
+  #loopSaveDD .ddsel-btn{justify-content:center;min-width:34px}
+  .poster-shared .service-actions{margin-left:auto}
+  .poster-shared .hint:empty,.poster-shared .service-error:empty,.poster-shared .statline:empty{display:none}
+  #posterDailyAds{flex-wrap:wrap;row-gap:8px;margin-bottom:10px}
+  #posterDailyAds>*{flex:1;text-align:center;white-space:nowrap}
+  .poster-delay input{width:64px}
+  #posterProviderPanel[data-provider=rolimons] :is(#routilityAdsUsed,#routilityDelay),
+  #posterProviderPanel[data-provider=routility] :is(#adsUsed,#rolimonsDelay){display:none}
+  .poster-queue{margin-top:16px;padding-top:12px;border-top:1px solid var(--line-strong)}
+  .poster-queue h2{margin:0 0 8px}
+  #loopList .wantrow>.btn{display:inline-grid;place-items:center;min-height:calc(1lh + 18px)}
+  @media(max-width:700px){
+    .row.loop-save-controls{display:grid;grid-template-columns:minmax(0,1fr) auto}
+    .loop-save-controls #loopSel,.loop-save-controls #loopSaveName,.loop-save-controls #loopSaveDD{width:100%;min-width:0}
+    .loop-save-controls #loopMsg{grid-column:1/-1}
+    .poster-shared .service-actions{margin-left:0}
+    .poster-queue .wantrow{flex-wrap:wrap}
+    .poster-queue .wantrow>.wn{flex-basis:100%}
+  }
+  .poster-builder .offreq>.offcell{min-width:0}
+  .poster-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
+    align-items:center;gap:10px 12px;margin:8px 0}
+  .poster-currency{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px 16px}
+  .poster-currency label{display:flex;align-items:center;gap:6px}
+  .poster-currency input{width:92px}
+  .poster-currency img{width:20px;height:20px;object-fit:contain;flex:none}
+  .poster-currency-title{display:none;flex-basis:100%;text-align:center;color:var(--dim);font-size:var(--fs-sm)}
+  #posterOfferCurrency{grid-area:1/1}
+  #posterRequestCurrency{grid-area:1/2}
+  #genTradeBtn{grid-area:1/1/2/-1;justify-self:center;white-space:nowrap}
+  #posterProviderPanel[data-provider=rolimons] :is(.poster-usd,#posterRequestCurrency),
+  #posterRoutilityOnly[hidden],#genMetaRow .hint:empty{display:none}
+  @media(max-width:900px){
+    #genTradeBtn{grid-row:2}
+    #posterProviderPanel[data-provider=routility] .poster-currency-title{display:block}
+    #posterProviderPanel[data-provider=rolimons] #posterOfferCurrency{grid-column:1/-1}
+  }
+  @media(max-width:360px){.poster-currency input{width:68px}}
   .tabs button{background:none;border:none;border-bottom:2px solid transparent;color:var(--dim);
     padding:8px 14px;margin-bottom:-1px;border-radius:0;cursor:pointer;font:inherit;
     transition:color var(--dur-fast) var(--ease-out),border-color var(--dur-fast) var(--ease-out)}
@@ -269,8 +319,12 @@
   .invcard .ph .ic{color:var(--dim)}
   .fbadge .ic{width:1em;height:1em;color:inherit}
   .source-icon{width:16px;height:16px;object-fit:contain;vertical-align:-3px}
+  [data-theme="light"] .usd-icon{filter:brightness(.15)}
   .source-button{display:inline-flex;align-items:center;gap:8px;min-height:36px}
   .source-button:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+  #alertFilterBasis{inline-size:min(100%,13rem);padding-inline:12px;justify-content:center;gap:8px}
+  #alertFilterBasis .source-icon{display:block;width:18px;height:18px;flex:none;margin:0}
+  #alertFilterBasis>span{white-space:nowrap}
   .fbadge .source-icon{width:1em;height:1em}
   .spin-source{animation:sourceSpin 420ms ease-out}
   @keyframes sourceSpin{from{transform:rotate(0)}to{transform:rotate(360deg)}}
@@ -317,9 +371,10 @@
   .trade3col{display:grid;grid-template-columns:1fr auto 1fr;gap:12px;align-items:start}
   .trademid{display:flex;flex-direction:column;gap:8px;align-items:center;justify-content:center;min-width:130px;padding-top:24px}
   .totalsplit{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:4px}
-  #p_delay_minutes{text-align:center}
-  #p_delay_minutes::-webkit-outer-spin-button,#p_delay_minutes::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
-  #p_delay_minutes{-moz-appearance:textfield;appearance:textfield}
+  #p_delay_minutes,#p_routility_delay_minutes{text-align:center}
+  #p_delay_minutes::-webkit-outer-spin-button,#p_delay_minutes::-webkit-inner-spin-button,
+  #p_routility_delay_minutes::-webkit-outer-spin-button,#p_routility_delay_minutes::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+  #p_delay_minutes,#p_routility_delay_minutes{-moz-appearance:textfield;appearance:textfield}
   .catgrid .invcard{max-width:170px}
   .subtabs{display:flex}
   .subtabs button{flex:1;border-radius:8px}
@@ -396,7 +451,7 @@
   /* focus ring */
   :focus-visible{outline:2px solid var(--accent);outline-offset:1px;border-radius:var(--radius-sm)}
   /* numeric alignment */
-  .statline,.totals,.uistat b,.invcopies,.qbadge,.slot .qx,#adsUsed,#loopCount,#outCount{font-variant-numeric:tabular-nums}
+  .statline,.totals,.uistat b,.invcopies,.qbadge,.slot .qx,#adsUsed,#routilityAdsUsed,#posterProviderTabs .countbadge,#outCount{font-variant-numeric:tabular-nums}
   /* tab/pane entrance */
   @keyframes fadeIn{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:none}}
   /* scrollbars */
@@ -486,6 +541,10 @@
   .invcard .invname{height:1.35em;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .service-head .statline{min-width:0;flex:1;display:flex;flex-direction:column;gap:3px;height:38px;line-height:17px;overflow:hidden}
   .service-phase{display:block;min-height:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--dim);font-size:12px}
+  :is(#posterStat,#alertsStat){height:auto;min-height:38px}
+  :is(#posterStat,#alertsStat) .service-phase{white-space:normal}
+  #posterStat .poster-clocks{display:flex;flex-wrap:wrap;column-gap:14px}
+  .poster-clock{white-space:nowrap;font-variant-numeric:tabular-nums}
   .service-head .statline>b{font-size:13px}
   .extra-enable:checked::after{border-color:#fff}
   .extra-enable{flex:none}
@@ -521,22 +580,40 @@
   <!-- ============ AD POSTER ============ -->
   <section class="tab on" id="tab-poster">
     <div class="panel">
-      <div class="offcell singleline" style="margin-bottom:10px">
-        <span style="flex:1;text-align:center">Daily Ads Used: <b id="adsUsed">0 / 60</b></span>
-        <label style="flex:1;text-align:center">Ad Delay: <input type="number" id="p_delay_minutes" value="24" min="15" style="width:64px"> Minutes</label>
+      <div class="tabs subtabs" id="posterProviderTabs" role="tablist" aria-label="Trade ad formats">
+        <button type="button" class="on" role="tab" id="posterTabRolimons" data-provider="rolimons" aria-selected="true" aria-controls="posterProviderPanel" onclick="showPosterProvider('rolimons')"><img class="source-icon" src="/static/rolimons.svg" alt="">Rolimons <span class="countbadge" id="rolimonsLoopCount" aria-hidden="true">0</span></button>
+        <button type="button" role="tab" id="posterTabRoutility" data-provider="routility" aria-selected="false" aria-controls="posterProviderPanel" tabindex="-1" onclick="showPosterProvider('routility')"><img class="source-icon" src="/static/routility.png" alt="">RoUtility <span class="countbadge" id="routilityLoopCount" aria-hidden="true">0</span></button>
       </div>
-      <div class="offreq">
-        <div class="offcell pick" id="pOffCell" role="button" tabindex="0" aria-label="Add to offer" aria-expanded="false" aria-controls="subtab-input" onclick="posterFocus('offer',event)" onkeydown="cellKey(event,()=>posterFocus('offer'))"><h2>Offer</h2><div class="slots" id="offSlots"></div>
-          <div class="totals"><span>Value <b id="offVal">0</b></span><span>RAP <b id="offRap">0</b></span></div></div>
-        <div class="offcell pick" id="pReqCell" role="button" tabindex="0" aria-label="Add to request" aria-expanded="false" aria-controls="subtab-output" onclick="posterFocus('request',event)" onkeydown="cellKey(event,()=>posterFocus('request'))"><h2>Request<span id="outCount" hidden>0</span></h2><div class="slots" id="reqSlots"></div>
-          <div class="totals"><span>Value <b id="reqVal">0</b></span><span>RAP <b id="reqRap">0</b></span></div></div>
+      <div id="posterProviderPanel" role="tabpanel" aria-labelledby="posterTabRolimons" data-provider="rolimons">
+      <div class="offcell singleline" id="posterDailyAds">
+        <span>Daily Ads Used <b id="adsUsed">0 / 60</b><b id="routilityAdsUsed">0 / 60</b></span>
+        <div class="poster-delay">
+          <label id="rolimonsDelay">Ad Delay <input type="number" id="p_delay_minutes" value="24" min="15"> min</label>
+          <label id="routilityDelay">Ad Delay <input type="number" id="p_routility_delay_minutes" value="24" min="15"> min</label>
+        </div>
       </div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:center;margin:8px 0"><div style="justify-self:end;display:flex;align-items:center;gap:6px"><img id="builderRobuxIcon" class="rbx" alt="" style="height:20px;width:auto"><input type="number" id="loopRobux" value="0" style="width:90px" oninput="renderBuilder()" aria-label="Robux"></div><button class="btn btn-primary" id="genTradeBtn" style="justify-self:start" onclick="generateTrade()">Generate trade</button></div>
-      <div class="row" style="justify-content:center;flex-wrap:wrap">
-        <label>Offer USD <input type="number" id="loopOfferUsd" aria-label="Offer USD" min="0" max="1000000000" step="0.01" placeholder="0.00" style="width:92px"></label>
-        <label>Request USD <input type="number" id="loopRequestUsd" aria-label="Request USD" min="0" max="1000000000" step="0.01" placeholder="0.00" style="width:92px"></label>
+      <div class="poster-builder">
+        <div class="offreq">
+          <div class="offcell pick" id="pOffCell" role="button" tabindex="0" aria-label="Add to offer" aria-expanded="false" aria-controls="subtab-input" onclick="posterFocus('offer',event)" onkeydown="cellKey(event,()=>posterFocus('offer'))"><h2>Offer</h2><div class="slots" id="offSlots"></div>
+            <div class="totals"><span>Value <b id="offVal">0</b></span><span>RAP <b id="offRap">0</b></span></div></div>
+          <div class="offcell pick" id="pReqCell" role="button" tabindex="0" aria-label="Add to request" aria-expanded="false" aria-controls="subtab-output" onclick="posterFocus('request',event)" onkeydown="cellKey(event,()=>posterFocus('request'))"><h2>Request<span id="outCount" hidden>0</span></h2><div class="slots" id="reqSlots"></div>
+            <div class="totals"><span>Value <b id="reqVal">0</b></span><span>RAP <b id="reqRap">0</b></span></div></div>
+        </div>
+        <div class="poster-controls">
+          <div class="poster-currency" id="posterOfferCurrency">
+            <span class="poster-currency-title">Offer</span>
+            <label><img id="builderRobuxIcon" class="rbx" alt=""><input type="number" id="loopRobux" value="0" oninput="renderBuilder()" aria-label="Offer Robux"></label>
+            <label class="poster-usd"><img class="usd-icon" src="/static/usd.svg" alt=""><input type="number" id="loopOfferUsd" aria-label="Offer USD" min="0" max="1000000000" step="0.01" placeholder="0.00" oninput="syncPosterRoutingHint()"></label>
+          </div>
+          <div class="poster-currency" id="posterRequestCurrency">
+            <span class="poster-currency-title">Request</span>
+            <label><img class="rbx" src="/static/robux_icon.png" alt=""><input type="number" id="loopRequestRobux" aria-label="Request Robux" min="0" max="1000000000" step="1" placeholder="0" oninput="syncPosterRoutingHint()"></label>
+            <label class="poster-usd"><img class="usd-icon" src="/static/usd.svg" alt=""><input type="number" id="loopRequestUsd" aria-label="Request USD" min="0" max="1000000000" step="0.01" placeholder="0.00" oninput="syncPosterRoutingHint()"></label>
+          </div>
+          <button class="btn btn-primary" id="genTradeBtn" onclick="generateTrade()">Generate trade</button>
+        </div>
       </div>
-      <div class="row" id="genMetaRow" style="justify-content:center"><span class="hint" id="genMsg" role="status" aria-live="polite"></span><span class="hint" id="robuxNote" style="color:var(--err)"></span></div>
+      <div class="row" id="genMetaRow" style="justify-content:center"><span class="hint" id="genMsg" role="status" aria-live="polite"></span><span class="hint" id="robuxNote" style="color:var(--err)"></span><span class="hint" id="posterRoutilityOnly" role="status" hidden>Posts to RoUtility only</span></div>
       <div class="subtab" id="subtab-input" data-subpane="input">
       <div class="row" style="margin-bottom:8px">
         <button class="btn" id="presetTop4Btn" onclick="addPreset('top4')">+ Top 4</button>
@@ -552,23 +629,24 @@
       <div class="row" style="margin-top:8px"><input type="text" id="loopSearch" placeholder="Search catalog" autocomplete="off" aria-label="Search the Rolimons catalog by name, Rolimons or Routility acronym, or ID" style="width:100%;flex:1"><button class="btn" id="loopClearBtn" onclick="clearSearch('loopSearch','loopWantList')" aria-label="Clear search"><svg class="control-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
       <div class="catgrid" id="loopWantList" style="margin-top:8px"></div>
       </div>
-    </div>
-    <div class="panel">
-      <div class="row">
-        <div class="row">
-          <select id="loopSel" aria-label="Saved loops" style="min-width:140px"><option value="">Load</option></select><button class="btn" onclick="loadLoop($('loopSel').value)">Load</button><div class="ddsel combo" id="loopSaveDD">
-          <input type="text" id="loopSaveName" placeholder="Save name" aria-label="Save name" autocomplete="off" style="width:150px" onkeydown="if(event.key==='Enter')saveLoop()">
-          <button type="button" class="ddsel-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="Saved loops"></button>
-          <div class="ddsel-pop" role="listbox" aria-label="Saved loops"></div>
+      <div class="poster-queue">
+        <h2 id="posterLoopTitle">Rolimons loop</h2>
+        <div class="row loop-save-controls">
+          <select id="loopSel" aria-label="Saved loops"><option value="">Saved setup</option></select>
+          <button class="btn" onclick="loadLoop($('loopSel').value)">Load</button>
+          <div class="ddsel combo" id="loopSaveDD">
+            <input type="text" id="loopSaveName" placeholder="Save name" aria-label="Save name" autocomplete="off" onkeydown="if(event.key==='Enter')saveLoop()">
+            <button type="button" class="ddsel-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="Saved loops"></button>
+            <div class="ddsel-pop" role="listbox" aria-label="Saved loops"></div>
           </div>
           <button class="btn btn-primary" onclick="saveLoop()">Save</button>
           <span class="hint" id="loopMsg" role="status"></span>
         </div>
+        <div id="loopList"><div class="state"><div class="state-title">No trades yet</div></div></div>
       </div>
-      <h2 style="margin:14px 0 8px">Trade loop <span class="countbadge" id="loopCount">0</span></h2>
-      <div id="loopList"><div class="state"><div class="state-title">No trades yet</div></div></div>
+      </div>
     </div>
-    <div class="panel service-panel">
+    <div class="panel service-panel poster-shared">
       <div class="service-head">
         <div class="statline" id="posterStat" role="status"></div>
         <div class="row service-actions">
@@ -804,7 +882,6 @@
     </details>
     <details class="setgroup">
       <summary>Trade Alerts</summary>
-      <div class="field"><label for="s_usd_per_1000_robux">USD per 1,000 Robux</label><input type="number" id="s_usd_per_1000_robux" min="0" step="any" placeholder="Optional"></div>
       <div class="field"><label class="check"><input type="checkbox" id="s_alerts_rolimons"><span>Scan Rolimons</span></label></div>
       <div class="field"><label class="check"><input type="checkbox" id="s_alerts_routility"><span>Scan RoUtility</span></label></div>
       <div class="field"><label class="check"><input type="checkbox" id="s_avoid_projected_offers"><span>Avoid Projected Offers</span></label></div>
@@ -818,6 +895,7 @@
       <span id="requestAlternativesReason" hidden></span>
       <div class="field"><label for="s_hold_scope">Wait for offered items off hold</label><select id="s_hold_scope"><option value="off">Off</option><option value="all">All offered items</option><option value="watched">Watched items only</option></select></div>
       <div class="field"><label for="s_ta_channel_id">Bot Alert Channel ID</label><input type="text" id="s_ta_channel_id" placeholder="right-click channel - Copy Channel ID"></div>
+      <div class="field"><label for="s_usd_per_1000_robux">USD per 1,000 Robux</label><input type="number" id="s_usd_per_1000_robux" min="0" step="any" placeholder="Optional"></div>
     </details>
     <details class="setgroup">
       <summary>Adurite</summary>
@@ -938,9 +1016,14 @@ const AD_BASIS_ICONS = {rolimons_value:"rolimons.svg", routility_value:"routilit
 let filterDraftBasis = AD_BASES[0], displayValueBasis = AD_BASES[0];
 let filterDraftRanges = {};
 let adPrices = {}, basisSaving = false;
-let loopTrades = [], customCards = [], customSel = [], presetKind = null, presetStash = [];
+let posterProvider = "rolimons";
+const POSTER_PROVIDER_NAMES = {rolimons: "Rolimons", routility: "RoUtility"};
+const posterDrafts = {};
+let posterLoops = {rolimons: [], routility: []}, loopTrades = posterLoops.rolimons;
+let customCards = [], customSel = [], presetKind = null, presetStash = [];
 // Name of the save the working loop last came from - the tray menu radios it.
-let activeSave = "";
+let activeSaves = {rolimons:"", routility:""};
+let legacyActiveSave = "";
 let armedOff = -1, armedReq = -1;
 let outOrder = [], outTags = new Set(), loopTimer = null, tagList = [], outCache = {}, loopSeq = 0;
 let lastOfferRap = 0, lastOfferUnresolved = false;
@@ -1200,6 +1283,72 @@ function showTab(name, btn){
   btn.classList.add("on");
   btn.setAttribute("aria-selected","true");
 }
+function syncPosterRoutingHint(){
+  $("posterRoutilityOnly").hidden = posterProvider !== "routility" ||
+    ![$("loopOfferUsd"), $("loopRequestUsd"), $("loopRequestRobux")].some(input => Number(input.value) > 0);
+}
+function readPosterLoops(data, legacyKey = "trade_loop"){
+  const trades = value => Array.isArray(value) ? value.filter(t=>t && typeof t === "object" && !Array.isArray(t)) : [];
+  if(data.trade_loops && typeof data.trade_loops === "object"){
+    return {rolimons: trades(data.trade_loops.rolimons).filter(t=>!requiresRoutility(t)),
+            routility: trades(data.trade_loops.routility)};
+  }
+  const legacy = trades(data[legacyKey]);
+  return {rolimons: legacy.filter(t=>!requiresRoutility(t)), routility: legacy.map(t=>structuredClone(t))};
+}
+function setPosterLoops(loops){
+  posterLoops = loops;
+  loopTrades = loops[posterProvider];
+}
+function allPosterTrades(){
+  return [...posterLoops.rolimons, ...posterLoops.routility];
+}
+
+const POSTER_DRAFT_FIELDS = ["loopRobux", "loopRequestRobux", "loopOfferUsd", "loopRequestUsd"];
+function rememberPosterDraft(){
+  posterDrafts[posterProvider] = {
+    customSel, presetKind, presetStash, outOrder, outTags,
+    currencies: POSTER_DRAFT_FIELDS.map(id=>$(id).value),
+  };
+}
+function restorePosterDraft(draft = {}){
+  customSel = draft.customSel || [];
+  presetKind = draft.presetKind || null;
+  presetStash = draft.presetStash || [];
+  outOrder = draft.outOrder || [];
+  outTags = draft.outTags || new Set();
+  POSTER_DRAFT_FIELDS.forEach((id,i)=>{ $(id).value = draft.currencies?.[i] ?? (i === 0 ? "0" : ""); });
+  clearArmed();
+  clearReqCap();
+  for(const card of $("loopWantList").querySelectorAll("[id^=lw_]")) refreshOutCard(card.id.slice(3));
+  renderPresetInd();
+  renderCustomGrid();
+  renderOutTags();
+}
+function showPosterProvider(provider){
+  if(posterProvider === provider) return;
+  rememberPosterDraft();
+  loopSaveDrafts[posterProvider] = $("loopSaveName").value;
+  posterProvider = provider;
+  loopTrades = posterLoops[provider];
+  $("loopSaveName").value = loopSaveDrafts[provider];
+  $("loopSaveDD")._picker.close();
+  $("loopMsg").textContent = "";
+  renderLoopSel();
+  refreshLoopSel();
+  for(const button of $("posterProviderTabs").querySelectorAll("[role=tab]")){
+    const selected = button.dataset.provider === provider;
+    button.classList.toggle("on", selected);
+    button.setAttribute("aria-selected", String(selected));
+    button.tabIndex = selected ? 0 : -1;
+    if(selected) $("posterProviderPanel").setAttribute("aria-labelledby", button.id);
+  }
+  $("posterProviderPanel").dataset.provider = provider;
+  restorePosterDraft(posterDrafts[provider]);
+  syncPosterRoutingHint();
+  setHint("genMsg", "");
+  renderLoop();
+}
 
 function showSubTab(tab, name, btn){
   const scope = document.getElementById(tab);
@@ -1275,10 +1424,10 @@ async function loadCfg(){
         A = cfg.adurite || {}, S = cfg.app || {}, D = cfg.discord_sender || {};
   // poster
   $("p_delay_minutes").value = P.delay_minutes ?? 24;
-  // The loop list IS poster.trade_loop - seed it so the running loop shows
-  // and every edit below publishes straight back to it.
-  loopTrades = (P.trade_loop || []).filter(t => t && typeof t === "object");
-  activeSave = P.active_save || "";
+  $("p_routility_delay_minutes").value = P.routility_delay_minutes ?? P.delay_minutes ?? 24;
+  setPosterLoops(readPosterLoops(P));
+  legacyActiveSave = P.active_save || "";
+  activeSaves = {rolimons:legacyActiveSave, routility:legacyActiveSave, ...P.active_saves};
   renderLoop();
   backfillLoopCards();
   refreshLoopSel();
@@ -1420,13 +1569,15 @@ function renderPosterCredWarn(){
   const btn = $("posterCredWarn");
   if(!btn) return;
   const P = (cfg && cfg.poster) || {};
+  const rolimonsHasWork = P.rolimons_enabled !== false && posterLoops.rolimons.length > 0;
+  const hasWork = rolimonsHasWork || (P.routility_enabled !== false && posterLoops.routility.length > 0);
   let warn = "", focus = "s_roli_verification";
-  if(!P.player_id){
+  if(hasWork && !P.player_id){
     warn = "Missing Roblox player ID";
     focus = "s_player_id";
-  } else if(!P.roli_verification){
+  } else if(rolimonsHasWork && !P.roli_verification){
     warn = "Missing Rolimons JWT";
-  } else {
+  } else if(rolimonsHasWork){
     const parts = String(P.roli_verification).split(".");
     try{
       if(parts.length === 3){
@@ -1466,15 +1617,7 @@ async function saveCfg(section){
   const sessionField = settingsFields ? $("s_routility_manual_session") : null;
   const sessionIndex = settingsFields?.indexOf(sessionField);
   let body;
-  if(section === "poster"){
-    // Manual-save only: the working list is never written here.
-    // Only Load (loop file -> active loop) persists trade_loop.
-    // The service floors the delay at 15: clamp here so the box shows the
-    // real value instead of a "5" the loop will never honor.
-    const delay = Math.max(15, Number($("p_delay_minutes").value) || 15);
-    $("p_delay_minutes").value = delay;
-    body = {poster:{delay_minutes: delay}};
-  } else if(section === "trade_alerts"){
+  if(section === "trade_alerts"){
     const cap = extraLimitConfig();
     if(!cap) return;
     body = {trade_alerts:cap};
@@ -1684,11 +1827,38 @@ function autoSaveSoon(section){
   saveTimers[section] = setTimeout(()=>saveCfg(section), 800);
 }
 
+let posterDelayWrites = Promise.resolve();
+function savePosterDelay(input, key){
+  if(!cfgLoaded){
+    flashSaved("poster", false, "Config not loaded - press Reload first");
+    return;
+  }
+  const delay = Math.max(15, Math.trunc(input.valueAsNumber) || 15);
+  if(!Number.isSafeInteger(delay)){
+    flashSaved("poster", false, "Could not save Ad Delay: enter a smaller number of minutes.");
+    return;
+  }
+  input.value = delay;
+  posterDelayWrites = posterDelayWrites.then(async ()=>{
+    try{
+      const response = await fetch("/api/config", {
+        method:"POST", headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({poster:{[key]:delay}}),
+      });
+      if(!response.ok) throw new Error("HTTP " + response.status);
+      if($("posterSaved").textContent.startsWith("Error: Could not save Ad Delay")){
+        $("posterSaved").textContent = "";
+      }
+    }catch(e){
+      flashSaved("poster", false, "Could not save Ad Delay: " + e.message);
+    }
+  });
+}
+
 function wireAutosave(){
-  const immediate = [
-    ["poster", ["p_delay_minutes"]],
-    ["adurite", ["a_min_value","a_max_value","a_max_rate","a_poll_interval"]],
-  ];
+  $("p_delay_minutes").addEventListener("change", e=>savePosterDelay(e.target, "delay_minutes"));
+  $("p_routility_delay_minutes").addEventListener("change", e=>savePosterDelay(e.target, "routility_delay_minutes"));
+  const immediate = [["adurite", ["a_min_value","a_max_value","a_max_rate","a_poll_interval"]]];
   for(const [section, ids] of immediate)
     for(const id of ids){
       const el = $(id);
@@ -1705,7 +1875,8 @@ function wireAutosave(){
 }
 
 function adBasisIcon(basis){
-  return `<img class="source-icon" src="/static/${AD_BASIS_ICONS[basis]}" alt="">`;
+  const usdClass = basis === "routility_usd" ? " usd-icon" : "";
+  return `<img class="source-icon${usdClass}" src="/static/${AD_BASIS_ICONS[basis]}" alt="">`;
 }
 function updateAdBasisButton(id, basis, label, showLabel = false){
   const button = $(id);
@@ -1819,12 +1990,11 @@ function afterInventoryRefresh(cards, warning = ""){
     missing.forEach(id => {
       invSel.delete(id);
       if(!wantSel.has(id)) delete valueFilters[id];
-      refreshFilterBadges(id);
     });
     schedulePickSave();
   }
   staleLoopIds = new Set();
-  loopTrades.forEach(t=>{
+  allPosterTrades().forEach(t=>{
     if(t.kind !== "custom") return;
     (t.offering || []).forEach(x=>{
       const id = String(x);
@@ -1907,7 +2077,8 @@ function usdText(value){
 function valRap(c){
   if(displayValueBasis !== "rolimons_value"){
     const value = shownAdValue(c);
-    return `Value ${value == null ? "—" : displayValueBasis === "routility_usd" ? usdText(value) : fmtVal(value)}`;
+    const usesRap = displayValueBasis === "routility_value" && adPrices[String(c.id)]?.routility_uses_rap;
+    return `${usesRap ? "RAP" : "Value"} ${value == null ? "—" : displayValueBasis === "routility_usd" ? usdText(value) : fmtVal(value)}`;
   }
   return (c.value || 0) > 0 ? `Value ${fmtVal(c.value)}` : `RAP ${fmtVal(c.rap)}`;
 }
@@ -2057,7 +2228,6 @@ function renderInvGrid(){
       ${c.copies>1?`<div class="invcopies">${c.copies}x</div>`:""}
       <div class="invname" title="${esc(c.name)}" data-item-name="${esc(c.name)}" data-item-acronym="${esc(c.acronym||'')}">${esc(c.name)}</div>
       <div class="invmeta">${itemValueLabel(c)}${cardMarks(c)}</div>
-      ${invSel.has(c.id) ? filterBadge(c.id) : ""}
     </div>`).join("") || (invCards.length
       ? emptyState("No items match", "")
       : emptyState("No collectibles yet", "", '<button class="btn" onclick="loadInvGrid()">Reload inventory</button>')));
@@ -2081,7 +2251,6 @@ function toggleInv(id, el){
   if(el && el.classList) el.classList.toggle("sel", invSel.has(id));
   const card = document.getElementById("ic_"+id);
   if(card && card !== el) card.classList.toggle("sel", invSel.has(id));
-  refreshFilterBadges(id);
   renderPickCells();
   schedulePickSave();
 }
@@ -2097,7 +2266,6 @@ function searchCard(c, onclick, sel, qty, prefix, onctx){
       ${qty?`<div class="qbadge">x${qty}</div>`:""}
       <div class="invname" title="${esc(c.name)}" data-item-name="${esc(c.name)}" data-item-acronym="${esc(c.acronym||'')}">${esc(c.name)}</div>
       <div class="invmeta">${itemValueLabel(c)}${cardMarks(c)}</div>
-      ${prefix === "wl_" && sel ? filterBadge(c.id) : ""}
   </div>`;
 }
 
@@ -2161,7 +2329,6 @@ function toggleWant(id, el){
     el.classList.toggle("sel", wantSel.has(id));
   const card = document.getElementById("wl_"+id);
   if(card && card !== el) card.classList.toggle("sel", wantSel.has(id));
-  refreshFilterBadges(id);
   renderPickCells();
   schedulePickSave();
 }
@@ -2228,16 +2395,6 @@ function filterDialogKey(e){
       e.preventDefault();
       (next || dialog).focus();
     }
-  }
-}
-function refreshFilterBadges(id){
-  for(const el of [document.getElementById("ic_"+id), document.getElementById("wl_"+id)]){
-    if(!el) continue;
-    const old = el.querySelector(".fbadge");
-    if(old) old.remove();
-    const selected = (el.id.startsWith("ic_") ? invSel : wantSel).has(String(id));
-    el.classList.toggle("sel", selected);
-    if(selected) el.insertAdjacentHTML("beforeend", filterBadge(id));
   }
 }
 let picksWrite = Promise.resolve();
@@ -2333,7 +2490,8 @@ async function saveFilter(clear = false){
     $("filterSave").focus();
   }
   renderPickCells();
-  refreshFilterBadges(id);
+  $("ic_"+id)?.classList.toggle("sel", invSel.has(id));
+  $("wl_"+id)?.classList.toggle("sel", wantSel.has(id));
   closeFilter();
 }
 function clearFilter(){
@@ -2777,21 +2935,24 @@ function loopRobux(){
 // The list on screen is the service input: every edit publishes, and the
 // running service picks it up at the next post boundary (timer untouched).
 // Debounced so a burst of reorder clicks costs one write.
-let loopPubTimer = null;
+let loopPubTimer = null, loopPublishFlight = Promise.resolve();
 function queueLoopPublish(){
   if(!cfgLoaded) return;
-  activeSave = "";  // manual edit diverged from whichever save was loaded
+  legacyActiveSave = "";
+  activeSaves[posterProvider] = "";
   clearTimeout(loopPubTimer);
-  const p = $("loopSaveDD");
-  if(p && p._picker) p._picker.mark("");
+  $("loopSaveDD")._picker.mark("");
   loopPubTimer = setTimeout(async ()=>{
     const r = await setActiveLoop();
     if(!r.ok) $("loopMsg").textContent = "live update failed: HTTP " + r.status;
   }, 350);
 }
 function setActiveLoop(){
-  return fetch("/api/config",{method:"POST",headers:{"Content-Type":"application/json"},
-    body:JSON.stringify({poster:{trade_loop: loopTrades, active_save: activeSave}})});
+  const body = JSON.stringify({poster:{trade_loops:posterLoops, active_save:legacyActiveSave, active_saves:activeSaves}});
+  loopPublishFlight = loopPublishFlight.catch(()=>{}).then(()=>fetch("/api/config", {
+    method:"POST", headers:{"Content-Type":"application/json"}, body,
+  }));
+  return loopPublishFlight;
 }
 
 function outCount(){
@@ -2858,6 +3019,7 @@ function refreshOutCard(id){
   el.classList.toggle("sel", n > 0);
   const q = el.querySelector(".qbadge");
   if(q){ if(n) q.textContent = "x"+n; else q.remove(); }
+  else if(n) el.insertAdjacentHTML("beforeend", `<div class="qbadge">x${n}</div>`);
 }
 
 function toggleTag(id){
@@ -3037,8 +3199,10 @@ function clearBuilder(){
   outTags.clear();
   clearReqCap();
   $("loopRobux").value = 0;         // robux belonged to the trade just generated;
+  $("loopRequestRobux").value = "";
   $("loopOfferUsd").value = "";
   $("loopRequestUsd").value = "";
+  syncPosterRoutingHint();
   $("robuxNote").textContent = "";  // leaving it re-checks an empty builder
   renderCustomGrid();
   renderOutTags();  // repaints tag tiles, #outCount, and the builder
@@ -3046,40 +3210,38 @@ function clearBuilder(){
 
 function generateTrade(){
   const out = cappedOutput();
+  const isRoutility = posterProvider === "routility";
   const offerUsd = $("loopOfferUsd"), requestUsd = $("loopRequestUsd");
-  if(!offerUsd.reportValidity() || !requestUsd.reportValidity()) return;
-  const cash = {offer_usd:Number(offerUsd.value || 0), request_usd:Number(requestUsd.value || 0)};
+  const requestRobux = $("loopRequestRobux");
+  if(isRoutility && [offerUsd, requestUsd, requestRobux].some(input => !input.reportValidity())) return;
+  const cash = isRoutility ? {offer_usd:Number(offerUsd.value || 0), request_usd:Number(requestUsd.value || 0)} : {};
   const cashAd = !!(cash.offer_usd || cash.request_usd);
+  const requestedRobux = isRoutility ? Number(requestRobux.value || 0) : 0;
   const offeringCount = presetKind ? 4 : filledCount(customSel);
-  if(cashAd && (offeringCount + Number(!!cash.offer_usd) + Number(!!loopRobux()) > 4 ||
-                 out.ids.length + out.tags.length + Number(!!cash.request_usd) > 4)){
-    setHint("genMsg", "RoUtility allows four slots per side, including currency and tags.", true);
-    return;
-  }
   const chk = robuxCheck();
   if(!chk.ok){ setHint("genMsg", chk.msg, true); return; }
   if(!offeringCount && (!cash.offer_usd || loopRobux())){
-    setHint("genMsg", "Pick an offered item, or enter an offer in USD.", true);
+    setHint("genMsg", isRoutility ? "Pick an offered item, or enter an offer in USD." : "pick 1-4 input items first", true);
     return;
   }
-  if(!out.ids.length && !out.tags.length && !cash.request_usd){
-    setHint("genMsg", "Pick a requested item or tag, or enter a USD amount.", true);
+  if(!out.ids.length && !out.tags.length && !cash.request_usd && !requestedRobux){
+    setHint("genMsg", isRoutility ? "Request an item, tag, Robux, or USD." : "pick at least 1 item or tag you're asking for", true);
     return;
   }
   clearArmed();
   setHint("genMsg", "");
+  const trade = {
+    offer_robux: loopRobux(),
+    asking_ids: out.ids,
+    asking_tags: out.tags,
+    ...(cashAd ? cash : {}),
+    ...(requestedRobux ? {request_robux: requestedRobux} : {}),
+  };
   loopTrades.push(presetKind
-    ? {kind: presetKind,
-       offer_robux: loopRobux(),
-       asking_ids: out.ids,
-       asking_tags: out.tags,
-       ...(cashAd ? cash : {})}
+    ? {kind: presetKind, ...trade}
     : {kind: "custom",
        offering: customSel.filter(x=>x != null).map(id=>id === "__RANDOM__" ? "__RANDOM__" : Number(id)),
-       offer_robux: loopRobux(),
-       asking_ids: out.ids,
-       asking_tags: out.tags,
-       ...(cashAd ? cash : {})});
+       ...trade});
   clearBuilder();
   renderLoop();
   // next trade starts with offers - land on the inventory pane
@@ -3097,6 +3259,14 @@ function miniIcon(url, title, cls, showTitle = true){
 
 const ROBUX_ICON = "/static/robux_icon.png";
 { const rbxImg = $("builderRobuxIcon"); if(rbxImg) rbxImg.src = ROBUX_ICON; }
+
+function requiresRoutility(t){
+  return !!(t.offer_usd || t.request_usd || t.request_robux);
+}
+function robuxPreview(amount){
+  const value = Number(amount);
+  return value > 0 ? `<span class="hint rbxwrap"><img class="rbx" src="${ROBUX_ICON}" alt="Robux">${value.toLocaleString()}</span>` : "";
+}
 
 function loopPreview(t){
   // A .mini tile keeps the same 34px cell as item thumbnails so unloaded
@@ -3131,16 +3301,16 @@ function loopPreview(t){
       return tg.icon ? miniIcon(tg.icon, label, "", false)
                      : `<span class="mini" aria-label="${esc(label)}">${IMG_PH}</span>`;
     })].join("");
-  const offered = off + (t.offer_usd ? `<span class="hint">${usdText(t.offer_usd)}</span>` : "");
-  const requested = ask + (t.request_usd ? `<span class="hint">${usdText(t.request_usd)}</span>` : "");
-  return `${offered || '<span class="hint">—</span>'}<span class="arr">→</span>${requested || '<span class="hint">anything</span>'}${t.offer_robux?`<span class="hint rbxwrap">+<img class="rbx" src="${ROBUX_ICON}" alt="Robux">${(t.offer_robux).toLocaleString()}</span>`:""}`;
+  const offered = off + robuxPreview(t.offer_robux) + (t.offer_usd ? `<span class="hint">${usdText(t.offer_usd)}</span>` : "");
+  const requested = ask + robuxPreview(t.request_robux) + (t.request_usd ? `<span class="hint">${usdText(t.request_usd)}</span>` : "");
+  return `${offered || '<span class="hint">—</span>'}<span class="arr">→</span>${requested || '<span class="hint">anything</span>'}`;
 }
 
 // Seeded loop rows render before any card data is around - one bulk catalog
 // lookup fills outCache so previews show names/icons, then re-render.
 async function backfillLoopCards(){
   const ids = new Set();
-  for(const t of loopTrades){
+  for(const t of allPosterTrades()){
     (t.offering || []).forEach(i => { if(i !== "__RANDOM__") ids.add(String(i)); });
     (t.asking_ids || []).forEach(i => ids.add(String(i)));
   }
@@ -3157,13 +3327,20 @@ async function backfillLoopCards(){
 
 function renderLoop(){
   const box = $("loopList");
-  $("loopCount").textContent = loopTrades.length;
+  for(const site of Object.keys(POSTER_PROVIDER_NAMES)){
+    const button = $("posterProviderTabs").querySelector(`[data-provider="${site}"]`);
+    const count = posterLoops[site].length;
+    $(site+"LoopCount").textContent = count;
+    button.setAttribute("aria-description", `${count} ad${count === 1 ? "" : "s"}`);
+  }
+  $("posterLoopTitle").textContent = `${POSTER_PROVIDER_NAMES[posterProvider]} loop`;
+  renderPosterCredWarn();
   StableDOM.render(box, loopTrades.map((t, i)=>`
     <div class="wantrow">
       <div class="wn"><b>Trade ${i + 1}</b>${(t.offering || []).some(x => staleLoopIds.has(String(x)))
-          ? ` <span class="hint" style="color:var(--warn-text)">${IC.warn} offers items you no longer own</span>` : ""}${!(t.asking_ids || []).length && !(t.asking_tags || []).length && !t.request_usd
+          ? ` <span class="hint" style="color:var(--warn-text)">${IC.warn} offers items you no longer own</span>` : ""}${!(t.asking_ids || []).length && !(t.asking_tags || []).length && !t.request_usd && !t.request_robux
           ? ` <span class="hint" style="color:var(--err)">${IC.warn} asks for nothing</span>` : ""}
-        ${t.offer_usd || t.request_usd ? ' <span class="hint">RoUtility only</span>' : ""}
+        ${requiresRoutility(t) ? ' <span class="hint">RoUtility only</span>' : ""}
         <div class="miniprev">${loopPreview(t)}</div></div>
       <button class="btn" onclick="moveTrade(${i},-1)" aria-label="Move trade ${i + 1} up">${IC.up}</button>
       <button class="btn" onclick="moveTrade(${i},1)" aria-label="Move trade ${i + 1} down">${IC.down}</button>
@@ -3189,36 +3366,38 @@ function removeTrade(i){
 async function editTrade(i){
   const t = loopTrades[i];
   if(!t) return;
+  const queue = loopTrades, site = posterProvider;
   // Check before the splice, so cancelling leaves the loop exactly as it was.
   const check = await verifyOfferables([t]);
+  const index = queue.indexOf(t);
+  if(index < 0 || posterLoops[site] !== queue) return;
   if(check.state === "unknown" || check.problems.length){
-    showUnavailable(activeSave, [t], check.problems || [],
-                    check.state === "unknown" ? check.note : null, "single");
+    showUnavailable(activeSaves[site], [t], check.problems || [],
+                    check.state === "unknown" ? check.note : null, {site, queue});
     return;
   }
-  loopTrades.splice(i, 1);
+  showPosterProvider(site);
+  loopTrades.splice(index, 1);
   queueLoopPublish();
   applyEditTrade(t);
 }
 
 function applyEditTrade(t){
+  if(requiresRoutility(t)) showPosterProvider("routility");
   clearArmed();
   presetStash = [];
-  if(t.kind === "custom"){
-    customSel = (t.offering || []).map(String);
-    renderCustomGrid();
-  } else {
-    customSel = [];
-    presetKind = (t.kind === "top4" || t.kind === "random4") ? t.kind : null;
-    renderPresetInd();
-    renderCustomGrid();
-  }
+  presetKind = (t.kind === "top4" || t.kind === "random4") ? t.kind : null;
+  customSel = presetKind ? [] : (t.offering || []).map(String);
   outOrder = (t.asking_ids || []).map(String);
   outTags = new Set(t.asking_tags || []);
-  renderOutTags();
   $("loopRobux").value = t.offer_robux || 0;
+  $("loopRequestRobux").value = t.request_robux || "";
   $("loopOfferUsd").value = t.offer_usd || "";
   $("loopRequestUsd").value = t.request_usd || "";
+  renderPresetInd();
+  renderCustomGrid();
+  renderOutTags();
+  syncPosterRoutingHint();
   searchCatalogLoop();
   renderLoop();
 }
@@ -3286,17 +3465,30 @@ function removeOutAt(i){
   renderBuilder();
 }
 
-// The saves list lives only in the dropdown picker now - loopList is the
-// cache it renders from, activeSave is the "loaded" marker.
-let loopList = [];
-async function refreshLoopSel(){
+const loopSaves = {rolimons:[], routility:[]};
+const loopSaveDrafts = {rolimons:"", routility:""};
+const loopSaveRequests = {rolimons:0, routility:0};
+function loopSaveUrl(site, name){
+  const path = "/api/loops" + (name === undefined ? "" : "/" + encodeURIComponent(name));
+  return site ? path + "?provider=" + site : path;
+}
+function loopMessage(site, message){
+  if(!site || site === posterProvider) $("loopMsg").textContent = message;
+}
+function renderLoopSel(){
+  const marker = activeSaves[posterProvider];
+  $("loopSel").innerHTML = '<option value="">Saved setup</option>' + loopSaves[posterProvider].map(l=>`<option value="${esc(l.name)}"${l.name===marker?" selected":""}>${esc(l.name)}</option>`).join("");
+  $("loopSaveDD")._picker.mark(marker);
+}
+async function refreshLoopSel(site = posterProvider){
+  const request = ++loopSaveRequests[site];
   try{
-    const r = await fetch("/api/loops");
+    const r = await fetch(loopSaveUrl(site));
     if(!r.ok) throw new Error();
-    loopList = (await r.json()).loops || [];
-    $("loopSel").innerHTML = '<option value="">Load</option>' + loopList.map(l=>`<option value="${esc(l.name)}"${l.name===activeSave?" selected":""}>${esc(l.name)}</option>`).join("");
-    const p = $("loopSaveDD");
-    if(p && p._picker){ p._picker.mark(activeSave); p._picker.refresh(); }
+    const data = await r.json();
+    if(request !== loopSaveRequests[site]) return;
+    loopSaves[site] = data.loops || [];
+    if(site === posterProvider) renderLoopSel();
   }catch(e){}
 }
 
@@ -3372,27 +3564,30 @@ function makeSavePicker(rootId, cfg){
     inp.addEventListener("blur", () => commit(true));
   }
   root._picker = {
+    close,
     refresh(){ if(pop.classList.contains("open")) render(); },
     clearIf(n){ if(picked === n) picked = ""; },
     mark(n){ picked = n || ""; if(pop.classList.contains("open")) render(); },
   };
 }
-const loopNames = () => loopList.map(l => l.name);
+const loopNames = () => loopSaves[posterProvider].filter(l=>!l.legacy).map(l=>l.name);
 
 async function saveLoop(){
+  const site = posterProvider;
   const name = $("loopSaveName").value.trim();
   if(!name){ $("loopMsg").textContent = "type a name first"; return; }
   // Overwriting is deliberate: a picked save confirms before it is replaced.
   const exists = loopNames().includes(name);
   if(exists && !await askOk('Replace the save "'+name+'"? This overwrites it.', "Replace")) return;
-  loopSubmitSave(name, exists, t => { $("loopMsg").textContent = t; });
+  await loopSubmitSave(name, exists, t => loopMessage(site, t), site);
 }
-async function loopSubmitSave(name, replacing, fail){
+async function loopSubmitSave(name, replacing, fail, site = posterProvider){
+  const trades = JSON.stringify(posterLoops[site]);
   let r;
   try{
-    r = await fetch("/api/loops",{method:"POST",
+    r = await fetch(loopSaveUrl(site),{method:"POST",
       headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({name, created: Date.now(), trades: loopTrades,
+      body:JSON.stringify({name, created: Date.now(), trades: JSON.parse(trades),
         overwrite: replacing})});
   }catch(e){ fail("save failed: " + e); return false; }
   if(!r.ok){
@@ -3402,18 +3597,22 @@ async function loopSubmitSave(name, replacing, fail){
       ? 'name exists - pick it in the saves list to overwrite' : msg);
     return false;
   }
-  $("loopMsg").textContent = replacing ? `replaced "${name}"` : "loop saved";
+  const saved = await r.json();
+  loopMessage(site, "");
   // the save now equals the live loop - mark it as the active one for the tray
-  activeSave = name;
-  await setActiveLoop();
-  refreshLoopSel();
+  if(JSON.stringify(posterLoops[site]) === trades){
+    legacyActiveSave = "";
+    activeSaves[site] = saved.name;
+    await setActiveLoop();
+  }
+  await refreshLoopSel(site);
   return true;
 }
-async function loopSubmitRename(src, dst, fail){
+async function loopSubmitRename(src, dst, fail, site = posterProvider){
   if(src === dst){ fail("same name - nothing to do"); return false; }
   let r;
   try{
-    r = await fetch("/api/loops/rename",{method:"POST",
+    r = await fetch(loopSaveUrl(site, "rename"),{method:"POST",
       headers:{"Content-Type":"application/json"}, body:JSON.stringify({from: src, to: dst})});
   }catch(e){ fail("rename failed: " + e); return false; }
   if(!r.ok){
@@ -3422,19 +3621,24 @@ async function loopSubmitRename(src, dst, fail){
     fail(msg);
     return false;
   }
-  $("loopMsg").textContent = `renamed to "${dst}"`;
-  if($("loopSaveName").value === src) $("loopSaveName").value = dst;
-  if(activeSave === src){ activeSave = dst; setActiveLoop(); }
-  await refreshLoopSel();
+  const saved = await r.json();
+  loopMessage(site, `renamed to "${saved.name}"`);
+  if(site === posterProvider && $("loopSaveName").value === src) $("loopSaveName").value = saved.name;
+  if(activeSaves[site] === src){ activeSaves[site] = saved.name; await setActiveLoop(); }
+  await refreshLoopSel(site);
   return true;
 }
 makeSavePicker("loopSaveDD", {
   names: loopNames,
   onPick(n){ $("loopSaveName").value = n; },
   onLoad: loadLoop,
-  onRename: (s, d) => loopSubmitRename(s, d, t => { $("loopMsg").textContent = t; }),
+  onRename(s, d){
+    const site = posterProvider;
+    return loopSubmitRename(s, d, t => loopMessage(site, t), site);
+  },
   async onDelete(n){
-    if(await loopDeleteSave(n, t => { $("loopMsg").textContent = t; }))
+    const site = posterProvider;
+    if(await loopDeleteSave(n, t => loopMessage(site, t), site) && site === posterProvider)
       $("loopSaveDD")._picker.clearIf(n);
   },
 });
@@ -3482,8 +3686,12 @@ async function verifyOfferables(trades){
 
 let unavailCtx = null, unavailReturnFocus = null;
 
-function showUnavailable(name, trades, problems, note, mode){
-  unavailCtx = {name, trades, problems, note, mode: mode || "loop"};
+function showUnavailable(name, loops, problems, note, edit = null, site = null, legacy = false){
+  unavailCtx = {name, loops, problems, edit, site};
+  const tradeLabel = index => {
+    const nativeCount = loops.rolimons.length;
+    return index < nativeCount ? `Rolimons ${index + 1}` : `RoUtility ${index - nativeCount + 1}`;
+  };
   const body = $("unavailBody");
   if(note){
     body.innerHTML = `<p class="hint" style="margin:0">Could not check this save: ${esc(note)}</p>`;
@@ -3491,14 +3699,14 @@ function showUnavailable(name, trades, problems, note, mode){
     const n = problems.length;
     const rows = problems.map(p =>
       `<div class="row" style="justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px solid var(--line-soft)">` +
-      `<span>${unavailCtx.mode !== "single" ? `<b>Trade ${p.trade + 1}</b> &middot; ` : ""}${esc(p.name)}</span>` +
+      `<span>${edit ? "" : `<b>${tradeLabel(p.trade)}</b> &middot; `}${esc(p.name)}</span>` +
       `<span class="hint">no longer in your inventory</span></div>`).join("");
     body.innerHTML =
       `<p class="hint" style="margin:0 0 8px">${n} item${n === 1 ? "" : "s"} ` +
       `${n === 1 ? "is" : "are"} no longer in your inventory, so a buyer cannot trade for ` +
       `${n === 1 ? "it" : "them"}.</p>` + rows;
   }
-  const single = unavailCtx.mode === "single";
+  const single = !!edit;
   $("unavailTitle").textContent = note ? ("Could not verify this " + (single ? "trade" : "save"))
                                        : (single ? "An item is no longer yours"
                                                  : "Some items are no longer yours");
@@ -3506,7 +3714,7 @@ function showUnavailable(name, trades, problems, note, mode){
   // "remove the bad trades" only means something for a whole save; deleting the
   // whole save from a single-trade edit modal is a foot-gun, so it hides there
   $("unavailRemoveBtn").style.display = (!note && problems.length && !single) ? "" : "none";
-  $("unavailDeleteBtn").style.display = (note || single) ? "none" : "";
+  $("unavailDeleteBtn").style.display = (note || single || legacy) ? "none" : "";
   const overlay = $("unavailableOverlay");
   if(!overlay._trapped){ overlay._trapped = true; trapTab(overlay); }
   if(!overlay.classList.contains("open")) unavailReturnFocus = document.activeElement;
@@ -3522,99 +3730,110 @@ function closeUnavailable(){
   unavailReturnFocus = null;
 }
 
-async function commitLoop(name, trades){
-  loopTrades = trades;
-  activeSave = name || "";
-  const p = $("loopSaveDD");
-  if(p && p._picker) p._picker.mark(activeSave);
+async function commitLoop(name, loops, site){
+  legacyActiveSave = site ? "" : name || "";
+  if(site){
+    setPosterLoops({...posterLoops, [site]:loops[site]});
+    activeSaves[site] = name || "";
+  }else{
+    setPosterLoops(loops);
+    activeSaves = {rolimons:name || "", routility:name || ""};
+  }
+  renderLoopSel();
   renderLoop();
   backfillLoopCards();
   const pub = await setActiveLoop();
   if(!pub.ok){
-    $("loopMsg").textContent = `loaded locally — publish failed: HTTP ${pub.status}`;
-    return;
+    loopMessage(site, `loaded locally — publish failed: HTTP ${pub.status}`);
+    return false;
   }
-  $("loopMsg").textContent = "";
+  loopMessage(site, "");
+  return true;
 }
 
 function unavailLoadAnyway(){
   if(!unavailCtx) return;
   const c = unavailCtx;
   closeUnavailable();
-  if(c.mode === "single"){
+  if(c.edit){
     // same as editTrade's clean path: take it out of the loop first, or
     // re-adding via Generate would duplicate the row
-    const ix = loopTrades.indexOf(c.trades[0]);
-    if(ix >= 0){ loopTrades.splice(ix, 1); queueLoopPublish(); }
-    applyEditTrade(c.trades[0]);
+    const trade = c.loops[0], {site, queue} = c.edit;
+    const index = queue.indexOf(trade);
+    if(index < 0 || posterLoops[site] !== queue) return;
+    showPosterProvider(site);
+    loopTrades.splice(index, 1);
+    queueLoopPublish();
+    applyEditTrade(trade);
   }
-  else commitLoop(c.name, c.trades);
+  else commitLoop(c.name, c.loops, c.site);
 }
 
-function unavailRemoveBad(){
+async function unavailRemoveBad(){
   if(!unavailCtx) return;
   const c = unavailCtx;
   const bad = new Set(c.problems.map(p => p.trade));
-  const kept = c.trades.filter((_, i) => !bad.has(i));
+  const nativeCount = c.loops.rolimons.length;
+  const kept = {
+    rolimons: c.loops.rolimons.filter((_,i)=>!bad.has(i)),
+    routility: c.loops.routility.filter((_,i)=>!bad.has(nativeCount+i)),
+  };
   closeUnavailable();
-  commitLoop(c.name, kept);
-  $("loopMsg").textContent += ` — removed ${bad.size} trade(s) with missing items`;
+  if(await commitLoop("", kept, c.site))
+    loopMessage(c.site, `Removed ${bad.size} trade(s) with missing items`);
 }
 
 async function unavailDeleteSave(){
   if(!unavailCtx) return;
-  const name = unavailCtx.name || activeSave;
+  const {name, site} = unavailCtx;
   closeUnavailable();
   if(!name) return;
-  const r = await fetch("/api/loops/"+encodeURIComponent(name), {method:"DELETE"});
-  if(r.ok){
-    $("loopMsg").textContent = `deleted "${name}"`;
-    loopTrades = [];
-    renderLoop();
-    queueLoopPublish();
-    refreshLoopSel();
-  } else {
-    $("loopMsg").textContent = `delete failed: HTTP ${r.status}`;
-  }
+  await loopDeleteSave(name, t => loopMessage(site, t), site);
 }
 
-async function loadLoop(name){
-  if(!name){ $("loopMsg").textContent="Pick a saved loop";return; }
+function loopSaveTrades(data, site){
+  if(!site && data.trade_loops) return readPosterLoops(data, "trades");
+  const trades = Array.isArray(data.trades) ? data.trades.filter(t=>t && typeof t === "object" && !Array.isArray(t)) : [];
+  const owner = site || (trades.some(requiresRoutility) ? "routility" : "rolimons");
+  return {rolimons:[], routility:[], [owner]:trades};
+}
+async function loadLoop(name, site = posterProvider){
+  if(!name){ $("loopMsg").textContent="Pick a saved setup";return; }
   let data;
   try{
-    const r = await fetch("/api/loops/"+encodeURIComponent(name));
+    const r = await fetch(loopSaveUrl(site, name));
     if(!r.ok) throw new Error("HTTP " + r.status);
     data = await r.json();
   }catch(e){
-    $("loopMsg").textContent = "Could not load loop.";
+    loopMessage(site, "Could not load loop.");
     return;
   }
-  const trades = Array.isArray(data.trades) ? data.trades : [];
-  const check = await verifyOfferables(trades);
-  if(check.state === "unknown"){ showUnavailable(name, trades, [], check.note); return; }
-  if(check.problems.length){ showUnavailable(name, trades, check.problems); return; }
-  await commitLoop(name, trades);
+  const loops = loopSaveTrades(data, site);
+  const check = await verifyOfferables([...loops.rolimons, ...loops.routility]);
+  if(check.state === "unknown" || check.problems.length){
+    showUnavailable(name, loops, check.problems || [], check.note, null, site, data.legacy);
+    return;
+  }
+  await commitLoop(name, loops, site);
 }
 
-async function loopDeleteSave(name, fail){
+async function loopDeleteSave(name, fail, site = posterProvider){
   // Was a two-click arm whose state was never shown on screen, so it looked
   // like the button was broken. A visible confirm says what will happen.
   if(!await askOk('Delete the loop "'+name+'"? This cannot be undone.', "Delete")) return false;
-  const r = await fetch("/api/loops/"+encodeURIComponent(name),{method:"DELETE"});
+  const r = await fetch(loopSaveUrl(site, name),{method:"DELETE"});
   if(!r.ok){
     let msg = "delete failed: HTTP "+r.status;
     try{ const d = await r.json(); if(d && d.error) msg = d.error; }catch(e){}
     fail(msg);
     return false;
   }
-  $("loopMsg").textContent = "loop deleted";
-  if($("loopSaveName").value === name) $("loopSaveName").value = "";
-  if(activeSave === name){
-    activeSave = "";
-    fetch("/api/config",{method:"POST",headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({poster:{active_save:""}})});
-  }
-  await refreshLoopSel();
+  loopMessage(site, "loop deleted");
+  if((!site || site === posterProvider) && $("loopSaveName").value === name) $("loopSaveName").value = "";
+  const changed = (site ? [site] : Object.keys(activeSaves)).filter(key=>activeSaves[key] === name);
+  for(const key of changed) activeSaves[key] = "";
+  if(changed.length) await setActiveLoop();
+  await Promise.all((site ? [site] : Object.keys(activeSaves)).map(key=>refreshLoopSel(key)));
   return true;
 }
 
@@ -3624,7 +3843,7 @@ async function svc(name, action){
   if(name === "poster" && action === "start"){
     // The list on screen is what runs, saved or not. Empty means refuse -
     // publishing [] would wipe a stored loop the user still wants.
-    if(!loopTrades.length){
+    if(!allPosterTrades().length){
       flashSaved("poster", false, "Trade loop is empty - generate or load a trade first");
       return;
     }
@@ -3692,11 +3911,38 @@ function renderSvcUI(name, st){
     const mm = String(Math.floor(secs / 60)).padStart(2, "0");
     const ss = String(secs % 60).padStart(2, "0");
     act = `Next ad in ${mm}:${ss}`;
+    if(st.next_post_provider) act += ` · ${st.next_post_provider}`;
   }
   if(running && st.provider_status) act += ` · ${st.provider_status}`;
   const html = (act ? `<div class="uistate ${running?'on':'off'}"><span class="uiphase">${esc(act)}</span></div>` : "")
     + (counters?`<div class="uirow">${counters}</div>`:"");
   if(el.innerHTML !== html) el.innerHTML = html;
+}
+
+function formatCountdown(seconds){
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2,"0")}`;
+}
+
+function posterClockStatus(st){
+  const timers = st.provider_timers;
+  const now = Date.now() / 1000;
+  const clocks = [];
+  for(const [site, label] of Object.entries(POSTER_PROVIDER_NAMES)){
+    const deadline = timers[site];
+    const posted = st.posted_by_provider?.[site] ?? 0;
+    if(deadline === undefined && !posted) continue;
+    const seconds = Math.max(0, Math.ceil((deadline ?? 0) - now));
+    const countdown = formatCountdown(seconds);
+    const state = st.posting_provider === site ? "Posting" : deadline === null ? "Sign in" :
+      deadline === undefined ? "Idle" : seconds ? countdown : "Ready";
+    const hint = state === countdown ? `Next attempt in ${countdown}` : state;
+    clocks.push(`<span class="poster-clock" title="${esc(label + ": " + hint + ". " + posted + " confirmed this run.")}"><b>${label}</b> ${state} · ${esc(posted)} posted</span>`);
+  }
+  const note = st.provider_status;
+  if(note && !["RoUtility cooling down","RoUtility sign-in needed"].includes(note)){
+    clocks.push(`<span>${esc(note)}</span>`);
+  }
+  return clocks.join("");
 }
 
 async function pollSvc(name){
@@ -3711,21 +3957,36 @@ async function pollSvc(name){
     if(typeof st.running !== "boolean") throw new Error();
     const running = st.running ? "Running" : "Stopped";
     if(name === "alerts") renderAlertDataWarning(st);
+    const clocks = name === "poster" && st.running && st.provider_timers ? posterClockStatus(st) : "";
     const extra = ["sent","posted","deals","alerts","scans","errors"]
-      .filter(k=>st[k]!==undefined).map(k=>`${k} ${st[k]}`).join(" | ");
+      .filter(k=>st[k]!==undefined && !(clocks && k === "posted")
+        && !(name === "alerts" && st.running && k === "alerts")).map(k=>`${k} ${st[k]}`).join(" | ");
     const statusClass = st.running ? "ok" : "";
     let phase = st.activity || "";
     if(st.running && st.next_post_at){
       const seconds = Math.max(0, Math.ceil(st.next_post_at - Date.now()/1000));
-      phase = `Next ad in ${Math.floor(seconds/60)}:${String(seconds%60).padStart(2,"0")}`;
+      phase = `Next ad in ${formatCountdown(seconds)}`;
+      if(st.next_post_provider) phase += ` · ${st.next_post_provider}`;
     }
     if(st.running && st.provider_status) phase += ` · ${st.provider_status}`;
-    const statusHtml = `<span><b class="${statusClass}">${running}</b>${extra && !uiMode?` <span class="hint">${esc(extra)}</span>`:""}</span><span class="service-phase" title="${esc(phase)}">${esc(phase)}</span>`;
+    if(name === "alerts" && st.running){
+      const count = st.alerts ?? 0;
+      const total = `${count} ${count === 1 ? "alert" : "alerts"}`;
+      if(st.next_scan_at){
+        const seconds = Math.max(0, Math.ceil(st.next_scan_at - Date.now()/1000));
+        phase = [`Next Scan: ${formatCountdown(seconds)}`, total, phase].filter(Boolean).join(" · ");
+      }else{
+        phase = [phase, total].filter(Boolean).join(" · ");
+      }
+    }
+    const phaseHtml = clocks ? `<span class="service-phase poster-clocks">${clocks}</span>`
+      : `<span class="service-phase" title="${esc(phase)}">${esc(phase)}</span>`;
+    const statusHtml = `<span><b class="${statusClass}">${running}</b>${extra && !uiMode?` <span class="hint">${esc(extra)}</span>`:""}</span>${phaseHtml}`;
     if(status.innerHTML !== statusHtml) status.innerHTML = statusHtml;
     if(name === "poster"){
       syncPosterInventory(st.inventory_revision);
-      const used = $("adsUsed");
-      if(used) used.textContent = `${st.daily_posted ?? st.posted ?? 0} / ${st.daily_cap ?? 60}`;
+      $("adsUsed").textContent = `${st.daily_posted ?? 0} / ${st.daily_cap ?? 60}`;
+      $("routilityAdsUsed").textContent = `${st.routility_daily_posted ?? 0} / ${st.daily_cap ?? 60}`;
     }
     const error = $(name+"RunError");
     if(error && error.textContent !== (st.last_error || "")) error.textContent=st.last_error || "";
@@ -4569,28 +4830,33 @@ async function trayRun(name, source){
   try{
     if(name === "poster"){
       if(source){
-        const r = await fetch("/api/loops/"+encodeURIComponent(source));
+        const separator = source.indexOf("/");
+        const site = separator < 0 ? null : source.slice(0, separator);
+        const save = source.slice(separator + 1);
+        const r = await fetch(loopSaveUrl(site, save));
         if(!r.ok){ window._trayResult = "err:load failed (HTTP "+r.status+")"; return; }
         const data = await r.json();
-        const trades = Array.isArray(data.trades) ? data.trades : [];
-        const check = await verifyOfferables(trades);
+        const loops = loopSaveTrades(data, site);
+        const other = site === "rolimons" ? "routility" : "rolimons";
+        if(!loops.rolimons.length && !loops.routility.length && !(site && posterLoops[other].length)){
+          window._trayResult = "err:the trade loops are empty"; return;
+        }
+        const check = await verifyOfferables([...loops.rolimons, ...loops.routility]);
         if(check.state === "unknown" || check.problems.length){
           // same overlay the Load button raises - it is the hold state
-          showUnavailable(source, trades, check.problems || [], check.note);
+          showUnavailable(save, loops, check.problems || [], check.note, null, site, !site || data.legacy);
           window._trayResult = "held"; return;
         }
-        await commitLoop(source, trades);
-        window._trayResult = "ok"; return;
+        window._trayResult = await commitLoop(save, loops, site) ? "ok" : "err:could not publish the loops";
+        return;
       }
-      // "Current setup" = the builder buffer if anything is on screen, else
-      // whatever trade_loop is already the service's input.
-      if(loopTrades.length){
+      // "Current setup" uses both live queues, including the hidden one.
+      if(allPosterTrades().length){
         const pub = await setActiveLoop();
         window._trayResult = pub.ok ? "ok" : "err:publish failed (HTTP "+pub.status+")";
         return;
       }
-      const cur = (((cfg||{}).poster||{}).trade_loop) || [];
-      window._trayResult = cur.length ? "ok" : "err:the trade loop is empty";
+      window._trayResult = "err:the trade loops are empty";
       return;
     }
     if(name === "dsender"){

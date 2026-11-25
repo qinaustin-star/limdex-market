@@ -6,7 +6,7 @@ from pathlib import Path
 from unittest import mock
 
 from core import config as core_config
-from core import routility_ads, state
+from core import poster_loops, routility_ads, state
 from webui import server as srv
 
 COOKIE = "REAL-ROBLOSECURITY-VALUE"
@@ -76,6 +76,20 @@ class TestConfigMasking(unittest.TestCase):
         self.assertNotIn("min_profit_percent", body["trade_alerts"])
         self.assertTrue(body["app"]["debug"] is False)
 
+    def test_legacy_delay_is_inherited_once_then_each_site_can_save_its_own(self):
+        cfg = core_config.ensure_ready()
+        cfg["poster"].pop("routility_delay_minutes")
+        cfg["poster"]["delay_minutes"] = 32
+        core_config.save_config(cfg)
+        self.assertEqual(self._get("/api/config")["poster"]["routility_delay_minutes"], 32)
+
+        self.assertEqual(self._post({"poster": {"delay_minutes": 18}}).status_code, 200)
+        self.assertEqual(self._get("/api/config")["poster"]["routility_delay_minutes"], 32)
+        self.assertEqual(self._post({"poster": {"routility_delay_minutes": 41}}).status_code, 200)
+        self.assertEqual(self._get("/api/config")["poster"]["delay_minutes"], 18)
+        self.assertEqual(self._post({"poster": {"routility_delay_minutes": 14}}).status_code, 400)
+        self.assertEqual(self._get("/api/config")["poster"]["routility_delay_minutes"], 41)
+
     def test_adds_defaults_on_and_persists_off_with_ranges(self):
         self.assertTrue(self._get("/api/config")["trade_alerts"]["include_requesting_adds"])
         filters = {"101": {"min": 30000, "max": None}}
@@ -129,6 +143,36 @@ class TestConfigMasking(unittest.TestCase):
         self.assertFalse(self._get("/api/config?full=1")["poster"][key])
         self.assertEqual(routility_ads.load_session(self._stored("poster", key)),
                          {"session": "SYNCED"})
+
+    def test_exact_requested_robux_is_validated_for_live_and_saved_loops(self):
+        trade = {"kind": "custom", "offering": [101], "request_robux": 1500}
+        self.assertEqual(self._post({"poster": {"trade_loop": [trade]}}).status_code, 200)
+        response = self.app.post("/api/loops", json={"name": "exact", "trades": [trade]})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(self._get("/api/loops/exact")["trades"], [trade])
+        for invalid in (-1, 1.5, True, "1500", 10**9 + 1):
+            with self.subTest(invalid=invalid):
+                bad = dict(trade, request_robux=invalid)
+                self.assertEqual(self._post({"poster": {"trade_loop": [bad]}}).status_code, 400)
+                response = self.app.post("/api/loops", json={"name": "bad", "trades": [bad]})
+                self.assertEqual(response.status_code, 400)
+        self.assertEqual(self._stored("poster", "trade_loop"), [trade])
+
+    def test_poster_saves_two_independent_loops_and_accepts_legacy_saves(self):
+        shared = {"offering": [101], "asking_ids": [102]}
+        exclusive = {"offering": [103], "request_robux": 1500}
+        old = [shared, exclusive]
+        self.assertEqual(self.app.post("/api/loops", json={"name": "legacy", "trades": old}).status_code, 200)
+        original = self._get("/api/loops/legacy")
+        self.assertEqual(poster_loops.read(original, "trades"), {"rolimons": [shared], "routility": old})
+
+        queues = {"rolimons": [shared], "routility": [exclusive]}
+        self.assertEqual(self.app.post("/api/loops", json={"name": "pair", "trade_loops": queues}).status_code, 200)
+        self.assertEqual(self._get("/api/loops/pair")["trade_loops"], queues)
+        self.assertEqual(self._post({"poster": {"trade_loops": queues}}).status_code, 200)
+        bad = {"rolimons": [exclusive], "routility": []}
+        self.assertEqual(self._post({"poster": {"trade_loops": bad}}).status_code, 400)
+        self.assertEqual(poster_loops.read(self._get("/api/config")["poster"]), queues)
 
     def test_invalid_routility_cookie_headers_leave_stored_session_intact(self):
         key = "routility_manual_session"

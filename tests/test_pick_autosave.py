@@ -130,7 +130,7 @@ let customCards=[{id:'7'}], invCards=[], loopTrades=[],
     invSel=new Set(['7','9']), wantSel=new Set(['7']),
     valueFilters={'9':{min:1,max:2}}, staleLoopIds=new Set();
 let scheduleCalls=0;
-const refreshFilterBadges=()=>{};
+const allPosterTrades=()=>loopTrades;
 const renderPickCells=()=>{}, renderCustomGrid=()=>{},
       renderInvGrid=()=>{}, renderLoop=()=>{};
 const schedulePickSave=()=>{scheduleCalls++;};
@@ -156,7 +156,7 @@ let invCounts={},customCards=[], invCards=[], loopTrades=[], staleLoopIds=new Se
     picksSaveTmr=null, picksSaveBusy=false, picksSaveAgain=false,
     flashTimers={}, picksWrite=Promise.resolve(), filterSaving=false;
 const alertValueBasis='rolimons_value';
-const refreshFilterBadges=()=>{};
+const allPosterTrades=()=>loopTrades;
 const renderPickCells=()=>{}, renderCustomGrid=()=>{},
       renderInvGrid=()=>{}, renderLoop=()=>{};
 const flashes=[];

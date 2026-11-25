@@ -1,5 +1,6 @@
 """Price trade-ad components in the selected alert or display basis."""
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal, DecimalException, InvalidOperation
+from math import isfinite
 
 BASIS_LABELS = {"rolimons_value": "Rolimons", "routility_value": "RoUtility", "routility_usd": "USD"}
 DEFAULT_BASIS = "rolimons_value"
@@ -57,8 +58,15 @@ def valid_loop_cash(trades):
     ) for trade in trades)
 
 
+def needs_robux_rate(trade, basis, *, sides=("offer", "request")):
+    currency = "robux" if basis == USD_BASIS else "usd"
+    return any(trade.get(side + "_" + currency) for side in sides)
+
+
 def price_trade(trade, basis, prices, rate, *, sides=("offer", "request")):
     """Return item prices and complete side totals, or None for missing inputs."""
+    if not rate and needs_robux_rate(trade, basis, sides=sides):
+        return None
     valued = dict(trade)
     for side in sides:
         robux_multiplier = Decimal("0.7") if side == "offer" else Decimal(1)
@@ -72,17 +80,24 @@ def price_trade(trade, basis, prices, rate, *, sides=("offer", "request")):
                 return None
             items.append(dict(item, value=float(price)))
             total += price
+        actual_cash = amount(trade.get(side + "_usd", 0))
+        if actual_cash is None:
+            return None
         if basis == USD_BASIS:
-            actual_cash = amount(trade.get(side + "_usd", 0))
-            if actual_cash is None:
-                return None
             total += actual_cash
             robux = trade.get(side + "_robux") or 0
             if robux:
-                if not rate:
-                    return None
                 total += Decimal(robux) * robux_multiplier * rate / 1000
+        elif actual_cash:
+            try:
+                # A Robux-equivalent unit counts as one unit of item Value.
+                total += actual_cash * 1000 / rate
+            except DecimalException:
+                return None
+        value = float(total)
+        if not isfinite(value):
+            return None
         valued[side + "_items"] = items
-        valued[side + "_value"] = float(total)
+        valued[side + "_value"] = value
     valued["value_basis"] = basis
     return valued

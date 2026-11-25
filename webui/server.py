@@ -10,11 +10,12 @@ import os
 import re
 import time
 import traceback
+from threading import Lock
 
 from flask import Flask, g, jsonify, request, render_template, send_file, got_request_exception
 
 from core import config as core_config
-from core import ad_valuation, imgcache, routility_ads
+from core import ad_valuation, imgcache, poster_loops, routility_ads
 from core import state
 
 
@@ -109,6 +110,29 @@ def _origin_allowed(origin):
     return _host_only(parts.netloc) in _CALLBACK_HOSTS
 
 
+def _loop_currency_error(trades):
+    if not ad_valuation.valid_loop_cash(trades):
+        return "USD amounts must be nonnegative with at most two decimal places."
+    if any(isinstance(trade, dict) and
+           not routility_ads.valid_robux_amount(trade.get("request_robux", 0))
+           for trade in trades):
+        return "Requested Robux must be a whole number from 0 to 1,000,000,000."
+    return None
+
+
+def _poster_loops_error(loops):
+    if not isinstance(loops, dict) or loops.keys() != poster_loops.PROVIDERS.keys():
+        return "Provide both the Rolimons and RoUtility trade lists."
+    for trades in loops.values():
+        if not isinstance(trades, list) or any(not isinstance(trade, dict) for trade in trades):
+            return "Each posting loop must be a list of trades."
+        if error := _loop_currency_error(trades):
+            return error
+    if any(routility_ads.requires_routility(trade) for trade in loops["rolimons"]):
+        return "The Rolimons loop contains a RoUtility-only ad."
+    return None
+
+
 def create_app():
     app = Flask(__name__)
 
@@ -193,9 +217,18 @@ def create_app():
         if not isinstance(body, dict) or not body:
             return jsonify({"error": "body must be a JSON object"}), 400
         poster = body.get("poster")
+        if isinstance(poster, dict):
+            for key in ("delay_minutes", "routility_delay_minutes"):
+                if key in poster:
+                    delay = poster[key]
+                    if type(delay) is not int or not 15 <= delay < 2**53:
+                        return jsonify({"error": "Ad Delay must be a whole number of at least 15 minutes."}), 400
+        if isinstance(poster, dict) and "trade_loops" in poster:
+            if error := _poster_loops_error(poster["trade_loops"]):
+                return jsonify({"error": error}), 400
         if isinstance(poster, dict) and isinstance(poster.get("trade_loop"), list):
-            if not ad_valuation.valid_loop_cash(poster["trade_loop"]):
-                return jsonify({"error": "USD amounts must be nonnegative with at most two decimal places."}), 400
+            if error := _loop_currency_error(poster["trade_loop"]):
+                return jsonify({"error": error}), 400
         if isinstance(poster, dict) and MANUAL_ROUTILITY_SESSION in poster:
             value = poster[MANUAL_ROUTILITY_SESSION]
             try:
@@ -254,6 +287,8 @@ def create_app():
         # something else writes another section would otherwise drop one of
         # them without any error. See core.config.config_edit.
         with core_config.config_edit() as cfg:
+            if isinstance(poster, dict) and isinstance(poster.get("trade_loop"), list) and "trade_loops" not in poster:
+                cfg["poster"].pop("trade_loops", None)
             for section, values in body.items():
                 if section in ("schema_version",):
                     continue
@@ -576,13 +611,15 @@ def create_app():
                 f"</body>")
 
     # ---- trade loops (poster) ----
-    def _safe_name(name):
-        return re.sub(r"[^\w\- ]+", "", str(name or "")).strip()[:60]
+    _safe_name = poster_loops.safe_save_name
+    loop_saves_lock = Lock()
 
-    def _loops_dir():
-        path = state.store_path("trade loops")
-        os.makedirs(path, exist_ok=True)
-        return path
+    @app.before_request
+    def _validate_loop_provider():
+        if request.path == "/api/loops" or request.path.startswith("/api/loops/"):
+            provider = request.args.get("provider")
+            if provider is not None and provider not in poster_loops.PROVIDERS:
+                return jsonify({"error": "Unknown posting site."}), 400
 
     @app.get("/api/tags")
     def get_tags():
@@ -609,28 +646,46 @@ def create_app():
 
     @app.get("/api/loops")
     def list_loops():
-        out = []
-        for fname in sorted(os.listdir(_loops_dir())):
-            if not fname.endswith(".json"):
-                continue
-            try:
-                with open(os.path.join(_loops_dir(), fname), "r",
-                          encoding="utf-8") as f:
-                    data = json.load(f)
-                trades = data.get("trades", [])
-                out.append({"name": fname[:-5],
-                            "count": len(trades) if isinstance(trades, list) else 0,
-                            "created": data.get("created", 0)})
-            except (OSError, ValueError):
-                continue
-        return jsonify({"loops": out})
+        provider = request.args.get("provider")
+        entries = {}
+        for scope in ((None, provider) if provider else (None,)):
+            for fname in os.listdir(poster_loops.saves_dir(scope)):
+                if not fname.endswith(".json"):
+                    continue
+                name = fname[:-5]
+                try:
+                    data = poster_loops.read_save(name, scope)
+                except (OSError, ValueError):
+                    continue
+                loops = poster_loops.read_saved_loops(data, scope)
+                count = len(loops[provider]) if provider else sum(map(len, loops.values()))
+                record = {"name": name, "count": count, "created": data.get("created", 0)}
+                if provider and not scope:
+                    if not count:
+                        continue
+                    record["legacy"] = True
+                entries[name] = record
+        return jsonify({"loops": [entries[name] for name in sorted(entries)]})
 
     @app.get("/api/loops/<name>")
     def get_loop(name):
-        path = os.path.join(_loops_dir(), _safe_name(name) + ".json")
+        provider = request.args.get("provider")
         try:
-            with open(path, "r", encoding="utf-8") as f:
-                return jsonify(json.load(f))
+            legacy = False
+            try:
+                data = poster_loops.read_save(name, provider)
+            except FileNotFoundError:
+                if not provider:
+                    raise
+                data = poster_loops.read_save(name)
+                legacy = True
+            if provider:
+                stored_site = None if legacy else provider
+                trades = poster_loops.read_saved_loops(data, stored_site)[provider]
+                if legacy and not trades:
+                    return jsonify({"error": "loop not found"}), 404
+                return jsonify({"name": name, "trades": trades, "legacy": legacy})
+            return jsonify(data)
         except (OSError, ValueError):
             return jsonify({"error": "loop not found"}), 404
 
@@ -639,51 +694,76 @@ def create_app():
         """Save a loop. Overwriting one that already exists has to be asked
         for: without this, reusing a name silently destroyed the old loop."""
         body = request.get_json(silent=True) or {}
-        name = _safe_name(body.get("name"))
+        provider = request.args.get("provider")
+        if not isinstance(body, dict):
+            return jsonify({"error": "Provide a save name and the trade loops."}), 400
+        name = poster_loops.safe_save_name(body.get("name"))
         trades = body.get("trades")
-        if not name or not isinstance(trades, list):
-            return jsonify({"error": "need {name, trades[]}"}), 400
-        if not ad_valuation.valid_loop_cash(trades):
-            return jsonify({"error": "USD amounts must be nonnegative with at most two decimal places."}), 400
-        path = os.path.join(_loops_dir(), name + ".json")
-        if os.path.exists(path) and not body.get("overwrite"):
-            return jsonify({"error": "a loop with that name already exists",
-                            "exists": True}), 409
-        tmp = f"{path}.{os.getpid()}.tmp"
-        with open(tmp, "w", encoding="utf-8") as f:
-            json.dump({"name": name, "created": body.get("created", 0),
-                       "trades": trades}, f, indent=2)
-        os.replace(tmp, path)
+        if not name:
+            return jsonify({"error": "Enter a save name."}), 400
+        if provider:
+            if not isinstance(trades, list) or any(not isinstance(trade, dict) for trade in trades):
+                return jsonify({"error": "Provide the site's list of trades."}), 400
+            loops = {site: trades if site == provider else [] for site in poster_loops.PROVIDERS}
+            error = _poster_loops_error(loops)
+            payload = {"trades": trades}
+        elif "trade_loops" in body:
+            loops = body["trade_loops"]
+            error = _poster_loops_error(loops)
+            payload = {"trade_loops": loops}
+        elif isinstance(trades, list):
+            error = _loop_currency_error(trades)
+            payload = {"trades": trades}
+        else:
+            return jsonify({"error": "Provide the trade loops."}), 400
+        if error:
+            return jsonify({"error": error}), 400
+        path = poster_loops.save_path(name, provider)
+        with loop_saves_lock:
+            if os.path.exists(path) and not body.get("overwrite"):
+                return jsonify({"error": "a loop with that name already exists",
+                                "exists": True}), 409
+            tmp = f"{path}.{os.getpid()}.tmp"
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump({"name": name, "created": body.get("created", 0),
+                           **payload}, f, indent=2)
+            os.replace(tmp, path)
         return jsonify({"ok": True, "name": name})
 
     @app.post("/api/loops/rename")
     def rename_loop():
         """Rename a saved loop. Refuses to clobber an existing one."""
         body = request.get_json(silent=True) or {}
-        src, dst = _safe_name(body.get("from")), _safe_name(body.get("to"))
+        if not isinstance(body, dict):
+            return jsonify({"error": "need {from, to}"}), 400
+        src = poster_loops.safe_save_name(body.get("from"))
+        dst = poster_loops.safe_save_name(body.get("to"))
         if not src or not dst:
             return jsonify({"error": "need {from, to}"}), 400
-        d = _loops_dir()
-        src_p, dst_p = os.path.join(d, src + ".json"), os.path.join(d, dst + ".json")
-        if not os.path.exists(src_p):
-            return jsonify({"error": "loop not found"}), 404
-        if src != dst and os.path.exists(dst_p):
-            return jsonify({"error": f'a loop named "{dst}" already exists'}), 409
-        try:
-            os.replace(src_p, dst_p)
-        except OSError as e:
-            return jsonify({"error": str(e)}), 400
+        provider = request.args.get("provider")
+        src_p = poster_loops.save_path(src, provider)
+        dst_p = poster_loops.save_path(dst, provider)
+        with loop_saves_lock:
+            if not os.path.exists(src_p):
+                return jsonify({"error": "loop not found"}), 404
+            if src != dst and os.path.exists(dst_p):
+                return jsonify({"error": f'a loop named "{dst}" already exists'}), 409
+            try:
+                os.replace(src_p, dst_p)
+            except OSError as e:
+                return jsonify({"error": str(e)}), 400
         from core import debug as _debug
         _debug.dlog("server", f"loop renamed: {src} -> {dst}")
         return jsonify({"ok": True, "name": dst})
 
     @app.delete("/api/loops/<name>")
     def delete_loop(name):
-        path = os.path.join(_loops_dir(), _safe_name(name) + ".json")
-        try:
-            os.remove(path)
-        except OSError:
-            return jsonify({"error": "loop not found"}), 404
+        path = poster_loops.save_path(name, request.args.get("provider"))
+        with loop_saves_lock:
+            try:
+                os.remove(path)
+            except OSError:
+                return jsonify({"error": "loop not found"}), 404
         return jsonify({"ok": True})
 
     # ---- discord sender ----

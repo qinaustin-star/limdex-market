@@ -14,8 +14,17 @@ ADS = ORIGIN + "/api/ads/"
 FEED_SCOPE = ("routility_ads",)
 PAGE_SIZE = 24
 MAX_PAGES = 5
+MAX_ROBUX = 10**9
 _COOKIE_NAME = re.compile(r"[A-Za-z0-9_.-]{1,80}")
 _COOKIE_VALUE = re.compile(r"[!-:<-~]{1,4096}")
+
+
+def valid_robux_amount(value):
+    return type(value) is int and 0 <= value <= MAX_ROBUX
+
+
+def requires_routility(trade):
+    return ad_valuation.has_cash(trade) or bool(trade.get("request_robux"))
 
 
 def parse_session_header(header):
@@ -82,8 +91,14 @@ def post_ad(trade, player_id, cookies, admitted):
     offering = [{"asset_id": str(item)} for item in trade["offering"]]
     requested = [{"asset_id": str(item)} for item in trade["asking_ids"]]
     requested += [{"type": "tag", "tag": TAG_NAMES[tag]} for tag in trade["asking_tags"]]
-    if trade["offer_robux"]:
-        offering.append({"asset_id": f"robux-{uuid4().hex}", "robux": trade["offer_robux"]})
+    if len(offering) > 4 or len(requested) > 4:
+        return "skip", "RoUtility allows four items or tags per side", 0
+    request_robux = trade.get("request_robux", 0)
+    if not valid_robux_amount(request_robux):
+        return "skip", "Invalid requested Robux amount", 0
+    for slots, robux in ((offering, trade["offer_robux"]), (requested, request_robux)):
+        if robux:
+            slots.append({"asset_id": f"robux-{uuid4().hex}", "robux": robux})
     for slots, field in ((offering, "offer_usd"), (requested, "request_usd")):
         cash = ad_valuation.amount(trade.get(field, 0), cents=True)
         if cash is None:
@@ -91,8 +106,8 @@ def post_ad(trade, player_id, cookies, admitted):
         if cash:
             slots.append({"asset_id": f"usd-{time.time_ns() // 1_000_000}-{uuid4().int % 1000}",
                           "usd": float(cash)})
-    if not offering or not requested or len(offering) > 4 or len(requested) > 4:
-        return "skip", "RoUtility requires one to four slots per side", 0
+    if not offering or not requested:
+        return "skip", "RoUtility requires something on both sides", 0
     with requests.Session() as session:
         for name, value in cookies.items():
             session.cookies.set(name, value, domain="routility.io", secure=True)
@@ -156,7 +171,7 @@ def normalize_ad(ad, tags, canonical_ids=None, *, include_cash=False):
     for key, robux_key in (("offering", "offering_robux"), ("looking_for", "looking_robux")):
         slots = ad.get(key)
         robux = ad.get(robux_key, 0)
-        if not isinstance(slots, list) or type(robux) is not int or not 0 <= robux <= 10**9:
+        if not isinstance(slots, list) or not valid_robux_amount(robux):
             return None
         side = {"items": [], "tags": [], "robux": robux}
         for slot in slots:
@@ -168,8 +183,14 @@ def normalize_ad(ad, tags, canonical_ids=None, *, include_cash=False):
                 if not isinstance(tag, str) or tag not in tags:
                     return None
                 side["tags"].append(tags[tag])
-            elif asset.startswith("robux-") and robux:
-                continue
+            elif asset.startswith("robux-"):
+                if not robux:
+                    amount = slot.get("robux")
+                    if not valid_robux_amount(amount) or not amount:
+                        return None
+                    side["robux"] += amount
+                    if side["robux"] > MAX_ROBUX:
+                        return None
             elif include_cash and asset.startswith("usd-"):
                 cash = ad_valuation.amount(slot.get("usd"), cents=True)
                 if not cash:

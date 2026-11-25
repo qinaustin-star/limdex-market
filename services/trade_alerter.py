@@ -426,31 +426,31 @@ def _range_ok(trade, inventory, wanted, filters):
                for t in totals)
 
 
-def _item_range_error(trade, ctx):
-    """Evaluate each matching item's range in its own units."""
+def _applicable_item_ranges(trade, ctx):
     filters = ctx.get("item_filters") or {}
-    cash = ad_valuation.has_cash(trade)
-    applicable = []
     for side, picks, opposite in (("offer", ctx["wanted"], "request"),
                                  ("request", ctx["inventory"], "offer")):
         ids = {str(item["id"]) for item in trade[side + "_items"] if not item["is_tag"]}
-        applicable.extend((filters[item_id], opposite) for item_id in ids
-                          if item_id in picks and item_id in filters)
-    if cash and not applicable:
-        return "cash ads require a USD item filter"
+        yield from ((filters[item_id], opposite) for item_id in ids
+                    if item_id in picks and item_id in filters)
+
+
+def _item_range_error(trade, ctx, *, ranges=None):
+    """Evaluate each matching item's range in its own units."""
+    if ranges is None:
+        ranges = _applicable_item_ranges(trade, ctx)
+    rate = ctx.get("usd_per_1000_robux")
     totals = {}
-    for (basis, lo, hi), side in applicable:
-        if cash and basis != ad_valuation.USD_BASIS:
-            return "cash ads require a USD item filter"
+    for (basis, lo, hi), side in ranges:
         key = (side, basis)
         if key not in totals:
-            rated = trade if basis == ad_valuation.DEFAULT_BASIS else ad_valuation.price_trade(
-                trade, basis, ctx.get("prices", {}), ctx.get("usd_per_1000_robux"), sides=(side,))
+            needs_rate = ad_valuation.needs_robux_rate(trade, basis, sides=(side,))
+            if needs_rate and not rate:
+                return "missing USD per 1,000 Robux"
+            rated = (trade if basis == ad_valuation.DEFAULT_BASIS and not needs_rate else
+                     ad_valuation.price_trade(trade, basis, ctx.get("prices", {}), rate, sides=(side,)))
             if rated is None:
-                return "missing USD per 1,000 Robux" if (
-                    basis == ad_valuation.USD_BASIS and trade.get(side + "_robux")
-                    and not ctx.get("usd_per_1000_robux")
-                ) else "missing item valuation"
+                return "missing item valuation"
             totals[key] = _request_cost(rated) if side == "request" else rated["offer_value"]
         value = totals[key]
         if (lo is not None and value < lo) or (hi is not None and value > hi):
@@ -1165,20 +1165,23 @@ class TradeAlertsService(BaseService):
             return _skip("already seen")
         original = trade
         basis = ctx.get("alert_value_basis", ad_valuation.DEFAULT_BASIS)
-        item_mode = ctx.get("item_filters") is not None
-        if item_mode and ad_valuation.has_cash(trade):
-            if reason := _item_range_error(trade, ctx):
-                return _skip(reason)
-            basis = ad_valuation.USD_BASIS
-        if ad_valuation.has_cash(trade) and basis != ad_valuation.USD_BASIS:
-            return _skip("cash ads require USD filters")
         prices = ctx.get("prices", {})
         rate = ctx.get("usd_per_1000_robux")
-        if basis == ad_valuation.USD_BASIS and not rate and (
-            trade.get("offer_robux") or trade.get("request_robux")
-        ):
+        item_mode = ctx.get("item_filters") is not None
+        cash = ad_valuation.has_cash(original)
+        if item_mode and cash:
+            ranges = list(_applicable_item_ranges(original, ctx))
+            if reason := _item_range_error(original, ctx, ranges=ranges):
+                return _skip(reason)
+            range_bases = {bounds[0] for bounds, _ in ranges}
+            if len(range_bases) == 1:
+                basis = next(iter(range_bases))
+            elif not rate and ad_valuation.USD_BASIS in range_bases:
+                # Cash totals can still be expressed in dollars without a rate.
+                basis = ad_valuation.USD_BASIS
+        if not rate and ad_valuation.needs_robux_rate(original, basis):
             return _skip("missing USD per 1,000 Robux")
-        if basis != ad_valuation.DEFAULT_BASIS:
+        if cash or basis != ad_valuation.DEFAULT_BASIS:
             trade = ad_valuation.price_trade(original, basis, prices, rate)
             if trade is None:
                 return _skip("missing item valuation")
@@ -1187,7 +1190,7 @@ class TradeAlertsService(BaseService):
                                   ctx.get("filters"),
                                   ctx.get("include_requesting_adds", True),
                                   ctx.get("max_side_ratio", 0))
-        range_error = _item_range_error(original, ctx) if item_mode and normal_match else None
+        range_error = _item_range_error(original, ctx) if item_mode and normal_match and not cash else None
         normal_match = normal_match and not range_error
         alternatives = [] if normal_match else matching_request_alternatives(
             trade, ctx['inventory'], ctx['wanted'], ctx['require_all'], ctx['avoid_projected'],
@@ -1231,8 +1234,9 @@ class TradeAlertsService(BaseService):
         ping = ctx["user_id"] if ctx[
             "ping_wanted" if wanted_match else "ping_generic"] else ""
         display = ctx.get("display_value_basis", ad_valuation.DEFAULT_BASIS)
-        shown = (original if display == ad_valuation.DEFAULT_BASIS else
-                 trade if display == basis else ad_valuation.price_trade(original, display, prices, rate))
+        shown = (trade if display == basis else
+                 original if display == ad_valuation.DEFAULT_BASIS and not cash else
+                 ad_valuation.price_trade(original, display, prices, rate))
         if basis != ad_valuation.DEFAULT_BASIS or display != ad_valuation.DEFAULT_BASIS:
             trade = dict(trade, pricing={
                 "display_source": "USD" if display == ad_valuation.USD_BASIS else "Value",
@@ -1346,7 +1350,7 @@ class TradeAlertsService(BaseService):
                             "scrape_errors": 0})
         for k in ("scan_state", "last_http_status", "retry_after",
                   "last_fetch_at", "last_parse_at", "last_failure_stage",
-                  "malformed"):
+                  "malformed", "next_scan_at"):
             self._stats.pop(k, None)
         while not self._stop_event.is_set():
             try:
@@ -1357,8 +1361,7 @@ class TradeAlertsService(BaseService):
                 cfg = self._cfg()
                 ctx = self._build_ctx(cfg, shared)
                 self._stats["scans"] += 1
-                self._stats["activity"] = (f"Scanning trade ads "
-                                           f"(scan #{self._stats['scans']})")
+                self._stats["activity"] = "Scanning"
                 self.dlog(f"scan #{self._stats['scans']}: "
                           f"inventory={len(ctx['inventory'])} wanted={len(ctx['wanted'])}")
                 found = 0
@@ -1398,24 +1401,24 @@ class TradeAlertsService(BaseService):
                 if found:
                     self.log(f"scan complete - {found} new match(es)")
                 self.dlog(msg)
-                wait = (ALERT_INTERVAL if cfg.get("routility_enabled", False) else
-                        max(ALERT_INTERVAL, rate_limits.remaining(("rolimons_web",))))
-                self._stats["activity"] = (f"Waiting {wait:.0f}s until next scan "
-                                           f"({self._stats['alerts']} alert(s) so far)"
-                                           + (f" · {provider_status}" if provider_status else ""))
+                self._stats["activity"] = provider_status
             except ScrapeError as e:
                 self._stats["errors"] += 1
                 self._stats["scrape_errors"] = \
                     self._stats.get("scrape_errors", 0) + 1
                 self._stats["scan_state"] = "failed"
                 self._stats["last_failure_stage"] = e.stage
-                wait = max(ALERT_INTERVAL, rate_limits.remaining(("rolimons_web",)))
-                self._stats["activity"] = (f"Scan failed - {e}; retrying in {wait:.0f}s")
+                self._stats["activity"] = f"Scan failed: {e}"
                 self.log(f"scan failed ({e.stage}): {e}")
             except Exception as e:
                 self._stats["errors"] += 1
+                self._stats["activity"] = "Scan failed"
                 self.log_exception(f"scan failed: {e}")
             # Normal cadence remains intact; only an active server limit extends it.
             wait = (ALERT_INTERVAL if cfg.get("routility_enabled", False) else
                     max(ALERT_INTERVAL, rate_limits.remaining(("rolimons_web",))))
-            self.sleep(wait)
+            self._stats["next_scan_at"] = time.time() + wait
+            try:
+                self.sleep(wait)
+            finally:
+                self._stats.pop("next_scan_at", None)

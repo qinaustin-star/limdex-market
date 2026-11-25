@@ -335,6 +335,9 @@ def _upgrade_loaded(cfg):
     # _deep_merge shallow-copies the outer dict: nested sections still alias
     # _DEFAULTS, so every section touched below is replaced with its own dict
     # BEFORE writing - the defaults must never take on a user's values.
+    poster = dict(out.get("poster") or {})
+    poster.setdefault("routility_delay_minutes", poster.get("delay_minutes", 24))
+    out["poster"] = poster
     app = dict(out.get("app") or {})
     out["app"] = app
     # No webhook->app migration: per-service webhook_url is the real setting.

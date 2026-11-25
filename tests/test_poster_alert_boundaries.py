@@ -655,9 +655,13 @@ class TestScanSummaries(unittest.TestCase):
     def setUp(self):
         _block_net(self)
 
-    def _run_once(self, svc, sess_get=None, scrape=None, handle=None):
-        sleep_patch = mock.patch.object(
-            svc, "sleep", side_effect=lambda s: svc._stop_event.set())
+    def _run_once(self, svc, sess_get=None, scrape=None, handle=None, on_wait=None):
+        def stop_after_wait(seconds):
+            if on_wait:
+                on_wait(seconds)
+            svc._stop_event.set()
+
+        sleep_patch = mock.patch.object(svc, "sleep", side_effect=stop_after_wait)
         patches = [mock.patch.object(svc, "_cfg", return_value={}),
                    mock.patch("core.config.ensure_ready",
                               return_value={"app": {}}),
@@ -693,7 +697,7 @@ class TestScanSummaries(unittest.TestCase):
         self.assertEqual(svc._stats["scan_state"], "failed")
         self.assertEqual(svc._stats["last_failure_stage"], "blocked")
         self.assertEqual(svc._stats["activity"],
-                         "Scan failed - Cloudflare 403; retrying in 30s")
+                         "Scan failed: Cloudflare 403")
         log = "\n".join(svc.log_tail())
         self.assertIn("scan failed", log)
         self.assertNotIn("scan complete", log)
@@ -703,7 +707,13 @@ class TestScanSummaries(unittest.TestCase):
         svc = ta.TradeAlertsService()
         r = mock.Mock(status_code=200,
                       text=_page(ads=[], details={}), headers={})
-        self._run_once(svc, sess_get=lambda *a, **k: r)
+        now = 1_700_000_000
+        with mock.patch.object(ta.time, "time", return_value=now):
+            self._run_once(
+                svc, sess_get=lambda *a, **k: r,
+                on_wait=lambda seconds: self.assertEqual(svc.status()["next_scan_at"], now + seconds),
+            )
+        self.assertNotIn("next_scan_at", svc.status())
         self.assertEqual(svc._stats["scan_state"], "empty")
         self.assertNotIn("scan complete - no trade ads",
                       "\n".join(svc.log_tail()))

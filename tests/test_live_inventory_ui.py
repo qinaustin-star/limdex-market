@@ -60,6 +60,7 @@ const afterInventoryRefresh=cards=>{customCards=cards;};
 const assert=require('node:assert/strict');
 let cfgLoaded=true,cfg={poster:{player_id:123}},inventoryRevision='',inventorySyncBusy=false;
 let customCards=[{id:'old'}], invCards=[],invSel=new Set(),loopTrades=[],stalePickIds,staleLoopIds;
+const allPosterTrades=()=>loopTrades;
 const renderPickCells=()=>{},renderCustomGrid=()=>{},renderInvGrid=()=>{};
 let shown; const renderLoop=()=>{shown=customCards.map(c=>c.id);};
 let requests=[];

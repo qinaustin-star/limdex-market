@@ -1,5 +1,6 @@
 import time
 import unittest
+from collections import Counter
 from contextlib import nullcontext
 from decimal import Decimal
 from unittest.mock import Mock, patch
@@ -64,6 +65,56 @@ class RoUtilityAdsTest(unittest.TestCase):
         prices = {"101": {"routility_usd": 40}, "102": {"routility_usd": 20}}
         priced = ad_valuation.price_trade(trade, "routility_usd", prices, Decimal("5"))
         self.assertEqual((priced["offer_value"], priced["request_value"]), (43.5, 20))
+
+    def test_value_filters_add_the_cash_equivalent_in_each_source(self):
+        catalog = {"101": ["Crown", "", 100, 30000, 30000, 0],
+                   "102": ["Hat", "", 110, 25000, 25000, 0]}
+        row = ["cash", 1, 272, "trader", {"items": [101], "usd": 10},
+               {"items": [102], "usd": 5}]
+        trade, = process_trade_ads([row], catalog, source="routility")
+        service = TradeAlertsService()
+        ctx = service._build_ctx({
+            "inventory_ids": ["102"], "wanted_ids": ["101"], "channel_id": "channel",
+            "usd_per_1000_robux": 5,
+            "item_value_filters": {
+                "102": {"basis": "rolimons_value", "min": 32000, "max": 32000},
+                "101": {"basis": "routility_value", "min": 22000, "max": 22000},
+            },
+        }, {"app": {"bot_token": "token"}})
+        ctx["prices"] = {"101": {"routility_value": 29000}, "102": {"routility_value": 21000}}
+        self.assertIsNone(_item_range_error(trade, ctx))
+        self.assertEqual(_item_range_error(trade, dict(ctx, usd_per_1000_robux=None)),
+                         "missing USD per 1,000 Robux")
+        with patch("services.trade_alerter.send_trade_alert", return_value=True) as send, \
+             patch.object(service, "_save_routility_seen"):
+            self.assertTrue(service._handle_trade(trade, ctx))
+        priced, analysis = send.call_args.args[2:4]
+        self.assertEqual((priced["offer_value"], priced["request_value"]), (32000, 26000))
+        self.assertEqual((priced["offer_usd"], priced["request_usd"]), (10, 5))
+        self.assertEqual(analysis["profit"], 6000)
+
+    def test_blank_rate_only_skips_alerts_that_need_conversion(self):
+        catalog = {"101": ["Crown", "", 100, 200, 200, 0],
+                   "102": ["Hat", "", 110, 110, 110, 0]}
+        row = ["cash", 1, 272, "trader", {"items": [101], "usd": 10}, {"items": [102]}]
+        trade, = process_trade_ads([row], catalog, source="routility")
+        service = TradeAlertsService()
+        ctx = service._build_ctx({
+            "wanted_ids": ["101"], "channel_id": "channel", "usd_per_1000_robux": "",
+        }, {"app": {"bot_token": "token"}})
+        ctx["prices"] = {"101": {"routility_usd": 40}, "102": {"routility_usd": 20}}
+        with patch("services.trade_alerter.send_trade_alert", return_value=True) as send, \
+             patch.object(service, "_save_routility_seen"):
+            skips = Counter()
+            self.assertFalse(service._handle_trade(trade, ctx, skips))
+            self.assertEqual(skips, {"missing USD per 1,000 Robux": 1})
+            usd_ctx = dict(ctx, item_filters={"101": ("routility_usd", 20, 20)})
+            self.assertFalse(service._handle_trade(dict(trade, offer_robux=1), usd_ctx, skips))
+            self.assertEqual(skips, {"missing USD per 1,000 Robux": 2})
+            send.assert_not_called()
+            self.assertTrue(service._handle_trade(trade, usd_ctx, skips))
+        priced = send.call_args.args[2]
+        self.assertEqual((priced["offer_value"], priced["request_value"]), (50, 20))
 
     def test_cash_post_requires_linked_discord_and_keeps_amount(self):
         session = Mock()
@@ -142,6 +193,55 @@ class RoUtilityAdsTest(unittest.TestCase):
         self.assertEqual(request["json"]["looking_for"],
                          [{"asset_id": "102"}, {"type": "tag", "tag": "upgrade"}])
 
+    def test_exact_requested_robux_is_allowed_alongside_four_items(self):
+        session = Mock()
+        session.get.side_effect = [
+            Mock(status_code=200, headers={}, json=lambda: {"roblox_id": "272"}),
+            Mock(status_code=200, headers={}, json=lambda: {}),
+            Mock(status_code=200, headers={}, json=lambda: {"csrf": "example"}),
+        ]
+        session.post.return_value = Mock(status_code=201, json=lambda: {"id": "exact"})
+        trade = {"offering": [101], "asking_ids": [201, 202, 203, 204], "asking_tags": [],
+                 "offer_robux": 0, "request_robux": 1500}
+        with patch.object(requests, "Session", return_value=nullcontext(session)):
+            self.assertEqual(routility_ads.post_ad(
+                trade, 272, {"example": "session"}, lambda: nullcontext(True)
+            )[0], "posted")
+        payload = session.post.call_args.kwargs["json"]
+        self.assertEqual(payload["offering"], [{"asset_id": "101"}])
+        *items, slot = payload["looking_for"]
+        self.assertEqual(items, [{"asset_id": str(item)} for item in trade["asking_ids"]])
+        self.assertTrue(slot["asset_id"].startswith("robux-"))
+        self.assertEqual(slot["robux"], 1500)
+
+        row = dict(payload, id="exact", roblox_id="272", created_at=int(time.time()))
+        for ad in (row, dict(row, looking_robux=1500)):
+            parsed = routility_ads.normalize_ad(ad, {})
+            self.assertEqual(parsed[5]["robux"], 1500)
+            self.assertEqual(parsed[5]["items"], trade["asking_ids"])
+        invalid = dict(row, looking_for=[dict(slot, robux=True)])
+        self.assertIsNone(routility_ads.normalize_ad(invalid, {}))
+
+    def test_poster_passes_exact_request_to_routility_only(self):
+        service = AdPosterService()
+        entry = {"kind": "custom", "offering": [101], "request_robux": 1500}
+        catalog = {"101": ["Crown", "", 150, 200, 200, 0]}
+        copies = [{"asset_id": "101", "is_on_hold": False}]
+        with patch.object(service, "_cfg", return_value={"trade_loop": [entry]}), \
+             patch.object(service, "_publish_inventory"), patch.object(service, "_notify_post") as notify, \
+             patch("core.inventory.fetch_collectibles", return_value=copies), \
+             patch.object(routility_ads, "post_ad", return_value=("posted", "", 0)) as route, \
+             patch("services.ad_poster.bump_daily_count") as count, \
+             patch("services.ad_poster.post_trade_ad") as rolimons:
+            self.assertEqual(service._post_one(entry, {}, 272, "", "", catalog), "skip")
+            route.assert_not_called()
+            self.assertEqual(service._post_one(entry, {"_provider": "routility", "_session": {}},
+                                               272, "", "", catalog), "posted")
+        rolimons.assert_not_called()
+        count.assert_called_once_with(provider="routility")
+        self.assertEqual(route.call_args.args[0]["request_robux"], 1500)
+        self.assertEqual(notify.call_args.args[0]["request_robux"], 1500)
+
     def test_server_cooldown_prevents_post(self):
         deadline = time.time() + 120
         session = Mock()
@@ -179,6 +279,7 @@ class RoUtilityAdsTest(unittest.TestCase):
         service = AdPosterService()
         cfg = {"player_id": 272, "trade_loop": [
             {"offering": [101], "request_usd": 12.35},
+            {"offering": [103], "request_robux": 1500},
             {"offering": [102]},
         ]}
         attempted = []
@@ -204,3 +305,181 @@ class RoUtilityAdsTest(unittest.TestCase):
         ):
             service.run()
         self.assertEqual(attempted, [("routility", [101]), ("rolimons", [102])])
+
+    def test_poster_schedules_each_site_with_its_own_delay(self):
+        service = AdPosterService()
+        cfg = {
+            "player_id": 272, "delay_minutes": 19, "routility_delay_minutes": 46,
+            "trade_loops": {"rolimons": [{"offering": [101]}],
+                            "routility": [{"offering": [102]}]},
+        }
+        now = 10_000
+
+        def attempt(_entry, posting, *_args, **_kwargs):
+            if posting["_provider"] == "routility":
+                service._stop_event.set()
+            return "posted"
+
+        with (
+            patch.object(time, "time", return_value=now),
+            patch.object(service, "_cfg", return_value=cfg),
+            patch.object(service, "_post_one", side_effect=attempt),
+            patch("core.config.ensure_ready", return_value={}),
+            patch.object(routility_ads, "load_session", return_value={"example": "cookie"}),
+            patch("services.ad_poster.load_item_names_cache"),
+            patch("services.ad_poster.fetch_item_names", return_value=(0, 0)),
+            patch("services.ad_poster.read_daily_count", return_value=0),
+            patch("services.ad_poster._load_state", return_value={}),
+            patch("services.ad_poster._save_state") as save,
+            patch("core.catalog.get_catalog", return_value={}),
+        ):
+            service.run()
+
+        rolimons, routility = [call.args[0] for call in save.call_args_list]
+        self.assertEqual(rolimons["next_post_at"], now + 19 * 60)
+        self.assertEqual(routility["routility_next_post_at"], now + 46 * 60)
+        self.assertEqual(service.status()["posted_by_provider"], {"rolimons": 1, "routility": 1})
+        self.assertEqual(service.status()["provider_timers"], {
+            "rolimons": now + 19 * 60, "routility": now + 46 * 60,
+        })
+
+    def test_live_added_routility_loop_uses_its_own_saved_deadline(self):
+        service = AdPosterService()
+        original = {"player_id": 272, "trade_loops": {"rolimons": [{"offering": [101]}], "routility": []}}
+        edited = dict(original, trade_loops=dict(original["trade_loops"], routility=[{"offering": [102]}]))
+        timers = []
+
+        def wait(_seconds):
+            timers.append(service.status()["provider_timers"])
+            if len(timers) == 2:
+                service._stop_event.set()
+
+        with (
+            patch.object(time, "time", return_value=1000),
+            patch.object(service, "_cfg", side_effect=[original, edited, edited]),
+            patch.object(service, "sleep", side_effect=wait),
+            patch.object(service, "_post_one") as post,
+            patch.object(routility_ads, "load_session", return_value={"example": "cookie"}),
+            patch("services.ad_poster.load_item_names_cache"),
+            patch("services.ad_poster.fetch_item_names", return_value=(0, 0)),
+            patch("services.ad_poster.read_daily_count", return_value=0),
+            patch("services.ad_poster._load_state", return_value={"next_post_at": 1200, "routility_next_post_at": 1211}),
+            patch("core.config.ensure_ready", return_value={}),
+        ):
+            service.run()
+
+        self.assertEqual(timers, [{"rolimons": 1200}, {"rolimons": 1200, "routility": 1211}])
+        post.assert_not_called()
+
+    def test_stop_before_send_does_not_set_a_delay_or_advance_the_loop(self):
+        service = AdPosterService()
+        first = {"offering": [101]}
+        cfg = {"player_id": 272, "trade_loops": {
+            "rolimons": [], "routility": [first, {"offering": [102]}],
+        }}
+
+        def attempt(*_args, **_kwargs):
+            service._stop_event.set()
+            return "posted" if service._post_one.call_count > 1 else "skip"
+
+        with (
+            patch.object(service, "_cfg", return_value=cfg),
+            patch.object(service, "_post_one", side_effect=attempt) as post,
+            patch("core.config.ensure_ready", return_value={}),
+            patch.object(routility_ads, "load_session", return_value={"example": "cookie"}),
+            patch("services.ad_poster.load_item_names_cache"),
+            patch("services.ad_poster.fetch_item_names", return_value=(0, 0)),
+            patch("services.ad_poster.read_daily_count", return_value=0),
+            patch("services.ad_poster._load_state", return_value={}),
+            patch("services.ad_poster._save_state") as save,
+            patch("core.catalog.get_catalog", return_value={}),
+        ):
+            service.run()
+            save.assert_not_called()
+            self.assertEqual(service.status()["posted_by_provider"]["routility"], 0)
+            service._stop_event.clear()
+            service.run()
+
+        self.assertEqual([call.args[0] for call in post.call_args_list], [first, first])
+        save.assert_called_once()
+        self.assertEqual(save.call_args.args[0]["routility_position"], 1)
+        self.assertEqual(service.status()["posted_by_provider"]["routility"], 1)
+
+    def test_poster_skips_idle_sites_and_picks_up_refilled_loop(self):
+        service = AdPosterService()
+        routility_only = {"offering": [101], "request_robux": 1500}
+        regular = {"offering": [102]}
+        active = {"player_id": 272, "trade_loops": {"rolimons": [], "routility": [routility_only]},
+                  "roli_verification": "old"}
+        empty = dict(active, trade_loops={"rolimons": [], "routility": []})
+        refilled = dict(active, trade_loops={"rolimons": [regular], "routility": []}, roli_verification="new")
+        attempted = []
+
+        def attempt(entry, posting, *_args, **_kwargs):
+            attempted.append((posting["_provider"], entry))
+            if posting["_provider"] == "rolimons":
+                service._stop_event.set()
+            return "posted"
+
+        def idle(seconds):
+            self.assertEqual(seconds, 5)
+            self.assertEqual(service._stats["loop_size"], 0)
+            self.assertEqual(service._stats["provider_status"], "")
+            self.assertNotIn("next_post_at", service._stats)
+
+        with (
+            patch.object(service, "_cfg", side_effect=[active, empty, empty, refilled, refilled]),
+            patch.object(service, "_post_one", side_effect=attempt),
+            patch.object(service, "sleep", side_effect=idle) as sleep,
+            patch.object(routility_ads, "load_session", return_value={"example": "cookie"}) as session,
+            patch("services.ad_poster.roli_verification_expiry", return_value=time.time() + 100) as expiry,
+            patch("services.ad_poster._load_state", return_value={}),
+            patch("services.ad_poster._save_state"),
+            patch("services.ad_poster.read_daily_count", return_value=0),
+            patch("services.ad_poster.load_item_names_cache"),
+            patch("services.ad_poster.fetch_item_names", return_value=(0, 0)),
+            patch("core.config.ensure_ready", return_value={}),
+            patch("core.catalog.get_catalog", return_value={}),
+        ):
+            service.run()
+
+        self.assertEqual(attempted, [("routility", routility_only), ("rolimons", regular)])
+        self.assertEqual(sleep.call_count, 2)
+        session.assert_called_once()
+        expiry.assert_called_once_with("new")
+
+    def test_editing_one_loop_does_not_reset_the_other_position(self):
+        service = AdPosterService()
+        original = {"player_id": 272, "routility_enabled": False,
+                    "trade_loops": {"rolimons": [{"offering": [101]}, {"offering": [102]}],
+                                    "routility": [{"offering": [103]}]}}
+        edited = dict(original, trade_loops=dict(original["trade_loops"], routility=[{"offering": [104]}]))
+        clock = [1000]
+        attempted = []
+
+        def attempt(entry, posting, *_args, **_kwargs):
+            attempted.append((posting["_provider"], entry["offering"]))
+            if len(attempted) == 2:
+                service._stop_event.set()
+            return "posted"
+
+        def advance(_seconds):
+            clock[0] += 2000
+
+        with (
+            patch.object(time, "time", side_effect=lambda: clock[0]),
+            patch.object(service, "_cfg", side_effect=[original, edited, edited, edited]),
+            patch.object(service, "_post_one", side_effect=attempt),
+            patch.object(service, "sleep", side_effect=advance),
+            patch("services.ad_poster.roli_verification_expiry", return_value=10000),
+            patch("services.ad_poster._load_state", return_value={}),
+            patch("services.ad_poster._save_state"),
+            patch("services.ad_poster.read_daily_count", return_value=0),
+            patch("services.ad_poster.load_item_names_cache"),
+            patch("services.ad_poster.fetch_item_names", return_value=(0, 0)),
+            patch("core.config.ensure_ready", return_value={}),
+            patch("core.catalog.get_catalog", return_value={}),
+        ):
+            service.run()
+
+        self.assertEqual(attempted, [("rolimons", [101]), ("rolimons", [102])])
