@@ -2,10 +2,11 @@
 import shutil
 import tempfile
 import unittest
+from pathlib import Path
 from unittest import mock
 
 from core import config as core_config
-from core import state
+from core import poster_loops, routility_ads, state
 from webui import server as srv
 
 COOKIE = "REAL-ROBLOSECURITY-VALUE"
@@ -75,6 +76,20 @@ class TestConfigMasking(unittest.TestCase):
         self.assertNotIn("min_profit_percent", body["trade_alerts"])
         self.assertTrue(body["app"]["debug"] is False)
 
+    def test_legacy_delay_is_inherited_once_then_each_site_can_save_its_own(self):
+        cfg = core_config.ensure_ready()
+        cfg["poster"].pop("routility_delay_minutes")
+        cfg["poster"]["delay_minutes"] = 32
+        core_config.save_config(cfg)
+        self.assertEqual(self._get("/api/config")["poster"]["routility_delay_minutes"], 32)
+
+        self.assertEqual(self._post({"poster": {"delay_minutes": 18}}).status_code, 200)
+        self.assertEqual(self._get("/api/config")["poster"]["routility_delay_minutes"], 32)
+        self.assertEqual(self._post({"poster": {"routility_delay_minutes": 41}}).status_code, 200)
+        self.assertEqual(self._get("/api/config")["poster"]["delay_minutes"], 18)
+        self.assertEqual(self._post({"poster": {"routility_delay_minutes": 14}}).status_code, 400)
+        self.assertEqual(self._get("/api/config")["poster"]["routility_delay_minutes"], 41)
+
     def test_adds_defaults_on_and_persists_off_with_ranges(self):
         self.assertTrue(self._get("/api/config")["trade_alerts"]["include_requesting_adds"])
         filters = {"101": {"min": 30000, "max": None}}
@@ -98,6 +113,77 @@ class TestConfigMasking(unittest.TestCase):
         self.assertEqual(body["poster"]["roblox_cookie"], COOKIE)
         self.assertEqual(body["poster"]["roli_verification"], JWT)
         self.assertEqual(body["adurite"]["cookies"]["session"], "SECRET-SESSION")
+
+    def test_alert_value_ranges_are_saved_independently(self):
+        for basis, price in (("routility_value", 1500), ("routility_usd", 15)):
+            result = self._post({"trade_alerts": {
+                "alert_value_basis": basis,
+                "value_filters_by_basis": {basis: {"101": {"max": price}}},
+            }})
+            self.assertEqual(result.status_code, 200)
+        settings = self._get("/api/config")["trade_alerts"]
+        self.assertEqual(settings["value_filters"], {})
+        self.assertEqual(settings["display_value_basis"], "rolimons_value")
+        self.assertEqual(settings["alert_value_basis"], "routility_usd")
+        self.assertEqual(settings["value_filters_by_basis"]["routility_value"]["101"]["max"], 1500)
+        self.assertEqual(settings["value_filters_by_basis"]["routility_usd"]["101"]["max"], 15)
+    def test_manual_routility_session_is_write_only_and_can_return_to_sync(self):
+        key = "routility_manual_session"
+        Path(state.store_path("routility-session.json")).write_text(
+            '{"session":"SYNCED"}', encoding="utf-8")
+        self.assertEqual(self._post({"poster": {
+            key: "Cookie: session=MANUAL; extra=a=b"
+        }}).status_code, 200)
+        for url in ("/api/config", "/api/config?full=1"):
+            self.assertEqual(self._get(url)["poster"][key], srv.MASK)
+        self.assertEqual(self._post({"poster": {key: srv.MASK}}).status_code, 200)
+        self.assertEqual(routility_ads.load_session(self._stored("poster", key)),
+                         {"session": "MANUAL", "extra": "a=b"})
+        self.assertEqual(self._post({"poster": {key: None}}).status_code, 200)
+        self.assertFalse(self._get("/api/config?full=1")["poster"][key])
+        self.assertEqual(routility_ads.load_session(self._stored("poster", key)),
+                         {"session": "SYNCED"})
+
+    def test_exact_requested_robux_is_validated_for_live_and_saved_loops(self):
+        trade = {"kind": "custom", "offering": [101], "request_robux": 1500}
+        self.assertEqual(self._post({"poster": {"trade_loop": [trade]}}).status_code, 200)
+        response = self.app.post("/api/loops", json={"name": "exact", "trades": [trade]})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(self._get("/api/loops/exact")["trades"], [trade])
+        for invalid in (-1, 1.5, True, "1500", 10**9 + 1):
+            with self.subTest(invalid=invalid):
+                bad = dict(trade, request_robux=invalid)
+                self.assertEqual(self._post({"poster": {"trade_loop": [bad]}}).status_code, 400)
+                response = self.app.post("/api/loops", json={"name": "bad", "trades": [bad]})
+                self.assertEqual(response.status_code, 400)
+        self.assertEqual(self._stored("poster", "trade_loop"), [trade])
+
+    def test_poster_saves_two_independent_loops_and_accepts_legacy_saves(self):
+        shared = {"offering": [101], "asking_ids": [102]}
+        exclusive = {"offering": [103], "request_robux": 1500}
+        old = [shared, exclusive]
+        self.assertEqual(self.app.post("/api/loops", json={"name": "legacy", "trades": old}).status_code, 200)
+        original = self._get("/api/loops/legacy")
+        self.assertEqual(poster_loops.read(original, "trades"), {"rolimons": [shared], "routility": old})
+
+        queues = {"rolimons": [shared], "routility": [exclusive]}
+        self.assertEqual(self.app.post("/api/loops", json={"name": "pair", "trade_loops": queues}).status_code, 200)
+        self.assertEqual(self._get("/api/loops/pair")["trade_loops"], queues)
+        self.assertEqual(self._post({"poster": {"trade_loops": queues}}).status_code, 200)
+        bad = {"rolimons": [exclusive], "routility": []}
+        self.assertEqual(self._post({"poster": {"trade_loops": bad}}).status_code, 400)
+        self.assertEqual(poster_loops.read(self._get("/api/config")["poster"]), queues)
+
+    def test_invalid_routility_cookie_headers_leave_stored_session_intact(self):
+        key = "routility_manual_session"
+        existing = "session=EXISTING"
+        self.assertEqual(self._post({"poster": {key: existing}}).status_code, 200)
+        for invalid in ("no-value", "session=first; session=second", "session=bad\r\nInjected: value", {}):
+            with self.subTest(value=invalid):
+                result = self._post({"poster": {key: invalid, "delay_minutes": 30}})
+                self.assertEqual(result.status_code, 400)
+                self.assertEqual(self._stored("poster", key), existing)
+                self.assertEqual(self._stored("poster", "delay_minutes"), 24)
 
     def test_masking_does_not_mutate_stored_config(self):
         self._get("/api/config")

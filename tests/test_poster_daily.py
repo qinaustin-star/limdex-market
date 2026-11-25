@@ -32,6 +32,18 @@ class TestDailyCount(unittest.TestCase):
         self.assertEqual(ap.read_daily_count(now=now + 2 * 3600), 1)
         self.assertEqual(ap.read_daily_count(now=now + 25 * 3600), 0)
 
+    def test_each_site_has_its_own_rolling_count(self):
+        now = 1_700_000_000.0
+        ap.bump_daily_count(now=now)
+        self.assertEqual(ap.read_daily_count(now=now, provider="routility"), 0)
+        ap.bump_daily_count(now=now + 60, provider="routility")
+        ap.bump_daily_count(now=now + 90, provider="routility")
+        with mock.patch.object(ap.time, "time", return_value=now + ap.DAY_SECONDS + 1):
+            status = ap.AdPosterService().status()
+        self.assertEqual(status["daily_posted"], 0)
+        self.assertEqual(status["routility_daily_posted"], 2)
+        self.assertEqual(status["daily_cap"], 60)
+
 
 if __name__ == "__main__":
     unittest.main()

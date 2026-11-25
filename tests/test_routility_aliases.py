@@ -1,4 +1,5 @@
 import unittest
+from unittest.mock import patch
 
 from core import catalog, inventory, routility_aliases
 
@@ -36,6 +37,18 @@ class RoutilityAliasesTest(unittest.TestCase):
         self.assertEqual(result, {"101": ["xyz"], "202": ["xyz"]})
         self.assertEqual(calls[0][1]["allow_redirects"], False)
         self.assertNotIn("headers", calls[0][1])
+
+    def test_prices_identify_rap_fallback_without_changing_the_number(self):
+        class PriceResponse(Response):
+            text = '{"items":[{"id":"101","value":0,"rap":800},{"id":"202","value":1200,"rap":900}]}'
+
+        with patch.object(routility_aliases.requests, "get", return_value=PriceResponse()):
+            prices = routility_aliases.get_prices()
+
+        self.assertEqual(prices["101"]["routility_value"], 800)
+        self.assertTrue(prices["101"]["routility_uses_rap"])
+        self.assertEqual(prices["202"]["routility_value"], 1200)
+        self.assertFalse(prices["202"]["routility_uses_rap"])
 
     def test_invalid_feed_does_not_replace_last_good_and_stale_expires(self):
         routility_aliases.get_aliases(fetcher=lambda *a, **k: Response(), now=100)

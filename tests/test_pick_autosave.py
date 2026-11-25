@@ -68,6 +68,7 @@ class PickAutoSaveSourceTest(unittest.TestCase):
         script = '''
 const assert = require('node:assert/strict');
 let invCounts={},invSel=new Set(['old']), wantSel=new Set(), valueFilters={}, picksWrite=Promise.resolve();
+const alertValueBasis='rolimons_value';
 const flashSaved=()=>{};
 let requests=[], release;
 const fetch=async (url, opts)=>{
@@ -129,7 +130,7 @@ let customCards=[{id:'7'}], invCards=[], loopTrades=[],
     invSel=new Set(['7','9']), wantSel=new Set(['7']),
     valueFilters={'9':{min:1,max:2}}, staleLoopIds=new Set();
 let scheduleCalls=0;
-const refreshFilterBadges=()=>{};
+const allPosterTrades=()=>loopTrades;
 const renderPickCells=()=>{}, renderCustomGrid=()=>{},
       renderInvGrid=()=>{}, renderLoop=()=>{};
 const schedulePickSave=()=>{scheduleCalls++;};
@@ -154,7 +155,8 @@ let invCounts={},customCards=[], invCards=[], loopTrades=[], staleLoopIds=new Se
     invSel=new Set(['1']), wantSel=new Set(), valueFilters={},
     picksSaveTmr=null, picksSaveBusy=false, picksSaveAgain=false,
     flashTimers={}, picksWrite=Promise.resolve(), filterSaving=false;
-const refreshFilterBadges=()=>{};
+const alertValueBasis='rolimons_value';
+const allPosterTrades=()=>loopTrades;
 const renderPickCells=()=>{}, renderCustomGrid=()=>{},
       renderInvGrid=()=>{}, renderLoop=()=>{};
 const flashes=[];

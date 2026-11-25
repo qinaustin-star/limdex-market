@@ -25,8 +25,11 @@ _EDIT_LOCK = threading.RLock()
 
 _DEFAULTS = {
     "poster": {
+        "rolimons_enabled": True,
+        "routility_enabled": True,
         "player_id": None,
         "roli_verification": "",
+        "routility_manual_session": "",
         "roblox_cookie": "",
         "delay_minutes": 24,
         "use_webhook": True,
@@ -37,6 +40,8 @@ _DEFAULTS = {
         "active_save": "",
     },
     "trade_alerts": {
+        "rolimons_enabled": True,
+        "routility_enabled": True,
         "webhook_url": "",
         "channel_id": "",
         "discord_user_id": "",
@@ -52,6 +57,10 @@ _DEFAULTS = {
         "inventory_ids": [],
         "wanted_ids": [],
         "value_filters": {},
+        "value_filters_by_basis": {},
+        "alert_value_basis": "rolimons_value",
+        "display_value_basis": "rolimons_value",
+        "usd_per_1000_robux": "",
     },
     "adurite": {
         "webhook_url": "",
@@ -326,6 +335,9 @@ def _upgrade_loaded(cfg):
     # _deep_merge shallow-copies the outer dict: nested sections still alias
     # _DEFAULTS, so every section touched below is replaced with its own dict
     # BEFORE writing - the defaults must never take on a user's values.
+    poster = dict(out.get("poster") or {})
+    poster.setdefault("routility_delay_minutes", poster.get("delay_minutes", 24))
+    out["poster"] = poster
     app = dict(out.get("app") or {})
     out["app"] = app
     # No webhook->app migration: per-service webhook_url is the real setting.

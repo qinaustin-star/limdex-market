@@ -31,7 +31,7 @@ class HoverCleanupTest(unittest.TestCase):
         script = '''
 const esc=s=>String(s??''), img=x=>x, IMG_PH='?', ROBUX_ICON='';
 const tagList=[{id:1,label:'Adds',icon:'adds.png'},{id:2,label:'Upgrade'}];
-''' + '\n'.join(function(n) for n in ('miniIcon', 'loopPreview')) + '''
+''' + '\n'.join(function(n) for n in ('miniIcon', 'robuxPreview', 'loopPreview')) + '''
 console.log(JSON.stringify(loopPreview({kind:'custom',offering:[],asking_tags:[1,2]})));
 '''
         result = subprocess.run([shutil.which('node'), '-e', script], capture_output=True, text=True)
@@ -56,8 +56,10 @@ console.log(JSON.stringify(loopPreview({kind:'custom',offering:[],asking_tags:[1
 const esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('"','&quot;');
 const img=x=>x, IMG_PH='?', IC={filter:'f'};
 const valueFilters={'7':{min:10,max:20}};
+const alertValueBasis='rolimons_value', AD_BASIS_LABELS={rolimons_value:'Rolimons'};
+const AD_BASIS_ICONS={rolimons_value:'rolimons.svg'};
 const fmtVal=String;
-''' + '\n'.join(function(n) for n in ('slotImg', 'filterRangeText', 'filterBadge', 'alertSlot')) + '''
+''' + '\n'.join(function(n) for n in ('slotImg', 'adBasisIcon', 'filterRangeText', 'filterBadge', 'alertSlot')) + '''
 console.log(JSON.stringify([alertSlot('7',{name:'Test Hat',image_url:'hat.png'},'toggleInv'),alertSlot('8',null,'toggleInv')]));
 '''
         result = subprocess.run([shutil.which('node'), '-e', script], capture_output=True, text=True)

@@ -19,14 +19,16 @@ globalThis.StableDOM ||= {render:(host,html)=>(host.innerHTML=html)};
 const assert=require('node:assert/strict');
 const elements={},$=id=>elements[id]||(elements[id]={textContent:'',innerHTML:''});
 let invCounts={},invSel=new Set(),wantSel=new Set(),valueFilters={};
+const alertValueBasis='rolimons_value', displayValueBasis='rolimons_value';
 const invCards=[{id:'101',name:'Crown',copies:3,value:38000,rap:35000}],wantCache={};
 const document={getElementById:()=>null};
 const esc=String,fmtVal=String,effectiveValue=c=>c.value;
 const padRow=items=>items.join(''),alertSlot=id=>'<div id="ai_'+id+'"></div>';
-const refreshFilterBadges=()=>{},schedulePickSave=()=>{},flashSaved=()=>{};
+const schedulePickSave=()=>{},flashSaved=()=>{};
 let picksWrite=Promise.resolve(),saved;
 const fetch=async(url,options)=>{saved=JSON.parse(options.body);return {ok:true};};
-''' + '\n'.join(function(n) for n in ('toggleInv','toggleWant','renderPickCells','persistPicks')) + r'''
+''' + '\n'.join(function(n) for n in ('toggleInv','toggleWant','shownAdValue','setDisplayValueTotal',
+                                      'renderPickCells','persistPicks')) + r'''
 (async()=>{
  for(let n=0;n<4;n++) toggleInv('101',{});
  assert.equal(invCounts['101'],3);assert(invSel.has('101'));
@@ -78,13 +80,13 @@ class PosterStartTests(unittest.TestCase):
 globalThis.StableDOM ||= {render:(host,html)=>(host.innerHTML=html)};
 const assert=require('node:assert/strict');
 const $=()=>({value:10,textContent:'0 / 60'});
-let loopTrades=[{name:'Trade',offer:['101','101']}],published=0,started=0;
+let posterLoops={rolimons:[],routility:[{name:'Trade',offering:['101','101']}]},published=0,started=0;
 const SVC_SECTION={poster:'poster'};
 const setActiveLoop=async()=>{published++;return {ok:true};};
 const askOk=()=>{throw Error('Unexpected confirmation');};
 const flashSaved=()=>{throw Error('Unexpected failure');};
 const fetch=async(url,opts)=>{assert.equal(url,'/api/poster/start');assert.equal(opts.method,'POST');started++;return {ok:true,json:async()=>({})};};
-""" + function('svc') + r"""
+""" + function('allPosterTrades') + "\n" + function('svc') + r"""
 (async()=>{await svc('poster','start');assert.equal(published,1);assert.equal(started,1);})().catch(e=>{console.error(e);process.exitCode=1});
 """
         result=subprocess.run(['node','-e',script],capture_output=True,text=True,timeout=15)

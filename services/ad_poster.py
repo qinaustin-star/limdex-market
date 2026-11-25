@@ -1,6 +1,6 @@
 r"""Ad Poster service: the trade loop -> rotating Rolimons trade ads.
 
-Trades come from poster.trade_loop in data/config.json (built on the poster
+Trades come from the posting queues in data/config.json (built on the poster
 tab); presets resolve against live inventory every cycle. Names cache shared
 via rolimons_api, ring log via BaseService.
 """
@@ -15,8 +15,8 @@ from contextlib import nullcontext
 import requests
 
 import rolimons_api
-from core import config as core_config
-from core import state
+from core import ad_valuation, config as core_config
+from core import poster_loops, state
 from rolimons_api import (fetch_item_names, load_item_names_cache,
                           post_trade_ad, roli_verification_expiry)
 from services.base import BaseService
@@ -30,9 +30,13 @@ def _daily_path():
     return state.store_path("poster_daily.json")
 
 
-def _load_stamps():
+def _routility_daily_path():
+    return state.store_path("poster_daily_routility.json")
+
+
+def _load_stamps(path):
     try:
-        with open(_daily_path(), "r", encoding="utf-8") as f:
+        with open(path, "r", encoding="utf-8") as f:
             data = json.load(f)
         if isinstance(data, dict) and isinstance(data.get("stamps"), list):
             return [float(s) for s in data["stamps"]]
@@ -41,12 +45,12 @@ def _load_stamps():
     return []
 
 
-def _save_stamps(stamps):
+def _save_stamps(path, stamps):
     try:
-        tmp = _daily_path() + f".{os.getpid()}.tmp"
+        tmp = path + f".{os.getpid()}.tmp"
         with open(tmp, "w", encoding="utf-8") as f:
             json.dump({"stamps": stamps}, f)
-        os.replace(tmp, _daily_path())
+        os.replace(tmp, path)
     except OSError:
         pass
 
@@ -76,27 +80,32 @@ def _save_state(patch):
         pass
 
 
-def read_daily_count(now=None):
+def read_daily_count(now=None, *, provider="rolimons"):
     """Successful posts within the trailing 24 hours (rolling window)."""
     now = now if now is not None else time.time()
-    return sum(1 for s in _load_stamps() if s > now - DAY_SECONDS)
+    path = _routility_daily_path() if provider == "routility" else _daily_path()
+    return sum(1 for s in _load_stamps(path) if s > now - DAY_SECONDS)
 
 
-def bump_daily_count(now=None):
+def bump_daily_count(now=None, *, provider="rolimons"):
     """Record one successful post; returns the new trailing-24h total."""
     now = now if now is not None else time.time()
-    stamps = [s for s in _load_stamps() if s > now - DAY_SECONDS]
+    path = _routility_daily_path() if provider == "routility" else _daily_path()
+    stamps = [s for s in _load_stamps(path) if s > now - DAY_SECONDS]
     stamps.append(float(now))
-    _save_stamps(stamps)
+    _save_stamps(path, stamps)
     return len(stamps)
 
 
-def _safe_delay(cfg):
-    """delay_minutes as int, floored at 15. A hand-edited garbage value must
-    never crash the loop mid-run - fall back to 15 and say so."""
+def _safe_delay(cfg, provider="rolimons"):
+    """Read the site's delay, using the old shared setting on legacy configs."""
+    cfg = cfg or {}
+    delay = cfg.get("delay_minutes")
+    if provider == "routility":
+        delay = cfg.get("routility_delay_minutes", delay)
     try:
-        return max(15, int((cfg or {}).get("delay_minutes") or 15))
-    except (TypeError, ValueError):
+        return max(15, int(delay))
+    except (TypeError, ValueError, OverflowError):
         return 15
 
 
@@ -251,18 +260,34 @@ def send_to_discord(webhook_url, trade, success=True, player_id=None,
                   "offer_value": sum(i["value"] for i in _off),
                   "offer_rap": sum(i["rap"] for i in _off),
                   "offer_robux": trade.get("offer_robux") or 0,
+                  "request_robux": trade.get("request_robux") or 0,
                   "request_value": sum(i["value"] for i in _req),
                   "request_rap": sum(i["rap"] for i in _req)}
+        display = trade.get("display_value_basis")
+        if display == "routility_value":
+            from core.routility_aliases import get_prices
+            prices = get_prices()
+            estimates = {}
+            for side in ("offer", "request"):
+                shown = ad_valuation.price_trade(pseudo, display, prices, None, sides=(side,))
+                estimates[side + "_display_value"] = shown[side + "_value"] if shown else None
+            pseudo["pricing"] = estimates
         png = render_trade_card(pseudo)  # raises on missing art
         if not png:
             raise RuntimeError("ad card render produced no image")
         inner = [{"type": 12, "items":
                   [{"media": {"url": "attachment://ad.png"}}]}]
+        if cash := ad_valuation.cash_caption(trade):
+            inner.insert(0, {"type": 10, "content": cash})
         files = {"files[0]": ("ad.png", png, "image/png")}
         if success and player_id:
+            from core.routility_ads import ORIGIN
+            routility = trade.get("source") == "routility"
             inner.append({"type": 1, "components": [{
-                "type": 2, "style": 5, "label": "Your Trade Ads",
-                "url": f"https://www.rolimons.com/player/{player_id}"}]})
+                "type": 2, "style": 5,
+                "label": "RoUtility Trade Ads" if routility else "Your Trade Ads",
+                "url": ORIGIN + "/trade-ads/mine" if routility else
+                f"https://www.rolimons.com/player/{player_id}"}]})
         payload = {"flags": 32768,
                    "allowed_mentions": {"parse": []},
                    "components": [{"type": 17,
@@ -316,20 +341,28 @@ class AdPosterService(BaseService):
         return core_config.ensure_ready().get("poster", {})
 
     def status(self):
-        """Same as base, but read the rolling count from disk while stopped so
-        the UI shows real usage before the first Start of a session."""
+        """Read the rolling counts while idle as well as while posting."""
         out = super().status()
-        if not out["running"]:
-            out["daily_posted"] = read_daily_count()
+        out["daily_posted"] = read_daily_count()
+        out["routility_daily_posted"] = read_daily_count(provider="routility")
         out["daily_cap"] = DAILY_CAP
         return out
 
     def _post_one(self, entry, cfg, player_id, roli, cookie, catalog,
                     label="Trade"):
+        from core import routility_ads
         from core.inventory import InventoryError, PUBLIC_INVENTORY_WARNING
         from core.inventory import fetch_collectibles as fetch_inv
         entry = dict(entry)
         kind = entry.get("kind", "custom")
+        cash_ad = ad_valuation.has_cash(entry)
+        request_robux = entry.get("request_robux", 0)
+        if not routility_ads.valid_robux_amount(request_robux):
+            return "skip"
+        if routility_ads.requires_routility(entry) and cfg.get("_provider") != "routility":
+            return "skip"
+        cash_only_offer = (cash_ad and kind == "custom" and not entry.get("offering")
+                           and not entry.get("offer_robux") and entry.get("offer_usd"))
         name = label
         exclude_hold = cfg.get("exclude_hold", True)
         self.dlog(f"post_one '{name}': kind={kind} "
@@ -338,14 +371,16 @@ class AdPosterService(BaseService):
         if self._stop_event.is_set():
             self.log(f"skip '{name}' - stopped")
             return "skip"
-        try:
-            inventory_revision = self._begin_inventory_refresh()
-            copies = fetch_inv(player_id, cookie)
-        except InventoryError as e:
-            self.log(f"skip '{name}' - {e}")
-            return "skip"
-        self._publish_inventory(copies, catalog, player_id, inventory_revision,
-                                warning="" if cookie else PUBLIC_INVENTORY_WARNING)
+        copies = []
+        if not cash_only_offer:
+            try:
+                inventory_revision = self._begin_inventory_refresh()
+                copies = fetch_inv(player_id, cookie)
+            except InventoryError as e:
+                self.log(f"skip '{name}' - {e}")
+                return "skip"
+            self._publish_inventory(copies, catalog, player_id, inventory_revision,
+                                    warning="" if cookie else PUBLIC_INVENTORY_WARNING)
         raw = [{"assetId": int(c["asset_id"]), "isOnHold": c["is_on_hold"]}
                for c in copies if str(c.get("asset_id") or "").isdigit()]
         self.dlog(f"post_one '{name}': {len(raw)} collectible copies fetched")
@@ -365,7 +400,7 @@ class AdPosterService(BaseService):
                 resolved, resolved_rap = cand, rap
             if resolved_rap is not None and resolved_rap >= offer_robux * 2:
                 break
-        if not resolved:
+        if not resolved and not cash_only_offer:
             self.dlog(f"post_one '{name}': resolve FAILED "
                       f"(fixed item missing or empty pool)")
             self._log_once(f"resolve:{name}",
@@ -390,18 +425,46 @@ class AdPosterService(BaseService):
         # Live edits publish mid-cycle: don't fire an ad the user just removed
         # from the loop while this cycle was resolving.
         try:
-            current = [t for t in self._cfg().get("trade_loop", [])
-                       if isinstance(t, dict)]
+            current = poster_loops.read(self._cfg())[cfg.get("_provider", "rolimons")]
         except Exception:
             current = None
         if current is not None and entry not in current:
             self._log_once(f"removed:{name}",
                            f"skip '{name}' - trade was removed from the loop")
             return "skip"
-        trade = {"name": name, "offering": resolved,
+        trade = {"name": name, "offering": resolved or [],
                  "offer_robux": offer_robux,
                  "asking_ids": entry.get("asking_ids", []),
                  "asking_tags": entry.get("asking_tags", [])}
+        if cash_ad:
+            trade.update({key: entry.get(key, 0) for key in ad_valuation.CASH_FIELDS})
+        if request_robux:
+            trade["request_robux"] = request_robux
+        if cfg.get("_provider") == "routility":
+            from core.catalog import _CACHE
+            bundle_ids = _CACHE.get("bundles") or set()
+            trade_payload = trade
+            if any(str(item) in bundle_ids for key in ("offering", "asking_ids") for item in trade[key]):
+                try:
+                    trade_payload = rolimons_api.trade_ad_payload_ids(
+                        trade, bundle_ids, routility_ads.bundle_item_ids())
+                except rolimons_api.UnmappedTradeAdBundle:
+                    self._log_once(f"routility:{name}", "RoUtility bundle mapping unavailable")
+                    return "skip"
+            result, message, deadline = routility_ads.post_ad(
+                trade_payload, player_id, cfg["_session"], self._send_boundary)
+            self._routility_deadline = deadline
+            self._routility_status = message
+            if message:
+                self._log_once(f"routility:{name}", message)
+            if result == "posted":
+                bump_daily_count(provider="routility")
+                self._stats["posted"] = self._stats.get("posted", 0) + 1
+                self.log(f"posted '{name}' to RoUtility")
+                self._notify_post(dict(trade, source="routility"), cfg, player_id, catalog, True)
+            elif result == "failed":
+                self._stats["errors"] = self._stats.get("errors", 0) + 1
+            return result
         trade_payload = trade
         from core import catalog as _catalog
         # run() has already loaded the full catalog; do not start another
@@ -442,6 +505,11 @@ class AdPosterService(BaseService):
             self._stats.get("posted" if ok else "errors", 0) + 1
         if ok:
             self._stats["daily_posted"] = bump_daily_count()
+        self._notify_post(trade, cfg, player_id, catalog, ok)
+        return "posted" if ok else "failed"
+
+    def _notify_post(self, trade, cfg, player_id, catalog, ok):
+        name = trade["name"]
         # notification config: fresh read through the config helper - the file
         # may have been edited since this cycle resolved, and a bare open()
         # leaves a handle behind
@@ -451,6 +519,8 @@ class AdPosterService(BaseService):
             _full = core_config.ensure_ready()
         except Exception:
             _full = {}
+        if (_full or {}).get("trade_alerts", {}).get("display_value_basis") == "routility_value":
+            trade = dict(trade, display_value_basis="routility_value")
         try:
             notified = send_to_discord(
                 "", trade, success=ok, player_id=player_id,
@@ -463,7 +533,6 @@ class AdPosterService(BaseService):
         if not notified:
             self.log(f"notification for '{name}' skipped/failed "
                      f"(the ad itself {'posted' if ok else 'failed'})")
-        return "posted" if ok else "failed"
 
     def _log_once(self, key, msg):
         # A trade that keeps failing the same way used to log every cycle;
@@ -475,23 +544,13 @@ class AdPosterService(BaseService):
             last[key] = msg
             self.log(msg)
 
-    def _sleep_until(self, ts):
-        last_min = None
-        while not self._stop_event.is_set():
-            remaining = ts - time.time()
-            if remaining <= 0:
-                return
-            self.sleep(min(60, remaining))
-            remaining = ts - time.time()
-            if remaining <= 0:
-                return
-            mins = max(1, int((remaining + 59) // 60))
-            if mins != last_min:
-                last_min = mins
-                self.log(f"next ad in ~{mins} min")
-
     def run(self):
         from core.catalog import get_catalog
+        from core import routility_ads
+        posted_by_provider = dict.fromkeys(poster_loops.PROVIDERS, 0)
+        self._stats["posted_by_provider"] = posted_by_provider
+        self._stats["provider_timers"] = {}
+        self._stats.pop("posting_provider", None)
         cfg = self._cfg()
         full = core_config.ensure_ready()
         self._debug_cfg = full
@@ -502,29 +561,24 @@ class AdPosterService(BaseService):
         roli = cfg.get("roli_verification") or ""
         cookie = cfg.get("roblox_cookie") or ""
         self.dlog(f"start: player_id={player_id} "
-                  f"delay={cfg.get('delay_minutes')} "
+                  f"rolimons_delay={_safe_delay(cfg)} "
+                  f"routility_delay={_safe_delay(cfg, 'routility')} "
                   f"bot={'set' if cfg.get('bot_token') and cfg.get('bot_channel') else 'none'} "
                   f"roli={'set' if roli else 'MISSING'} "
                   f"exclude_hold={cfg.get('exclude_hold', True)}")
+        loops = poster_loops.read(cfg)
+        trades = [trade for loop in loops.values() for trade in loop]
+        if not trades:
+            self.log("trade loop is empty - build one on the poster tab")
+            return
         if not player_id:
             self.log("missing player_id - start aborted")
             return
-        exp = roli_verification_expiry(roli)
-        if exp is None:
-            self.log("warning: _RoliVerification unparseable - ads will likely be rejected")
-        elif exp < time.time():
-            self.log(f"warning: _RoliVerification EXPIRED "
-                     f"({time.strftime('%Y-%m-%d', time.gmtime(exp))})")
-
-        loop = [t for t in cfg.get("trade_loop", []) or [] if isinstance(t, dict)]
-        if not loop:
-            self.log("trade loop is empty - build one on the poster tab")
-            return
-        self.log(f"loaded {len(loop)} trade(s) from the loop")
-        self._stats["loop_size"] = len(loop)
+        self.log(f"loaded {len(trades)} trade(s) across both loops")
+        self._stats["loop_size"] = len(trades)
         load_item_names_cache()
         ids = []
-        for t in loop:
+        for t in trades:
             ids += [i for i in t.get("offering", []) + t.get("asking_ids", [])
                     if str(i) != "__RANDOM__"]
         self.dlog(f"resolving {len(ids)} item name(s)")
@@ -532,54 +586,100 @@ class AdPosterService(BaseService):
         self.dlog(f"item names: +{ok} cached, {failed} failed")
         if ok or failed:
             self.log(f"item names: +{ok} cached, {failed} failed")
-        try:
-            names_sig = json.dumps(loop, sort_keys=True)
-        except (TypeError, ValueError):
-            names_sig = None
-
-        delay_minutes = _safe_delay(cfg)
+        signatures = {site: poster_loops.signature(loop) for site, loop in loops.items()}
         self._stats["scans"] = 0
         self._stats["daily_posted"] = read_daily_count()
-        idx = 0
+        positions = dict.fromkeys(loops, 0)
         # a stop mid-wait keeps its absolute deadline: restarting before it
         # finishes the remaining wait, restarting after it posts at once
-        resume_at = float(_load_state().get("next_post_at") or 0)
+        saved = _load_state()
+        saved_signatures = saved.get("loop_signatures")
+        if not isinstance(saved_signatures, dict):
+            legacy = [t for t in cfg.get("trade_loop", []) or [] if isinstance(t, dict)]
+            legacy_sig = poster_loops.signature(legacy)
+            saved_signatures = (signatures if "trade_loops" not in cfg and legacy_sig is not None
+                                and saved.get("loop_signature") == legacy_sig else {})
+        for site, signature in signatures.items():
+            position = saved.get(site + "_position")
+            if signature is not None and saved_signatures.get(site) == signature and type(position) is int and position >= 0:
+                positions[site] = position
+        due = {"rolimons": float(saved.get("next_post_at") or 0),
+               "routility": float(saved.get("routility_next_post_at") or 0)}
+        self._routility_status = ""
+        checked_roli = None
         while not self._stop_event.is_set():
-            if resume_at > time.time():
-                self._stats["activity"] = "Resuming previous wait"
-                self._stats["next_post_at"] = resume_at
-                self._sleep_until(resume_at)
+            active = []
+            rolimons_enabled = cfg.get("rolimons_enabled", True)
+            if rolimons_enabled and loops["rolimons"]:
+                active.append("rolimons")
+                if roli != checked_roli:
+                    checked_roli = roli
+                    exp = roli_verification_expiry(roli)
+                    if exp is None:
+                        self.log("warning: _RoliVerification unparseable - ads will likely be rejected")
+                    elif exp < time.time():
+                        self.log(f"warning: _RoliVerification EXPIRED "
+                                 f"({time.strftime('%Y-%m-%d', time.gmtime(exp))})")
+            routility_has_work = cfg.get("routility_enabled", True) and bool(loops["routility"])
+            session = (routility_ads.load_session(cfg.get("routility_manual_session"))
+                       if routility_has_work else {})
+            if session:
+                active.append("routility")
+            timers = {site: due[site] for site in active}
+            if routility_has_work and not session:
+                timers["routility"] = None
+            self._stats["provider_timers"] = timers
+            provider = min(active, key=due.get) if active else None
+            self._stats["provider_status"] = (
+                self._routility_status if session else
+                "RoUtility sign-in needed" if routility_has_work else "")
+            if provider and due[provider] <= time.time():
                 self._stats.pop("next_post_at", None)
-                if not self._stop_event.is_set():
-                    _save_state({"next_post_at": 0})
-            resume_at = 0
-            if self._stop_event.is_set():
-                break
-            self._stats["scans"] = self._stats.get("scans", 0) + 1
-            trade = loop[idx % len(loop)]
-            idx += 1
-            name = f"Trade {(idx - 1) % len(loop) + 1}"
-            self.log(f"ad {idx}/{len(loop)}: {name}")
-            self._stats["activity"] = f"Posting ad {idx}/{len(loop)}: {name}"
-            try:
-                result = self._post_one(trade, cfg, player_id, roli, cookie,
-                                        get_catalog(), label=name)
-            except Exception as e:
-                # one bad cycle (network blip, unparseable reply) must not end
-                # the service: log it and sleep out the delay like a failure
-                self.log(f"'{name}' errored ({e}) - retrying next cycle")
-                result = "failed"
-                self._stats["errors"] = self._stats.get("errors", 0) + 1
-            self.dlog(f"cycle {idx}: '{name}' -> {result}; "
-                      f"sleeping {delay_minutes} min")
-            self._stats["activity"] = (f"Waiting {delay_minutes} min until next post "
-                                       f"({name} -> {result})")
-            self._stats["next_post_at"] = time.time() + delay_minutes * 60
-            _save_state({"next_post_at": self._stats["next_post_at"]})
-            self._sleep_until(self._stats["next_post_at"])
-            self._stats.pop("next_post_at", None)
-            if not self._stop_event.is_set():
-                _save_state({"next_post_at": 0})
+                self._stats.pop("next_post_provider", None)
+                self._stats["posting_provider"] = provider
+                self._stats["scans"] += 1
+                queue = loops[provider]
+                position = positions[provider] % len(queue)
+                trade = queue[position]
+                name = f"Trade {position + 1}"
+                self._stats["activity"] = f"Posting {name} to {poster_loops.PROVIDERS[provider]}"
+                self._routility_deadline = 0
+                try:
+                    result = self._post_one(
+                        trade, dict(cfg, _provider=provider, _session=session),
+                        player_id, roli, cookie, get_catalog(), label=name)
+                except Exception as exc:
+                    result = "failed"
+                    self.log(f"{name} could not post to {provider} ({type(exc).__name__})")
+                    if provider == "routility":
+                        self._routility_status = "RoUtility reconnecting"
+                    self._stats["errors"] = self._stats.get("errors", 0) + 1
+                self._stats.pop("posting_provider", None)
+                # A stop before the send boundary didn't use a turn or a delay.
+                if result == "skip" and self._stop_event.is_set():
+                    break
+                if result == "posted":
+                    posted_by_provider = {**posted_by_provider, provider: posted_by_provider[provider] + 1}
+                    self._stats["posted_by_provider"] = posted_by_provider
+                if result != "cooldown":
+                    positions[provider] += 1
+                due[provider] = (self._routility_deadline if result == "cooldown"
+                                 else time.time() + _safe_delay(cfg, provider) * 60)
+                self._stats["provider_timers"] = {**timers, provider: due[provider]}
+                key = "next_post_at" if provider == "rolimons" else "routility_next_post_at"
+                _save_state({key: due[provider], "loop_signatures": signatures,
+                             **{name + "_position": position for name, position in positions.items()}})
+            else:
+                if provider:
+                    self._stats["next_post_at"] = due[provider]
+                    self._stats["next_post_provider"] = poster_loops.PROVIDERS[provider]
+                    self._stats["activity"] = "Waiting until next post"
+                else:
+                    self._stats.pop("next_post_at", None)
+                    self._stats.pop("next_post_provider", None)
+                    self._stats["activity"] = ("Waiting for a posting destination" if any(loops.values()) else
+                                               "Loop emptied - waiting for trades")
+                self.sleep(min(5, max(0, due[provider] - time.time())) if provider else 5)
             # re-read config each cycle so edits apply without restart
             try:
                 cfg = self._cfg()
@@ -591,40 +691,29 @@ class AdPosterService(BaseService):
             except Exception as e:
                 self.log(f"config re-read failed ({e}) - keeping last good values")
             player_id = cfg.get("player_id")
-            loop = [t for t in cfg.get("trade_loop", []) or [] if isinstance(t, dict)]
-            if not loop:
-                # Live editing publishes mid-run: an emptied loop is usually
-                # the user rebuilding it (Edit pulls the trade out, Generate
-                # puts it back), so park instead of killing the service.
+            had_trades = any(loops.values())
+            loops = poster_loops.read(cfg)
+            trades = [trade for loop in loops.values() for trade in loop]
+            if had_trades and not trades:
                 self.log("trade loop emptied - parked until trades are published")
-                self._stats["activity"] = "Loop emptied - waiting for trades"
-                while not loop and not self._stop_event.is_set():
-                    self.sleep(5)
-                    try:
-                        loop = [t for t in self._cfg().get("trade_loop", []) or []
-                                if isinstance(t, dict)]
-                    except Exception:
-                        loop = []
-                if self._stop_event.is_set():
-                    break
-                self.log(f"loop refilled - resuming with {len(loop)} trade(s)")
-                idx = 0  # fresh set - restart the rotation from the top
-            self._stats["loop_size"] = len(loop)
+            elif trades and not had_trades:
+                self.log(f"loop refilled - resuming with {len(trades)} trade(s)")
+            self._stats["loop_size"] = len(trades)
             roli = cfg.get("roli_verification") or ""
             cookie = cfg.get("roblox_cookie") or ""
-            delay_minutes = _safe_delay(cfg)
             # loop changed mid-run (user loaded a new one)? refresh the name
             # cache so Discord embeds show names, not raw numeric ids
-            try:
-                sig = json.dumps(loop, sort_keys=True)
-            except (TypeError, ValueError):
-                sig = None
-            if sig != names_sig:
-                names_sig = sig
+            updated = {site: poster_loops.signature(loop) for site, loop in loops.items()}
+            if updated != signatures:
+                for site in loops:
+                    if updated[site] != signatures[site]:
+                        positions[site] = 0
+                signatures = updated
                 ids = []
-                for t in loop:
+                for t in trades:
                     ids += [i for i in t.get("offering", []) + t.get("asking_ids", [])
                             if str(i) != "__RANDOM__"]
-                ok, failed = fetch_item_names(ids, self.log)
-                if ok or failed:
-                    self.log(f"item names: +{ok} cached, {failed} failed")
+                if ids:
+                    ok, failed = fetch_item_names(ids, self.log)
+                    if ok or failed:
+                        self.log(f"item names: +{ok} cached, {failed} failed")

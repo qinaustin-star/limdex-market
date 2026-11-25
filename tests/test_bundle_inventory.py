@@ -353,6 +353,7 @@ const elements={invGrid:{},customGrid:{},invMsg:{},customMsg:{}};
 const $=id=>elements[id];
 const setHint=(id,text)=>{$(id).textContent=text;};
 const invSlice=cards=>cards,emptyState=()=>'',gridBusy=()=>{};
+const allPosterTrades=()=>loopTrades;
 const renderPickCells=()=>{},renderLoop=()=>{},renderCustomSlots=()=>{};
 const IC={dice:''};
 let response={player_id:'123',revision:1,cards:[],warning:'Bundles may be missing; sync cookie.'};

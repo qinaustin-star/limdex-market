@@ -46,6 +46,43 @@ class LoopRoutesTest(unittest.TestCase):
         names = [l["name"] for l in self.app.get("/api/loops").get_json()["loops"]]
         self.assertEqual(["alpha"], names)
 
+    def test_site_saves_are_independent_and_keep_legacy_saves_loadable(self):
+        rolimons = "?provider=rolimons"
+        routility = "?provider=routility"
+        native = [{"offering": [1]}]
+        exact = [{"offering": [2], "request_robux": 100}]
+        self.assertEqual(200, self._save("legacy", native).status_code)
+        self.assertEqual(200, self._save("legacy-exact", exact).status_code)
+        for scope, trades, legacy in ((rolimons, native, "legacy"), (routility, exact, "legacy-exact")):
+            self.assertEqual(200, self.app.post("/api/loops" + scope, json={
+                "name": "same", "trades": trades,
+            }).status_code)
+            listed = self.app.get("/api/loops" + scope).get_json()["loops"]
+            self.assertEqual([legacy, "same"], [item["name"] for item in listed])
+            self.assertTrue(listed[0]["legacy"])
+            self.assertEqual(trades, self.app.get("/api/loops/same" + scope).get_json()["trades"])
+            self.assertEqual(trades, self.app.get("/api/loops/" + legacy + scope).get_json()["trades"])
+        self.assertEqual(404, self.app.get("/api/loops/legacy" + routility).status_code)
+        self.assertEqual(404, self.app.get("/api/loops/legacy-exact" + rolimons).status_code)
+        self.assertEqual(200, self.app.post("/api/loops", json={
+            "name": "paired", "trade_loops": {"rolimons": [], "routility": native},
+        }).status_code)
+        self.assertEqual(404, self.app.get("/api/loops/paired" + rolimons).status_code)
+        self.assertEqual(native, self.app.get("/api/loops/paired" + routility).get_json()["trades"])
+
+        self.assertEqual(200, self.app.post("/api/loops/rename" + routility, json={
+            "from": "same", "to": "only-routility",
+        }).status_code)
+        self.assertEqual(200, self.app.delete("/api/loops/only-routility" + routility).status_code)
+        self.assertEqual(200, self.app.get("/api/loops/same" + rolimons).status_code)
+        self.assertEqual(404, self.app.get("/api/loops/same" + routility).status_code)
+        self.assertEqual(404, self.app.delete("/api/loops/legacy" + routility).status_code)
+        self.assertEqual(200, self.app.get("/api/loops/legacy").status_code)
+        self.assertEqual(400, self.app.post("/api/loops" + rolimons, json={
+            "name": "exact-robux", "trades": exact,
+        }).status_code)
+        self.assertEqual(400, self.app.get("/api/loops?provider=invalid").status_code)
+
     def test_overwrite_without_consent_is_refused(self):
         """The silent replacement of a saved loop."""
         self._save("alpha", [{"kind": "custom", "offering": [1]}])
@@ -175,7 +212,7 @@ class LoopUiWiringTest(unittest.TestCase):
     def test_picker_is_wired_for_loops(self):
         self.assertIn('id="loopSaveDD"', self.html)
         self.assertIn('makeSavePicker("loopSaveDD"', self.html)
-        self.assertIn("onRename: (s, d) => loopSubmitRename", self.html)
+        self.assertIn("return loopSubmitRename(s, d,", self.html)
         self.assertIn("loopDeleteSave", self.html)
 
     def test_save_name_and_named_picker_share_the_row(self):

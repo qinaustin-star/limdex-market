@@ -257,8 +257,9 @@ def _svc_needs_setup(name):
         if name == "dsender":
             return not (cfg.get("discord_sender", {}).get("token") or "").strip()
         if name == "poster":
+            from core import poster_loops
             p = cfg.get("poster", {})
-            return not p.get("player_id") or not p.get("trade_loop")
+            return not p.get("player_id") or not any(poster_loops.read(p).values())
     except Exception:
         pass
     return False
@@ -280,9 +281,13 @@ def _tray_saves(name):
     """Save names a service can be started with from the tray."""
     try:
         if name == "poster":
-            from core import state
-            d = state.store_path("trade loops")
-            return sorted(f[:-5] for f in os.listdir(d) if f.endswith(".json"))
+            from core import poster_loops
+            sources = []
+            for site in (None, *poster_loops.PROVIDERS):
+                sources.extend((f"{site}/" if site else "") + file[:-5]
+                               for file in sorted(os.listdir(poster_loops.saves_dir(site)))
+                               if file.endswith(".json"))
+            return sources
         if name == "dsender":
             from core import discord_client
             return [s["name"] for s in discord_client.list_setups()]
@@ -292,14 +297,30 @@ def _tray_saves(name):
 
 
 def _tray_marker(name):
-    """Name of the save that last populated the service's config
-    ("" = the current/unsaved setup)."""
+    """Saved sources currently loaded into the service's config."""
     try:
         from core import config as core_config
         section, key = _TRAY_SAVED[name]
-        return str(core_config.ensure_ready().get(section, {}).get(key) or "")
+        cfg = core_config.ensure_ready().get(section, {})
+        legacy = cfg.get(key)
+        if legacy:
+            return (legacy,)
+        if name == "poster":
+            from core import poster_loops
+            active = cfg.get("active_saves") or {}
+            return tuple(f"{site}/{active[site]}" for site in poster_loops.PROVIDERS
+                         if active.get(site))
     except Exception:
-        return ""
+        pass
+    return ()
+
+
+def _tray_save_label(name, source):
+    if name == "poster" and "/" in source:
+        from core import poster_loops
+        site, save = source.split("/", 1)
+        return f"{poster_loops.PROVIDERS[site]} · {save}"
+    return source
 
 
 def _tray_apply_offline(name, source):
@@ -307,19 +328,32 @@ def _tray_apply_offline(name, source):
     config so the service still starts on it. The inventory verify and the
     UI repaint are skipped - both catch up on the next window show."""
     try:
-        from core import config as core_config, discord_client, state
+        from core import config as core_config, discord_client, poster_loops
         if source is None:
             return "ok"
         with core_config.config_edit() as cfg:
             if name == "poster":
-                p = os.path.join(state.store_path("trade loops"),
-                                 discord_client.safe_setup_name(source) + ".json")
-                with open(p, encoding="utf-8") as fh:
-                    trades = json.load(fh).get("trades")
-                if not isinstance(trades, list):
+                site, _, save = source.rpartition("/")
+                if site and site not in poster_loops.PROVIDERS:
+                    return "err:unknown posting site"
+                saved = poster_loops.read_save(save, site or None)
+                if not any(isinstance(saved.get(key), kind)
+                        for key, kind in (("trade_loops", dict), ("trades", list))):
                     return "err:save is unreadable"
-                cfg["poster"]["trade_loop"] = trades
-                cfg["poster"]["active_save"] = source
+                loops = poster_loops.read_saved_loops(saved, site or None)
+                poster = cfg["poster"]
+                if site:
+                    loops = dict(poster_loops.read(poster), **{site: loops[site]})
+                if not any(loops.values()):
+                    return "err:the trade loops are empty"
+                poster["trade_loops"] = loops
+                poster.pop("trade_loop", None)
+                if site:
+                    poster.setdefault("active_saves", {})[site] = save
+                    poster["active_save"] = ""
+                else:
+                    poster["active_saves"] = {}
+                    poster["active_save"] = save
             elif name == "dsender":
                 s = discord_client.read_setup(source)
                 if not s:
@@ -471,10 +505,10 @@ def _start_tray(window):
                        pystray.MenuItem("Current setup", pick(name, None),
                                         radio=True,
                                         checked=lambda item, n=name:
-                                            _tray_marker(n) == "")]
-                sub += [pystray.MenuItem(s, pick(name, s), radio=True,
+                                            not _tray_marker(n))]
+                sub += [pystray.MenuItem(_tray_save_label(name, s), pick(name, s), radio=name != "poster",
                                          checked=lambda item, n=name, s=s:
-                                             _tray_marker(n) == s)
+                                             s in _tray_marker(n))
                         for s in _tray_saves(name)]
                 items.append(pystray.MenuItem(svc_label(name, label),
                                               pystray.Menu(*sub),
@@ -547,13 +581,14 @@ def main():
         _fatal(f"config is unreadable: {e}")
     # The trade loop is session-scoped: a relaunch starts with an empty
     # queue rather than resurrecting whatever the poster last worked on.
-    # (poster.trade_loop stays in config while the app runs - it is the
-    # UI->service channel - it just never survives a restart.)
+    # The config queues synchronize the UI and service for the current session.
     with core_config.config_edit() as _cfg:
         _p = _cfg.get("poster") or {}
-        if _p.get("trade_loop") or _p.get("active_save"):
+        if _p.get("trade_loops") or _p.get("trade_loop") or _p.get("active_save") or _p.get("active_saves"):
             _p["trade_loop"] = []
+            _p.pop("trade_loops", None)
             _p["active_save"] = ""
+            _p.pop("active_saves", None)
             core_config.save_config(_cfg)
     port = 5100
     print(f"Rolimons App on port {port} "

@@ -13,8 +13,11 @@ import time
 
 import requests
 
+from core.ad_valuation import amount
+
 URL = "https://routility.io/api/public/items"
 _ID = re.compile(r"[1-9][0-9]*\Z")
+_DEMAND_LEVELS = ("terrible", "low", "normal", "high", "amazing")
 _lock = threading.Lock()
 _cache = {"at": 0.0, "retry_at": 0.0, "items": {}, "loaded": False}
 
@@ -58,6 +61,16 @@ def _parse(payload):
             raise ValueError("Routility item identity collision")
         entry = items.setdefault(item_id, {
             "identity": identity, "bundle": is_bundle, "aliases": [], "badges": []})
+        assigned_value = amount(row.get("value"))
+        rap = amount(row.get("rap"))
+        value = assigned_value or rap
+        usd = amount(row.get("usd"))
+        raw_demand = row.get("demand")
+        demand = raw_demand.strip().casefold() if isinstance(raw_demand, str) else None
+        entry["prices"] = {"routility_value": float(value) if value else None,
+                           "routility_usd": float(usd) if usd else None,
+                           "routility_uses_rap": not assigned_value and bool(rap),
+                           "demand": demand if demand in _DEMAND_LEVELS else None}
         acronym = row.get("acr")
         if isinstance(acronym, str) and acronym.strip():
             acronym = acronym.strip().casefold()
@@ -110,3 +123,18 @@ def get_badges(fetcher=None, now=None):
 def bundle_alias_ids(fetcher=None, now=None):
     """Keys that came from an explicit `bundleId`, not from a bundle's own id."""
     return {key for key, value in get_items(fetcher, now).items() if value["bundle"]}
+
+
+def trade_bundle_ids():
+    """Map canonical bundle IDs to RoUtility's public item IDs."""
+    items = get_items()
+    with _lock:
+        return {key: row["identity"][0] for key, row in _cache["items"].items()
+                if key in items and row["bundle"]}
+
+
+def get_prices():
+    """Read canonical prices from the shared public-items cache."""
+    items = get_items()
+    with _lock:
+        return {key: dict(row["prices"]) for key, row in _cache["items"].items() if key in items}

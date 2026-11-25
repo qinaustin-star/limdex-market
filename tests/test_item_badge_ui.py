@@ -25,11 +25,10 @@ HASHES = {
 
 def rendered_cards():
     source = (WEBUI / "templates/index.html").read_text(encoding="utf-8")
-    names = ("demLvl", "demandMark", "itemBadges",
+    names = ("demLvl", "demandMark", "cardMarks", "itemBadges", "itemValueLabel",
              "renderInvGrid", "searchCard", "renderCustomGrid")
     functions = "\n".join(re.search(r"function " + name + r"\(.*?\n\}", source, re.S).group(0)
                           for name in names)
-    functions += "\n" + re.search(r"function cardMarks\(c\)\{.*?\}", source).group(0)
     icons = re.search(r"const IC_SVG = .*?\nconst IC = \{.*?\n\};", source, re.S).group(0)
     constants = re.search(r"const BADGE_LABELS = .*?\nconst BADGE_ORDER = .*?;", source, re.S).group(0)
     hold = re.search(r"const holdIcon = .*?;", source).group(0)
@@ -40,6 +39,7 @@ const $=id=>elements[id]||(elements[id]={innerHTML:'',textContent:''});
 const esc=x=>String(x), img=x=>x, invSlice=cards=>cards, valRap=c=>'Value '+c.value;
 const gridBusy=()=>{}, setHint=()=>{}, renderCustomSlots=()=>{};
 const DEMAND_NAMES=["terrible","low","normal","high","amazing"];
+const displayValueBasis="rolimons_value";
 const IMG_PH='', inventoryWarning='', invFilterQ='', invSortK='';
 const customFilterQ='',customSortK='',invSel=new Set(),customSel=[];
 const full={id:'101',name:'A deliberately long flagged fixture hat name',copies:2,held:1,value:100,
@@ -59,7 +59,8 @@ console.log(JSON.stringify([$('invGrid').innerHTML,
 
 def rendered_builder():
     source = (WEBUI / "templates/index.html").read_text(encoding="utf-8")
-    names = ("slotImg", "cardById", "emptySlotHTML", "itemBadges", "slotMarks", "renderBuilder")
+    names = ("slotImg", "cardById", "emptySlotHTML", "itemBadges", "slotMarks",
+             "shownAdValue", "setDisplayValueTotal", "renderBuilder")
     functions = []
     for name in names:
         match = re.search(r"function " + name + r"\(.*?\n\}", source, re.S)
@@ -72,6 +73,7 @@ globalThis.StableDOM ||= {render:(host,html)=>(host.innerHTML=html)};
 const elements={};
 const $=id=>elements[id]||(elements[id]={innerHTML:'',textContent:''});
 const esc=x=>String(x), img=x=>x, fmtVal=x=>String(x), effectiveValue=c=>c.value;
+const displayValueBasis='rolimons_value';
 const document={activeElement:null}, IC={plus:'+'}, IMG_PH='?';
 const full={id:'101',name:'Fixture face',copies:2,held:1,value:100,rap:90,
   image_url:'/static/item-badges/rare.png',badges:['projected','hyped','hoarded','rare']};
