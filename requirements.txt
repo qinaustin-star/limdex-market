@@ -1,0 +1,7 @@
+flask
+pywebview
+requests
+curl_cffi
+discord.py-self
+pyinstaller
+pystray==0.19.5
