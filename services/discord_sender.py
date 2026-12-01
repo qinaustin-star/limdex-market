@@ -5,10 +5,14 @@ Settings live-apply: the message, attachments and interval are re-read every
 cycle, so edits take effect without a restart. The account connection is shared
 with the webui (core.discord_client.manager) and stays up after Stop.
 """
+import json
+import math
 import random
 import time
 from datetime import datetime
+from pathlib import Path
 
+from core import state
 from services.base import BaseService
 
 
@@ -48,8 +52,9 @@ class DiscordSenderService(BaseService):
         """(lo, hi) minutes, ordered and floored at 0; (0, 0) when unset."""
         def num(v):
             try:
-                return max(0.0, float(v))
-            except (TypeError, ValueError):
+                n = float(v)
+                return n if n > 0 and math.isfinite(n * 60) else 0.0
+            except (TypeError, ValueError, OverflowError):
                 return 0.0
         lo, hi = num(cfg.get("min_interval")), num(cfg.get("max_interval"))
         if hi <= 0:
@@ -75,19 +80,43 @@ class DiscordSenderService(BaseService):
         paths = [discord_client.attachment_path(n) for n in names]
         return [p for p in paths if os.path.exists(p)]
 
-    def _wait(self, seconds):
+    @staticmethod
+    def _read_schedule(channel_id):
+        try:
+            path = Path(state.store_path("discord_sender_state.json"))
+            schedule = json.loads(path.read_text(encoding="utf-8"))
+            if isinstance(schedule, dict) and schedule.get("channel_id") == str(channel_id):
+                deadline = float(schedule["next_send_at"])
+                sent = schedule["sent"]
+                if math.isfinite(deadline) and deadline > 0 and type(sent) is int and sent >= 0:
+                    return deadline, sent
+        except (KeyError, OSError, TypeError, ValueError, OverflowError):
+            pass
+        return None
+
+    def _save_schedule(self, channel_id, deadline, sent):
+        try:
+            path = Path(state.store_path("discord_sender_state.json"))
+            tmp = path.with_suffix(".tmp")
+            tmp.write_text(json.dumps({
+                "channel_id": str(channel_id), "next_send_at": deadline, "sent": sent,
+            }), encoding="utf-8")
+            tmp.replace(path)
+        except OSError:
+            self.log("Could not save the Discord Sender resume timer.")
+
+    def _wait(self, deadline):
         """Sleep in 1s slices so Stop lands instantly and the countdown
         shown in the UI stays live."""
-        end = time.time() + seconds
         while not self._stop_event.is_set():
-            remaining = end - time.time()
+            remaining = deadline - time.time()
             if remaining <= 0:
                 break
-            mm, ss = divmod(int(remaining), 60)
+            mm, ss = divmod(math.ceil(remaining), 60)
             self._stats["activity"] = f"Next send in {mm}:{ss:02d}"
             self.sleep(min(1.0, remaining))
 
-    def run(self):
+    def run(self, *, resume=False):
         from core import config as core_config
         from core import discord_client
 
@@ -124,10 +153,20 @@ class DiscordSenderService(BaseService):
             return
 
         auto_stop = self._auto_stop(cfg)
-        self._stats.update({"sent": 0, "errors": 0})
+        schedule = self._read_schedule(channel_id) if resume else None
+        deadline, sent = schedule or (0, 0)
+        self._stats.update({"sent": sent, "errors": 0})
         self._stats.pop("last_error", None)
         self.log(f"sending every {lo:g}-{hi:g} min"
                  + (f", auto-stop after {auto_stop}" if auto_stop else ""))
+        if auto_stop and sent >= auto_stop:
+            self.log(f"reached auto-stop limit ({auto_stop}) - stopping")
+            return
+        if resume:
+            if schedule is None:
+                deadline = time.time() + random.uniform(lo, hi) * 60
+                self._save_schedule(channel_id, deadline, sent)
+            self._wait(deadline)
 
         while not self._stop_event.is_set():
             # live-apply edits between sends
@@ -148,7 +187,13 @@ class DiscordSenderService(BaseService):
                 with self._send_boundary() as admitted:
                     if not admitted:
                         return
+                    # If the app exits during an in-flight send, allow a full
+                    # interval before another attempt on resume.
+                    self._save_schedule(channel_id, time.time() + hi * 60, self._stats["sent"])
                     discord_client.manager.send(channel_id, message, files)
+                    self._stats["sent"] += 1
+                    deadline = time.time() + random.uniform(lo, hi) * 60
+                    self._save_schedule(channel_id, deadline, self._stats["sent"])
                 try:
                     shared = core_config.ensure_ready()
                     tok = shared.get("app", {}).get("bot_token") or ""
@@ -162,7 +207,6 @@ class DiscordSenderService(BaseService):
                                 channel_id, len(files) if files else 0)}]})
                 except Exception:
                     pass
-                self._stats["sent"] += 1
                 self.log(f"sent #{self._stats['sent']}"
                          + (f" with {len(files)} attachment(s)" if files else ""))
             except discord_client.DiscordError as e:
@@ -181,5 +225,5 @@ class DiscordSenderService(BaseService):
                 self._stats["last_error"] = "no send interval set"
                 return
 
-            self._wait(random.uniform(lo, hi) * 60)
+            self._wait(deadline)
         self._stats.pop("activity", None)
