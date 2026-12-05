@@ -42,6 +42,11 @@ def api(path):
     return jsonify(ok=True,running=False,connected=False,loops=[],setups=[],tags=[],ids=[])
 
 
+def edit_trade(page, number):
+    page.get_by_role('button', name=f'Actions for trade {number}', exact=True).click()
+    page.get_by_role('menuitem', name='Edit', exact=True).click()
+
+
 class ThumbnailStabilityTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -243,7 +248,6 @@ class ThumbnailStabilityTests(unittest.TestCase):
         rolimons = self.page.get_by_role("tab", name="Rolimons", exact=True)
         routility = self.page.get_by_role("tab", name="RoUtility", exact=True)
         cash = self.page.locator("#loopOfferUsd")
-        route = self.page.locator("#posterRoutilityOnly")
         generate = self.page.get_by_role("button", name="Generate trade", exact=True)
         self.assertEqual(rolimons.get_attribute("aria-selected"), "true")
         self.page.wait_for_function("document.querySelector('#adsUsed').textContent === '8 / 60'")
@@ -263,10 +267,9 @@ class ThumbnailStabilityTests(unittest.TestCase):
         self.assertTrue(self.page.locator(".poster-controls #posterOfferCurrency #loopOfferUsd").is_visible())
         self.assertTrue(self.page.locator(".poster-controls #posterRequestCurrency #loopRequestUsd").is_visible())
         cash.fill("15")
-        self.assertTrue(route.is_visible())
+        self.assertEqual(self.page.get_by_text("Posts to RoUtility only", exact=True).count(), 0)
         rolimons.click()
         self.assertTrue(cash.is_hidden())
-        self.assertTrue(route.is_hidden())
         self.assertEqual(self.page.locator(".poster-controls #posterOfferCurrency #loopRobux").input_value(), "12")
         self.page.evaluate("addCustomSlot('101'); addOut('202')")
         generate.click()
@@ -286,7 +289,7 @@ class ThumbnailStabilityTests(unittest.TestCase):
         generate.click()
         self.assertEqual(self.page.evaluate("loopTrades[1].offer_usd"), 15)
         self.assertEqual(self.page.locator("#loopList").get_by_text("Copy to Rolimons", exact=True).count(), 0)
-        self.page.get_by_role("button", name="Move trade 2 up", exact=True).click()
+        self.page.get_by_role("listitem", name="Trade 2", exact=True).press("Alt+ArrowUp")
         rolimons.click()
         self.page.locator("#loopSaveName").fill("Rolimons offers")
         save = self.page.locator(".poster-queue").get_by_role("button", name="Save", exact=True)
@@ -313,11 +316,12 @@ class ThumbnailStabilityTests(unittest.TestCase):
         self.assertEqual(saved["trades"][0], other["trades"][1])
         self.page.wait_for_function("activeSaves.routility === 'RoUtility offers'")
         self.assertTrue(self.page.locator("#loopMsg").is_hidden())
-        self.page.get_by_role("button", name="Edit trade 1", exact=True).click()
+        edit_trade(self.page, 1)
         self.page.wait_for_function("document.querySelector('#loopOfferUsd').value === '15'")
         self.assertEqual(cash.input_value(), "15")
-        self.assertTrue(route.is_visible())
+        self.assertEqual(self.page.get_by_text("Posts to RoUtility only", exact=True).count(), 0)
 
+        self.page.locator('#tradeEditOverlay').get_by_role('button', name='Cancel', exact=True).click()
         self.page.locator('[data-tab="alerts"]').click()
         self.assertTrue(self.page.locator("#alertDisplayBasis").is_visible())
         self.assertEqual(self.page.get_by_role("tablist", name="Trade ad formats").count(), 0)
@@ -334,18 +338,18 @@ class ThumbnailStabilityTests(unittest.TestCase):
         generate.click()
         self.assertEqual(self.page.evaluate("loopTrades.length"), 0)
         requested.fill("1500")
-        self.assertTrue(self.page.locator("#posterRoutilityOnly").is_visible())
+        self.assertEqual(self.page.get_by_text("Posts to RoUtility only", exact=True).count(), 0)
         generate.click()
         self.assertEqual(self.page.evaluate("loopTrades[0].request_robux"), 1500)
         self.assertEqual(self.page.evaluate("loopTrades[0].asking_tags"), [])
-        self.assertIn("1,500", self.page.locator("#loopList .arr + .rbxwrap").text_content())
+        self.assertIn("1,500", self.page.locator("#loopList .arr + .loop-side .rbxwrap").text_content())
         self.assertNotIn("asks for nothing", self.page.locator("#loopList").text_content())
         self.assertEqual(requested.input_value(), "")
 
         self.page.locator("#posterTabRolimons").click()
-        self.assertEqual(self.page.get_by_role("button", name="Edit trade 1", exact=True).count(), 0)
+        self.assertEqual(self.page.get_by_role("listitem", name="Trade 1", exact=True).count(), 0)
         self.page.locator("#posterTabRoutility").click()
-        self.page.get_by_role("button", name="Edit trade 1", exact=True).click()
+        edit_trade(self.page, 1)
         self.page.wait_for_function("document.querySelector('#loopRequestRobux').value === '1500'")
         self.assertEqual(requested.input_value(), "1500")
 

@@ -93,7 +93,7 @@ function renderBuilder(){
 }
 renderBuilder();
 """
-        markup = """<div id="tab-poster"><div class="offreq">
+        markup = """<div id="posterComposer"><div class="offreq">
 <div class="offcell pick" id="pOffCell" onclick="posterFocus('offer',event)"><h2>Offer</h2><div class="slots" id="offSlots"></div></div>
 <div class="offcell pick" id="pReqCell" onclick="posterFocus('request',event)"><h2>Request</h2><div class="slots" id="reqSlots"></div></div></div>
 <div class="subtab" data-subpane="input"></div><div class="subtab" data-subpane="output"></div></div>"""
