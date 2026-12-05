@@ -515,6 +515,7 @@
   .confirm-actions{justify-content:flex-end;margin-top:14px}
   .modal-back.resume-back{align-items:safe center;overscroll-behavior:contain}
   .resume-back .confirm-dialog{width:min(360px,100%);padding:var(--space-6)}
+  .resume-back .confirm-dialog:focus{outline:none}
   .resume-back h2{font-size:var(--fs-lg);margin:0 0 var(--space-4)}
   .resume-services{list-style:none;margin:0;padding:0;background:var(--panel2);
     border:1px solid var(--line-strong);border-radius:var(--radius-md)}
@@ -4488,31 +4489,32 @@ function appConfirm(msg, buttons, title = ""){
     back.className = "modal-back open" + (title ? " resume-back" : "");
     back.innerHTML =
       '<div class="modal confirm-dialog" role="dialog" aria-modal="true" ' +
-      (title ? 'aria-labelledby="resumeTitle"><h2 id="resumeTitle">' + esc(title) + '</h2>'
+      (title ? 'aria-labelledby="resumeTitle" tabindex="-1"><h2 id="resumeTitle">' + esc(title) + '</h2>'
              : 'aria-label="Confirm">') +
       (Array.isArray(msg) ? '<ul class="resume-services" role="list">' +
         msg.map(label=>'<li>' + esc(label) + '</li>').join("") + '</ul>' : '<p>' + esc(msg) + '</p>') +
       '<div class="row confirm-actions"></div></div>';
     const row = back.querySelector(".confirm-actions");
-    const ret = title && document.activeElement === document.body
-      ? document.querySelector("button[data-tab].on") : document.activeElement;
+    const ret = document.activeElement;
     let done = false;
-    const onKey = e => { if(e.key === "Escape"){ e.stopPropagation(); finish(false); } };
-    const finish = v => { if(done) return; done = true;
+    const onKey = e => { if(e.key === "Escape"){ e.stopPropagation(); finish(false, true); } };
+    const finish = (v, keyboard = false) => { if(done) return; done = true;
       document.removeEventListener("keydown", onKey, true); back.remove();
-      if(ret && ret.focus) ret.focus(); resolve(v); };
+      const target = title && ret === document.body
+        ? (keyboard ? document.querySelector("button[data-tab].on") : null) : ret;
+      if(target && target.focus) target.focus(); resolve(v); };
     for(const b of buttons){
       const el = document.createElement("button");
       el.className = "btn " + (b.cls || "");
       el.textContent = b.label;
-      el.onclick = () => finish(b.value);
+      el.onclick = event => finish(b.value, event.detail === 0);
       row.appendChild(el);
     }
     document.addEventListener("keydown", onKey, true);
     back.onclick = e => { if(e.target === back) finish(false); };
     document.body.appendChild(back);
     trapTab(back);
-    const fb = row.querySelector("button");
+    const fb = title ? back.querySelector(".confirm-dialog") : row.querySelector("button");
     if(fb) fb.focus();
   });
 }
