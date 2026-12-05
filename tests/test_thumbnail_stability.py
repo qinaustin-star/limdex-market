@@ -316,6 +316,7 @@ class ThumbnailStabilityTests(unittest.TestCase):
         self.assertEqual(cash.input_value(), "15")
         self.assertEqual(self.page.get_by_text("Posts to RoUtility only", exact=True).count(), 0)
 
+        self.page.locator('#tradeEditOverlay').get_by_role('button', name='Cancel', exact=True).click()
         self.page.locator('[data-tab="alerts"]').click()
         self.assertTrue(self.page.locator("#alertDisplayBasis").is_visible())
         self.assertEqual(self.page.get_by_role("tablist", name="Trade ad formats").count(), 0)
