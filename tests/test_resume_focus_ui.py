@@ -38,6 +38,7 @@ class ResumeFocusTests(unittest.TestCase):
         resume = self.dialog.get_by_role("button", name="Resume", exact=True)
         self.page.keyboard.press("Tab")
         expect(keep).to_be_focused()
+        expect(keep).to_have_css("outline-style", "solid")
         self.assertTrue(keep.evaluate("button=>button.matches(':focus-visible')"))
         self.page.keyboard.press("Shift+Tab")
         expect(resume).to_be_focused()
@@ -47,6 +48,30 @@ class ResumeFocusTests(unittest.TestCase):
         expect(self.page.locator("button[data-tab].on")).to_be_focused()
         self.assertTrue(self.page.locator("button[data-tab].on").evaluate(
             "button=>button.matches(':focus-visible')"))
+        expect(self.page.locator("button[data-tab].on")).to_have_css("outline-style", "solid")
+
+    def test_programmatic_focus_on_startup_stays_unoutlined_until_keyboard_use(self):
+        self.dialog.get_by_role("button", name="Keep stopped").click()
+        tab = self.page.locator("button[data-tab].on")
+        tab.focus()
+        expect(tab).to_have_css("outline-style", "none")
+        tab.press("Tab")
+        focused = self.page.locator(":focus").first
+        expect(focused).to_have_css("outline-style", "solid")
+        self.page.locator("#themeBtn").click()
+        expect(self.page.locator("#themeBtn")).to_have_css("outline-style", "none")
+        self.page.reload()
+        self.page.wait_for_function("cfgLoaded && !document.documentElement.hasAttribute('data-booting')")
+        expect(self.page.locator("html")).to_have_attribute("data-focus-input", "pointer")
+        tab.focus()
+        expect(tab).to_have_css("outline-style", "none")
+
+    def test_global_arrow_navigation_is_removed(self):
+        self.dialog.get_by_role("button", name="Keep stopped").click()
+        settings = self.page.locator("#settingsBtn")
+        settings.focus()
+        settings.press("ArrowRight")
+        expect(settings).to_be_focused()
 
 
 if __name__ == "__main__":

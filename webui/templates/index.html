@@ -142,7 +142,7 @@
   #posterRequestCurrency{grid-area:1/2}
   #genTradeBtn{grid-area:1/1/2/-1;justify-self:center;white-space:nowrap}
   #posterProviderPanel[data-provider=rolimons] :is(.poster-usd,#posterRequestCurrency),
-  #posterRoutilityOnly[hidden],#genMetaRow .hint:empty{display:none}
+  #genMetaRow .hint:empty{display:none}
   @media(max-width:900px){
     #genTradeBtn{grid-row:2}
     #posterProviderPanel[data-provider=routility] .poster-currency-title{display:block}
@@ -486,6 +486,7 @@
   .dcatt button{background:none;border:none;color:var(--err);cursor:pointer;font-size:14px;padding:0}
   /* focus ring */
   :focus-visible{outline:2px solid var(--accent);outline-offset:1px;border-radius:var(--radius-sm)}
+  :root[data-focus-input="pointer"] :is(button,[role="button"],[role="tab"],summary,a[href]):focus-visible{outline:none}
   /* numeric alignment */
   .statline,.totals,.uistat b,.invcopies,.qbadge,.slot .qx,#adsUsed,#routilityAdsUsed,#posterProviderTabs .countbadge,#outCount{font-variant-numeric:tabular-nums}
   /* tab/pane entrance */
@@ -605,6 +606,14 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='scrollbars.css') }}">
 <script>
 document.documentElement.dataset.booting = "";
+document.documentElement.dataset.focusInput = "pointer";
+document.addEventListener("pointerdown", ()=>{
+  document.documentElement.dataset.focusInput = "pointer";
+}, true);
+document.addEventListener("keydown", event=>{
+  if(["Tab","ArrowLeft","ArrowRight","ArrowUp","ArrowDown","Home","End","Enter"," "].includes(event.key))
+    document.documentElement.dataset.focusInput = "keyboard";
+}, true);
 try{
   if(localStorage.getItem("theme") === "light") document.documentElement.dataset.theme = "light";
 }catch{}
@@ -663,17 +672,17 @@ try{
           <div class="poster-currency" id="posterOfferCurrency">
             <span class="poster-currency-title">Offer</span>
             <label><img id="builderRobuxIcon" class="rbx" alt=""><input type="number" id="loopRobux" value="0" oninput="renderBuilder()" aria-label="Offer Robux"></label>
-            <label class="poster-usd"><img class="usd-icon" src="/static/usd.svg" alt=""><input type="number" id="loopOfferUsd" aria-label="Offer USD" min="0" max="1000000000" step="0.01" placeholder="0.00" oninput="syncPosterRoutingHint()"></label>
+            <label class="poster-usd"><img class="usd-icon" src="/static/usd.svg" alt=""><input type="number" id="loopOfferUsd" aria-label="Offer USD" min="0" max="1000000000" step="0.01" placeholder="0.00"></label>
           </div>
           <div class="poster-currency" id="posterRequestCurrency">
             <span class="poster-currency-title">Request</span>
-            <label><img class="rbx" src="/static/robux_icon.png" alt=""><input type="number" id="loopRequestRobux" aria-label="Request Robux" min="0" max="1000000000" step="1" placeholder="0" oninput="syncPosterRoutingHint()"></label>
-            <label class="poster-usd"><img class="usd-icon" src="/static/usd.svg" alt=""><input type="number" id="loopRequestUsd" aria-label="Request USD" min="0" max="1000000000" step="0.01" placeholder="0.00" oninput="syncPosterRoutingHint()"></label>
+            <label><img class="rbx" src="/static/robux_icon.png" alt=""><input type="number" id="loopRequestRobux" aria-label="Request Robux" min="0" max="1000000000" step="1" placeholder="0"></label>
+            <label class="poster-usd"><img class="usd-icon" src="/static/usd.svg" alt=""><input type="number" id="loopRequestUsd" aria-label="Request USD" min="0" max="1000000000" step="0.01" placeholder="0.00"></label>
           </div>
           <button class="btn btn-primary" id="genTradeBtn" onclick="generateTrade()">Generate trade</button>
         </div>
       </div>
-      <div class="row" id="genMetaRow" style="justify-content:center"><span class="hint" id="genMsg" role="status" aria-live="polite"></span><span class="hint" id="robuxNote" style="color:var(--err)"></span><span class="hint" id="posterRoutilityOnly" role="status" hidden>Posts to RoUtility only</span></div>
+      <div class="row" id="genMetaRow" style="justify-content:center"><span class="hint" id="genMsg" role="status" aria-live="polite"></span><span class="hint" id="robuxNote" style="color:var(--err)"></span></div>
       <div class="subtab" id="subtab-input" data-subpane="input">
       <div class="row" style="margin-bottom:8px">
         <button class="btn" id="presetTop4Btn" onclick="addPreset('top4')">+ Top 4</button>
@@ -1039,7 +1048,6 @@ try{
 </main>
 
 <script src="/static/stable-dom.js"></script>
-<script src="/static/directional-navigation.js"></script>
 <script id="startupResume" type="application/json">{{ resume | default(none) | tojson }}</script>
 <script>
 "use strict";
@@ -1365,10 +1373,6 @@ function showTab(name, btn, remember = true){
   btn.setAttribute("aria-selected","true");
   if(remember && cfgLoaded) saveWorkspace({last_tab: name});
 }
-function syncPosterRoutingHint(){
-  $("posterRoutilityOnly").hidden = posterProvider !== "routility" ||
-    ![$("loopOfferUsd"), $("loopRequestUsd"), $("loopRequestRobux")].some(input => Number(input.value) > 0);
-}
 function readPosterLoops(data, legacyKey = "trade_loop"){
   const trades = value => Array.isArray(value) ? value.filter(t=>t && typeof t === "object" && !Array.isArray(t)) : [];
   if(data.trade_loops && typeof data.trade_loops === "object"){
@@ -1427,7 +1431,6 @@ function showPosterProvider(provider, remember = true){
   }
   $("posterProviderPanel").dataset.provider = provider;
   restorePosterDraft(posterDrafts[provider]);
-  syncPosterRoutingHint();
   setHint("genMsg", "");
   renderLoop();
   if(remember && cfgLoaded) saveWorkspace({last_poster_provider: provider});
@@ -3155,7 +3158,7 @@ function renderCustomGrid(){
   const grid = $("customGrid");
   const cards = invSlice(customCards, customFilterQ, customSortK);
   StableDOM.render(grid, cards.map(c=>`
-    <div class="invcard ${customSel.includes(c.id)?"sel":""} ${(c.held && c.held>=c.copies)?"allheld":""}" id="cc_${esc(c.id)}" role="button" tabindex="0" onkeydown="cellKey(event,()=>this.click())" onclick="addCustomSlot('${esc(c.id)}',this)">
+    <div class="invcard ${customSel.includes(c.id)?"sel":""} ${(c.held && c.held>=c.copies)?"allheld":""}" id="cc_${esc(c.id)}" onclick="addCustomSlot('${esc(c.id)}',this)">
       ${c.held?`<div class="cbadge" aria-label="On Hold: Roblox holds limiteds for 2 days after a trade and 7 days after a catalog buy." title="On Hold: Roblox holds limiteds for 2 days after a trade and 7 days after a catalog buy.">${c.held}x${holdIcon}</div>`:""}
       <div class="invimg">
         ${c.image_url?`<img alt="" decoding="async" src="${esc(img(c.image_url))}" onload="this.classList.add('on');const p=this.parentElement.querySelector('.ph');if(p)p.style.display='none';">`:""}
@@ -3166,7 +3169,7 @@ function renderCustomGrid(){
       <div class="invname" title="${esc(c.name)}" data-item-name="${esc(c.name)}" data-item-acronym="${esc(c.acronym||'')}">${esc(c.name)}</div>
       <div class="invmeta">${itemValueLabel(c)}${cardMarks(c)}</div>
     </div>`).join("") + (customFilterQ ? "" : `
-    <div class="invcard" id="cc___RANDOM__" role="button" tabindex="0" onkeydown="cellKey(event,()=>this.click())" onclick="addCustomSlot('__RANDOM__',this)">
+    <div class="invcard" id="cc___RANDOM__" onclick="addCustomSlot('__RANDOM__',this)">
       <div class="invimg">
         <div class="ph">${IC.dice}</div>
       </div>
@@ -3273,7 +3276,6 @@ function clearBuilder(){
   $("loopRequestRobux").value = "";
   $("loopOfferUsd").value = "";
   $("loopRequestUsd").value = "";
-  syncPosterRoutingHint();
   $("robuxNote").textContent = "";  // leaving it re-checks an empty builder
   renderCustomGrid();
   renderOutTags();  // repaints tag tiles, #outCount, and the builder
@@ -3468,7 +3470,6 @@ function applyEditTrade(t){
   renderPresetInd();
   renderCustomGrid();
   renderOutTags();
-  syncPosterRoutingHint();
   searchCatalogLoop();
   renderLoop();
 }
