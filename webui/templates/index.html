@@ -458,11 +458,11 @@
   .dc-schedule{gap:var(--space-2) var(--space-4)}
   .dc-schedule-field{display:flex;align-items:center;gap:var(--space-2)}
   .dc-schedule-label{color:var(--text);font-size:var(--fs-base)}
-  .dc-schedule-control{display:inline-flex;align-items:center;gap:4px;min-height:38px;padding:3px 10px;
-    color:var(--text);font-size:var(--fs-base);line-height:1;
+  .dc-schedule-control{display:inline-grid;grid-auto-flow:column;align-content:center;align-items:baseline;
+    gap:5px;min-height:38px;padding-inline:10px;color:var(--text);font-size:var(--fs-base);line-height:1.45;
     border:1px solid var(--line-strong);border-radius:var(--radius-md);background:var(--panel2)}
   .dc-schedule-control:focus-within{border-color:var(--accent)}
-  .dc-schedule-control input{appearance:textfield;width:54px;text-align:center;font-variant-numeric:tabular-nums;
+  .dc-schedule-control input{appearance:textfield;width:6ch;text-align:center;font-variant-numeric:tabular-nums;
     padding:4px 2px;border:0;background:transparent}
   .dc-schedule-control input::-webkit-inner-spin-button,
   .dc-schedule-control input::-webkit-outer-spin-button{appearance:none;margin:0}
