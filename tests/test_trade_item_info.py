@@ -20,7 +20,7 @@ class TradeItemInfoTests(unittest.TestCase):
             {kind:'random4',asking_ids:[202,303]}],routility:[]});renderLoop();
         }""")
         self.item = self.page.locator('#loopList [data-loop-item="101"]').first
-        self.tooltip = self.page.get_by_role('tooltip')
+        self.tooltip = self.page.locator('#loopItemTooltip')
 
     def field(self, name):
         return self.page.locator(f'#loopItemTooltip [data-info="{name}"]')
@@ -101,6 +101,72 @@ class TradeItemInfoTests(unittest.TestCase):
         expect(self.tooltip).to_be_visible()
         expect(self.field('valueLabel')).to_have_text('Value (USD)')
         expect(self.field('value')).to_have_text('$25.50')
+
+    def test_source_icon_switches_the_shared_source_and_spins_without_closing(self):
+        self.item.hover()
+        expect(self.tooltip).to_be_visible()
+        button=self.page.get_by_role('button',name='Show values and demand from RoUtility',exact=True)
+        with self.page.expect_request(lambda request: request.url.endswith('/api/config') and request.method=='POST') as request:
+            button.click()
+        self.assertEqual(request.value.post_data_json,{'trade_alerts':{'display_value_basis':'routility_value'}})
+        expect(self.tooltip).to_be_visible()
+        expect(self.field('source')).to_have_text('RoUtility')
+        expect(self.field('value')).to_have_text('1,300')
+        expect(self.field('demand')).to_have_text('High')
+        expect(self.field('icon')).to_have_css('animation-name','sourceSpin')
+        expect(self.page.locator('#alertDisplayBasis')).to_have_attribute('aria-label','Show values and demand from RoUtility')
+        self.page.get_by_role('button',name='Show values and demand from Rolimons',exact=True).click()
+        expect(self.field('source')).to_have_text('Rolimons')
+        expect(self.field('value')).to_have_text('1,000')
+        expect(self.field('demand')).to_have_text('Low')
+
+    def test_source_button_is_keyboard_accessible_and_respects_reduced_motion(self):
+        self.page.emulate_media(reduced_motion='reduce')
+        self.item.focus()
+        expect(self.tooltip).to_be_visible()
+        self.page.keyboard.press('Tab')
+        button=self.page.locator('#tradeItemSource')
+        expect(button).to_be_focused()
+        self.page.keyboard.press('Enter')
+        expect(self.field('source')).to_have_text('RoUtility')
+        expect(self.field('icon')).to_have_css('animation-name','none')
+        self.page.keyboard.press('Escape')
+        expect(self.tooltip).to_be_hidden()
+        expect(self.item).to_be_focused()
+
+    def test_failed_source_save_keeps_the_current_source_and_shows_the_error(self):
+        self.page.route('**/api/config',lambda route:route.fulfill(status=503,json={'error':'offline'}))
+        self.item.hover()
+        expect(self.tooltip).to_be_visible()
+        self.page.locator('#tradeItemSource').click()
+        expect(self.field('error')).to_be_visible()
+        expect(self.tooltip).to_be_visible()
+        expect(self.field('source')).to_have_text('Rolimons')
+        self.assertFalse(self.page.evaluate('basisSaving'))
+        self.assertIsNone(self.page.locator('#tradeItemSource').get_attribute('aria-disabled'))
+
+    def test_badges_match_existing_order_and_appear_to_the_right_of_the_name(self):
+        self.page.evaluate("""() => {
+          for(const card of [...customCards,...Object.values(outCache)])if(String(card.id)==='101')
+            card.badges=['rare','projected','ultra-rare','hoarded','hyped','<img src=x onerror=alert(1)>'];
+        }""")
+        self.item.hover()
+        expect(self.tooltip).to_be_visible()
+        self.assertEqual(self.field('badges').locator('[data-badge]').evaluate_all('els=>els.map(el=>el.dataset.badge)'),
+                         ['projected','hyped','hoarded','ultra-rare'])
+        for width in (1250,360):
+            self.page.set_viewport_size({'width':width,'height':900})
+            self.page.get_by_role('button',name='Actions for trade 1',exact=True).focus()
+            self.item.focus()
+            expect(self.tooltip).to_be_visible()
+            name=self.field('name').bounding_box();badges=self.field('badges').bounding_box()
+            self.assertGreaterEqual(badges['x'],name['x']+name['width'])
+            self.assertTrue(self.tooltip.evaluate('el=>el.scrollWidth<=el.clientWidth'))
+        self.page.evaluate("""() => {
+          for(const card of [...customCards,...Object.values(outCache)])if(String(card.id)==='101')card.badges=['rare'];
+          renderLoop();
+        }""")
+        expect(self.field('badges').get_by_role('img',name='Rare: Very few copies exist.',exact=True)).to_be_visible()
 
     def test_missing_data_and_unvalued_items_have_explicit_fallbacks(self):
         self.page.evaluate("""() => {

@@ -173,9 +173,20 @@
   .trade-item-info{position:fixed;z-index:400;width:236px;max-width:calc(100vw - 16px);padding:12px;background:var(--panel);
     border:1px solid var(--line-strong);border-radius:var(--radius-md);box-shadow:var(--shadow-2);font-size:var(--fs-base);cursor:default}
   .trade-item-info[hidden]{display:none}
+  .trade-item-info-heading{display:flex;align-items:flex-start;gap:8px}
   .trade-item-info-name{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-weight:var(--fw-semibold);overflow-wrap:anywhere;line-height:1.4}
+  .trade-item-info-heading .trade-item-info-name{flex:0 1 auto;min-width:0}
+  .trade-item-info-badges{display:flex;align-items:center;gap:2px;flex:none;max-width:72px;padding-top:2px}
+  .trade-item-info-badges:empty{display:none}
   .trade-item-info-source{display:flex;align-items:center;gap:6px;margin-top:5px;color:var(--dim);font-size:var(--fs-xs)}
   .trade-item-info-source img{width:13px;height:13px;object-fit:contain}
+  #tradeItemSource{display:inline-grid;place-items:center;width:24px;height:24px;min-height:24px;padding:4px;margin-left:-5px;border:1px solid transparent;
+    border-radius:var(--radius-xs);background:transparent;color:var(--text);cursor:pointer}
+  #tradeItemSource:hover{background:var(--panel2);border-color:var(--line-strong)}
+  #tradeItemSource:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  #tradeItemSource[aria-disabled="true"]{cursor:wait}
+  .trade-item-info-error{margin-top:8px;color:var(--warn-text);font-size:var(--fs-xs)}
+  .trade-item-info-error[hidden]{display:none}
   .trade-item-info dl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 16px;margin:12px 0 0}
   .trade-item-info dt{color:var(--dim)}
   .trade-item-info dd{margin:0;max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums}
@@ -1070,10 +1081,11 @@ try{
     </div>
   </div>
 
-  <div class="trade-item-info" id="loopItemTooltip" role="tooltip" hidden>
-    <div class="trade-item-info-name" data-info="name"></div>
-    <div class="trade-item-info-source"><img data-info="icon" alt=""><span data-info="source"></span></div>
+  <div class="trade-item-info" id="loopItemTooltip" role="dialog" aria-modal="false" aria-labelledby="tradeItemInfoName" hidden>
+    <div class="trade-item-info-heading"><div class="trade-item-info-name" id="tradeItemInfoName" data-info="name"></div><div class="trade-item-info-badges" data-info="badges" aria-label="Item badges"></div></div>
+    <div class="trade-item-info-source"><button id="tradeItemSource" data-info="sourceButton" type="button" aria-label="Show values and demand from RoUtility"><img class="source-icon" data-info="icon" alt=""></button><span data-info="source"></span></div>
     <dl><dt data-info="valueLabel">Value</dt><dd data-info="value"></dd><dt>RAP</dt><dd data-info="rap"></dd><dt>Demand</dt><dd data-info="demand"></dd></dl>
+    <div class="trade-item-info-error" data-info="error" role="status" hidden>Could not change source. Try again.</div>
   </div>
 
   <div class="loop-menu" id="loopContextMenu" role="menu" aria-label="Trade actions" hidden>
@@ -3498,6 +3510,10 @@ function tradeItemDetails(id){
   const usd = displayValueBasis === "routility_usd";
   const price = card ? shownAdValue(card) : null;
   const level = card ? demLvl(card) : -1;
+  const badgeKeys = new Set(Array.isArray(card?.badges) ? card.badges : []);
+  const badges = BADGE_ORDER.filter(key=>badgeKeys.has(key) && (key !== "rare" || !badgeKeys.has("ultra-rare"))).map(key=>({
+    key,label:BADGE_LABELS[key][0],description:BADGE_LABELS[key][1],icon:`/static/item-badges/${key}.png`,
+  }));
   const number = value => Number.isFinite(Number(value)) && value != null && value !== "" && Number(value) >= 0 ? Number(value).toLocaleString() : "Unavailable";
   return {
     name:card?.name || "Item " + id,
@@ -3508,10 +3524,20 @@ function tradeItemDetails(id){
       price == null ? "Unavailable" : usd ? usdText(price) : number(price),
     rap:number(card?.rap),
     demand:level < 0 ? "Unknown" : DEMAND_NAMES[level][0].toUpperCase() + DEMAND_NAMES[level].slice(1),
+    badges,
+    nextSource:rolimons ? "RoUtility" : "Rolimons",
   };
 }
 
-const loopItemInfo = TradeItemInfo.attach($("loopList"), $("loopItemTooltip"), {details:tradeItemDetails});
+const loopItemInfo = TradeItemInfo.attach($("loopList"), $("loopItemTooltip"), {
+  details:tradeItemDetails,
+  async changeSource(){
+    const before = displayValueBasis;
+    await rotateAdBasis();
+    return displayValueBasis !== before;
+  },
+  spinSource:()=>spinAdBasis("tradeItemSource"),
+});
 
 const ROBUX_ICON = "/static/robux_icon.png";
 { const rbxImg = $("builderRobuxIcon"); if(rbxImg) rbxImg.src = ROBUX_ICON; }
