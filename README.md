@@ -41,8 +41,10 @@ python main.py
 build.bat
 ```
 
-Produces `dist\RolimonsApp.exe` (onefile, windowed). Close a running
-`RolimonsApp.exe` before rebuilding — it locks the output file.
+Launch `dist\RolimonsApp.exe`. It loads its bundled files from
+`dist\_internal`, so keep that folder beside the executable when moving the
+app. Close a running copy before installing an update. If the build was staged
+while the app was open, run `install-build.ps1` after closing it.
 
 ## Tests
 

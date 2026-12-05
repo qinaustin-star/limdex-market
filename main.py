@@ -4,6 +4,7 @@ Runs the Flask server on the FIXED port 5100 (the extension's App Export and
 Discord blacklist links hardcode it), then opens the pywebview window pointing
 at it.
 """
+import atexit
 import ctypes
 import json
 import logging
@@ -555,6 +556,21 @@ def _tray_menu_watchdog(icon, build_menu):
         time.sleep(1)
 
 
+def _remember_running_services():
+    from core import config as core_config
+    from services.registry import registry
+
+    try:
+        running = [name for name, _ in _TRAY_SERVICES
+                   if name in registry and registry[name].status()["phase"] == "running"]
+        with core_config.config_edit() as cfg:
+            if cfg["app"].get("resume_services", []) != running:
+                cfg["app"]["resume_services"] = running
+                core_config.save_config(cfg)
+    except Exception as e:
+        print(f"Could not save service states: {e}")
+
+
 def main():
     global _single_instance_handle
     from core.single_instance import acquire
@@ -579,21 +595,12 @@ def main():
         cfg = core_config.ensure_ready()
     except Exception as e:
         _fatal(f"config is unreadable: {e}")
-    # The trade loop is session-scoped: a relaunch starts with an empty
-    # queue rather than resurrecting whatever the poster last worked on.
-    # The config queues synchronize the UI and service for the current session.
-    with core_config.config_edit() as _cfg:
-        _p = _cfg.get("poster") or {}
-        if _p.get("trade_loops") or _p.get("trade_loop") or _p.get("active_save") or _p.get("active_saves"):
-            _p["trade_loop"] = []
-            _p.pop("trade_loops", None)
-            _p["active_save"] = ""
-            _p.pop("active_saves", None)
-            core_config.save_config(_cfg)
+    previous = cfg["app"].get("resume_services", [])
+    resume_services = [name for name, _ in _TRAY_SERVICES if name in previous] if isinstance(previous, list) else []
     port = 5100
     print(f"Rolimons App on port {port} "
           f"(debug={'ON' if cfg.get('app', {}).get('debug') else 'off'})")
-    app = create_app()
+    app = create_app(resume_services=resume_services)
     try:
         # bind in the MAIN thread: a probe-then-bind race (or a second
         # instance grabbing the port) raises here, before the window opens —
@@ -619,23 +626,19 @@ def main():
             pass
     threading.Thread(target=_warm_imports, daemon=True).start()
 
-    time.sleep(1)  # give Flask a moment before the window opens
-
     try:
         import webview
         api = WindowApi()
         window = webview.create_window("Rolimons App", f"http://127.0.0.1:{port}",
                                        width=1280, height=860, resizable=True,
                                        frameless=True, easy_drag=False, min_size=(960, 600),
-                                       shadow=False, js_api=api)
+                                       shadow=False, background_color="#1a1a1c", js_api=api)
         api._window = window
-        tray = _start_tray(window)
-        if tray:
-            window.events.closed += _stop_tray
-            # degraded tray picks skip the page; resync selectors on show
-            window.events.shown += lambda: _tray_refresh_ui(window)
-            import atexit
-            atexit.register(_stop_tray)
+        window.events.closing += _remember_running_services
+        window.events.closed += _stop_tray
+        # Degraded tray picks skip the page, so resync selectors on show.
+        window.events.shown += lambda: _tray_refresh_ui(window) if _tray_icon else None
+        atexit.register(_stop_tray)
         window.events.shown += lambda: _round_corners(window)
         window.events.maximized += lambda: _round_corners(window)
         window.events.restored += lambda: _round_corners(window)
@@ -646,6 +649,10 @@ def main():
                 return
             _enable_taskbar_min(window)
             _round_corners(window)
+            if not window.events.closed.is_set():
+                _start_tray(window)
+                if window.events.closed.is_set():
+                    _stop_tray()
 
         # WebView2 occasionally opens on a blank page - the initial navigation
         # is dropped during init, and setting Source back to the SAME url can

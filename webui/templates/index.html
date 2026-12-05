@@ -43,6 +43,16 @@
   }
   *{box-sizing:border-box}
   body{margin:0;background:var(--bg);color:var(--text);font:var(--fs-md)/1.45 "Segoe UI",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+  #startupCover{position:fixed;inset:0;z-index:6000;display:none;place-items:center;background:var(--bg)}
+  [data-booting] #startupCover{display:grid}
+  [data-booting] :is(header,main){visibility:hidden}
+  .startup-mark{display:grid;justify-items:center;gap:26px}
+  .startup-mark img{width:48px;height:64px}
+  .startup-spinner{width:20px;height:20px;border:2px solid var(--line);border-top-color:var(--accent);border-radius:50%;animation:startup-spin .85s linear infinite}
+  @keyframes startup-spin{to{transform:rotate(1turn)}}
+  @media(prefers-reduced-motion:reduce){.startup-spinner{animation:none}}
+  .modal-back.resume-back{align-items:center}
+  .resume-back h2{font-size:var(--fs-lg);margin:0 0 8px}
   header{display:flex;align-items:center;gap:12px;padding:12px 16px 12px 24px;border-bottom:1px solid var(--line-strong)}
   header h1{font-size:16px;margin:0}
   .hint{color:var(--dim);font-size:12px}
@@ -91,12 +101,12 @@
   main>.tabs{padding-top:20px}
   .tabs{display:flex;gap:2px;margin-bottom:14px;flex-wrap:wrap;border-bottom:1px solid var(--line-soft);position:sticky;top:0;z-index:30;background:var(--bg);padding-top:6px}
   .tabs.subtabs{position:static;top:auto;z-index:auto}
-  #posterProviderTabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0;padding:0;margin:0 0 14px;background:var(--panel2);border:1px solid var(--line-strong);border-radius:var(--radius-md)}
-  #posterProviderTabs button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:42px;margin:0;padding:6px 10px;border-radius:0}
-  #posterProviderTabs button:first-child{border-radius:var(--radius-md) 0 0 var(--radius-md)}
-  #posterProviderTabs button:last-child{border-left:1px solid var(--line-strong);border-radius:0 var(--radius-md) var(--radius-md) 0}
-  #posterProviderTabs button.on,#posterProviderTabs button:hover{background:var(--panel)}
-  #posterProviderTabs button:focus-visible{outline:2px solid var(--accent);outline-offset:-4px}
+  .tabs.segmented-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0;padding:0;margin:0 0 14px;background:var(--panel2);border:1px solid var(--line-strong);border-radius:var(--radius-md)}
+  .tabs.segmented-tabs button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:42px;margin:0;padding:6px 10px;border-radius:0}
+  .tabs.segmented-tabs button:first-child{border-radius:var(--radius-md) 0 0 var(--radius-md)}
+  .tabs.segmented-tabs button:last-child{border-left:1px solid var(--line-strong);border-radius:0 var(--radius-md) var(--radius-md) 0}
+  .tabs.segmented-tabs button.on,.tabs.segmented-tabs button:hover{background:var(--panel)}
+  .tabs.segmented-tabs button:focus-visible{outline:2px solid var(--accent);outline-offset:-4px}
   .poster-shared{display:grid;gap:12px}
   .loop-save-controls{margin-bottom:8px}
   .loop-save-controls #loopSel{min-width:140px}
@@ -443,7 +453,10 @@
   .dcchan{display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:8px;cursor:pointer;font-size:13px;font:inherit;width:100%;text-align:left;color:var(--text);background:transparent;border:0}
   .dcchan:hover{background:var(--panel2)}
   .dcchan .hash{color:var(--dim)}
-  .dcatt{display:inline-flex;align-items:center;gap:6px;background:var(--panel2);border:1px solid var(--line-strong);border-radius:8px;padding:3px 8px;font-size:12px;margin:0 6px 6px 0;max-width:100%;min-width:0}
+  .dc-attachments{display:grid;gap:var(--space-2)}
+  #dcAttList{display:flex;flex-wrap:wrap;gap:var(--space-2)}
+  #dcAttList:empty{display:none}
+  .dcatt{display:inline-flex;align-items:center;gap:6px;background:var(--panel2);border:1px solid var(--line-strong);border-radius:8px;padding:3px 8px;font-size:12px;max-width:100%;min-width:0}
   .dcatt img{width:28px;height:28px;object-fit:cover;border-radius:4px}
   .dcatt>span{flex:1;min-width:0;overflow-wrap:anywhere}
   .dcatt img,.dcatt button{flex:none}
@@ -478,6 +491,7 @@
   #tab-settings{min-height:0;overflow-y:auto;padding:2px}
   #settingsOverlay .settings-actions{flex:none;margin-top:12px;justify-content:space-between}
   .subtab{padding-top:10px}
+  #dcComposer>.subtab{padding-top:0}
   #snipePanel{padding-top:0;padding-bottom:0}
   #snipePanel .subtabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:0;margin:0 -16px!important;gap:0;background:transparent;border:0;border-radius:9px;overflow:hidden}
   #snipePanel .subtabs button{position:relative;width:100%;min-width:0;height:44px;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;margin:0;padding:10px 40px;border:0;border-radius:0;background:transparent;color:var(--dim);font-weight:600;line-height:20px;white-space:nowrap}
@@ -555,8 +569,20 @@
 </style>
 <link rel="stylesheet" href="{{ url_for('static', filename='buttons.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='scrollbars.css') }}">
+<script>
+document.documentElement.dataset.booting = "";
+try{
+  if(localStorage.getItem("theme") === "light") document.documentElement.dataset.theme = "light";
+}catch{}
+</script>
 </head>
 <body>
+<div id="startupCover" role="status" aria-label="Loading">
+  <div class="startup-mark">
+    <img src="{{ url_for('static', filename='rolimons.svg') }}" alt="">
+    <span class="startup-spinner" aria-hidden="true"></span>
+  </div>
+</div>
 <header>
   <h1>Rolimons App</h1>
   <button class="btn btn-ghost" id="alertDisplayBasis" type="button" aria-label="Show values and demand from Rolimons" onclick="rotateAdBasis()" style="margin-left:auto"><img class="source-icon" src="/static/rolimons.svg" alt=""></button>
@@ -580,7 +606,7 @@
   <!-- ============ AD POSTER ============ -->
   <section class="tab on" id="tab-poster">
     <div class="panel">
-      <div class="tabs subtabs" id="posterProviderTabs" role="tablist" aria-label="Trade ad formats">
+      <div class="tabs subtabs segmented-tabs" id="posterProviderTabs" role="tablist" aria-label="Trade ad formats">
         <button type="button" class="on" role="tab" id="posterTabRolimons" data-provider="rolimons" aria-selected="true" aria-controls="posterProviderPanel" onclick="showPosterProvider('rolimons')"><img class="source-icon" src="/static/rolimons.svg" alt="">Rolimons <span class="countbadge" id="rolimonsLoopCount" aria-hidden="true">0</span></button>
         <button type="button" role="tab" id="posterTabRoutility" data-provider="routility" aria-selected="false" aria-controls="posterProviderPanel" tabindex="-1" onclick="showPosterProvider('routility')"><img class="source-icon" src="/static/routility.png" alt="">RoUtility <span class="countbadge" id="routilityLoopCount" aria-hidden="true">0</span></button>
       </div>
@@ -800,21 +826,24 @@
       <div id="dcServers"></div>
       <div id="dcChannels" style="display:none"></div>
       <div id="dcComposer" style="display:none">
-      <div class="tabs subtabs" role="tablist" style="margin:0">
+        <div class="tabs subtabs segmented-tabs" role="tablist" aria-label="Discord composer">
           <button role="tab" data-subtab="msg" class="on" onclick="showSubTab('tab-dsender','msg',this)">Message</button>
           <button role="tab" data-subtab="send" onclick="showSubTab('tab-dsender','send',this)">Sending</button>
         </div>
         <div class="subtab on" data-subpane="msg">
-          <div class="field"><textarea id="dcMessage" aria-label="Message" placeholder="Write a message" spellcheck="false" style="min-height:120px"></textarea>
-            <span class="hint" id="dcMsgCount"></span></div>
           <div class="field">
+            <textarea id="dcMessage" aria-label="Message" placeholder="Write a message" spellcheck="false" style="min-height:120px"></textarea>
+            <span class="hint" id="dcMsgCount"></span>
+          </div>
+          <div class="dc-attachments">
+            <div id="dcAttList"></div>
             <div class="row">
               <input type="file" id="dcFiles" multiple style="display:none" aria-label="Add attachments" onchange="dcUploadFiles(this.files)">
               <button class="btn" onclick="$('dcFiles').click()">Add files</button>
               <span class="hint" id="dcAttMsg" role="status"></span>
-            <span class="hint" id="dcAttNotice" role="status" aria-live="polite"></span>
+              <span class="hint" id="dcAttNotice" role="status" aria-live="polite"></span>
             </div>
-            <div id="dcAttList" style="margin-top:8px"></div></div>
+          </div>
         </div>
         <div class="subtab" data-subpane="send">
           <div class="grid2">
@@ -969,6 +998,7 @@
 </main>
 
 <script src="/static/stable-dom.js"></script>
+<script id="startupResume" type="application/json">{{ resume | default(none) | tojson }}</script>
 <script>
 "use strict";
 const $ = id => document.getElementById(id);
@@ -1274,7 +1304,16 @@ function imgWarm(u){
   },60);
 }
 
-function showTab(name, btn){
+let workspaceSave = Promise.resolve();
+function saveWorkspace(patch){
+  const body = JSON.stringify({app: patch});
+  workspaceSave = workspaceSave.then(()=>fetch("/api/config", {
+    method:"POST", headers:{"Content-Type":"application/json"}, body, keepalive:true,
+  })).catch(()=>{});
+  return workspaceSave;
+}
+
+function showTab(name, btn, remember = true){
   document.querySelectorAll(".tab").forEach(t=>t.classList.remove("on"));
   $("tab-"+name).classList.add("on");
   // .subtabs rows are also .tabs: only clear the top row, or switching tabs
@@ -1282,6 +1321,7 @@ function showTab(name, btn){
   document.querySelectorAll(".tabs:not(.subtabs) button").forEach(b=>{b.classList.remove("on");b.setAttribute("aria-selected","false");});
   btn.classList.add("on");
   btn.setAttribute("aria-selected","true");
+  if(remember && cfgLoaded) saveWorkspace({last_tab: name});
 }
 function syncPosterRoutingHint(){
   $("posterRoutilityOnly").hidden = posterProvider !== "routility" ||
@@ -1325,7 +1365,7 @@ function restorePosterDraft(draft = {}){
   renderCustomGrid();
   renderOutTags();
 }
-function showPosterProvider(provider){
+function showPosterProvider(provider, remember = true){
   if(posterProvider === provider) return;
   rememberPosterDraft();
   loopSaveDrafts[posterProvider] = $("loopSaveName").value;
@@ -1348,6 +1388,7 @@ function showPosterProvider(provider){
   syncPosterRoutingHint();
   setHint("genMsg", "");
   renderLoop();
+  if(remember && cfgLoaded) saveWorkspace({last_poster_provider: provider});
 }
 
 function showSubTab(tab, name, btn){
@@ -1417,7 +1458,8 @@ function alertsFocus(side, ev){
 
 async function loadCfg(){
   try{
-    const r = await fetch("/api/config?full=1");
+    const r = await fetch("/api/config?full=1", {signal:AbortSignal.timeout(5000)});
+    if(!r.ok) throw new Error("HTTP " + r.status);
     cfg = await r.json();
   }catch(e){ console.error("could not load config: " + e); return; }
   const P = cfg.poster || {}, T = cfg.trade_alerts || {},
@@ -1475,17 +1517,6 @@ async function loadCfg(){
   renderPayToggles(A.payment_toggles || {});
   // discord sender
   $("s_discord_token").value = D.token || "";
-  $("dcMinInterval").value = D.min_interval ?? "";
-  $("dcMaxInterval").value = D.max_interval ?? "";
-  $("dcAutoStop").value = D.auto_stop ?? "";
-  dcRenderAtts();
-  dcRefreshSetups();
-  dcRangeHint();
-  // seed the composer target from config so the crumb answers "where is it
-  // sending?" even while the picker still sits on the server grid
-  dcGuild = D.guild_id ? {id: String(D.guild_id), name: D.guild_name || String(D.guild_id)} : null;
-  dcChannel = D.channel_id ? {id: String(D.channel_id), name: D.channel_name || String(D.channel_id)} : null;
-  dcShowStage("servers");
   // settings
   $("s_player_id").value = P.player_id ?? "";
   $("s_discord_user_id").value = S.discord_user_id || "";
@@ -3839,7 +3870,7 @@ async function loopDeleteSave(name, fail, site = posterProvider){
 
 const SVC_SECTION = {poster:"poster", alerts:"trade_alerts", deals:"adurite", dsender:"dsender"};
 
-async function svc(name, action){
+async function svc(name, action, resume = false){
   if(name === "poster" && action === "start"){
     // The list on screen is what runs, saved or not. Empty means refuse -
     // publishing [] would wipe a stored loop the user still wants.
@@ -3880,7 +3911,12 @@ async function svc(name, action){
   }
   let r;
   try{
-    r = await fetch(`/api/${name}/${action}`,{method:"POST"});
+    const options = {method:"POST"};
+    if(resume && name === "dsender" && action === "start"){
+      options.headers = {"Content-Type":"application/json"};
+      options.body = JSON.stringify({resume:true});
+    }
+    r = await fetch(`/api/${name}/${action}`,options);
   }catch{
     flashSaved(SVC_SECTION[name] || name, false, "Could not confirm the change. Check service status.");
     return;
@@ -3888,6 +3924,7 @@ async function svc(name, action){
   const d = await r.json().catch(()=>({}));
   if(!r.ok) flashSaved(SVC_SECTION[name] || name, false, d.error || `HTTP ${r.status}`);
   else if(name === "dsender" && action === "start") dcSetMsg("");
+  return r.ok;
 }
 
 function renderAlertDataWarning(st){
@@ -4057,7 +4094,7 @@ async function pollDiscordState(){
       $("dcWhoAlt").textContent = bits.join(" · ");
       $("dcProfileCard").classList.add("has-alt");
       $("dcTokenRow").style.display = "none";
-      if(!dcGuilds.length) dcLoadGuilds();
+      if(!dcGuilds.length) dcLoadGuilds(true);
     } else {
       el.textContent = st.recovery_required ? "Reconnect required" : st.connecting ? "Connecting…"
         : (st.error ? ("Not connected: " + st.error) : "Not connected");
@@ -4094,7 +4131,7 @@ async function dcConnect(){
   const d = await r.json().catch(()=>({}));
   if(!r.ok){ dcSetMsg(d.error || ("connect failed: HTTP " + r.status), false); return false; }
   dcSetMsg("", true);  // the profile card carries the state - nothing to echo
-  dcLoadGuilds();
+  dcLoadGuilds(true);
   return true;
 }
 
@@ -4166,7 +4203,8 @@ function dcShowStage(stage){
 }
 
 function dcBack(){
-  if(dcStage === "composer") dcShowStage("channels");
+  if(dcStage === "composer" && dcGuild && !Object.keys(dcChanMap).length) dcPickGuild(dcGuild.id);
+  else if(dcStage === "composer" && dcGuild) dcShowStage("channels");
   else dcShowStage("servers");
 }
 
@@ -4255,9 +4293,6 @@ function dcPickChannel(id){
 }
 
 // ---- persistence ----
-// Only the send-schedule fields survive a reload. Guild/channel/message live
-// in saved setups now - the old always-on restore made "where you left off"
-// indistinguishable from an actual save.
 function dcNumOrNull(id){
   const v = $(id).value.trim();
   return v === "" ? null : Number(v);
@@ -4272,10 +4307,11 @@ async function dcPersistComposer(signal){
     message: d.message, attachments: d.attachments,
     min_interval: d.min_interval, max_interval: d.max_interval,
     auto_stop: d.auto_stop, active_setup: dcLoadedSetup || ""};
+  const app = {last_discord_setup: patch.active_setup};
   try{
     const r = await fetch("/api/config",{method:"POST",
       headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({discord_sender: patch}), signal});
+      body:JSON.stringify({discord_sender: patch, app}), signal});
     if(!r.ok) return false;
     if(signal && signal.aborted) return false;
     if(cfg) cfg.discord_sender = Object.assign({}, cfg.discord_sender, patch);
@@ -4420,12 +4456,14 @@ function trapTab(root){
     else if(i < 0 || i === f.length - 1){ e.preventDefault(); first.focus(); }
   });
 }
-function appConfirm(msg, buttons){
+function appConfirm(msg, buttons, title = ""){
   return new Promise(resolve=>{
     const back = document.createElement("div");
-    back.className = "modal-back open";
+    back.className = "modal-back open" + (title ? " resume-back" : "");
     back.innerHTML =
-      '<div class="modal" role="dialog" aria-modal="true" aria-label="Confirm" style="width:auto;max-width:420px">' +
+      '<div class="modal" role="dialog" aria-modal="true" aria-label="' + esc(title || "Confirm") +
+      '" style="width:auto;max-width:420px">' +
+      (title ? '<h2>' + esc(title) + '</h2>' : '') +
       '<p style="white-space:pre-line;margin:0">' + esc(msg) + '</p>' +
       '<div class="row" style="justify-content:flex-end;margin-top:14px"></div></div>';
     const row = back.querySelector(".row");
@@ -4626,26 +4664,28 @@ async function dcLoadSetup(name){
   await dcApplySetup(p);
   dcLoadedSetup = p.name || name;
   dcRenderSetups();
+  await saveWorkspace({last_discord_setup: dcLoadedSetup});
+}
+
+function dcFillComposer(p){
+  dcAtts = (p.attachments || []).slice();
+  $("dcMessage").value = p.message || "";
+  $("dcMsgCount").textContent = $("dcMessage").value.length + " chars";
+  $("dcMinInterval").value = p.min_interval ?? "";
+  $("dcMaxInterval").value = p.max_interval ?? "";
+  $("dcAutoStop").value = p.auto_stop ?? "";
+  dcRenderAtts(); dcRangeHint();
 }
 
 async function dcApplySetup(p){
   dcWarn("");
-  const apply = ()=>{
-    dcAtts = (p.attachments || []).slice();
-    $("dcMessage").value = p.message || "";
-    $("dcMsgCount").textContent = $("dcMessage").value.length + " chars";
-    $("dcMinInterval").value = p.min_interval ?? "";
-    $("dcMaxInterval").value = p.max_interval ?? "";
-    $("dcAutoStop").value = p.auto_stop ?? "";
-    dcRenderAtts(); dcRangeHint();
-  };
   dcGuild = p.guild_id ? {id: String(p.guild_id), name: p.guild_name || ""} : null;
   dcChannel = p.channel_id ? {id: String(p.channel_id), name: p.channel_name || ""} : null;
-  if(!dcGuild){ apply(); dcShowStage("composer"); return; }
+  if(!dcGuild){ dcFillComposer(p); dcShowStage("composer"); return; }
   // the grid + channel map have to exist before we can select anything in them
   if(!dcGuilds.length) await dcLoadGuilds(true);
   if(!dcGuilds.some(g => g.id === dcGuild.id)){
-    apply();
+    dcFillComposer(p);
     dcWarn('you are no longer in <b>' + esc(dcGuild.name || dcGuild.id) + '</b> - '
       + 'Use Back to choose another server. '
       + '<button class="btn" onclick="dcShowStage(\'servers\')">Back</button>'
@@ -4661,7 +4701,7 @@ async function dcApplySetup(p){
     groups = d.groups || [];
   }catch(e){ dcProfileMsg(String(e), false); }
   dcRenderChannels(groups);
-  apply();
+  dcFillComposer(p);
   if(dcChannel && !dcChanMap[dcChannel.id]){
     dcChannel = {id: dcChannel.id, name: (dcChannel.name || dcChannel.id) + " (hidden)"};
     dcWarn('<b>#' + esc(p.channel_name || p.channel_id) + '</b> is hidden or gone - '
@@ -4932,6 +4972,77 @@ function syncHeaderH(){
   const h = document.querySelector("header");
   if(h) document.documentElement.style.setProperty("--hdr", h.offsetHeight + "px");
 }
+
+const startupResume = JSON.parse($("startupResume").textContent);
+const tabButtons = [...document.querySelectorAll("button[data-tab]")];
+
+async function restoreWorkspace(){
+  const app = cfg.app || {};
+  const tab = tabButtons.find(btn=>btn.dataset.tab === app.last_tab);
+  if(tab) showTab(tab.dataset.tab, tab, false);
+  if(Object.hasOwn(POSTER_PROVIDER_NAMES, app.last_poster_provider))
+    showPosterProvider(app.last_poster_provider, false);
+
+  let composer = cfg.discord_sender || {};
+  dcLoadedSetup = composer.active_setup || "";
+  const name = app.last_discord_setup;
+  // A pending resume uses the same destination and message as the last run.
+  if(name && name !== dcLoadedSetup && !startupResume?.services.includes("dsender")){
+    try{
+      const r = await fetch("/api/discord/saves/" + encodeURIComponent(name), {
+        signal:AbortSignal.timeout(3000),
+      });
+      if(!r.ok) throw new Error("HTTP " + r.status);
+      composer = await r.json();
+      dcLoadedSetup = name;
+    }catch{
+      dcProfileMsg("Could not restore the last Discord setup.", false);
+    }
+  }
+  dcGuild = composer.guild_id ? {id:String(composer.guild_id), name:composer.guild_name || ""} : null;
+  dcChannel = composer.channel_id ? {id:String(composer.channel_id), name:composer.channel_name || ""} : null;
+  dcFillComposer(composer);
+  dcShowStage(dcChannel || dcLoadedSetup ? "composer" : "servers");
+  dcRefreshSetups();
+}
+
+async function offerResume(){
+  if(!startupResume) return;
+  const key = "resume:" + startupResume.id;
+  try{ if(sessionStorage.getItem(key)) return; }catch{}
+  const tabs = tabButtons.filter(btn=>startupResume.services.includes(btn.dataset.tab));
+  if(!tabs.length) return;
+  const resume = await appConfirm(tabs.map(btn=>btn.textContent.trim()).join("\n"), [
+    {label:"Keep stopped", value:false},
+    {label:"Resume", value:true, cls:"btn-primary"},
+  ], "Resume services?");
+  try{ sessionStorage.setItem(key, "1"); }catch{}
+  if(!resume) return;
+  const results = await Promise.all(tabs.map(async btn=>{
+    const name = btn.dataset.tab;
+    try{ return await svc(name, "start", true); }
+    catch{
+      flashSaved(SVC_SECTION[name], false, "Could not resume. Check service status.");
+      return false;
+    }
+  }));
+  const failed = tabs[results.findIndex(ok=>!ok)];
+  if(failed) showTab(failed.dataset.tab, failed);
+}
+
+async function bootWorkspace(){
+  try{
+    await loadCfg();
+    if(cfgLoaded) await restoreWorkspace();
+  }finally{
+    delete document.documentElement.dataset.booting;
+  }
+  if(!cfgLoaded) return;
+  pollDiscordState();
+  dcPruneOrphans();
+  await offerResume();
+}
+
 addEventListener("resize", syncHeaderH);
 syncHeaderH();
 setInterval(async ()=>{
@@ -4941,11 +5052,10 @@ setInterval(async ()=>{
 setInterval(pollDiscordState, 3000);
 dcWire();
 dcShowStage("servers");
-pollDiscordState();
 wireAutosave();
 wireLiveExtraLimit();
-loadCfg().then(dcPruneOrphans).catch(e=>console.error(e));
 applyTheme();
+bootWorkspace().catch(e=>console.error(e));
 
 // Debug traces record control names, never typed values or credentials.
 for(const kind of ['click','change']) document.addEventListener(kind,event=>{

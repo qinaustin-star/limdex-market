@@ -121,6 +121,63 @@ class TestServiceRun(_CfgFixture):
         self.assertEqual(fake.sent[0], ("9", "hello", []))
         self.assertEqual(svc.status()["sent"], 2)
 
+    def test_resume_waits_only_the_remaining_time_and_keeps_auto_stop_count(self):
+        self._set(token="t", channel_id="9", message="hello",
+                  min_interval=1, max_interval=1, auto_stop=2)
+        clock = 1000
+        send_times = []
+        fake = _FakeManager(connected=True)
+        original_send = fake.send
+
+        def send(*args):
+            send_times.append(clock)
+            return original_send(*args)
+
+        def sleep(seconds):
+            nonlocal clock
+            clock += seconds
+
+        previous = DiscordSenderService()
+        resumed = DiscordSenderService()
+        with (mock.patch.object(dc, "manager", fake),
+              mock.patch.object(fake, "send", side_effect=send),
+              mock.patch("services.discord_sender.time.time", side_effect=lambda: clock),
+              mock.patch.object(previous, "sleep", side_effect=lambda _: previous.stop()),
+              mock.patch.object(resumed, "sleep", side_effect=sleep)):
+            previous.run()
+            clock += 35
+            resumed.run(resume=True)
+            DiscordSenderService().run(resume=True)
+
+        self.assertEqual(send_times, [1000, 1060])
+        self.assertEqual(resumed.status()["sent"], 2)
+
+    def test_resume_without_matching_history_waits_a_full_interval(self):
+        self._set(token="t", channel_id="9", message="hello", min_interval=1, max_interval=None)
+        svc = DiscordSenderService()
+        svc._save_schedule("8", 999, 1)
+        fake = _FakeManager(connected=True)
+        with (mock.patch.object(dc, "manager", fake),
+              mock.patch("services.discord_sender.time.time", return_value=1000),
+              mock.patch.object(svc, "sleep", side_effect=lambda _: svc.stop())):
+            svc.run(resume=True)
+
+        self.assertEqual(fake.sent, [])
+        self.assertEqual(svc._read_schedule("9"), (1060, 0))
+
+    def test_resume_sends_when_saved_deadline_has_passed(self):
+        self._set(token="t", channel_id="9", message="hello",
+                  min_interval=1, max_interval=1, auto_stop=2)
+        svc = DiscordSenderService()
+        svc._save_schedule("9", 999, 1)
+        fake = _FakeManager(connected=True)
+        with (mock.patch.object(dc, "manager", fake),
+              mock.patch("services.discord_sender.time.time", return_value=1000),
+              mock.patch.object(svc, "sleep", side_effect=AssertionError("unexpected wait"))):
+            svc.run(resume=True)
+
+        self.assertEqual(len(fake.sent), 1)
+
     def test_send_error_stops_and_records(self):
         self._set(token="t", channel_id="9", message="hi",
                   min_interval=0.001, max_interval=0.001)
@@ -276,6 +333,16 @@ class TestDiscordRoutes(_CfgFixture):
         super().setUp()
         self.app = srv.create_app().test_client()
         self.fake = _FakeManager()
+
+    def test_start_route_passes_resume_option_only_for_discord_resume(self):
+        from services.registry import registry
+
+        with mock.patch.object(registry["dsender"], "start", return_value=True) as start:
+            self.assertEqual(self.app.post("/api/dsender/start", json={"resume": True}).status_code, 200)
+            start.assert_called_once_with(resume=True)
+            start.reset_mock()
+            self.assertEqual(self.app.post("/api/dsender/start").status_code, 200)
+            start.assert_called_once_with()
 
     def test_masked_config_hides_token(self):
         self._set(token="SUPER-SECRET-TOKEN")

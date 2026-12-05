@@ -22,7 +22,7 @@ class BaseService:
         self._debug_cfg = {}
 
     # ---- lifecycle ----
-    def start(self):
+    def start(self, **run_options):
         """Spawn the thread unless one is already alive. Returns True when a
         new thread was started; False when the old one is still dying (the
         caller should say so instead of reporting a silent success)."""
@@ -32,7 +32,7 @@ class BaseService:
             self._stop_event.clear()
             self._started_at = time.time()
             self._thread = threading.Thread(
-                target=self._run_guarded, daemon=True, name=self.NAME)
+                target=self._run_guarded, kwargs=run_options, daemon=True, name=self.NAME)
             self._thread.start()
             return True
 
@@ -65,10 +65,10 @@ class BaseService:
                 with self._lock:
                     self._send_in_flight = False
 
-    def _run_guarded(self):
+    def _run_guarded(self, **run_options):
         self.log(f"{self.NAME} started")
         try:
-            self.run()
+            self.run(**run_options)
         except Exception as e:  # keep the thread from dying silently
             self.log(f"[ERROR] {e}")
             # self.log only reaches the UI ring - without this the traceback

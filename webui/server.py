@@ -11,6 +11,7 @@ import re
 import time
 import traceback
 from threading import Lock
+from uuid import uuid4
 
 from flask import Flask, g, jsonify, request, render_template, send_file, got_request_exception
 
@@ -133,8 +134,9 @@ def _poster_loops_error(loops):
     return None
 
 
-def create_app():
+def create_app(*, resume_services=()):
     app = Flask(__name__)
+    resume = {"services": list(resume_services), "id": uuid4().hex} if resume_services else None
 
     @app.before_request
     def _action_timer():
@@ -194,7 +196,7 @@ def create_app():
 
     @app.get("/")
     def index():
-        return render_template("index.html")
+        return render_template("index.html", resume=resume)
 
     # ---- config ----
     @app.get("/api/config")
@@ -216,6 +218,18 @@ def create_app():
         body = request.get_json(silent=True) or {}
         if not isinstance(body, dict) or not body:
             return jsonify({"error": "body must be a JSON object"}), 400
+        preferences = body.get("app")
+        if isinstance(preferences, dict):
+            if ("last_tab" in preferences and
+                    preferences["last_tab"] not in ("poster", "alerts", "deals", "dsender")):
+                return jsonify({"error": "Unknown workspace tab"}), 400
+            if ("last_poster_provider" in preferences and
+                    preferences["last_poster_provider"] not in tuple(poster_loops.PROVIDERS)):
+                return jsonify({"error": "Unknown workspace posting site"}), 400
+            if "last_discord_setup" in preferences:
+                name = preferences["last_discord_setup"]
+                if not isinstance(name, str) or (name and not re.fullmatch(r"[\w -]{1,60}", name)):
+                    return jsonify({"error": "Invalid workspace setup name"}), 400
         poster = body.get("poster")
         if isinstance(poster, dict):
             for key in ("delay_minutes", "routility_delay_minutes"):
@@ -999,8 +1013,12 @@ def create_app():
         svc = _svc(name)
         if svc is None:
             return jsonify({"error": f"unknown service '{name}'"}), 404
+        options = request.get_json(silent=True) if name == "dsender" else None
         try:
-            started = svc.start()
+            if isinstance(options, dict) and options.get("resume") is True:
+                started = svc.start(resume=True)
+            else:
+                started = svc.start()
         except Exception as e:
             return jsonify({"error": str(e)}), 500
         if not started:
