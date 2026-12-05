@@ -170,6 +170,16 @@
   .loop-menu .loop-menu-remove{color:var(--danger-text);border-top:1px solid var(--line-soft);border-radius:0;margin-top:4px;padding-top:10px}
   .loop-menu-reason{display:block;max-width:240px;padding:2px 10px 6px;color:var(--dim);font-size:var(--fs-xs)}
   .loop-menu-reason[hidden]{display:none}
+  .trade-item-info{position:fixed;z-index:400;width:236px;max-width:calc(100vw - 16px);padding:12px;background:var(--panel);
+    border:1px solid var(--line-strong);border-radius:var(--radius-md);box-shadow:var(--shadow-2);font-size:var(--fs-base);cursor:default}
+  .trade-item-info[hidden]{display:none}
+  .trade-item-info-name{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-weight:var(--fw-semibold);overflow-wrap:anywhere;line-height:1.4}
+  .trade-item-info-source{display:flex;align-items:center;gap:6px;margin-top:5px;color:var(--dim);font-size:var(--fs-xs)}
+  .trade-item-info-source img{width:13px;height:13px;object-fit:contain}
+  .trade-item-info dl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 16px;margin:12px 0 0}
+  .trade-item-info dt{color:var(--dim)}
+  .trade-item-info dd{margin:0;max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums}
+  [data-loop-item]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
   .loop-row.is-dragging{opacity:.3}
   .loop-drag-ghost{position:fixed;z-index:6500;pointer-events:none;margin:0;box-shadow:var(--shadow-2);
     border-color:var(--accent);opacity:.95;cursor:grabbing;transform:rotate(1deg)}
@@ -1060,6 +1070,12 @@ try{
     </div>
   </div>
 
+  <div class="trade-item-info" id="loopItemTooltip" role="tooltip" hidden>
+    <div class="trade-item-info-name" data-info="name"></div>
+    <div class="trade-item-info-source"><img data-info="icon" alt=""><span data-info="source"></span></div>
+    <dl><dt data-info="valueLabel">Value</dt><dd data-info="value"></dd><dt>RAP</dt><dd data-info="rap"></dd><dt>Demand</dt><dd data-info="demand"></dd></dl>
+  </div>
+
   <div class="loop-menu" id="loopContextMenu" role="menu" aria-label="Trade actions" hidden>
     <button type="button" role="menuitem" data-action="edit"><svg class="control-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5 4 4M4 20l4-1L20 7a2.8 2.8 0 0 0-4-4L4 15z"/></svg>Edit</button>
     <button type="button" role="menuitem" data-action="copy"><svg class="control-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M15 8V4H4v11h4"/></svg><span id="loopCopyLabel">Copy to RoUtility</span></button>
@@ -1133,6 +1149,7 @@ try{
 
 <script src="/static/stable-dom.js"></script>
 <script src="/static/trade-loop-drag.js"></script>
+<script src="/static/trade-item-info.js"></script>
 <script id="startupResume" type="application/json">{{ resume | default(none) | tojson }}</script>
 <script>
 "use strict";
@@ -3468,6 +3485,34 @@ function miniIcon(url, title, cls, showTitle = true){
   return `<img alt="${esc(title || "")}"${showTitle?` title="${esc(title || "")}"`:""} src="${esc(img(url))}"${cls?` class="${cls}"`:""} onerror="this.remove()">`;
 }
 
+function loopItemTile(id, card, cls = ""){
+  const name = card?.name || "Item " + id;
+  const attrs = `data-loop-item="${esc(id)}" tabindex="0"`;
+  if(card?.image_url) return miniIcon(card.image_url, name, cls, false).replace("<img ", `<img ${attrs} `);
+  return `<span ${attrs} class="mini${cls ? " " + cls : ""}" role="img" aria-label="${esc(name)}">${IMG_PH}</span>`;
+}
+
+function tradeItemDetails(id){
+  const card = outCache[String(id)] || cardById(id);
+  const rolimons = displayValueBasis === "rolimons_value";
+  const usd = displayValueBasis === "routility_usd";
+  const price = card ? shownAdValue(card) : null;
+  const level = card ? demLvl(card) : -1;
+  const number = value => Number.isFinite(Number(value)) && value != null && value !== "" && Number(value) >= 0 ? Number(value).toLocaleString() : "Unavailable";
+  return {
+    name:card?.name || "Item " + id,
+    source:rolimons ? "Rolimons" : "RoUtility",
+    icon:rolimons ? "/static/rolimons.svg" : "/static/routility.png",
+    valueLabel:usd ? "Value (USD)" : "Value",
+    value:!card ? "Unavailable" : rolimons && !(Number(card.value) > 0) ? "Not valued" :
+      price == null ? "Unavailable" : usd ? usdText(price) : number(price),
+    rap:number(card?.rap),
+    demand:level < 0 ? "Unknown" : DEMAND_NAMES[level][0].toUpperCase() + DEMAND_NAMES[level].slice(1),
+  };
+}
+
+const loopItemInfo = TradeItemInfo.attach($("loopList"), $("loopItemTooltip"), {details:tradeItemDetails});
+
 const ROBUX_ICON = "/static/robux_icon.png";
 { const rbxImg = $("builderRobuxIcon"); if(rbxImg) rbxImg.src = ROBUX_ICON; }
 
@@ -3497,8 +3542,7 @@ function loopPreview(t){
     off = [0,1,2,3].map(k=>{
       const id = ids[k], c = id != null ? cardById(id) : null;
       const cls = "rk"+(k+1);  // gold/silver/bronze/iron ring = rank
-      return c && c.image_url ? miniIcon(c.image_url, c.name, cls)
-                             : ph(c ? c.name : "", cls);
+      return id != null ? loopItemTile(id, c, cls) : ph("", cls);
     }).join("");
   }
   else if(t.kind === "random4")
@@ -3506,13 +3550,11 @@ function loopPreview(t){
   else off = (t.offering || []).map(x=>{
     if(x === "__RANDOM__") return `<span class="mini" aria-label="Random">${IC.dice}</span>`;
     const c = cardById(x);
-    return c && c.image_url ? miniIcon(c.image_url, c.name)
-                           : ph(c ? c.name : "ID:"+x);
+    return loopItemTile(x, c);
   }).join("");
   const ask = [...(t.asking_ids || []).map(id=>{
       const c = outCache[String(id)] || cardById(id);
-      return c && c.image_url ? miniIcon(c.image_url, c.name)
-                             : ph(c ? c.name : "ID:"+id);
+      return loopItemTile(id, c);
     }),
     ...(t.asking_tags || []).map(id=>{
       const tg = tagList.find(t=>t.id === id) || {};
@@ -3563,7 +3605,7 @@ function renderLoop(){
     <div class="loop-row${posterEdits[posterProvider]?.trade === t ? " is-editing" : ""}" data-trade-key="${loopTradeKey(t)}"
       data-render-key="loop-${loopTradeKey(t)}" tabindex="0" role="listitem" aria-label="Trade ${i + 1}"
       aria-posinset="${i + 1}" aria-setsize="${loopTrades.length}" aria-describedby="loopDragHelp" aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown Control+d Shift+F10"
-      title="Right-click for actions">
+      >
       <div class="loop-card-top">
         <div class="loop-heading"><span class="loop-grip" aria-hidden="true">${IC_SVG('<path d="M9 5h.01M15 5h.01M9 12h.01M15 12h.01M9 19h.01M15 19h.01"/>')}</span><span class="loop-heading-label">Trade</span><b class="loop-position">${i + 1}</b>${posterEdits[posterProvider]?.trade === t ? '<span class="loop-edit-label">Editing</span>' : ""}
         ${(t.offering || []).some(x => staleLoopIds.has(String(x)))
@@ -3576,6 +3618,7 @@ function renderLoop(){
       <div class="miniprev loop-preview">${loopPreview(t)}</div>
     </div>`).join("") || emptyState("No trades yet", ""));
   renderLoopNotice();
+  loopItemInfo.refresh();
 }
 
 function loopTradeKey(trade){
@@ -3627,6 +3670,7 @@ function toggleLoopMenu(button, event){
 }
 
 function openLoopMenu(row, x, y, keyboard = false, alignEnd = false){
+  loopItemInfo.hide();
   const trade = loopTrades.find(t=>loopTradeKey(t) === row.dataset.tradeKey);
   if(!trade) return;
   loopDrag.cancel();
@@ -3809,6 +3853,7 @@ function setPosterPane(pane){
 function openTradeEditDialog(site){
   const overlay = $("tradeEditOverlay"), composer = $("posterComposer"), home = $("posterComposerHome");
   if(overlay.classList.contains("open")) return;
+  loopItemInfo.hide();
   closeLoopMenu();
   loopDrag.cancel();
   tradeEditReturnFocus = document.activeElement;
