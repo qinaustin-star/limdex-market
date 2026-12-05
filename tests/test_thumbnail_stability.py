@@ -42,6 +42,11 @@ def api(path):
     return jsonify(ok=True,running=False,connected=False,loops=[],setups=[],tags=[],ids=[])
 
 
+def edit_trade(page, number):
+    page.get_by_role('button', name=f'Actions for trade {number}', exact=True).click()
+    page.get_by_role('menuitem', name='Edit', exact=True).click()
+
+
 class ThumbnailStabilityTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -311,7 +316,7 @@ class ThumbnailStabilityTests(unittest.TestCase):
         self.assertEqual(saved["trades"][0], other["trades"][1])
         self.page.wait_for_function("activeSaves.routility === 'RoUtility offers'")
         self.assertTrue(self.page.locator("#loopMsg").is_hidden())
-        self.page.get_by_role("button", name="Edit trade 1", exact=True).click()
+        edit_trade(self.page, 1)
         self.page.wait_for_function("document.querySelector('#loopOfferUsd').value === '15'")
         self.assertEqual(cash.input_value(), "15")
         self.assertEqual(self.page.get_by_text("Posts to RoUtility only", exact=True).count(), 0)
@@ -342,9 +347,9 @@ class ThumbnailStabilityTests(unittest.TestCase):
         self.assertEqual(requested.input_value(), "")
 
         self.page.locator("#posterTabRolimons").click()
-        self.assertEqual(self.page.get_by_role("button", name="Edit trade 1", exact=True).count(), 0)
+        self.assertEqual(self.page.get_by_role("listitem", name="Trade 1", exact=True).count(), 0)
         self.page.locator("#posterTabRoutility").click()
-        self.page.get_by_role("button", name="Edit trade 1", exact=True).click()
+        edit_trade(self.page, 1)
         self.page.wait_for_function("document.querySelector('#loopRequestRobux').value === '1500'")
         self.assertEqual(requested.input_value(), "1500")
 

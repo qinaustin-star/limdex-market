@@ -29,8 +29,8 @@ class TradeLoopInteractions(unittest.TestCase):
     def start_drag(self, index=0):
         row = self.page.locator('#loopList .loop-row').nth(index)
         row.scroll_into_view_if_needed()
-        box = row.locator('.loop-heading').bounding_box()
-        x, y = box['x'] + 20, box['y'] + box['height']/2
+        box = row.locator('.loop-grip').bounding_box()
+        x, y = box['x'] + box['width']/2, box['y'] + box['height']/2
         self.page.mouse.move(x, y)
         self.page.mouse.down()
         self.page.mouse.move(x + 7, y)
@@ -55,7 +55,7 @@ class TradeLoopInteractions(unittest.TestCase):
 
     def test_small_drift_and_button_presses_do_not_drag_or_publish(self):
         row = self.page.locator('#loopList .loop-row').first
-        box = row.locator('.loop-heading').bounding_box()
+        box = row.locator('.loop-grip').bounding_box()
         x, y = box['x'] + 20, box['y'] + 5
         self.page.mouse.move(x, y)
         self.page.mouse.down()
@@ -65,16 +65,36 @@ class TradeLoopInteractions(unittest.TestCase):
         self.assertEqual(self.order(), [10, 20, 30])
         self.assertEqual(self.writes, [])
 
-        button = self.page.get_by_role('button', name='Edit trade 1', exact=True)
+        button = self.page.get_by_role('button', name='Actions for trade 1', exact=True)
         box = button.bounding_box()
         self.page.mouse.move(box['x'] + 10, box['y'] + 10)
         self.page.mouse.down()
         self.page.mouse.move(box['x'] + 17, box['y'] + 10)
         expect(self.page.locator('.loop-drag-ghost')).to_have_count(0)
         self.page.mouse.up()
+        expect(self.page.get_by_role('menu', name='Trade actions')).to_be_visible()
+        self.page.get_by_role('menuitem', name='Edit', exact=True).click()
         expect(self.page.locator('#tradeEditOverlay')).to_be_visible()
         self.assertEqual(self.order(), [10, 20, 30])
         self.assertEqual(self.writes, [])
+
+    def test_whole_card_can_drag_with_a_normal_cursor_before_the_threshold(self):
+        row = self.page.locator('#loopList .loop-row').first
+        expect(row).to_have_css('cursor', 'default')
+        expect(row.locator('.loop-grip')).to_have_css('cursor', 'grab')
+        box = row.locator('.loop-preview').bounding_box()
+        self.page.mouse.move(box['x'] + box['width']/2, box['y'] + 10)
+        self.page.mouse.down()
+        self.page.mouse.move(box['x'] + box['width']/2 + 25, box['y'] + 30)
+        expect(self.page.locator('.loop-drag-ghost')).to_have_count(1)
+        expect(self.page.locator('body')).to_have_css('cursor', 'grabbing')
+        self.page.keyboard.press('Escape')
+        self.page.mouse.up()
+        self.assertEqual(self.order(), [10,20,30])
+        self.assertEqual(self.writes, [])
+        self.start_drag()
+        self.page.keyboard.press('Escape')
+        self.page.mouse.up()
 
     def test_drag_commits_only_on_release_and_publishes_the_order(self):
         self.start_drag()
@@ -141,13 +161,13 @@ class TradeLoopInteractions(unittest.TestCase):
         self.assertEqual(self.order(), [20, 10, 30])
         self.page.locator('#loopList .loop-row').nth(1).press('Control+d')
         self.assertEqual(self.order(), [20, 10, 10, 30])
-        self.page.get_by_role('button', name='Edit trade 1', exact=True).focus()
+        self.page.get_by_role('button', name='Actions for trade 1', exact=True).focus()
         self.page.keyboard.press('Alt+ArrowDown')
         self.assertEqual(self.order(), [20, 10, 10, 30])
 
     def test_edit_save_follows_the_trade_after_reorder_and_restores_creation_draft(self):
         self.page.evaluate("customSel=['303'];outOrder=['101'];$('loopRobux').value='7';renderBuilder()")
-        self.page.get_by_role('button', name='Edit trade 2', exact=True).click()
+        fixture.edit_trade(self.page, 2)
         expect(self.page.locator('#tradeEditTitle')).to_have_text('Edit trade 2')
         self.assertEqual(self.order(), [10, 20, 30])
         self.assertEqual(self.writes, [])
@@ -161,13 +181,13 @@ class TradeLoopInteractions(unittest.TestCase):
         self.assertEqual(self.page.locator('#loopRobux').input_value(), '7')
 
     def test_cancel_keeps_original_and_delete_during_edit_does_not_resurrect_it(self):
-        self.page.get_by_role('button', name='Edit trade 2', exact=True).click()
+        fixture.edit_trade(self.page, 2)
         expect(self.page.locator('#tradeEditOverlay')).to_be_visible()
         self.page.locator('#loopRobux').fill('999')
         self.page.locator('#tradeEditOverlay').get_by_role('button', name='Cancel').click()
         self.assertEqual(self.order(), [10, 20, 30])
         self.assertEqual(self.writes, [])
-        self.page.get_by_role('button', name='Edit trade 2', exact=True).click()
+        fixture.edit_trade(self.page, 2)
         expect(self.page.locator('#tradeEditOverlay')).to_be_visible()
         self.page.evaluate('removeTrade(1)')
         self.assertEqual(self.order(), [10, 30])
@@ -175,7 +195,7 @@ class TradeLoopInteractions(unittest.TestCase):
         expect(self.page.locator('#genTradeBtn')).to_have_text('Generate trade')
 
     def test_external_provider_switch_and_loading_cancel_the_dialog_safely(self):
-        self.page.get_by_role('button', name='Edit trade 2', exact=True).click()
+        fixture.edit_trade(self.page, 2)
         expect(self.page.locator('#tradeEditOverlay')).to_be_visible()
         self.page.locator('#loopRobux').fill('88')
         self.page.evaluate("showPosterProvider('routility')")
@@ -183,7 +203,7 @@ class TradeLoopInteractions(unittest.TestCase):
         self.page.locator('#posterTabRolimons').click()
         self.assertEqual(self.page.locator('#loopRobux').input_value(), '0')
         self.assertEqual(self.order(), [10, 20, 30])
-        self.page.get_by_role('button', name='Edit trade 2', exact=True).click()
+        fixture.edit_trade(self.page, 2)
         expect(self.page.locator('#tradeEditOverlay')).to_be_visible()
         self.page.evaluate("setPosterLoops({...posterLoops,rolimons:[{kind:'custom',offering:[303],asking_ids:[101],offer_robux:55}]});renderLoop()")
         expect(self.page.locator('#tradeEditOverlay')).to_be_hidden()
@@ -192,7 +212,7 @@ class TradeLoopInteractions(unittest.TestCase):
 
     def test_unavailable_edit_anyway_keeps_the_row_until_saved(self):
         self.page.route('**/api/inventory', lambda route: route.fulfill(json={'cards':[]}))
-        self.page.get_by_role('button', name='Edit trade 2', exact=True).click()
+        fixture.edit_trade(self.page, 2)
         self.page.locator('#unavailLoadBtn').click()
         expect(self.page.locator('#tradeEditOverlay')).to_be_visible()
         self.assertEqual(self.order(), [10, 20, 30])
@@ -202,8 +222,9 @@ class TradeLoopInteractions(unittest.TestCase):
         held = []
         self.page.route('**/api/inventory', lambda route: held.append(route))
         with self.page.expect_request('**/api/inventory'):
-            self.page.get_by_role('button', name='Edit trade 2', exact=True).click()
-        self.page.get_by_role('button', name='Remove trade 2', exact=True).click()
+            fixture.edit_trade(self.page, 2)
+        self.page.get_by_role('listitem', name='Trade 2', exact=True).click(button='right')
+        self.page.get_by_role('menuitem', name='Remove', exact=True).click()
         with self.page.expect_response('**/api/inventory'):
             held[0].fulfill(json={'cards':fixture.CARDS})
         self.page.evaluate('()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))')
@@ -226,7 +247,7 @@ class TradeLoopInteractions(unittest.TestCase):
                     self.page.locator('#loopList').scroll_into_view_if_needed()
                     self.assertTrue(self.page.locator('#loopList .loop-row').evaluate_all("""rows=>rows.every(row=>{
                       const box=row.getBoundingClientRect();
-                      return row.scrollWidth<=row.clientWidth && [...row.querySelectorAll('img,.mini,.loop-actions')].every(el=>{
+                      return row.scrollWidth<=row.clientWidth && [...row.querySelectorAll('img,.mini,.loop-menu-trigger')].every(el=>{
                         const rect=el.getBoundingClientRect();return rect.left>=box.left && rect.right<=box.right;
                       });
                     })"""))

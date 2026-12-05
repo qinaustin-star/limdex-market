@@ -28,6 +28,22 @@ class TradeLoopDialogMenu(unittest.TestCase):
         self.page.locator('#loopList .loop-row').nth(index).click(button='right')
         expect(self.menu).to_be_visible()
 
+    def test_one_actions_button_replaces_edit_and_remove_and_toggles_the_menu(self):
+        row = self.page.get_by_role('listitem', name='Trade 1', exact=True)
+        self.assertEqual(row.get_by_role('button').count(), 1)
+        button = row.get_by_role('button', name='Actions for trade 1', exact=True)
+        button.click()
+        expect(self.menu).to_be_visible()
+        expect(button).to_have_attribute('aria-expanded', 'true')
+        button.click()
+        expect(self.menu).to_be_hidden()
+        expect(button).to_have_attribute('aria-expanded', 'false')
+        button.press('Enter')
+        expect(self.menu).to_be_visible()
+        self.page.keyboard.press('Escape')
+        expect(button).to_be_focused()
+        self.assertGreaterEqual(row.locator('.loop-items img').first.evaluate('el=>el.getBoundingClientRect().width'), 48)
+
     def test_copy_both_directions_preserves_original_and_publishes_destination(self):
         self.open_menu()
         with self.page.expect_request(lambda req: req.url.endswith('/api/config') and req.method == 'POST'
@@ -126,8 +142,9 @@ class TradeLoopDialogMenu(unittest.TestCase):
     def test_popup_cancel_close_escape_and_backdrop_leave_the_loop_unchanged(self):
         for close in ('cancel','close','escape','backdrop'):
             with self.subTest(close=close):
-                opener = self.page.get_by_role('button', name='Edit trade 2', exact=True)
+                opener = self.page.get_by_role('button', name='Actions for trade 2', exact=True)
                 opener.click()
+                self.menu.get_by_role('menuitem', name='Edit', exact=True).click()
                 expect(self.dialog).to_be_visible()
                 self.page.locator('#loopRobux').fill('77')
                 if close == 'cancel':
@@ -144,7 +161,7 @@ class TradeLoopDialogMenu(unittest.TestCase):
                 expect(opener).to_be_focused()
 
     def test_popup_focus_trap_and_narrow_footer_remain_usable(self):
-        self.page.get_by_role('button', name='Edit trade 2', exact=True).click()
+        fixture.edit_trade(self.page, 2)
         expect(self.dialog).to_be_visible()
         self.page.keyboard.press('Tab')
         expect(self.dialog.get_by_role('button', name='Close trade editor')).to_be_focused()
@@ -162,7 +179,7 @@ class TradeLoopDialogMenu(unittest.TestCase):
 
     def test_invalid_robux_keeps_popup_open_and_reveals_the_error(self):
         self.page.set_viewport_size({'width':480,'height':680})
-        self.page.get_by_role('button', name='Edit trade 2', exact=True).click()
+        fixture.edit_trade(self.page, 2)
         expect(self.dialog).to_be_visible()
         self.page.locator('#pOffCell').click()
         self.page.locator('#loopRobux').fill('900')
@@ -200,6 +217,25 @@ class TradeLoopDialogMenu(unittest.TestCase):
                     self.assertTrue(all(size['fits'] for size in sizes), sizes)
                     self.assertLess(max(size['height'] for size in sizes)-min(size['height'] for size in sizes),1)
         self.assertEqual(self.page.locator('.loop-money [title="1,000,000,000 Robux"]').count(),2)
+
+    def test_robux_is_centered_under_the_visible_items_on_each_side(self):
+        self.page.evaluate("""() => {
+          setPosterLoops({rolimons:[],routility:[1,2,3,4].map(count=>({kind:'custom',
+            offering:Array(count).fill(101),asking_ids:Array(count).fill(202),
+            offer_robux:100,request_robux:200}))});
+          showPosterProvider('routility');renderLoop();
+        }""")
+        for width in (1250,1050,480,360):
+            with self.subTest(width=width):
+                self.page.set_viewport_size({'width':width,'height':900})
+                offsets = self.page.locator('#loopList .loop-side').evaluate_all("""sides=>sides.map(side=>{
+                  const items=[...side.querySelectorAll('.loop-items>img')];
+                  const left=items[0].getBoundingClientRect().left;
+                  const right=items[items.length-1].getBoundingClientRect().right;
+                  const money=side.querySelector('.rbxwrap').getBoundingClientRect();
+                  return Math.abs((left+right-money.left-money.right)/2);
+                })""")
+                self.assertTrue(all(offset<.6 for offset in offsets), offsets)
 
 
 if __name__ == '__main__':
