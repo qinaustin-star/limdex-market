@@ -54,6 +54,7 @@
   header{display:flex;align-items:center;gap:12px;padding:12px 16px 12px 24px;border-bottom:1px solid var(--line-strong)}
   header h1{font-size:16px;margin:0}
   .hint{color:var(--dim);font-size:12px}
+  .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
   .hint.hint-err{color:var(--err);font-weight:600;cursor:pointer}
   .secret{-webkit-text-security:disc}
   .secret-eye{align-self:flex-end;min-width:36px;min-height:36px;padding:6px}
@@ -121,14 +122,53 @@
   #posterProviderPanel[data-provider=routility] :is(#adsUsed,#rolimonsDelay){display:none}
   .poster-queue{margin-top:16px;padding-top:12px;border-top:1px solid var(--line-strong)}
   .poster-queue h2{margin:0 0 8px}
-  #loopList .wantrow>.btn{display:inline-grid;place-items:center;min-height:calc(1lh + 18px)}
+  #loopList{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));gap:8px;align-items:start}
+  .loop-row{display:flex;align-items:center;gap:10px;min-width:0;padding:10px 12px;
+    border:1px solid var(--line-strong);border-radius:var(--radius-md);background:var(--panel2);cursor:grab;user-select:none;touch-action:pan-y}
+  .loop-row.is-editing{border-color:var(--accent)}
+  .loop-row:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  .loop-grip{flex:none;color:var(--dim);opacity:.55;display:grid;place-items:center}
+  .loop-grip svg{width:12px;height:20px}
+  .loop-body{flex:1;min-width:0}
+  .loop-heading{display:flex;align-items:baseline;gap:8px;margin-bottom:6px;font-size:var(--fs-sm)}
+  .loop-heading b{font-weight:var(--fw-semibold)}
+  .loop-edit-label{color:var(--accent);font-size:var(--fs-xs)}
+  .miniprev.loop-preview{display:flex;align-items:center;gap:8px;min-height:34px;flex-wrap:nowrap}
+  .loop-preview img{flex:none}
+  .loop-side{display:flex;align-items:center;gap:4px;flex-wrap:wrap;flex:1 1 0;min-width:0;max-width:max-content}
+  .loop-side>*{flex:none}
+  .loop-preview>.arr{flex:none}
+  .loop-actions{display:flex;align-items:center;gap:6px;flex:none}
+  .loop-actions .btn{display:inline-grid;place-items:center;min-height:34px;padding:6px 9px;cursor:pointer}
+  .loop-actions .btn-warn{width:34px;padding:6px}
+  .loop-warning{margin-top:6px;color:var(--warn-text);font-size:var(--fs-xs)}
+  .loop-warning.is-error{color:var(--err)}
+  .trade-edit-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px;
+    padding:8px 12px;background:var(--panel2);border:1px solid var(--line-strong);border-radius:var(--radius-md)}
+  .trade-edit-bar[hidden]{display:none}
+  .trade-edit-bar span{font-size:var(--fs-base);font-weight:var(--fw-semibold)}
+  .trade-edit-bar .btn{padding:5px 10px}
+  .loop-row.is-dragging{opacity:.3}
+  .loop-drag-ghost{position:fixed;z-index:6500;pointer-events:none;margin:0;box-shadow:var(--shadow-2);
+    border-color:var(--accent);opacity:.95;cursor:grabbing;transform:rotate(1deg)}
+  .loop-drag-ghost.is-copy::after{content:'Copy';position:absolute;right:10px;top:-12px;padding:2px 8px;
+    border-radius:var(--radius-full);background:var(--fill);color:var(--on-fill);font-size:var(--fs-xs)}
+  .loop-drop-marker{position:fixed;z-index:6499;pointer-events:none;background:var(--accent);border-radius:3px}
+  body.loop-dragging,body.loop-dragging *{cursor:grabbing!important;user-select:none!important}
+  body.loop-copying,body.loop-copying *{cursor:copy!important}
   @media(max-width:700px){
     .row.loop-save-controls{display:grid;grid-template-columns:minmax(0,1fr) auto}
     .loop-save-controls #loopSel,.loop-save-controls #loopSaveName,.loop-save-controls #loopSaveDD{width:100%;min-width:0}
     .loop-save-controls #loopMsg{grid-column:1/-1}
     .poster-shared .service-actions{margin-left:0}
-    .poster-queue .wantrow{flex-wrap:wrap}
-    .poster-queue .wantrow>.wn{flex-basis:100%}
+  }
+  @media(max-width:480px){
+    .loop-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;padding:10px}
+    .loop-grip{display:none}
+    .loop-body{display:contents}
+    .loop-heading{margin:0}
+    .loop-actions{grid-column:2;grid-row:1}
+    .miniprev.loop-preview,.loop-warning{grid-column:1/-1}
   }
   .poster-builder .offreq>.offcell{min-width:0}
   .poster-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
@@ -656,6 +696,10 @@ try{
         </div>
       </div>
       <div class="poster-builder">
+        <div class="trade-edit-bar" id="tradeEditBar" hidden>
+          <span id="tradeEditTitle" role="status"></span>
+          <button class="btn btn-ghost" type="button" onclick="cancelTradeEdit()">Cancel</button>
+        </div>
         <div class="offreq">
           <div class="offcell pick" id="pOffCell" role="button" tabindex="0" aria-label="Add to offer" aria-expanded="false" aria-controls="subtab-input" onclick="posterFocus('offer',event)" onkeydown="cellKey(event,()=>posterFocus('offer'))"><h2>Offer</h2><div class="slots" id="offSlots"></div>
             <div class="totals"><span>Value <b id="offVal">0</b></span><span>RAP <b id="offRap">0</b></span></div></div>
@@ -705,7 +749,9 @@ try{
           <button class="btn btn-primary" onclick="saveLoop()">Save</button>
           <span class="hint" id="loopMsg" role="status"></span>
         </div>
-        <div id="loopList"><div class="state"><div class="state-title">No trades yet</div></div></div>
+        <span class="sr-only" id="loopDragHelp">Drag to reorder. Hold Ctrl while dragging to duplicate. With a trade focused, use Alt and the up or down arrow to move it, or Ctrl+D to duplicate.</span>
+        <div id="loopList" role="list" aria-label="Trade loop"><div class="state"><div class="state-title">No trades yet</div></div></div>
+        <span class="sr-only" id="loopOrderStatus" role="status" aria-live="polite"></span>
       </div>
       </div>
     </div>
@@ -1042,6 +1088,7 @@ try{
 </main>
 
 <script src="/static/stable-dom.js"></script>
+<script src="/static/trade-loop-drag.js"></script>
 <script id="startupResume" type="application/json">{{ resume | default(none) | tojson }}</script>
 <script>
 "use strict";
@@ -1094,6 +1141,9 @@ let posterProvider = "rolimons";
 const POSTER_PROVIDER_NAMES = {rolimons: "Rolimons", routility: "RoUtility"};
 const posterDrafts = {};
 let posterLoops = {rolimons: [], routility: []}, loopTrades = posterLoops.rolimons;
+const posterEdits = {rolimons:null, routility:null};
+const loopTradeKeys = new WeakMap();
+let loopTradeKeySeq = 0, posterEditRequest = 0;
 let customCards = [], customSel = [], presetKind = null, presetStash = [];
 // Name of the save the working loop last came from - the tray menu radios it.
 let activeSaves = {rolimons:"", routility:""};
@@ -1377,6 +1427,14 @@ function readPosterLoops(data, legacyKey = "trade_loop"){
   return {rolimons: legacy.filter(t=>!requiresRoutility(t)), routility: legacy.map(t=>structuredClone(t))};
 }
 function setPosterLoops(loops){
+  for(const site of Object.keys(posterEdits)){
+    if(posterEdits[site] && loops[site] !== posterEdits[site].queue){
+      const draft = posterEdits[site].draft;
+      posterEdits[site] = null;
+      posterDrafts[site] = draft;
+      if(site === posterProvider) restorePosterDraft(draft);
+    }
+  }
   posterLoops = loops;
   loopTrades = loops[posterProvider];
 }
@@ -1385,11 +1443,14 @@ function allPosterTrades(){
 }
 
 const POSTER_DRAFT_FIELDS = ["loopRobux", "loopRequestRobux", "loopOfferUsd", "loopRequestUsd"];
-function rememberPosterDraft(){
-  posterDrafts[posterProvider] = {
+function capturePosterDraft(){
+  return structuredClone({
     customSel, presetKind, presetStash, outOrder, outTags,
     currencies: POSTER_DRAFT_FIELDS.map(id=>$(id).value),
-  };
+  });
+}
+function rememberPosterDraft(){
+  posterDrafts[posterProvider] = capturePosterDraft();
 }
 function restorePosterDraft(draft = {}){
   customSel = draft.customSel || [];
@@ -1404,9 +1465,11 @@ function restorePosterDraft(draft = {}){
   renderPresetInd();
   renderCustomGrid();
   renderOutTags();
+  syncTradeEditor();
 }
 function showPosterProvider(provider, remember = true){
   if(posterProvider === provider) return;
+  posterEditRequest++;
   rememberPosterDraft();
   loopSaveDrafts[posterProvider] = $("loopSaveName").value;
   posterProvider = provider;
@@ -3247,8 +3310,7 @@ function addPreset(kind){
   renderBuilder();
 }
 
-// Both sides of the builder reset together. editTrade deliberately repopulates
-// the request side, so only generateTrade calls this.
+// Both sides of the builder reset together after generating a new trade.
 function clearBuilder(){
   customSel = [];
   presetStash = [];
@@ -3276,6 +3338,12 @@ function clearBuilder(){
 }
 
 function generateTrade(){
+  const edit = posterEdits[posterProvider];
+  const editIndex = edit ? loopTrades.indexOf(edit.trade) : -1;
+  if(edit && (edit.queue !== loopTrades || editIndex < 0)){
+    setHint("genMsg", "This trade is no longer in the loop. Cancel the edit to continue.", true);
+    return;
+  }
   const out = cappedOutput();
   const isRoutility = posterProvider === "routility";
   const offerUsd = $("loopOfferUsd"), requestUsd = $("loopRequestUsd");
@@ -3304,17 +3372,28 @@ function generateTrade(){
     ...(cashAd ? cash : {}),
     ...(requestedRobux ? {request_robux: requestedRobux} : {}),
   };
-  loopTrades.push(presetKind
+  const nextTrade = presetKind
     ? {kind: presetKind, ...trade}
     : {kind: "custom",
        offering: customSel.filter(x=>x != null).map(id=>id === "__RANDOM__" ? "__RANDOM__" : Number(id)),
-       ...trade});
-  clearBuilder();
+       ...trade};
+  posterEditRequest++;
+  if(edit){
+    // Track the object, not its old index: reordering while editing is safe.
+    loopTradeKeys.set(nextTrade, loopTradeKey(edit.trade));
+    loopTrades[editIndex] = nextTrade;
+    posterEdits[posterProvider] = null;
+    restorePosterDraft(edit.draft);
+  }else{
+    loopTrades.push(nextTrade);
+    clearBuilder();
+  }
   renderLoop();
   // next trade starts with offers - land on the inventory pane
   // (posterFocus toggles, so only call it when offer isn't already active)
   if(!$("pOffCell").classList.contains("active")) posterFocus("offer");
   queueLoopPublish();
+  $("loopOrderStatus").textContent = edit ? `Trade ${editIndex + 1} updated.` : "Trade added.";
 }
 
 function miniIcon(url, title, cls, showTitle = true){
@@ -3370,7 +3449,7 @@ function loopPreview(t){
     })].join("");
   const offered = off + robuxPreview(t.offer_robux) + (t.offer_usd ? `<span class="hint">${usdText(t.offer_usd)}</span>` : "");
   const requested = ask + robuxPreview(t.request_robux) + (t.request_usd ? `<span class="hint">${usdText(t.request_usd)}</span>` : "");
-  return `${offered || '<span class="hint">—</span>'}<span class="arr">→</span>${requested || '<span class="hint">anything</span>'}`;
+  return `<span class="loop-side">${offered || '<span class="hint">—</span>'}</span><span class="arr" aria-label="for">→</span><span class="loop-side">${requested || '<span class="hint">anything</span>'}</span>`;
 }
 
 // Seeded loop rows render before any card data is around - one bulk catalog
@@ -3394,6 +3473,8 @@ async function backfillLoopCards(){
 
 function renderLoop(){
   const box = $("loopList");
+  if(loopDrag.deferRender(renderLoop)) return;
+  syncTradeEditor();
   for(const site of Object.keys(POSTER_PROVIDER_NAMES)){
     const button = $("posterProviderTabs").querySelector(`[data-provider="${site}"]`);
     const count = posterLoops[site].length;
@@ -3403,18 +3484,70 @@ function renderLoop(){
   $("posterLoopTitle").textContent = `${POSTER_PROVIDER_NAMES[posterProvider]} loop`;
   renderPosterCredWarn();
   StableDOM.render(box, loopTrades.map((t, i)=>`
-    <div class="wantrow">
-      <div class="wn"><b>Trade ${i + 1}</b>${(t.offering || []).some(x => staleLoopIds.has(String(x)))
-          ? ` <span class="hint" style="color:var(--warn-text)">${IC.warn} offers items you no longer own</span>` : ""}${!(t.asking_ids || []).length && !(t.asking_tags || []).length && !t.request_usd && !t.request_robux
-          ? ` <span class="hint" style="color:var(--err)">${IC.warn} asks for nothing</span>` : ""}
-        ${requiresRoutility(t) ? ' <span class="hint">RoUtility only</span>' : ""}
-        <div class="miniprev">${loopPreview(t)}</div></div>
-      <button class="btn" onclick="moveTrade(${i},-1)" aria-label="Move trade ${i + 1} up">${IC.up}</button>
-      <button class="btn" onclick="moveTrade(${i},1)" aria-label="Move trade ${i + 1} down">${IC.down}</button>
-      <button class="btn" onclick="editTrade(${i})" aria-label="Edit trade ${i + 1}">Edit</button>
-      <button class="btn btn-warn" onclick="removeTrade(${i})" aria-label="Remove trade ${i + 1}">${IC.x}</button>
+    <div class="loop-row${posterEdits[posterProvider]?.trade === t ? " is-editing" : ""}" data-trade-key="${loopTradeKey(t)}"
+      data-render-key="loop-${loopTradeKey(t)}" tabindex="0" role="listitem" aria-label="Trade ${i + 1}"
+      aria-describedby="loopDragHelp" aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown Control+d"
+      title="Drag to reorder · Ctrl-drag to duplicate">
+      <span class="loop-grip" aria-hidden="true">${IC_SVG('<path d="M9 5h.01M15 5h.01M9 12h.01M15 12h.01M9 19h.01M15 19h.01"/>')}</span>
+      <div class="loop-body">
+        <div class="loop-heading"><b>Trade ${i + 1}</b>${posterEdits[posterProvider]?.trade === t ? '<span class="loop-edit-label">Editing</span>' : ""}</div>
+        <div class="miniprev loop-preview">${loopPreview(t)}</div>
+        ${(t.offering || []).some(x => staleLoopIds.has(String(x)))
+          ? '<div class="loop-warning">Offers items you no longer own</div>' : ""}
+        ${!(t.asking_ids || []).length && !(t.asking_tags || []).length && !t.request_usd && !t.request_robux
+          ? '<div class="loop-warning is-error">Asks for nothing</div>' : ""}
+      </div>
+      <div class="loop-actions">
+        <button class="btn" onclick="editTrade(${i})" aria-label="Edit trade ${i + 1}" title="Edit trade">Edit</button>
+        <button class="btn btn-warn" onclick="removeTrade(${i})" aria-label="Remove trade ${i + 1}" title="Remove trade">${IC.x}</button>
+      </div>
     </div>`).join("") || emptyState("No trades yet", ""));
 }
+
+function loopTradeKey(trade){
+  if(!loopTradeKeys.has(trade)) loopTradeKeys.set(trade, String(++loopTradeKeySeq));
+  return loopTradeKeys.get(trade);
+}
+
+function focusLoopTrade(trade){
+  $("loopList").querySelector(`[data-trade-key="${loopTradeKey(trade)}"]`)?.focus({preventScroll:true});
+}
+
+// beforeKey is an insertion anchor, so source removal cannot shift the target.
+function dropLoopTrade(key, beforeKey, copy){
+  const trade = loopTrades.find(t=>loopTradeKey(t) === key);
+  const before = beforeKey == null ? null : loopTrades.find(t=>loopTradeKey(t) === beforeKey);
+  if(!trade || (beforeKey != null && !before) || (!copy && before === trade)) return;
+  const oldIndex = loopTrades.indexOf(trade);
+  const targetIndex = before ? loopTrades.indexOf(before) : loopTrades.length;
+  if(!copy && (targetIndex === oldIndex || targetIndex === oldIndex + 1)) return;
+  const placed = copy ? structuredClone(trade) : trade;
+  if(!copy) loopTrades.splice(oldIndex, 1);
+  const index = before ? loopTrades.indexOf(before) : loopTrades.length;
+  loopTrades.splice(index, 0, placed);
+  renderLoop();
+  queueLoopPublish();
+  $("loopOrderStatus").textContent = copy ? `Trade duplicated at position ${index + 1}.` : `Trade moved to position ${index + 1}.`;
+  focusLoopTrade(placed);
+}
+
+const loopDrag = TradeLoopDrag.attach($("loopList"), {
+  scope:()=>loopTrades,
+  onDrop: dropLoopTrade,
+  onKey(key, event){
+    const i = loopTrades.findIndex(t=>loopTradeKey(t) === key);
+    if(i < 0) return;
+    if(event.altKey && !event.ctrlKey && ["ArrowUp", "ArrowDown"].includes(event.key)){
+      event.preventDefault();
+      const trade = loopTrades[i];
+      moveTrade(i, event.key === "ArrowUp" ? -1 : 1);
+      focusLoopTrade(trade);
+    }else if(event.ctrlKey && !event.altKey && event.key.toLowerCase() === "d"){
+      event.preventDefault();
+      dropLoopTrade(key, loopTrades[i + 1] ? loopTradeKey(loopTrades[i + 1]) : null, true);
+    }
+  },
+});
 
 function moveTrade(i, d){
   const j = i + d;
@@ -3422,35 +3555,63 @@ function moveTrade(i, d){
   [loopTrades[i], loopTrades[j]] = [loopTrades[j], loopTrades[i]];
   renderLoop();
   queueLoopPublish();
+  $("loopOrderStatus").textContent = `Trade moved to position ${j + 1}.`;
 }
 
 function removeTrade(i){
+  const trade = loopTrades[i];
+  if(!trade) return;
+  posterEditRequest++;
+  if(posterEdits[posterProvider]?.trade === trade) cancelTradeEdit(false);
   loopTrades.splice(i, 1);
   renderLoop();
   queueLoopPublish();
+  $("loopOrderStatus").textContent = `Trade ${i + 1} removed.`;
 }
 
 async function editTrade(i){
   const t = loopTrades[i];
   if(!t) return;
+  if(posterEdits[posterProvider]?.trade === t){
+    $("tradeEditBar").scrollIntoView({block:"nearest"});
+    return;
+  }
   const queue = loopTrades, site = posterProvider;
-  // Check before the splice, so cancelling leaves the loop exactly as it was.
+  const request = ++posterEditRequest;
+  // Verification never removes the saved row or changes the running loop.
   const check = await verifyOfferables([t]);
   const index = queue.indexOf(t);
-  if(index < 0 || posterLoops[site] !== queue) return;
+  if(request !== posterEditRequest || site !== posterProvider || index < 0 || posterLoops[site] !== queue) return;
   if(check.state === "unknown" || check.problems.length){
     showUnavailable(activeSaves[site], [t], check.problems || [],
                     check.state === "unknown" ? check.note : null, {site, queue});
     return;
   }
-  showPosterProvider(site);
-  loopTrades.splice(index, 1);
-  queueLoopPublish();
-  applyEditTrade(t);
+  applyEditTrade(t, site, queue);
 }
 
-function applyEditTrade(t){
-  if(requiresRoutility(t)) showPosterProvider("routility");
+function syncTradeEditor(){
+  const edit = posterEdits[posterProvider];
+  $("tradeEditBar").hidden = !edit;
+  $("tradeEditTitle").textContent = edit ? `Editing trade ${loopTrades.indexOf(edit.trade) + 1}` : "";
+  $("genTradeBtn").textContent = edit ? "Save changes" : "Generate trade";
+}
+
+function cancelTradeEdit(render = true){
+  posterEditRequest++;
+  const edit = posterEdits[posterProvider];
+  if(!edit) return;
+  posterEdits[posterProvider] = null;
+  restorePosterDraft(edit.draft);
+  setHint("genMsg", "");
+  if(render) renderLoop();
+}
+
+function applyEditTrade(t, site = posterProvider, queue = posterLoops[site]){
+  if(posterLoops[site] !== queue || !queue.includes(t)) return;
+  showPosterProvider(site);
+  const draft = posterEdits[site]?.draft || capturePosterDraft();
+  posterEdits[site] = {trade:t, queue, draft};
   clearArmed();
   presetStash = [];
   presetKind = (t.kind === "top4" || t.kind === "random4") ? t.kind : null;
@@ -3466,6 +3627,7 @@ function applyEditTrade(t){
   renderOutTags();
   searchCatalogLoop();
   renderLoop();
+  $("tradeEditBar").scrollIntoView({block:"nearest"});
 }
 
 let loopSearchTimer = null;
@@ -3822,15 +3984,10 @@ function unavailLoadAnyway(){
   const c = unavailCtx;
   closeUnavailable();
   if(c.edit){
-    // same as editTrade's clean path: take it out of the loop first, or
-    // re-adding via Generate would duplicate the row
     const trade = c.loops[0], {site, queue} = c.edit;
     const index = queue.indexOf(trade);
     if(index < 0 || posterLoops[site] !== queue) return;
-    showPosterProvider(site);
-    loopTrades.splice(index, 1);
-    queueLoopPublish();
-    applyEditTrade(trade);
+    applyEditTrade(trade, site, queue);
   }
   else commitLoop(c.name, c.loops, c.site);
 }

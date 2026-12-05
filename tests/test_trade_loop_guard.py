@@ -132,13 +132,15 @@ class GuardWiringTest(unittest.TestCase):
                         body.rindex("commitLoop"),
                         "loadLoop commits before verifying")
 
-    def test_edit_trade_checks_before_splicing(self):
+    def test_edit_trade_checks_before_opening_without_removing_the_row(self):
         body = self._fn("editTrade")
         self.assertIn("verifyOfferables", body,
                       "editTrade loads a saved trade with no check at all")
         self.assertLess(body.index("verifyOfferables"),
-                        body.index("loopTrades.splice"),
-                        "editTrade mutates the loop before verifying")
+                        body.index("applyEditTrade"),
+                        "editTrade opens before verifying")
+        self.assertNotIn("loopTrades.splice", body)
+        self.assertNotIn("queueLoopPublish", body)
 
     def test_cancel_does_not_load_or_delete(self):
         body = self._fn("closeUnavailable")

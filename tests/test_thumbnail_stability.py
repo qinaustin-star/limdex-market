@@ -284,7 +284,7 @@ class ThumbnailStabilityTests(unittest.TestCase):
         generate.click()
         self.assertEqual(self.page.evaluate("loopTrades[1].offer_usd"), 15)
         self.assertEqual(self.page.locator("#loopList").get_by_text("Copy to Rolimons", exact=True).count(), 0)
-        self.page.get_by_role("button", name="Move trade 2 up", exact=True).click()
+        self.page.get_by_role("listitem", name="Trade 2", exact=True).press("Alt+ArrowUp")
         rolimons.click()
         self.page.locator("#loopSaveName").fill("Rolimons offers")
         save = self.page.locator(".poster-queue").get_by_role("button", name="Save", exact=True)
@@ -336,7 +336,7 @@ class ThumbnailStabilityTests(unittest.TestCase):
         generate.click()
         self.assertEqual(self.page.evaluate("loopTrades[0].request_robux"), 1500)
         self.assertEqual(self.page.evaluate("loopTrades[0].asking_tags"), [])
-        self.assertIn("1,500", self.page.locator("#loopList .arr + .rbxwrap").text_content())
+        self.assertIn("1,500", self.page.locator("#loopList .arr + .loop-side .rbxwrap").text_content())
         self.assertNotIn("asks for nothing", self.page.locator("#loopList").text_content())
         self.assertEqual(requested.input_value(), "")
 
