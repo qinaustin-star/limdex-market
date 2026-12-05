@@ -1039,6 +1039,7 @@ try{
 </main>
 
 <script src="/static/stable-dom.js"></script>
+<script src="/static/directional-navigation.js"></script>
 <script id="startupResume" type="application/json">{{ resume | default(none) | tojson }}</script>
 <script>
 "use strict";
@@ -3154,7 +3155,7 @@ function renderCustomGrid(){
   const grid = $("customGrid");
   const cards = invSlice(customCards, customFilterQ, customSortK);
   StableDOM.render(grid, cards.map(c=>`
-    <div class="invcard ${customSel.includes(c.id)?"sel":""} ${(c.held && c.held>=c.copies)?"allheld":""}" id="cc_${esc(c.id)}" onclick="addCustomSlot('${esc(c.id)}',this)">
+    <div class="invcard ${customSel.includes(c.id)?"sel":""} ${(c.held && c.held>=c.copies)?"allheld":""}" id="cc_${esc(c.id)}" role="button" tabindex="0" onkeydown="cellKey(event,()=>this.click())" onclick="addCustomSlot('${esc(c.id)}',this)">
       ${c.held?`<div class="cbadge" aria-label="On Hold: Roblox holds limiteds for 2 days after a trade and 7 days after a catalog buy." title="On Hold: Roblox holds limiteds for 2 days after a trade and 7 days after a catalog buy.">${c.held}x${holdIcon}</div>`:""}
       <div class="invimg">
         ${c.image_url?`<img alt="" decoding="async" src="${esc(img(c.image_url))}" onload="this.classList.add('on');const p=this.parentElement.querySelector('.ph');if(p)p.style.display='none';">`:""}
@@ -3165,7 +3166,7 @@ function renderCustomGrid(){
       <div class="invname" title="${esc(c.name)}" data-item-name="${esc(c.name)}" data-item-acronym="${esc(c.acronym||'')}">${esc(c.name)}</div>
       <div class="invmeta">${itemValueLabel(c)}${cardMarks(c)}</div>
     </div>`).join("") + (customFilterQ ? "" : `
-    <div class="invcard" id="cc___RANDOM__" onclick="addCustomSlot('__RANDOM__',this)">
+    <div class="invcard" id="cc___RANDOM__" role="button" tabindex="0" onkeydown="cellKey(event,()=>this.click())" onclick="addCustomSlot('__RANDOM__',this)">
       <div class="invimg">
         <div class="ph">${IC.dice}</div>
       </div>
