@@ -467,8 +467,8 @@
   .dc-schedule-control input::-webkit-outer-spin-button{appearance:none;margin:0}
   .dc-schedule-control input:is(:hover,:focus){background:var(--sunken)}
   .dc-schedule-control input:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
-  .dc-schedule-control .hint{white-space:nowrap}
-  .dc-schedule-unit{margin-left:4px}
+  .dc-schedule-unit{white-space:nowrap}
+  #dcAutoStop::placeholder{color:var(--dim);font-size:17px;opacity:1}
   .dc-attachment-status:not(:has(span:not(:empty))){display:none}
   @media(max-width:480px){.dc-schedule-label{min-width:68px}}
   .dcatt{display:inline-flex;align-items:center;gap:6px;background:var(--panel2);border:1px solid var(--line-strong);border-radius:8px;padding:3px 8px;font-size:12px;max-width:100%;min-width:0}
@@ -867,15 +867,16 @@ try{
                   <input type="number" min="0" step="0.5" id="dcMinInterval" name="min_interval" inputmode="decimal" autocomplete="off" placeholder="Min" aria-label="Minimum interval in minutes">
                   <span class="hint" aria-hidden="true">–</span>
                   <input type="number" min="0" step="0.5" id="dcMaxInterval" name="max_interval" inputmode="decimal" autocomplete="off" placeholder="Max" aria-label="Maximum interval in minutes">
-                  <span class="hint dc-schedule-unit" aria-hidden="true">min</span>
                 </span>
+                <span class="hint dc-schedule-unit" aria-hidden="true">min</span>
               </div>
               <div class="dc-schedule-field">
                 <label class="dc-schedule-label" for="dcAutoStop">Auto-stop</label>
                 <span class="dc-schedule-control">
-                  <input type="number" min="1" id="dcAutoStop" name="auto_stop" inputmode="numeric" autocomplete="off" placeholder="—" aria-label="Auto-stop after this many messages">
-                  <span class="hint dc-schedule-unit" aria-hidden="true">messages</span>
+                  <input type="number" min="1" id="dcAutoStop" name="auto_stop" inputmode="numeric" autocomplete="off" placeholder="∞" aria-label="Auto-stop after this many messages" aria-describedby="dcAutoStopHelp">
                 </span>
+                <span class="hint dc-schedule-unit" aria-hidden="true">messages</span>
+                <span id="dcAutoStopHelp" hidden>Leave blank for no message limit.</span>
               </div>
             </div>
           </div>
