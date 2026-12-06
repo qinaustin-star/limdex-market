@@ -17,7 +17,7 @@ from core.ad_valuation import amount
 
 URL = "https://routility.io/api/public/items"
 _ID = re.compile(r"[1-9][0-9]*\Z")
-_DEMAND_LEVELS = ("terrible", "low", "normal", "high", "amazing")
+_DEMAND_LEVELS = ("terrible", "very low", "low", "normal", "high", "very high", "amazing", "rare", "demand rare", "low demand rare")
 _lock = threading.Lock()
 _cache = {"at": 0.0, "retry_at": 0.0, "items": {}, "loaded": False}
 
@@ -66,7 +66,7 @@ def _parse(payload):
         value = assigned_value or rap
         usd = amount(row.get("usd"))
         raw_demand = row.get("demand")
-        demand = raw_demand.strip().casefold() if isinstance(raw_demand, str) else None
+        demand = " ".join(raw_demand.casefold().split()) if isinstance(raw_demand, str) else None
         entry["prices"] = {"routility_value": float(value) if value else None,
                            "routility_usd": float(usd) if usd else None,
                            "routility_uses_rap": not assigned_value and bool(rap),

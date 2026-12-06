@@ -23,6 +23,12 @@ class BundleResponse(Response):
 
 
 class RoutilityAliasesTest(unittest.TestCase):
+    def test_all_current_public_demand_categories_are_preserved(self):
+        labels=['Very Low','Low','Normal','High','Very High','Rare','Demand Rare','Low Demand Rare']
+        parsed=routility_aliases._parse({'items':[{'id':str(index+1),'demand':label} for index,label in enumerate(labels)]})
+        self.assertEqual([row['prices']['demand'] for row in parsed.values()],[label.lower() for label in labels])
+        self.assertIsNone(routility_aliases._parse({'items':[{'id':'1','demand':'<img src=x>'}]})['1']['prices']['demand'])
+
     def setUp(self):
         routility_aliases._reset_for_tests()
 

@@ -185,7 +185,7 @@ class ThumbnailStabilityTests(unittest.TestCase):
                        "202": {"routility_value": 1200, "routility_uses_rap": False}},
         }))
         self.page.evaluate("""() => {
-          posterFocus('offer');
+          posterFocus('offer');adPriceLoadedAt=0;
           for(const card of customCards) card.value=0;
           renderCustomGrid();
         }""")

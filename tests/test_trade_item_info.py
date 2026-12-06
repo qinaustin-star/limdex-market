@@ -25,6 +25,33 @@ class TradeItemInfoTests(unittest.TestCase):
     def field(self, name):
         return self.page.locator(f'#loopItemTooltip [data-info="{name}"]')
 
+    def test_ro_utility_usd_and_real_demand_labels_are_consistent(self):
+        self.item.hover();expect(self.tooltip).to_be_visible()
+        expect(self.field('usd')).to_be_visible()
+        self.page.evaluate("displayValueBasis='routility_value';adPrices['101']={routility_value:1400,routility_usd:25.5,demand:'Very High'};loopItemInfo.refresh()")
+        expect(self.field('usd')).to_have_text('$25.50')
+        expect(self.field('usd')).to_be_visible()
+        for label in ('Very Low','Low','Normal','High','Very High','Rare','Demand Rare','Low Demand Rare'):
+            self.page.evaluate("label=>{adPrices['101'].demand=label;loopItemInfo.refresh()}",label)
+            expect(self.field('demand')).to_have_text(label)
+        self.page.evaluate("displayValueBasis='rolimons_value';loopItemInfo.refresh()")
+        expect(self.field('usd')).to_have_text('$25.50')
+        expect(self.field('usd')).to_be_visible()
+        self.page.evaluate("adPrices['101'].routility_usd=null;loopItemInfo.refresh()")
+        expect(self.field('usd')).to_have_text('Unavailable')
+
+    def test_repeated_provider_switches_use_cached_prices_and_preserve_images(self):
+        self.item.hover();expect(self.tooltip).to_be_visible()
+        requests=[]
+        self.page.on('request',lambda req:requests.append(req.url) if '/api/catalog/prices' in req.url else None)
+        self.page.evaluate('window.loopImages=[...document.querySelectorAll("#loopList img")]')
+        for _ in range(4):
+            self.page.locator('#tradeItemSource').click()
+            self.page.wait_for_function('!basisSaving')
+            expect(self.tooltip).to_be_visible()
+            self.assertTrue(self.page.evaluate('loopImages.every(image=>image.isConnected&&image.complete)'))
+        self.assertEqual(requests,[])
+
     def test_catalog_names_are_plain_text(self):
         name = '<img src=x onerror="window.infoInjected=true"> & <script>bad()</script>'
         self.page.evaluate("""name=>{
@@ -34,7 +61,7 @@ class TradeItemInfoTests(unittest.TestCase):
         self.item.hover()
         expect(self.tooltip).to_be_visible()
         expect(self.field('name')).to_have_text(name)
-        self.assertEqual(self.tooltip.locator('img').count(),1)
+        self.assertEqual(self.tooltip.locator('img').count(),2)
         self.assertFalse(self.page.evaluate('Boolean(window.infoInjected)'))
         self.assertIsNone(self.item.get_attribute('title'))
         self.assertIsNone(self.item.locator('xpath=ancestor::*[@data-trade-key]').get_attribute('title'))
@@ -99,8 +126,8 @@ class TradeItemInfoTests(unittest.TestCase):
         self.page.evaluate("displayValueBasis='routility_usd'")
         self.item.hover()
         expect(self.tooltip).to_be_visible()
-        expect(self.field('valueLabel')).to_have_text('Value (USD)')
-        expect(self.field('value')).to_have_text('$25.50')
+        expect(self.field('valueLabel')).to_have_text('Value')
+        expect(self.field('usd')).to_have_text('$25.50')
 
     def test_source_icon_switches_the_shared_source_and_spins_without_closing(self):
         self.item.hover()

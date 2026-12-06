@@ -189,6 +189,7 @@
   .trade-item-info-error[hidden]{display:none}
   .trade-item-info dl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 16px;margin:12px 0 0}
   .trade-item-info dt{color:var(--dim)}
+  .trade-item-info dt .trade-usd-source{width:12px;height:12px;object-fit:contain;vertical-align:-1px;margin-right:4px}
   .trade-item-info dd{margin:0;max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums}
   [data-loop-item]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
   .loop-row.is-dragging{opacity:.3}
@@ -421,6 +422,7 @@
   .invmeta{font-size:11px;color:var(--dim)}
   .invcard .invname{white-space:normal;overflow-wrap:anywhere;height:2.7em;line-height:1.35;overflow:auto;text-overflow:clip;}
   #snipePanel .invmeta{font-size:12px}
+  .demand-label{font-size:var(--fs-xs);margin-left:5px;color:var(--dim)}
   .demand{display:inline-flex;gap:2px;margin-left:5px;vertical-align:1px}
   .demand i{width:6px;height:6px;border:1px solid var(--line-strong);background:transparent}
   .demand i.f{background:var(--accent);border-color:var(--accent)}
@@ -1084,7 +1086,7 @@ try{
   <div class="trade-item-info" id="loopItemTooltip" role="dialog" aria-modal="false" aria-labelledby="tradeItemInfoName" hidden>
     <div class="trade-item-info-heading"><div class="trade-item-info-name" id="tradeItemInfoName" data-info="name"></div><div class="trade-item-info-badges" data-info="badges" aria-label="Item badges"></div></div>
     <div class="trade-item-info-source"><button id="tradeItemSource" data-info="sourceButton" type="button" aria-label="Show values and demand from RoUtility"><img class="source-icon" data-info="icon" alt=""></button><span data-info="source"></span></div>
-    <dl><dt data-info="valueLabel">Value</dt><dd data-info="value"></dd><dt>RAP</dt><dd data-info="rap"></dd><dt>Demand</dt><dd data-info="demand"></dd></dl>
+    <dl><dt data-info="valueLabel">Value</dt><dd data-info="value"></dd><dt>RAP</dt><dd data-info="rap"></dd><dt aria-label="USD from RoUtility"><img class="trade-usd-source" src="/static/routility.png" alt="">USD</dt><dd data-info="usd"></dd><dt>Demand</dt><dd data-info="demand"></dd></dl>
     <div class="trade-item-info-error" data-info="error" role="status" hidden>Could not change source. Try again.</div>
   </div>
 
@@ -1161,6 +1163,7 @@ try{
 
 <script src="/static/stable-dom.js"></script>
 <script src="/static/trade-loop-drag.js"></script>
+<script src="/static/item-market.js"></script>
 <script src="/static/trade-item-info.js"></script>
 <script id="startupResume" type="application/json">{{ resume | default(none) | tojson }}</script>
 <script>
@@ -1685,7 +1688,7 @@ async function loadCfg(){
   valueFilters = T.item_value_filters ?? Object.fromEntries(
     Object.entries(T.value_filters || {}).map(([id,range])=>[id,{...range,basis:AD_BASES[0]}]));
   updateAdBasisButton("alertDisplayBasis", displayValueBasis, "Show values and demand");
-  if(displayValueBasis !== AD_BASES[0]) loadAdDisplayPrices();
+  loadAdDisplayPrices();
   renderPickCells();
   backfillPickCells();
   // adurite
@@ -2147,15 +2150,20 @@ function reorderDisplayedGrid(id, prefix, cards, query, sort){
     else grid.insertBefore(card, next);
   }
 }
+let adPriceLoadedAt=0,adPriceFlight=null;
 async function loadAdDisplayPrices(){
+  if(adPriceLoadedAt && Date.now()-adPriceLoadedAt<60000){refreshDisplayedValues();return;}
+  if(adPriceFlight)return adPriceFlight;
+  adPriceFlight=(async()=>{
   try{
     const response = await fetch("/api/catalog/prices");
     if(!response.ok) throw new Error("Could not load prices");
     adPrices = (await response.json()).prices || {};
-  }catch{
-    adPrices = {};
-  }
+    adPriceLoadedAt=Date.now();
+  }catch{ /* Retain the last complete display snapshot while offline. */ }
   refreshDisplayedValues();
+  })();
+  try{await adPriceFlight;}finally{adPriceFlight=null;}
 }
 async function rotateAdBasis(){
   if(!cfgLoaded || basisSaving) return;
@@ -2322,13 +2330,14 @@ function setDisplayValueTotal(id, cards){
 
 const DEMAND_NAMES = ["terrible","low","normal","high","amazing"];
 function demLvl(c){
-  let lvl = displayValueBasis === "rolimons_value" ? c.demand : adPrices[String(c.id)]?.demand;
-  if(typeof lvl === "string") lvl = /^[0-4]$/.test(lvl) ? Number(lvl) : DEMAND_NAMES.indexOf(lvl.toLowerCase());
-  return Number.isInteger(lvl) && lvl >= 0 && lvl <= 4 ? lvl : -1;
+  return ItemMarket.demandLevel(displayValueBasis === "rolimons_value" ? c.demand : adPrices[String(c.id)]?.demand);
 }
 function demandMark(c){
   const lvl = demLvl(c);
-  if(lvl < 0) return "";
+  if(lvl < 0){
+    const label=ItemMarket.demandLabel(displayValueBasis === "rolimons_value" ? c.demand : adPrices[String(c.id)]?.demand);
+    return label==='Unknown'?'':`<span class="demand-label">${esc(label)}</span>`;
+  }
   const cells = [1,2,3,4,5].map(i=>`<i class="${i<=lvl+1?"f":""}"></i>`).join("");
   return `<span class="demand" aria-label="Demand: ${DEMAND_NAMES[lvl]}">${cells}</span>`;
 }
@@ -3507,9 +3516,8 @@ function loopItemTile(id, card, cls = ""){
 function tradeItemDetails(id){
   const card = outCache[String(id)] || cardById(id);
   const rolimons = displayValueBasis === "rolimons_value";
-  const usd = displayValueBasis === "routility_usd";
-  const price = card ? shownAdValue(card) : null;
-  const level = card ? demLvl(card) : -1;
+  const price = rolimons ? card && shownAdValue(card) : adPrices[String(id)]?.routility_value;
+  const rawDemand = rolimons ? card?.demand : adPrices[String(id)]?.demand;
   const badgeKeys = new Set(Array.isArray(card?.badges) ? card.badges : []);
   const badges = BADGE_ORDER.filter(key=>badgeKeys.has(key) && (key !== "rare" || !badgeKeys.has("ultra-rare"))).map(key=>({
     key,label:BADGE_LABELS[key][0],description:BADGE_LABELS[key][1],icon:`/static/item-badges/${key}.png`,
@@ -3519,11 +3527,12 @@ function tradeItemDetails(id){
     name:card?.name || "Item " + id,
     source:rolimons ? "Rolimons" : "RoUtility",
     icon:rolimons ? "/static/rolimons.svg" : "/static/routility.png",
-    valueLabel:usd ? "Value (USD)" : "Value",
-    value:!card ? "Unavailable" : rolimons && !(Number(card.value) > 0) ? "Not valued" :
-      price == null ? "Unavailable" : usd ? usdText(price) : number(price),
+    valueLabel:"Value",
+    value:!card ? "Unavailable" : (rolimons && !(Number(card.value) > 0)) || (!rolimons && adPrices[String(id)]?.routility_uses_rap) ? "Not valued" :
+      price == null ? "Unavailable" : number(price),
+    usd:adPrices[String(id)]?.routility_usd>0?usdText(adPrices[String(id)].routility_usd):"Unavailable",
     rap:number(card?.rap),
-    demand:level < 0 ? "Unknown" : DEMAND_NAMES[level][0].toUpperCase() + DEMAND_NAMES[level].slice(1),
+    demand:ItemMarket.demandLabel(rawDemand),
     badges,
     nextSource:rolimons ? "RoUtility" : "Rolimons",
   };

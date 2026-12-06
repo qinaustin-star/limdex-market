@@ -32,7 +32,8 @@ def rendered_cards():
     icons = re.search(r"const IC_SVG = .*?\nconst IC = \{.*?\n\};", source, re.S).group(0)
     constants = re.search(r"const BADGE_LABELS = .*?\nconst BADGE_ORDER = .*?;", source, re.S).group(0)
     hold = re.search(r"const holdIcon = .*?;", source).group(0)
-    script = "\n".join((icons, constants, hold, functions)) + r"""
+    market = (WEBUI / "static/item-market.js").read_text(encoding="utf-8")
+    script = "\n".join((market, icons, constants, hold, functions)) + r"""
 globalThis.StableDOM ||= {render:(host,html)=>(host.innerHTML=html)};
 const elements={};
 const $=id=>elements[id]||(elements[id]={innerHTML:'',textContent:''});

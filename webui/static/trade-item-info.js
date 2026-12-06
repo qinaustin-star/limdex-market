@@ -33,6 +33,7 @@
       if(!data){ hide(); return; }
       // Catalog text is never interpreted as markup.
       for(const key of ["name","source","valueLabel","value","rap","demand"]) fields[key].textContent = data[key];
+      if(fields.usd){fields.usd.textContent=data.usd||'Unavailable';fields.usd.hidden=fields.usd.previousElementSibling.hidden=false;}
       fields.icon.src = data.icon;
       fields.sourceButton.setAttribute("aria-label", "Show values and demand from " + data.nextSource);
       const signature = JSON.stringify(data.badges || []);
@@ -68,10 +69,11 @@
       if(!item || !host.contains(item) || blocked()) return;
       win.clearTimeout(hideTimer);
       if(target === item && (!tooltip.hidden || showTimer)) return;
+      immediate = immediate || !tooltip.hidden;
       hide();
       target = item;
       if(immediate) show();
-      else showTimer = win.setTimeout(show, 300);
+      else showTimer = win.setTimeout(show, 100);
     }
     function leave(){
       win.clearTimeout(showTimer);
