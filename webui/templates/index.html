@@ -4495,7 +4495,7 @@ function posterClockStatus(st){
     if(deadline === undefined && !posted) continue;
     const seconds = Math.max(0, Math.ceil((deadline ?? 0) - now));
     const countdown = formatCountdown(seconds);
-    const state = st.posting_provider === site ? "Posting" : deadline === null ? "Sign in" :
+    const state = st.posting_providers?.includes(site) || st.posting_provider === site ? "Posting" : deadline === null ? "Sign in" :
       deadline === undefined ? "Idle" : seconds ? countdown : "Ready";
     const hint = state === countdown ? `Next attempt in ${countdown}` : state;
     clocks.push(`<span class="poster-clock" title="${esc(label + ": " + hint + ". " + posted + " confirmed this run.")}"><b>${label}</b> ${state} · ${esc(posted)} posted</span>`);

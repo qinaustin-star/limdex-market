@@ -14,6 +14,7 @@ class BaseService:
         self._thread = None
         self._lock = threading.Lock()
         self._send_in_flight = False
+        self._send_count = 0
         self._log = deque(maxlen=log_lines)
         self._stats = {}
         self._started_at = None
@@ -57,13 +58,15 @@ class BaseService:
         with self._lock:
             admitted = not self._stop_event.is_set()
             if admitted:
+                self._send_count += 1
                 self._send_in_flight = True
         try:
             yield admitted
         finally:
             if admitted:
                 with self._lock:
-                    self._send_in_flight = False
+                    self._send_count -= 1
+                    self._send_in_flight = self._send_count > 0
 
     def _run_guarded(self, **run_options):
         self.log(f"{self.NAME} started")

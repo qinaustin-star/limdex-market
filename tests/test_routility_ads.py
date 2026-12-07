@@ -304,7 +304,7 @@ class RoUtilityAdsTest(unittest.TestCase):
             service, "_post_one", side_effect=attempt
         ):
             service.run()
-        self.assertEqual(attempted, [("routility", [101]), ("rolimons", [102])])
+        self.assertCountEqual(attempted, [("routility", [101]), ("rolimons", [102])])
 
     def test_poster_schedules_each_site_with_its_own_delay(self):
         service = AdPosterService()
@@ -335,9 +335,9 @@ class RoUtilityAdsTest(unittest.TestCase):
         ):
             service.run()
 
-        rolimons, routility = [call.args[0] for call in save.call_args_list]
-        self.assertEqual(rolimons["next_post_at"], now + 19 * 60)
-        self.assertEqual(routility["routility_next_post_at"], now + 46 * 60)
+        latest = save.call_args_list[-1].args[0]
+        self.assertEqual(latest["next_post_at"], now + 19 * 60)
+        self.assertEqual(latest["routility_next_post_at"], now + 46 * 60)
         self.assertEqual(service.status()["posted_by_provider"], {"rolimons": 1, "routility": 1})
         self.assertEqual(service.status()["provider_timers"], {
             "rolimons": now + 19 * 60, "routility": now + 46 * 60,

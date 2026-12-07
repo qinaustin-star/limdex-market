@@ -14,6 +14,7 @@ import re
 import time
 from collections import Counter
 from contextlib import nullcontext
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from decimal import Decimal, InvalidOperation
 
@@ -885,25 +886,44 @@ class TradeAlertsService(BaseService):
         rolimons = cfg.get("rolimons_enabled", True)
         routility = cfg.get("routility_enabled", False)
         trades, errors = [], []
+        scans = []
         if rolimons and (not routility or not rate_limits.remaining(("rolimons_web",))):
-            try:
-                trades.extend(self.scrape())
-            except ScrapeError as exc:
-                if not routility:
-                    raise
-                errors.append("Rolimons reconnecting")
-                self.log(f"Rolimons scan failed ({exc.stage}): {exc}")
+            scans.append('rolimons')
         elif rolimons:
             errors.append("Rolimons cooling down")
         if routility and not self._stop_event.is_set():
             if rate_limits.remaining(routility_ads.FEED_SCOPE):
                 errors.append("RoUtility cooling down")
             else:
+                scans.append('routility')
+
+        def scan(site):
+            if self._stop_event.is_set():
+                return [], ''
+            if site == 'rolimons':
                 try:
-                    trades.extend(self._scrape_routility())
-                except (requests.RequestException, ValueError) as exc:
-                    errors.append("RoUtility reconnecting")
-                    self.log(f"RoUtility scan failed ({type(exc).__name__})")
+                    return self.scrape(), ''
+                except ScrapeError as exc:
+                    if not routility:
+                        raise
+                    self.log(f"Rolimons scan failed ({exc.stage}): {exc}")
+                    return [], 'Rolimons reconnecting'
+            try:
+                return self._scrape_routility(), ''
+            except (requests.RequestException, ValueError) as exc:
+                self.log(f"RoUtility scan failed ({type(exc).__name__})")
+                return [], 'RoUtility reconnecting'
+
+        if len(scans) > 1:
+            with ThreadPoolExecutor(max_workers=2, thread_name_prefix='alert-feed') as workers:
+                pending = [workers.submit(scan, site) for site in scans]
+                results = [future.result() for future in pending]
+        else:
+            results = [scan(site) for site in scans]
+        for rows, error in results:
+            trades.extend(rows)
+            if error:
+                errors.append(error)
         if errors:
             self._stats["errors"] = self._stats.get("errors", 0) + 1
         return trades, " · ".join(errors)
