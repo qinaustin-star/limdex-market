@@ -4,6 +4,10 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    ignore:
+      # discord.py-self 2.1.0 requires <1.0; revisit when that parent updates.
+      - dependency-name: discord-protos
+        versions: [">=1.0.0"]
   - package-ecosystem: github-actions
     directory: /
     schedule:
