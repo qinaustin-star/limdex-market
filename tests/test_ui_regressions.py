@@ -10,7 +10,7 @@ import os
 import re
 import unittest
 
-from jinja2 import Environment
+from flask import Flask, render_template
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TEMPLATE = os.path.join(HERE, "..", "webui", "templates", "index.html")
@@ -111,7 +111,9 @@ class DestructiveActionGuardTest(unittest.TestCase):
 
 class TemplateRenderTest(unittest.TestCase):
     def test_index_template_renders_with_tab_sections(self):
-        out = Environment().from_string(_html()).render()
+        app = Flask(__name__, template_folder=os.path.dirname(TEMPLATE))
+        with app.test_request_context():
+            out = render_template("index.html")
         for tab in ("tab-poster", "tab-alerts", "tab-deals", "tab-dsender"):
             self.assertIn('id="%s"' % tab, out)
 

@@ -27,18 +27,35 @@ TEMPLATE = os.path.join(HERE, "..", "webui", "templates", "index.html")
 BASELINE = os.path.join(HERE, "css_baseline.txt")
 
 # Selector -> why it is intentionally gone. A removal with no reason here is a
-# bug, not a decision. Currently empty: every baseline selector is live.
+# bug, not a decision.
 ALLOWED_REMOVED = {
     ".slot.stale": "sold picks are auto-pruned at refresh; no stale marker remains",
     ".cbadge.rare": "Rare moved into the ordered item-badge row; no corner overlay",
     ".cbadge.rare + .invcopies": "copy counter no longer collides with a corner Rare badge",
+    "#loopCount": "The single loop count was replaced by rolimonsLoopCount/routilityLoopCount in the provider tabs.",
+    "#snipePanel:not(:has(.subtab.on))": "The panel now always has zero vertical padding; .subtab/.subtab.on control the collapsible content.",
+    **{f".btn-{kind}:hover": "buttons.css shares one enabled-action hover rule across primary, ok, danger and warn buttons."
+       for kind in ("primary", "ok", "danger", "warn")},
+    **{f"{scope}::-webkit-scrollbar{part}": "scrollbars.css applies the same native-scrollbar rules globally instead of per panel."
+       for scope in (".invgrid", ".log", ".wantlist")
+       for part in ("", "-thumb", "-thumb:hover", "-track")},
 }
 
 
 def _style_block():
     with open(TEMPLATE, encoding="utf-8") as fh:
         html = fh.read()
-    return html[html.index("<style>") + len("<style>"):html.index("</style>")]
+    styles = re.findall(r"<style\b[^>]*>(.*?)</style>", html, re.S)
+    # The rendered page also loads local stylesheets through Flask's url_for.
+    # Read exactly those linked resources so removed links or files still fail.
+    for link in re.findall(r"<link\b[^>]*>", html):
+        if not re.search(r"rel=['\"]stylesheet['\"]", link):
+            continue
+        match = re.search(r"filename=['\"]([^'\"]+\.css)['\"]", link)
+        if match:
+            with open(os.path.join(HERE, "..", "webui", "static", match[1]), encoding="utf-8") as fh:
+                styles.append(fh.read())
+    return "\n".join(styles)
 
 
 def _selectors(css):
@@ -65,6 +82,17 @@ def _expected():
 
 
 class CssRegressionTest(unittest.TestCase):
+    def test_consolidated_styles_preserve_replacement_rules(self):
+        css = _style_block()
+        for selector in ("*::-webkit-scrollbar", "*::-webkit-scrollbar-thumb",
+                         ".btn:is(.btn-primary,.btn-ok,.btn-danger,.btn-warn):hover:not(:disabled)"):
+            self.assertIn(selector, css)
+        with open(TEMPLATE, encoding="utf-8") as fh:
+            html = fh.read()
+        for provider in ("rolimons", "routility"):
+            self.assertIn(f'id="{provider}LoopCount"', html)
+        self.assertRegex(css, r"#snipePanel\s*\{[^}]*padding-top:0;[^}]*padding-bottom:0")
+
     def test_no_baseline_selector_dropped(self):
         missing = sorted(_expected() - _selectors(_style_block()))
         allowed = [s for s in missing if s in ALLOWED_REMOVED]

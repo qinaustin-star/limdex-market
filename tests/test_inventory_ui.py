@@ -263,6 +263,9 @@ class TestMigrationRoute(TmpData):
 
     def _stubs(self):
         from unittest import mock as _mock
+        provider = _mock.patch("core.routility_aliases.get_items", return_value={})
+        provider.start()
+        self.addCleanup(provider.stop)
         from core import catalog as _cat
         from core import inventory as _inv
         from core import thumbs as _th

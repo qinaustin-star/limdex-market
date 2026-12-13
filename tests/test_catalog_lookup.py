@@ -27,6 +27,16 @@ class TestLookupAndOffset(unittest.TestCase):
         get = mock.patch("core.catalog.get_catalog", return_value=CAT)
         get.start()
         self.addCleanup(get.stop)
+        provider = mock.patch("core.routility_aliases.get_items", return_value={})
+        provider.start()
+        self.addCleanup(provider.stop)
+        # These endpoint tests own both provider fixtures. Fail even when an
+        # accidental HTTP attempt is swallowed by a provider's fallback path.
+        http = mock.patch("requests.sessions.Session.request",
+                          side_effect=AssertionError("Catalog fixture must not make live requests"))
+        self.http = http.start()
+        self.addCleanup(http.stop)
+        self.addCleanup(self.http.assert_not_called)
         thumbs = mock.patch("core.thumbs.fetch_thumbnails",
                             return_value={})
         thumbs.start()

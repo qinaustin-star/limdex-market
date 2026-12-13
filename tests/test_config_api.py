@@ -54,6 +54,7 @@ class TestConfigMasking(unittest.TestCase):
         self._post({'poster': {'player_id': 123}})
         with mock.patch('services.registry.registry', {'poster': service}), \
              mock.patch('core.thumbs.fetch_thumbnails', return_value={'1': 'test-image'}), \
+             mock.patch('core.routility_aliases.get_items', return_value={}), \
              mock.patch('core.inventory.fetch_collectibles') as fetch:
             response = self.app.get('/api/poster/inventory')
             self.assertEqual(response.status_code, 200)
