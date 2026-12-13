@@ -1,31 +1,48 @@
 # Rolimons App
 
-A Windows desktop app for building trade ads, watching trade listings,
-reviewing marketplace deals and scheduling Discord messages.
+[![Checks](https://img.shields.io/badge/Checks-GitHub_Actions-2088FF)](https://github.com/qinaustin-star/rolimons-app/actions)
+![Windows](https://img.shields.io/badge/platform-Windows-0078D6) ![Python 3.12](https://img.shields.io/badge/Python-3.12-3776AB) [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-![Ad poster](docs/screenshots/ad-poster.png)
+A Windows desktop app for trade ads, listing alerts, marketplace deals and Discord scheduling.
+
+![Rolimons App](docs/screenshots/ad-poster.png)
+
+*Example data. [More screenshots](docs/screenshots.md).*
 
 ## Features
 
-- **Ad Poster:** catalog-based trade building, saved loops and scheduled posting
-  for Rolimons and RoUtility.
-- **Trade Alerts:** item/value criteria, listing monitoring and notifications.
-- **Deals:** marketplace filters, tracked items and staged extension exports.
-- **Discord Sender:** message/attachment composition and interval scheduling.
-- **Desktop UI:** shared settings, item details, source switching and saved state.
+- **Ad Poster:** build trade ads, save loops and schedule Rolimons/RoUtility posting.
+- **Trade Alerts:** monitor listings with item/value criteria and notifications.
+- **Deals:** filter marketplace listings and apply staged catalog exports.
+- **Discord Sender:** compose messages/attachments and schedule sending.
+- **Desktop workspace:** shared settings, provider pricing, item details and saved state.
 
-## Setup
+## Quick start
 
-See [setup](docs/setup.md) for installation, local data, building and tests.
-The desktop UI uses `127.0.0.1:5100`.
+Windows and Python 3.12:
 
-[Screenshots](docs/screenshots.md) · [Architecture](docs/architecture.md)
-· [Test results](docs/validation.md) · [Roadmap](docs/roadmap.md)
+```powershell
+git clone https://github.com/qinaustin-star/rolimons-app.git "Rolimons Ecosystem"
+cd "Rolimons Ecosystem"
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.lock.txt
+.\.venv\Scripts\python.exe main.py
+```
 
-Screenshots use example data.
+Enter your own configuration in Settings. See [setup](docs/setup.md) for
+sibling integrations and troubleshooting.
+
+## Windows package
+
+Open [Build Windows package](https://github.com/qinaustin-star/rolimons-app/actions/workflows/package.yml),
+select **Run workflow**, then download its artifact. Extract the ZIP and keep
+`RolimonsApp.exe` beside `_internal`. To build locally, run `.\build.bat`.
+
+[Architecture](docs/architecture.md) · [Checks](https://github.com/qinaustin-star/rolimons-app/actions)
+· [Commit history](https://github.com/qinaustin-star/rolimons-app/commits/main/)
+· [Issues](https://github.com/qinaustin-star/rolimons-app/issues)
 
 Part of [Trading Ecosystem](https://github.com/qinaustin-star/trading-ecosystem).
-Not affiliated with Roblox, Rolimons, RoUtility, Adurite or Discord.
 
 [Attribution](docs/attribution.md) · [Security](SECURITY.md)
 · [Contributing](CONTRIBUTING.md) · [MIT license](LICENSE)
