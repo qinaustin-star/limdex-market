@@ -1,0 +1,17 @@
+@echo off
+rem Build a folder package so the app can load its dependencies in place.
+rem Stage it outside dist, where the app keeps user data.
+cd /d "%~dp0"
+python -m PyInstaller --onedir --windowed --noconfirm --name RolimonsApp ^
+  --distpath "build\dist" --workpath "build\work" ^
+  --add-data "webui\templates;webui\templates" ^
+  --add-data "webui\static;webui\static" ^
+  --add-data "webui\robux_icon.png;webui" ^
+  --add-data "webui\projected_icon.png;webui" ^
+  --collect-all curl_cffi ^
+  --collect-all discord ^
+  --collect-all discord_protos ^
+  main.py
+if errorlevel 1 exit /b 1
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0install-build.ps1"
+exit /b %errorlevel%
