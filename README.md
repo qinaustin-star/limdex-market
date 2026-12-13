@@ -1,41 +1,31 @@
 # Rolimons App
 
-A Windows desktop workspace for building trade ads, watching trade listings,
-reviewing marketplace deals and scheduling Discord messages. Part of the
-[Trading Ecosystem](https://github.com/qinaustin-star/trading-ecosystem).
+A Windows desktop app for building trade ads, watching trade listings,
+reviewing marketplace deals and scheduling Discord messages.
 
-![Ad poster with example data](docs/screenshots/ad-poster.png)
+![Ad poster](docs/screenshots/ad-poster.png)
 
-## What it does
+## Features
 
-- **Ad Poster:** catalog-based trade building, saved loops, scheduled posting
-  and provider-specific controls for Rolimons and RoUtility.
+- **Ad Poster:** catalog-based trade building, saved loops and scheduled posting
+  for Rolimons and RoUtility.
 - **Trade Alerts:** item/value criteria, listing monitoring and notifications.
 - **Deals:** marketplace filters, tracked items and staged extension exports.
 - **Discord Sender:** message/attachment composition and interval scheduling.
-- **Shared desktop UI:** settings, item details, source switching and saved state.
+- **Desktop UI:** shared settings, item details, source switching and saved state.
 
-## Run and build
+## Setup
 
-See [setup](docs/setup.md) for Python/Windows requirements, installation,
-local data, the folder-based executable build, and isolated checks.
+See [setup](docs/setup.md) for installation, local data, building and tests.
 The desktop UI uses `127.0.0.1:5100`.
 
-## Screenshots and status
+[Screenshots](docs/screenshots.md) · [Architecture](docs/architecture.md)
+· [Test results](docs/validation.md) · [Roadmap](docs/roadmap.md)
 
-[Screenshot gallery](docs/screenshots.md) · [Architecture](docs/architecture.md)
-· [Validation](docs/validation.md) · [Roadmap](docs/roadmap.md)
+Screenshots use example data.
 
-Images are current UI renders with example data; they do not establish live
-delivery or real trading outcomes. This is a development snapshot. Actual-run
-validation of long-running, authenticated and failure-recovery states remains.
-
-This project integrates third-party services and is not affiliated with
-Roblox, Rolimons, RoUtility, Adurite or Discord. Service availability and
-account-automation rules are outside the project's control. Review the
-relevant service rules before using authenticated automation.
-
-## Attribution
+Part of [Trading Ecosystem](https://github.com/qinaustin-star/trading-ecosystem).
+Not affiliated with Roblox, Rolimons, RoUtility, Adurite or Discord.
 
 [Attribution](docs/attribution.md) · [Security](SECURITY.md)
 · [Contributing](CONTRIBUTING.md) · [MIT license](LICENSE)
