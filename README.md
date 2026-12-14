@@ -1,50 +1,36 @@
 # Limdex Market
 
-[![Checks](https://img.shields.io/badge/Checks-GitHub_Actions-2088FF)](https://github.com/qinaustin-star/rolimons-app/actions)
-![Windows](https://img.shields.io/badge/platform-Windows-0078D6) ![Python 3.12](https://img.shields.io/badge/Python-3.12-3776AB) [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+Plan trade ads, track wanted items and watch marketplace listings on Windows. Discord scheduling is a separate service.
 
-A Windows desktop app for trade ads, listing alerts, marketplace deals and Discord scheduling.
+![Ad Poster with a draft and a stopped loop](docs/screenshots/ad-poster.png)
 
-[Download for Windows](https://github.com/qinaustin-star/rolimons-app/releases/latest) · [Setup](docs/setup.md) · [Limdex](https://github.com/qinaustin-star/trading-ecosystem)
+[More offline examples](docs/screenshots.md) · [Architecture](docs/architecture.md) · [Limdex projects](https://github.com/qinaustin-star/trading-ecosystem)
 
-![Limdex Market](docs/screenshots/ad-poster.png)
+## Verify a download
 
-*Example data. [More screenshots](docs/screenshots.md).*
+[Private releases](https://github.com/qinaustin-star/rolimons-app/releases) require repository access. Check that the owner and repository match `qinaustin-star/rolimons-app`. Compare the exact filename and tag, then run `Get-FileHash -Algorithm SHA256 .\rolimons-app-windows-x64.zip` in PowerShell. Match the entire digest to the one published for that ZIP before extraction. Stop on a mismatch. A fork or a local build has its own provenance. A checksum alone does not authenticate the publisher.
 
-## Features
+## Start on Windows x64
 
-- **Ad Poster:** build trade ads, save loops and schedule Rolimons/RoUtility posting.
-- **Trade Alerts:** monitor listings with item/value criteria and notifications.
-- **Deals:** filter marketplace listings and apply staged catalog exports.
-- **Discord Sender:** compose messages/attachments and schedule sending.
-- **Desktop workspace:** shared settings, provider pricing, item details and saved state.
+Extract the complete ZIP to a new writable folder. Keep `RolimonsApp.exe` beside `_internal` and follow `README.txt`. Back up the old folder with the app closed before updating. Launching the app can contact providers. Leave account fields empty on first inspection.
 
-## Quick start
+Open **Ad Poster** to inspect a draft. Check **Trade Alerts** or **Adurite Deals** before starting a service. If asked to resume, choose **Keep stopped** while reviewing. The optional [Catalog extension](https://github.com/qinaustin-star/rolimons-extension) stages IDs for **Adurite Deals → Extension**.
 
-Windows and Python 3.12:
+## Build and test from source
+
+In a fresh Windows checkout named `Rolimons Ecosystem`, use Python 3.12 and a separate environment. See [setup](docs/setup.md) for runtime files and optional sibling paths.
 
 ```powershell
-git clone https://github.com/qinaustin-star/rolimons-app.git "Rolimons Ecosystem"
-cd "Rolimons Ecosystem"
-py -3.12 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.lock.txt
-.\.venv\Scripts\python.exe main.py
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements-dev.txt
+python -m pip check
+python -m playwright install chromium
+python tools/run_checks.py
+.\build.bat
+python tools/prepare_release.py --exe RolimonsApp.exe
 ```
 
-Enter your own configuration in Settings. See [setup](docs/setup.md) for
-sibling integrations and troubleshooting.
+Use a clean environment with `requirements.lock.txt` for a release build. Check the resulting `dist` before launching anything. Never package an installation with user data.
 
-## Windows package
-
-Download the ZIP and checksums from [Releases](https://github.com/qinaustin-star/rolimons-app/releases/latest).
-Extract everything and follow `README.txt`; keep `RolimonsApp.exe` beside
-`_internal`. To build locally, run `.\build.bat`.
-
-[Architecture](docs/architecture.md) · [Checks](https://github.com/qinaustin-star/rolimons-app/actions)
-· [Commit history](https://github.com/qinaustin-star/rolimons-app/commits/main/)
-· [Issues](https://github.com/qinaustin-star/rolimons-app/issues)
-
-Part of [Limdex](https://github.com/qinaustin-star/trading-ecosystem).
-
-[Attribution](docs/attribution.md) · [Security](SECURITY.md)
-· [Contributing](CONTRIBUTING.md) · [MIT license](LICENSE)
+[History](https://github.com/qinaustin-star/rolimons-app/commits/main/) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [MIT license](LICENSE) · [Third-party terms](docs/attribution.md)

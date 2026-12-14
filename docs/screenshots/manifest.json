@@ -1,0 +1,9 @@
+{
+  "capture_date": "2026-12-14",
+  "mode": "offline synthetic data",
+  "sha256": {
+    "ad-poster.png": "8bcd4a8e7b41e77faa34cbe4a2f59de763c2b91dd0db3133c8a21d00dd47dbce",
+    "trade-alerts.png": "56a7e9a322b175ba154421d840eef33b8e6d0a8069d5ea661d9660e3550628e4",
+    "deals.png": "e10097b997f43ae04f165274e7edfe81c2f2f7986f47b7d4c8d9363b2e4ec7a4"
+  }
+}

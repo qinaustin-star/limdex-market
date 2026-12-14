@@ -1,15 +1,17 @@
-# Security and private data
+# Report a security concern
 
-Do not commit runtime configuration, browser cookies, API keys, TOTP
-secrets, Discord credentials, webhooks, account inventories, recipient
-lists or application logs. Runtime folders are excluded by .gitignore.
+Use the repository’s **Security** tab and **Report a vulnerability** if available. Otherwise contact the maintainer through an established private channel. If neither is available, wait for a private channel. Do not put sensitive details in issues, discussions or pull requests.
 
-Run tests in disposable copies with blank configuration. Dry-run trading
-is not an offline mode: production startup and preparation can still
-contact external services. Screenshot fixtures use simulated responses.
+Include the affected version or commit, platform, observed impact and steps using synthetic data. Remove account names, file paths, tokens, private URLs and metadata from images. Never attach settings, session files, raw logs, real trades or recipient lists. If access may have leaked, stop affected services, revoke sessions and rotate the exposed secrets at their providers. Deleting a file leaves earlier copies intact.
 
-If a credential has been uploaded, revoke or rotate it. Deleting the
-current file does not remove it from existing Git history.
+## Limdex Market data boundaries
 
-Report security concerns privately to the repository owner. Do not post
-credentials or personal account data in issues or pull requests.
+Startup may refresh pricing or inventory. Depending on enabled features the app contacts Roblox, Rolimon’s, RoUtility, Adurite and Discord. Ads and scheduled messages can leave the device once you start or resume the relevant service. Stop services and choose **Keep stopped** if prompted.
+
+Keep `data/`, `dist/data/`, logs, attachments and backups private. Settings and session files may contain plain-text cookies, webhooks or account credentials. Close the app before moving them. Clear saved credentials and `routility-session.json` where present and invalidate the corresponding sessions before disposing of a copy.
+
+Optional Catalog staging writes IDs and filter settings locally. The separate [Credential Sync source extension](https://github.com/qinaustin-star/trade-bot-ecosystem/tree/main/extension) can write browser sessions to both source and packaged configurations. Disable its selected services, save and remove it from Chrome before clearing saved sessions. Remove the matching host registration with that installer’s uninstaller.
+
+## Testing and releases
+
+Use disposable copies with blank settings, mock responses and external traffic blocked from startup. Treat executable files from forks as independent builds. Confirm the project owner, repository, release tag and ZIP digest through the official project links. A matching hash alone cannot identify a publisher.
