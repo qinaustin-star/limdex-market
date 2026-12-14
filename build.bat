@@ -2,7 +2,10 @@
 rem Build a folder package so the app can load its dependencies in place.
 rem Stage it outside dist, where the app keeps user data.
 cd /d "%~dp0"
+python tools\desktop_release.py start
+if errorlevel 1 exit /b 1
 python -m PyInstaller --onedir --windowed --noconfirm --name RolimonsApp ^
+  --clean --paths "tools\frozen" --additional-hooks-dir "tools\build_hooks" ^
   --icon "webui\static\ecosystem.ico" ^
   --distpath "build\dist" --workpath "build\work" ^
   --add-data "webui\templates;webui\templates" ^
@@ -15,4 +18,6 @@ python -m PyInstaller --onedir --windowed --noconfirm --name RolimonsApp ^
   main.py
 if errorlevel 1 exit /b 1
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0install-build.ps1"
+if errorlevel 1 exit /b 1
+python tools\desktop_release.py finish
 exit /b %errorlevel%
