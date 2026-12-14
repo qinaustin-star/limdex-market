@@ -3,6 +3,7 @@ rem Build a folder package so the app can load its dependencies in place.
 rem Stage it outside dist, where the app keeps user data.
 cd /d "%~dp0"
 python -m PyInstaller --onedir --windowed --noconfirm --name RolimonsApp ^
+  --icon "webui\static\ecosystem.ico" ^
   --distpath "build\dist" --workpath "build\work" ^
   --add-data "webui\templates;webui\templates" ^
   --add-data "webui\static;webui\static" ^

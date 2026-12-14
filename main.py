@@ -213,17 +213,11 @@ class WindowApi:
 
 
 def _tray_image():
-    """Authored tray glyph: accent tile + R. The app ships no .ico asset."""
-    from PIL import Image, ImageDraw, ImageFont
-    img = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
-    d = ImageDraw.Draw(img)
-    d.rounded_rectangle([2, 2, 61, 61], radius=14, fill=(41, 151, 255, 255))
-    try:
-        font = ImageFont.truetype("segoeuib.ttf", 38)
-    except Exception:
-        font = ImageFont.load_default()
-    d.text((32, 33), "R", font=font, fill="white", anchor="mm")
-    return img
+    """Use the packaged icon in the notification area too."""
+    from PIL import Image
+    path = os.path.join(os.path.dirname(__file__), "webui", "static", "ecosystem.ico")
+    with Image.open(path) as icon:
+        return icon.resize((64, 64), Image.Resampling.LANCZOS)
 
 
 _TRAY_SERVICES = [("poster", "Ad Poster"), ("alerts", "Trade Alerts"),

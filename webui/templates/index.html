@@ -5,17 +5,14 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Rolimons App</title>
   <link rel="icon" href="/static/ecosystem.svg">
+  <link rel="stylesheet" href="{{ url_for('static', filename='palette.css') }}">
 <style>
   :root{
-    color-scheme:dark;
-    /* palette (graphite) */
-    --bg:#1a1a1c; --panel:#242426; --panel2:#2a2a2d; --sunken:#151517; --line:#38383a;
-    --line-soft:#2c2c30; --line-strong:#38383a;
-    --text:#f5f5f7; --dim:#a1a1a7; --accent:#2997ff; --ok:#2aa64d; --warn:#e07830; --err:#ff8a8a;
-    --fill:#1470c9; --on-fill:#fff;
-    --ok-bg:#1e3d24; --ok-line:#278638; --ok-text:#7fd6a4;
+    --panel2:var(--card); --line:var(--border); --line-soft:var(--hairline); --line-strong:var(--border);
+    --dim:var(--muted); --ok:var(--sent); --err:var(--fail); --fill:var(--action-primary);
+    --ok-bg:#1e3d24; --ok-line:#278638; --ok-text:var(--sent);
     --warn-bg:#3a2f1e; --warn-line:#a3701f; --warn-text:#f1c232;
-    --danger-bg:#3d1f22; --danger-line:#a3323a; --danger-text:#ff9a92;
+    --danger-bg:#3d1f22; --danger-line:#a3323a; --danger-text:var(--fail);
     /* spacing */
     --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-5:20px; --space-6:24px; --space-8:32px;
     /* radius */
@@ -31,14 +28,9 @@
     --dur-fast:120ms; --dur-base:200ms; --dur-slow:300ms; --ease-out:cubic-bezier(0,0,.2,1);
   }
   [data-theme="light"]{
-    color-scheme:light;
-    --bg:#f5f5f7; --panel:#ffffff; --panel2:#ffffff; --sunken:#ffffff; --line:#d2d2d7;
-    --line-soft:#e6e6ea; --line-strong:#d2d2d7;
-    --text:#1d1d1f; --dim:#6e6e73; --accent:#0071e3; --ok:#1f7a37; --warn:#c2410c; --err:#d70015;
-    --fill:#2f8ceb; --on-fill:#fff;
-    --ok-bg:#e7f5ea; --ok-line:#1f7a37; --ok-text:#146b2e;
+    --ok-bg:#e7f5ea; --ok-line:#1f7a37; --ok-text:var(--sent);
     --warn-bg:#fdf3d9; --warn-line:#c2410c; --warn-text:#8a3a10;
-    --danger-bg:#fdecec; --danger-line:#d70015; --danger-text:#a30012;
+    --danger-bg:#fdecec; --danger-line:#d70015; --danger-text:var(--fail);
     --shadow-1:0 1px 2px rgba(0,0,0,.08); --shadow-2:0 6px 18px rgba(0,0,0,.12);
     --edge-hi:none;
   }
@@ -48,7 +40,7 @@
   [data-booting] #startupCover{display:grid}
   [data-booting] :is(header,main){visibility:hidden}
   .startup-mark{display:grid;justify-items:center;gap:26px}
-  .startup-mark img{width:48px;height:64px}
+  .startup-mark img{width:56px;height:56px}
   .startup-spinner{width:20px;height:20px;border:2px solid var(--line);border-top-color:var(--accent);border-radius:50%;animation:startup-spin .85s linear infinite}
   @keyframes startup-spin{to{transform:rotate(1turn)}}
   @media(prefers-reduced-motion:reduce){.startup-spinner{animation:none}}
@@ -75,7 +67,7 @@
   @media(max-width:600px){ #tab-settings .field:not(:has(>.check)){flex-direction:column;align-items:stretch}#settingsOverlay #tab-settings .field>label{flex:none}#settingsOverlay #tab-settings .field>input,#settingsOverlay #tab-settings .field>select{flex:auto}}
   @media(max-width:380px){.linked-control .linked-value{grid-column:2}.extra-limit .linked-value{grid-column:2}}
   .extra-enable{appearance:none;-webkit-appearance:none;width:24px;height:24px;min-width:24px;margin:0;border:1px solid var(--line);border-radius:6px;background:var(--sunken);cursor:pointer;display:grid;place-content:center}
-  .extra-enable:checked{background:var(--accent);border-color:var(--accent)}
+  .extra-enable:checked{background:var(--action-primary);border-color:var(--action-primary)}
   .extra-enable:checked::after{content:"";width:6px;height:11px;border:solid var(--bg);border-width:0 2px 2px 0;transform:rotate(45deg);margin-top:-3px}
   .extra-enable:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
   #t_extra_value:disabled{opacity:.45}
@@ -257,7 +249,7 @@
   .check{display:flex;gap:8px;align-items:center;cursor:pointer;color:var(--text)!important;font-size:13px!important}
   .check input[type=checkbox]{appearance:none;width:16px;height:16px;margin:0;flex:none;cursor:pointer;
     background:var(--panel2);border:1px solid var(--line-strong);border-radius:4px;position:relative}
-  .check input[type=checkbox]:checked{background:var(--accent);border-color:var(--accent)}
+  .check input[type=checkbox]:checked{background:var(--action-primary);border-color:var(--action-primary)}
   .check input[type=checkbox]:checked::after{content:"";position:absolute;left:5px;top:2px;width:4px;height:8px;
     border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg)}
   .btn{background:transparent;border:1px solid var(--line);color:var(--text);
@@ -342,7 +334,7 @@
   .dcprof-av .dcid-dot{position:absolute;right:-2px;bottom:-2px;width:12px;height:12px;border:2.5px solid var(--panel);box-sizing:border-box}
   .dcprof-info{min-width:0}
   .dcprof-name{display:flex;align-items:center;gap:8px;font-weight:600;font-size:15px}
-  .dcprof-badge{font-size:10px;font-weight:700;letter-spacing:.04em;padding:1px 8px;border-radius:var(--radius-full);background:var(--accent);color:#fff}
+  .dcprof-badge{font-size:10px;font-weight:700;letter-spacing:.04em;padding:1px 8px;border-radius:var(--radius-full);background:var(--action-primary);color:#fff}
   .dc-workspace:not(:has(#dcCrumb:not([hidden]),#dcMsg:not(:empty),#dcServers:not(:empty))){display:none}
   .dcrow{display:flex;gap:var(--space-3);flex-wrap:wrap}
   .dcprof-cell{flex:1 1 320px}
@@ -640,8 +632,7 @@
   .unit-field input{width:100%;padding-right:76px}
   .unit-field>span{position:absolute;right:12px;top:50%;transform:translateY(-50%);color:var(--dim);pointer-events:none;font-size:12px}
 
-  #settingsOverlay{align-items:center;padding:20px 16px;--settings-surface:#1a1a1c;--settings-group:#2a2a2d;--settings-field:#2a2a2d;--settings-line:#38383a;--dim:#9a9aa0;--muted:#9a9aa0}
-  [data-theme="light"] #settingsOverlay{--settings-surface:#f5f5f7;--settings-group:#fff;--settings-field:#fff;--settings-line:#d2d2d7;--dim:#6e6e73;--muted:#6e6e73}
+  #settingsOverlay{align-items:center;padding:20px 16px;--settings-surface:var(--bg);--settings-group:var(--card);--settings-field:var(--panel);--settings-line:var(--border)}
   #settingsOverlay .modal{width:min(900px,92vw);padding:22px;border-radius:12px;background:var(--settings-surface);border-color:var(--settings-line);animation:none;box-shadow:0 12px 40px rgba(0,0,0,.4);font-size:13px}
   #settingsOverlay details{background:var(--settings-group);border:1px solid var(--settings-line);border-radius:8px;padding:10px 14px;margin:0 0 10px}
   #settingsOverlay summary{font-size:13px}
@@ -656,7 +647,7 @@
   #settingsOverlay .modal>h3,#settingsOverlay .modal-top,#settingsOverlay .settings-actions{flex:0 0 auto}
   #settingsBody,#settingsOverlay #tab-settings{flex:1 1 auto;min-height:0;overflow:auto;padding:2px 4px 12px 2px;scroll-padding:12px;display:block}
   #settingsOverlay details{flex:none;overflow:visible}
-  #settingsOverlay input[type="checkbox"]{appearance:none;-webkit-appearance:none;box-sizing:border-box;flex:0 0 16px!important;width:16px!important;min-width:16px;max-width:16px;height:16px!important;min-height:16px;max-height:16px;padding:0!important;margin:0;border:1px solid #606067;border-radius:4px;background:var(--settings-field);cursor:pointer;vertical-align:middle}
+  #settingsOverlay input[type="checkbox"]{appearance:none;-webkit-appearance:none;box-sizing:border-box;flex:0 0 16px!important;width:16px!important;min-width:16px;max-width:16px;height:16px!important;min-height:16px;max-height:16px;padding:0!important;margin:0;border:1px solid var(--control-line);border-radius:4px;background:var(--settings-field);cursor:pointer;vertical-align:middle}
   #settingsOverlay input[type="checkbox"]:checked{background-color:var(--action-primary);border-color:var(--action-primary);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m3.5 8 3 3 6-6' stroke='white' stroke-width='2' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-size:14px;background-position:center;background-repeat:no-repeat}
   #settingsOverlay input[type="checkbox"]::after{content:none}
   #settingsOverlay input[type="checkbox"]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
@@ -707,12 +698,12 @@ try{
 <body>
 <div id="startupCover" role="status" aria-label="Loading">
   <div class="startup-mark">
-    <img src="{{ url_for('static', filename='rolimons.svg') }}" alt="">
+    <img src="/static/ecosystem.svg" alt="">
     <span class="startup-spinner" aria-hidden="true"></span>
   </div>
 </div>
 <header>
-  <h1><img src="/static/ecosystem.svg" alt="" width="21" height="21" style="vertical-align:-5px;margin-right:8px" draggable="false">Rolimons App</h1>
+  <h1><img src="/static/ecosystem.svg" alt="" width="24" height="24" style="vertical-align:-6px;margin-right:8px" draggable="false">Rolimons App</h1>
   <button class="btn btn-ghost" id="alertDisplayBasis" type="button" aria-label="Show values and demand from Rolimons" onclick="rotateAdBasis()" style="margin-left:auto"><img class="source-icon" src="/static/rolimons.svg" alt=""></button>
   <button class="btn btn-ghost" id="settingsBtn" onclick="openSettings()" aria-label="Settings"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
   <button class="btn btn-ghost" id="themeBtn" onclick="cycleTheme()" aria-label="Switch to light theme"><span id="themeLbl" aria-hidden="true"></span></button>

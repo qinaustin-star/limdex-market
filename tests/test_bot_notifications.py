@@ -652,16 +652,24 @@ class TestPackaging(unittest.TestCase):
     def test_build_bundles_icon_and_icon_opens(self):
         from pathlib import Path
         root = Path(__file__).resolve().parents[1]
-        self.assertIn("robux_icon.png", (root / "build.bat").read_text())
+        build = (root / "build.bat").read_text()
+        self.assertIn("robux_icon.png", build)
+        self.assertIn("ecosystem.ico", build)
         b = Path(__file__).resolve().parents[2] / "Trade Bot Ecosystem"
         if b.exists():
-            self.assertIn("robux_icon.png", (b / "build.bat").read_text())
+            packaging = (b / "build.bat").read_text()
+            if "scripts/package_app.py" in packaging.replace("\\", "/"):
+                packaging = (b / "scripts" / "package_app.py").read_text()
+            self.assertIn("robux_icon.png", packaging)
             from PIL import Image
             im = Image.open(b / "webui" / "robux_icon.png")
             im.load()
         from PIL import Image
         im = Image.open(root / "webui" / "robux_icon.png")
         im.load()
+        with Image.open(root / "webui" / "static" / "ecosystem.ico") as icon:
+            self.assertTrue({(16, 16), (24, 24), (256, 256)} <= icon.ico.sizes())
+            icon.load()
 
 
 if __name__ == "__main__":
