@@ -16,7 +16,7 @@ $lock = [IO.File]::Open((Join-Path $build 'install.lock'), 'OpenOrCreate', 'Read
 $scratch = Join-Path $build ('install-' + [guid]::NewGuid().ToString('N'))
 try {
     if (Get-Process -Name RolimonsApp -ErrorAction SilentlyContinue) {
-        throw "Rolimons App is open. Close it and run install-build.ps1 to install the staged build."
+        throw "Limdex Market is open. Close it and run install-build.ps1 to install the staged build."
     }
 
     $null = New-Item -ItemType Directory -Path $scratch
@@ -27,7 +27,7 @@ try {
     $null = New-Item -ItemType Directory -Path $install -Force
 
     if (Get-Process -Name RolimonsApp -ErrorAction SilentlyContinue) {
-        throw "Rolimons App opened during installation. Close it and run install-build.ps1 again."
+        throw "Limdex Market opened during installation. Close it and run install-build.ps1 again."
     }
 
     $backup = Join-Path (Join-Path $build 'rollback') ('RolimonsApp-' + (Get-Date -Format 'yyyyMMdd-HHmmss-fff'))

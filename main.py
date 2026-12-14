@@ -1,4 +1,4 @@
-"""Rolimons App entry point.
+"""Limdex Market entry point.
 
 Runs the Flask server on the FIXED port 5100 (the extension's App Export and
 Discord blacklist links hardcode it), then opens the pywebview window pointing
@@ -64,7 +64,7 @@ def _fatal(msg):
         pass
     try:
         import ctypes
-        ctypes.windll.user32.MessageBoxW(0, msg, "Rolimons App - startup failed", 0x10)
+        ctypes.windll.user32.MessageBoxW(0, msg, "Limdex Market - startup failed", 0x10)
     except Exception:
         pass
     raise SystemExit(1)
@@ -267,7 +267,7 @@ def _tray_notify_once():
     _tray_notified = True
     try:
         _tray_icon.notify("Still running in the tray - right-click for controls",
-                          "Rolimons App")
+                          "Limdex Market")
     except Exception:
         pass
 
@@ -447,7 +447,7 @@ def _start_tray(window):
         # thread also makes _stop_tray join its own thread
         _gui_invoke(window, window.destroy)
 
-    def notify(text, title="Rolimons App"):
+    def notify(text, title="Limdex Market"):
         try:
             if _tray_icon:
                 _tray_icon.notify(text, title)
@@ -462,11 +462,11 @@ def _start_tray(window):
             verdict = _tray_run(window, name, source)
             if verdict == "held":
                 notify(f"The '{name}' save needs your review - open the app",
-                       f"Rolimons App - {name}")
+                       f"Limdex Market - {name}")
                 return
             if verdict != "ok":
                 msg = verdict[4:] if verdict.startswith("err:") else verdict
-                notify(f"{name}: {msg}", f"Rolimons App - {name}")
+                notify(f"{name}: {msg}", f"Limdex Market - {name}")
                 return
             svc = registry.get(name)
             if svc is None:
@@ -479,7 +479,7 @@ def _start_tray(window):
                     time.sleep(0.25)
             if not svc.start():
                 notify(f"{name} is still stopping the previous run - try again",
-                       f"Rolimons App - {name}")
+                       f"Limdex Market - {name}")
         return cb
 
     def stop_click(name):
@@ -490,7 +490,7 @@ def _start_tray(window):
         return cb
 
     def build_menu():
-        items = [pystray.MenuItem("Show Rolimons App", show_app, default=True),
+        items = [pystray.MenuItem("Show Limdex Market", show_app, default=True),
                  pystray.Menu.SEPARATOR]
         for name, label in _TRAY_SERVICES:
             if name in _TRAY_SAVED:
@@ -515,7 +515,7 @@ def _start_tray(window):
         items += [pystray.Menu.SEPARATOR, pystray.MenuItem("Quit", quit_app)]
         return pystray.Menu(*items)
 
-    icon = pystray.Icon("rolimons", _tray_image(), "Rolimons App", build_menu())
+    icon = pystray.Icon("rolimons", _tray_image(), "Limdex Market", build_menu())
     _tray_thread = threading.Thread(target=icon.run, daemon=True)
     _tray_thread.start()
     _tray_icon = icon
@@ -592,7 +592,7 @@ def main():
     previous = cfg["app"].get("resume_services", [])
     resume_services = [name for name, _ in _TRAY_SERVICES if name in previous] if isinstance(previous, list) else []
     port = 5100
-    print(f"Rolimons App on port {port} "
+    print(f"Limdex Market on port {port} "
           f"(debug={'ON' if cfg.get('app', {}).get('debug') else 'off'})")
     app = create_app(resume_services=resume_services)
     try:
@@ -623,7 +623,7 @@ def main():
     try:
         import webview
         api = WindowApi()
-        window = webview.create_window("Rolimons App", f"http://127.0.0.1:{port}",
+        window = webview.create_window("Limdex Market", f"http://127.0.0.1:{port}",
                                        width=1280, height=860, resizable=True,
                                        frameless=True, easy_drag=False, min_size=(960, 600),
                                        shadow=False, background_color="#1a1a1c", js_api=api)
