@@ -13,6 +13,17 @@ import sys
 import threading
 import time
 
+# The watchdog restarts with different arguments. Keep the guard inherited.
+_OFFLINE_CHECK = __name__ == "__main__" and (
+    "--offline-check" in sys.argv or os.environ.get("LIMDEX_OFFLINE_CHECK") == "1")
+if _OFFLINE_CHECK:
+    os.environ["LIMDEX_OFFLINE_CHECK"] = "1"
+# A release test can also exercise normal warmup with the transport guard.
+_LOCAL_ONLY = _OFFLINE_CHECK or (__name__ == "__main__" and os.environ.get("LIMDEX_LOOPBACK_ONLY") == "1")
+if _LOCAL_ONLY:
+    from core import offline_check
+    offline_check.guard(lambda kind: print(f"Offline check blocked {kind}"))
+
 from webui.server import create_app
 
 
@@ -594,7 +605,9 @@ def main():
     port = 5100
     print(f"Limdex Market on port {port} "
           f"(debug={'ON' if cfg.get('app', {}).get('debug') else 'off'})")
-    app = create_app(resume_services=resume_services)
+    app = create_app(resume_services=() if _OFFLINE_CHECK else resume_services)
+    if _LOCAL_ONLY:
+        offline_check.local_content(app)
     try:
         # bind in the MAIN thread: a probe-then-bind race (or a second
         # instance grabbing the port) raises here, before the window opens —
@@ -618,7 +631,8 @@ def main():
             catalog.get_catalog()
         except Exception:
             pass
-    threading.Thread(target=_warm_imports, daemon=True).start()
+    if not _OFFLINE_CHECK:
+        threading.Thread(target=_warm_imports, daemon=True).start()
 
     try:
         import webview
@@ -628,7 +642,8 @@ def main():
                                        frameless=True, easy_drag=False, min_size=(960, 600),
                                        shadow=False, background_color="#1a1a1c", js_api=api)
         api._window = window
-        window.events.closing += _remember_running_services
+        if not _OFFLINE_CHECK:
+            window.events.closing += _remember_running_services
         window.events.closed += _stop_tray
         # Degraded tray picks skip the page, so resync selectors on show.
         window.events.shown += lambda: _tray_refresh_ui(window) if _tray_icon else None
@@ -705,7 +720,12 @@ def main():
 
         threading.Thread(target=_page_watchdog, daemon=True).start()
 
-        webview.start(_boot)
+        if _LOCAL_ONLY:
+            import tempfile
+            with tempfile.TemporaryDirectory(prefix="limdex-webview-", ignore_cleanup_errors=True) as profile:
+                webview.start(_boot, gui="edgechromium", private_mode=True, storage_path=profile)
+        else:
+            webview.start(_boot)
     except ImportError:
         print(f"pywebview not available - server running at http://127.0.0.1:{port}")
         while True:
