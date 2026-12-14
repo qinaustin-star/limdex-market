@@ -5,7 +5,7 @@
 
 A Windows desktop app for trade ads, listing alerts, marketplace deals and Discord scheduling.
 
-[Download for Windows](https://github.com/qinaustin-star/rolimons-app/releases/latest) · [Setup](docs/setup.md)
+[Download for Windows](https://github.com/qinaustin-star/rolimons-app/releases/latest) · [Setup](docs/setup.md) · [Trading Ecosystem](https://github.com/qinaustin-star/trading-ecosystem)
 
 ![Rolimons App](docs/screenshots/ad-poster.png)
 
