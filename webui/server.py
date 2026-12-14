@@ -489,16 +489,17 @@ def create_app(*, resume_services=()):
         badges = {key: value["badges"] for key, value in meta.items()}
         explicit = {key for key, value in meta.items() if value["bundle"]}
         bundles = _catalog.bundle_ids()
+        lookup = _catalog.CatalogLookup(catalog, routility_aliases=aliases,
+                                        routility_badges=badges, bundle_ids=bundles,
+                                        explicit_bundle_ids=explicit)
         rows = []
         for i in sorted(want):
-            entry = _catalog.catalog_entry(i, catalog, routility_aliases=aliases,
-                                           routility_badges=badges, bundle_ids=bundles,
-                                           explicit_bundle_ids=explicit)
+            entry = lookup.get(i)
             if entry:
                 entry["id"] = i
                 rows.append(entry)
         thumbs = _thumbs.fetch_thumbnails([r["id"] for r in rows],
-                                          bundle_ids=_catalog.bundle_ids())
+                                          bundle_ids=bundles)
         for row in rows:
             row["image_url"] = thumbs.get(row["id"], "")
         return jsonify({"rows": rows})

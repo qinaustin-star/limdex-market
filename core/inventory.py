@@ -131,16 +131,17 @@ def enrich_inventory(collectibles, catalog, thumbs, *, routility_aliases=None,
 
     `thumbs` is the merged thumbnail map ({str(asset_id): url}).
     """
-    from core.catalog import catalog_entry
+    from core.catalog import CatalogLookup
+    lookup = CatalogLookup(catalog, routility_aliases=routility_aliases,
+                           routility_badges=routility_badges, bundle_ids=bundle_ids,
+                           explicit_bundle_ids=explicit_bundle_ids)
     cards, order = {}, []
     for row in collectibles or []:
         asset_id = str(row.get("asset_id") or "")
         if not asset_id:
             continue
         if asset_id not in cards:
-            entry = catalog_entry(asset_id, catalog, routility_aliases=routility_aliases,
-                                  routility_badges=routility_badges, bundle_ids=bundle_ids,
-                                  explicit_bundle_ids=explicit_bundle_ids) or {}
+            entry = lookup.get(asset_id) or {}
             cards[asset_id] = {
                 "id": asset_id,
                 "name": row.get("name") or entry.get("name") or f"ID:{asset_id}",

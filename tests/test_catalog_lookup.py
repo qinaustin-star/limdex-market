@@ -6,7 +6,7 @@ from unittest import mock
 
 from core import catalog as core_catalog
 from core import config as core_config
-from core import state
+from core import inventory, state
 from webui import server as srv
 
 CAT = {"101": ["A", "", 900, 1000], "102": ["B", "", 800, 900],
@@ -68,6 +68,25 @@ class TestLookupAndOffset(unittest.TestCase):
         self.assertEqual(ids1, ["101", "102"])
         self.assertEqual(ids2, ["103"])
 
+    def test_nonpositive_search_limit_cannot_return_an_unbounded_slice(self):
+        for limit in (0, -1):
+            with self.subTest(limit=limit):
+                with mock.patch("core.routility_aliases.get_items", return_value={
+                        k: {"aliases": ["x"], "badges": [], "bundle": False} for k in CAT}):
+                    page = self.app.get(f"/api/catalog/search?q=x&limit={limit}")
+                self.assertEqual(page.get_json()["rows"], [])
+                self.assertEqual(core_catalog.search_catalog(
+                    "hat", {"1": ["Hat", "", 1, 2], "2": ["Hat", "", 3, 4]}, limit), [])
+
+    def test_bulk_lookup_reuses_one_bundle_snapshot(self):
+        meta = {k: {"aliases": ["abc"], "badges": [], "bundle": k == "102"} for k in CAT}
+        with mock.patch("core.catalog.bundle_ids", return_value={101, 102}) as get_bundles, \
+                mock.patch("core.routility_aliases.get_items", return_value=meta):
+            result = self.app.post("/api/catalog/lookup", json={"ids": [103, 101, "102", 103]})
+        get_bundles.assert_called_once_with()
+        self.assertEqual([(r["id"], r["search_aliases"]) for r in result.get_json()["rows"]],
+                         [("101", []), ("102", ["abc"]), ("103", ["abc"])])
+
     def test_search_and_lookup_expose_routility_alias_once_per_canonical_id(self):
         meta = {"101": {"aliases": ["xyz"], "badges": [], "bundle": False},
                 "102": {"aliases": ["xyz"], "badges": [], "bundle": False}}
@@ -108,6 +127,47 @@ class TestLookupAndOffset(unittest.TestCase):
                "3": ["Third", "2", 1, 2]}
         self.assertEqual([r["id"] for r in core_catalog.search_catalog("XYZ", cat)], ["2", "1"])
         self.assertEqual([r["id"] for r in core_catalog.search_catalog("2", cat)], ["2", "3"])
+
+
+class TestCatalogPages(unittest.TestCase):
+    def test_browse_skips_invalid_rows_and_formats_only_the_page(self):
+        cat = {"bad": None, "empty": [], "short": ["A"], **CAT}
+        with mock.patch("core.catalog.merge_badges", wraps=core_catalog.merge_badges) as badges:
+            rows = core_catalog.search_catalog(" ", cat, limit=1, offset=2)
+        self.assertEqual([r["id"] for r in rows], ["103"])
+        self.assertEqual(badges.call_count, 1)
+        self.assertEqual(core_catalog.search_catalog("", cat, offset=10**30), [])
+
+    def test_late_exact_matches_displace_name_hits_before_paging(self):
+        cat = {1: ["Hat", "", 1, 2], 2: ["Hat", "", 1, 2], 3: ["Hat", "", 1, 2],
+               4: ["Prefix", "HatBox", 1, 2], 5: ["Exact", "Hat", 1, 2]}
+        with mock.patch("core.catalog.merge_badges", wraps=core_catalog.merge_badges) as badges:
+            page = core_catalog.search_catalog("hat", cat, limit=2)
+        self.assertEqual([r["id"] for r in page], ["5", "4"])
+        self.assertEqual(badges.call_count, 2)
+        self.assertEqual([r["id"] for r in core_catalog.search_catalog("hat", cat, 2, 2)],
+                         ["1", "2"])
+
+    def test_name_cache_does_not_keep_stale_prices_aliases_or_badges(self):
+        cat = {"1": ["Blue Hat", "BH", 10, 20]}
+        first = core_catalog.search_catalog("blue", cat, routility_aliases={"1": ["old"]})[0]
+        cat["1"][3] = 42
+        next_row = core_catalog.search_catalog("blue", cat, routility_aliases={"1": ["new"]},
+                                               routility_badges={"1": ["hyped"]})[0]
+        self.assertEqual(first["value"], 20)
+        self.assertEqual(next_row["value"], 42)
+        self.assertEqual(next_row["search_aliases"], ["new"])
+        self.assertEqual(next_row["badges"], ["hyped"])
+        cat["1"][0] = "Red Hat"
+        self.assertEqual(core_catalog.search_catalog("blue", cat), [])
+        self.assertEqual(core_catalog.search_catalog("red", cat)[0]["name"], "Red Hat")
+
+    def test_inventory_uses_shared_bundle_metadata_even_with_one_shot_iterables(self):
+        rows = inventory.enrich_inventory(
+            [{"asset_id": 101}, {"asset_id": 102}, {"asset_id": 103}], CAT, {},
+            routility_aliases={k: ["abc"] for k in CAT},
+            bundle_ids=iter([101, 102, 103]), explicit_bundle_ids=iter(["103"]))
+        self.assertEqual([r["search_aliases"] for r in rows], [[], [], ["abc"]])
 
 
 class TestBundleThumbs(unittest.TestCase):
