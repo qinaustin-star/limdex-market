@@ -172,6 +172,18 @@ class TradeItemInfoTests(unittest.TestCase):
         self.assertFalse(self.page.evaluate('basisSaving'))
         self.assertIsNone(self.page.locator('#tradeItemSource').get_attribute('aria-disabled'))
 
+    def test_resize_keeps_keyboard_focused_details_on_screen(self):
+        self.item.focus()
+        expect(self.tooltip).to_be_visible()
+        for width in (360, 1250):
+            self.page.set_viewport_size({"width": width, "height": 900})
+            self.page.evaluate("()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)))")
+            expect(self.item).to_be_focused()
+            expect(self.tooltip).to_be_visible()
+            box = self.tooltip.bounding_box()
+            self.assertGreaterEqual(box["x"], 0)
+            self.assertLessEqual(box["x"] + box["width"], width)
+
     def test_badges_match_existing_order_and_appear_to_the_right_of_the_name(self):
         self.page.evaluate("""() => {
           for(const card of [...customCards,...Object.values(outCache)])if(String(card.id)==='101')

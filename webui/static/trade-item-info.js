@@ -158,7 +158,12 @@
       if(hasFocus() && !blocked()) show();
       else if(!tooltip.hidden) hide();
     }, true);
-    win.addEventListener("resize", hide);
+    win.addEventListener("resize", ()=>{
+      // A queued resize may arrive after keyboard focus has moved to an item.
+      // Re-anchor its details, just as we do after scrolling the item into view.
+      if(target && hasFocus() && !blocked()) show();
+      else hide();
+    });
     win.addEventListener("blur", ()=>{ pointerDown = false; hide(); });
     return {
       hide,
