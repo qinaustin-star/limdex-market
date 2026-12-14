@@ -12,7 +12,7 @@ Plan trade ads, track wanted items and watch marketplace listings on Windows. Di
 
 ## Start on Windows x64
 
-Extract the complete ZIP to a new writable folder. Keep `RolimonsApp.exe` beside `_internal` and follow `README.txt`. Back up the old folder with the app closed before updating. Launching the app can contact providers. Leave account fields empty on first inspection.
+Extract the complete ZIP to a new writable folder. Private v0.1.0 already contains `Rolimons Ecosystem\dist`. For a flat local ZIP, create that layout for optional integrations. Keep `RolimonsApp.exe` beside `_internal` and read the included instructions. Back up the old folder with the app closed before updating. Launching the app can contact providers. Leave account fields empty on first inspection.
 
 Open **Ad Poster** to inspect a draft. Check **Trade Alerts** or **Adurite Deals** before starting a service. If asked to resume, choose **Keep stopped** while reviewing. The optional [Catalog extension](https://github.com/qinaustin-star/rolimons-extension) stages IDs for **Adurite Deals → Extension**.
 
@@ -27,10 +27,17 @@ python -m pip install -r requirements-dev.txt
 python -m pip check
 python -m playwright install chromium
 python tools/run_checks.py
+```
+
+Use a separate clean checkout and activated Python 3.12 environment for a release build.
+
+```powershell
+python -m pip install -r requirements.lock.txt
+python -m pip check
 .\build.bat
 python tools/prepare_release.py --exe RolimonsApp.exe
 ```
 
-Use a clean environment with `requirements.lock.txt` for a release build. Check the resulting `dist` before launching anything. Never package an installation with user data.
+Check the resulting `dist` before launching anything. Never package an installation with user data.
 
 [History](https://github.com/qinaustin-star/rolimons-app/commits/main/) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [MIT license](LICENSE) · [Third-party terms](docs/attribution.md)
