@@ -12,6 +12,8 @@ Plan trade ads, track wanted items and watch marketplace listings on Windows. Di
 
 ## Start on Windows x64
 
+Install any missing [Visual C++ v14 x64](https://aka.ms/vc14/vc_redist.x64.exe) and [WebView2 Evergreen](https://developer.microsoft.com/en-us/microsoft-edge/webview2/) runtimes from Microsoft. The ZIP includes Python.
+
 Extract the complete ZIP to a new writable folder. Private v0.1.0 already contains `Rolimons Ecosystem\dist`. For a flat local ZIP, create that layout for optional integrations. Keep `RolimonsApp.exe` beside `_internal` and read the included instructions. Back up the old folder with the app closed before updating. Launching the app can contact providers. Leave account fields empty on first inspection.
 
 Open **Ad Poster** to inspect a draft. Check **Trade Alerts** or **Adurite Deals** before starting a service. If asked to resume, choose **Keep stopped** while reviewing. The optional [Catalog extension](https://github.com/qinaustin-star/rolimons-extension) stages IDs for **Adurite Deals → Extension**.
@@ -38,6 +40,6 @@ python -m pip check
 python tools/prepare_release.py --exe RolimonsApp.exe
 ```
 
-Check the resulting `dist` before launching anything. Never package an installation with user data.
+Use only the ZIP in `build/release` for distribution. The local `dist` folder can contain extra Microsoft runtime files or user data. Keep the notices and separate library sources together. Read the [redistribution terms](docs/attribution.md) before sharing a build.
 
 [History](https://github.com/qinaustin-star/rolimons-app/commits/main/) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [MIT license](LICENSE) · [Third-party terms](docs/attribution.md)
