@@ -39,6 +39,9 @@
       el.checkVisibility({ visibilityProperty: true, opacityProperty: true });
   }
 
+  const otherCurrencies = new Set(Intl.supportedValuesOf("currency"));
+  otherCurrencies.delete("USD");
+
   function matchesPrice(el) {
     // A range, crossed-out price or ambiguous currency needs manual review.
     const text = el.innerText;
@@ -48,12 +51,18 @@
     const amount = /(?:^|[^\w$-])(?:US)?\$\s*((?:[1-9]\d{0,2}(?:,\d{3})+|[1-9]\d*|0))(?:\.(\d{1,2}))?(?:USD)?(?![\w.,])/i.exec(text);
     if (!amount) return false;
     const after = text.slice(amount.index + amount[0].length);
-    if (/^\s*(?:USD\s*)?(?:[-–—−~…/]|\bto\b)\s*\d/i.test(after)) return false;
+    const before = text.slice(0, text.indexOf("$"));
+    if (/\b(?:from|starting at|at least|minimum|min\.?|about|around|approx\.?)\s*(?:USD?)?\s*$/i.test(before) ||
+        /[<>≤≥≈]\s*(?:USD?)?\s*$/i.test(before) ||
+        /^\s*(?:USD\s*)?(?:\+|or more\b|and up\b|minimum\b|(?:[-–—−~…/]|\bto\b)\s*\d)/i.test(after)) return false;
+    const prefix = before.match(/\b([a-z]{3})\s*$/i)?.[1];
+    const suffix = after.match(/^\s*([a-z]{3})\b/i)?.[1];
+    if ([prefix, suffix].some(code => code && otherCurrencies.has(code.toUpperCase()))) return false;
     const cents = Number(amount[1].replaceAll(",", "")) * 100 + Number((amount[2] || "").padEnd(2, "0"));
     return cents === target.cents;
   }
 
-  function matchesItem(el) {
+  function matchesItem(el, requireId = true) {
     const { itemId, limitedId, limitedType, itemType, itemKind } = el.dataset;
     const ids = [itemId, limitedId].filter(v => v !== undefined);
     const kinds = [limitedType, itemType, itemKind].filter(v => v !== undefined);
@@ -75,13 +84,18 @@
       }
     }
     // Ambiguous IDs or conflicting asset and bundle evidence fail closed.
-    return ids.length > 0 && ids.every(id => id === target.id) &&
+    return (!requireId || ids.length > 0) && ids.every(id => id === target.id) &&
       kinds.every(kind => kind.toLowerCase() === target.kind);
   }
 
   function matchesListing(el) {
-    const context = el.closest("[data-item-id], [data-limited-id]");
-    if (context && !matchesItem(context)) return false;
+    // Many listing rows only expose a price after the user has opened an
+    // exact card. Reject any contradictory identity on the row or its panel.
+    if (!matchesItem(el, false)) return false;
+    const context = el.parentElement?.closest(
+      "[data-item-id], [data-limited-id], [data-item-type], [data-limited-type], [data-item-kind]"
+    );
+    if (context && !matchesItem(context, false)) return false;
     const ids = [el.dataset.listingId, el.dataset.optionId,
       el.querySelector('input[type="radio"][value]')?.value].filter(v => v !== undefined);
     return (!target.listing || (ids.length && ids.every(id => id === target.listing))) &&

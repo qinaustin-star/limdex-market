@@ -139,6 +139,19 @@ class AduriteExtensionTests(unittest.TestCase):
         expect(page.locator(PANEL)).to_contain_text("No exact match")
         self.assertEqual(page.evaluate("clicked"), ["ARTICLE"])
 
+    def test_recheck_identity_in_the_listing_panel(self):
+        page = self.open_fixture(SEARCH + CARD)
+        page.locator(MATCH).click()
+        page.evaluate("""document.body.insertAdjacentHTML('beforeend', `
+            <div data-item-kind="bundle"><label data-listing-id="sale_2">$1234.50</label></div>
+            <label data-listing-id="sale_2" data-item-type="bundle">$1234.50</label>
+            <label data-listing-id="sale_2"><img src="/bundles/888.png">$1234.50</label>
+            <label data-listing-id="sale_2" id="correct">US$1,234.50</label>
+        `)""")
+        expect(page.locator(MATCH)).to_have_id("correct")
+        page.locator("#correct").evaluate("el => el.dataset.itemKind = 'bundle'")
+        expect(page.locator(MATCH)).to_have_count(0)
+
     def test_late_render_updates_and_cancellation(self):
         page = self.open_fixture()
         page.evaluate("html => document.body.insertAdjacentHTML('beforeend', html)", SEARCH + CARD)
@@ -168,6 +181,11 @@ class AduriteExtensionTests(unittest.TestCase):
           <article data-item-id="123">$1234.5 - 1500</article>
           <article data-item-id="123">$1,234.5 to 2000</article>
           <article data-item-id="123">1100 - $1,234.5</article>
+          <article data-item-id="123">CAD $1,234.50</article>
+          <article data-item-id="123">$1,234.50 AUD</article>
+          <article data-item-id="123">From $1,234.50</article>
+          <article data-item-id="123">Starting at USD $1,234.50</article>
+          <article data-item-id="123">$1,234.50+</article>
           <article data-item-id="123">$12,345.00</article>
           <article data-item-id="123">$1,234.501</article>
           <article data-item-id="123">$1,234.5 $1</article>

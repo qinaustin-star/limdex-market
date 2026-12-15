@@ -59,6 +59,18 @@ class AlertLinksTest(unittest.TestCase):
                     "kind": ["asset"], "cents": ["125"], "listing": ["exact_1"],
                 })
 
+    def test_replaced_listing_at_the_same_price_gets_a_fresh_link(self):
+        for key in ("listing_id", "option_id"):
+            svc = DealsService()
+            ctx = svc._build_ctx({"channel_id": "test", "payment_toggles": PAY,
+                                  "helper_links": True}, {"app": {"bot_token": "test"}})
+            with patch("core.thumbs.fetch_thumbnails", return_value={"101": "https://fixture.test/1"}), \
+                    patch("services.adurite_deals.send_discord_alert", return_value=True) as send:
+                for identity in ("first", "first", "second", "second"):
+                    svc._handle_market([listing(1.25, **{key: identity})], 0, ITEMS, ctx)
+                self.assertEqual(send.call_count, 2)
+                self.assertIn("listing=second", str(send.call_args.kwargs["cv2"]))
+
     def test_invalid_intent_leaves_a_plain_link(self):
         deal = {"item_id": "101", "name": "Hat", "price": 10}
         for bad in ({"item_id": "0"}, {"item_id": "101#x"}, {"listing_id": "1&other=2"},

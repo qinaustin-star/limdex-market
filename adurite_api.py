@@ -165,7 +165,9 @@ def _dollars(cents):
 def listing_combo(listing):
     item_id = str(listing.get("limited_id") or "")
     price = _dollars(_price_cents(listing.get("numeric_price")) or 0)
-    return f"{listing.get('seller_name') or 'unknown'}:{item_id}:{price}"
+    key = f"{listing.get('seller_name') or 'unknown'}:{item_id}:{price}"
+    listing_id = listing.get("listing_id") or listing.get("option_id")
+    return f"{key}:{listing_id}" if listing_id else key
 
 
 def current_combos(listings):

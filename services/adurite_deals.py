@@ -1,7 +1,7 @@
 r"""Adurite Deals service: poll market -> cheapest qualifying Discord alerts.
 
 Port of Adurite Alerter/Alerter.py as a service thread. Rolimons values load
-once at startup; active seller:item:price combos suppress repeat alerts while
+once at startup; active seller, item, price and listing IDs suppress repeat alerts while
 a listing remains on the market.
 """
 from services.base import BaseService
