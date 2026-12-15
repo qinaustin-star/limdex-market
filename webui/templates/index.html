@@ -1917,6 +1917,9 @@ async function saveCfg(section){
   const savedDraft = settingsFields?.map(saveFieldValue);
   const sessionField = settingsFields ? $("s_routility_manual_session") : null;
   const sessionIndex = settingsFields?.indexOf(sessionField);
+  const baseline = JSON.parse(saveBaselines.settings || "[]");
+  const changed = settingsFields?.filter((el, i)=>savedDraft[i] !== baseline[i]);
+  const helperOnly = changed?.length === 1 && changed[0] === $("s_adurite_helper_auto");
   let body;
   if(section === "trade_alerts"){
     const cap = extraLimitConfig();
@@ -1931,6 +1934,9 @@ async function saveCfg(section){
       snipe_mode: snipeSel.size > 0,
       payment_toggles: Object.fromEntries(PAY_KEYS.map(([k])=>[k, $("pay_"+k).checked])),
     }};
+  } else if(helperOnly){
+    // Sync may have refreshed account settings since this form opened.
+    body = {adurite:{helper_auto:changed[0].checked}};
   } else {
     const alternatives = requestAlternativesConfig();
     if(!alternatives) return;
@@ -1963,7 +1969,7 @@ async function saveCfg(section){
                channel_id: $("s_adurite_channel_id").value.trim()},
       discord_sender:{token: $("s_discord_token").value.trim()},
     };
-    const sessionBaseline = JSON.parse(saveBaselines.settings || "[]")[sessionIndex] ?? "";
+    const sessionBaseline = baseline[sessionIndex] ?? "";
     if(savedDraft[sessionIndex] !== sessionBaseline)
       body.poster.routility_manual_session = savedDraft[sessionIndex].trim() || null;
   }
@@ -1975,6 +1981,14 @@ async function saveCfg(section){
     return;
   }
   if(r.ok){
+    if(helperOnly){
+      cfg.adurite.helper_auto = body.adurite.helper_auto;
+      saveBaselines.settings = JSON.stringify(savedDraft);
+      updateSaveButton(section);
+      flashSaved(section, true);
+      tickSaved(section);
+      return;
+    }
     try{
       cfg = await (await fetch("/api/config?full=1")).json();
     }catch(e){
@@ -2848,6 +2862,14 @@ function syncCatalogTab(){
   tab.hidden = !visible;
 }
 
+let previewRevision = "";
+function updateStagedPreview(preview){
+  stagedInfo = preview;
+  $("appExportInfo").textContent = stagedStatText();
+  renderStagedFilters();
+  renderStagedPane();
+  resolveStagedThumbs();
+}
 async function pollExtensions(){
   if(!cfgLoaded || checkingExtensions || document.hidden) return;
   checkingExtensions = true;
@@ -2855,7 +2877,8 @@ async function pollExtensions(){
   const timer = setTimeout(()=>controller.abort(), 4000);
   let status;
   try{
-    const response = await fetch("/api/extensions", {cache:"no-store", signal:controller.signal});
+    const response = await fetch("/api/extensions", {cache:"no-store", signal:controller.signal,
+      headers:{"X-Catalog-Preview":previewRevision || "initial"}});
     if(response.ok) status = await response.json();
   }catch{
     // Show an unavailable state, but keep saved work accessible.
@@ -2870,6 +2893,12 @@ async function pollExtensions(){
     el.classList.toggle("connected", connected === true);
   }
   catalogConnected = status?.catalog === true;
+  if(status?.revision && status.preview){
+    previewRevision = status.revision;
+    updateStagedPreview(status.preview);
+  }else if(status?.staged === false){
+    previewRevision = "";
+  }
   if(typeof status?.staged === "boolean" && catalogStaged !== status.staged){
     catalogStaged = status.staged;
     renderStagedPane();
@@ -3193,7 +3222,13 @@ async function loadAppExport(){
     const response = await fetch("/api/config", {cache:"no-store"});
     if(!response.ok) throw new Error("HTTP " + response.status);
     const latest = await response.json();
-    stagedInfo = latest.adurite?.pending_app_export || { ids: [], saved_at: null };
+    const preview = latest.adurite?.pending_app_export || { ids: [], saved_at: null };
+    const changed = stagedInfo.ids?.length && JSON.stringify(stagedInfo.ids) !== JSON.stringify(preview.ids);
+    updateStagedPreview(preview);
+    if(changed && preview.ids?.length){
+      hint.textContent = "Catalog changed. Review the new items, then load again.";
+      return;
+    }
   }catch(e){ hint.textContent = "Load failed: "+e; return; }
   const ids = (stagedInfo.ids || []).map(Number).filter(n=>Number.isFinite(n) && n > 0);
   $("appExportInfo").textContent = stagedStatText();

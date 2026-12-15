@@ -4,6 +4,7 @@ Tabs: Ad Poster | Trade Alerts | Adurite Deals | Settings.
 Service threads register themselves in services.registry by name
 ("poster" | "alerts" | "deals"); start/stop/status/log routes are generic.
 """
+import hashlib
 import json
 import math
 import os
@@ -225,6 +226,15 @@ def create_app(*, resume_services=()):
         staged = core_config.ensure_ready().get("adurite", {}).get("pending_app_export")
         status = {name: extensions.connected(name) for name in extensions.NAMES}
         status["staged"] = isinstance(staged, dict) and bool(staged.get("ids") or staged.get("filters"))
+        # Refresh the preview on a new export, even if it has the same count
+        # and second-resolution timestamp. Never export other settings here.
+        revision = request.headers.get("X-Catalog-Preview")
+        if revision is not None and status["staged"]:
+            preview = {k: staged[k] for k in ("ids", "saved_at", "filters") if k in staged}
+            data = json.dumps(preview, sort_keys=True).encode()
+            status["revision"] = hashlib.sha256(data).hexdigest()
+            if revision != status["revision"]:
+                status["preview"] = preview
         return jsonify(status), 200, {"Cache-Control": "no-store"}
 
     # ---- config ----

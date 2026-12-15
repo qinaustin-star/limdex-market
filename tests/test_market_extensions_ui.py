@@ -114,6 +114,22 @@ class ExtensionSettingsTests(unittest.TestCase):
         self.assertEqual(self.page.evaluate("stagedInfo.ids"), [101, 202])
         self.assertEqual(self.page.evaluate("[...snipeSel]"), ["101", "202"])
 
+    def test_latest_preview_replaces_stale_items_without_silently_applying_them(self):
+        self.refresh(staged=True, revision="first", preview={"ids": [101]})
+        self.catalog.click()
+        self.refresh(staged=True, revision="second", preview={"ids": [202]})
+        self.assertEqual(self.page.evaluate("stagedInfo.ids"), [202])
+        self.assertEqual(self.page.evaluate("[...snipeSel]"), [])
+        self.page.route("**/api/config", lambda route: route.fulfill(
+            json={"adurite": {"pending_app_export": {"ids": [303]}}}))
+        self.page.locator("#btn-load-app-export").click()
+        expect(self.page.locator("#appExportHint")).to_contain_text("Catalog changed")
+        self.assertEqual(self.page.evaluate("stagedInfo.ids"), [303])
+        self.assertEqual(self.page.evaluate("[...snipeSel]"), [])
+        self.status["preview"] = {"ids": [303]}
+        self.page.locator("#btn-load-app-export").click()
+        self.page.wait_for_function("snipeSel.has('303')")
+
     def test_setup_actions_and_dialog_fit_both_themes(self):
         for theme in ("dark", "light"):
             self.page.evaluate("theme=>document.documentElement.dataset.theme=theme", theme)

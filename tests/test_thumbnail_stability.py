@@ -101,8 +101,7 @@ class ThumbnailStabilityTests(unittest.TestCase):
         with page.expect_request(lambda req: req.method == "POST" and
                                  urlsplit(req.url).path == "/api/config") as request:
             save.click()
-        self.assertIs(request.value.post_data_json["adurite"]["helper_auto"], False)
-        self.assertNotIn("helper_links", request.value.post_data_json["adurite"])
+        self.assertEqual(request.value.post_data_json, {"adurite": {"helper_auto": False}})
 
     def test_poster_and_alert_slots_and_grids_do_not_reload(self):
         self.page.evaluate("posterFocus('offer')")
