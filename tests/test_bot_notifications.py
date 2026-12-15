@@ -446,7 +446,8 @@ class TestAduriteAlerts(unittest.TestCase):
             deal = self._deal("N", "s1:5:100", sniped=sniped)
             ctx = self._ctx(ping_wanted=pw, ping_generic=pg)
             got = {}
-            def cap(d, rate, user):
+            def cap(d, rate, user, *, helper_links):
+                self.assertFalse(helper_links)
                 got["u"] = user
                 return {"flags": 32768}
             with mock.patch.object(deals, "find_deals", return_value=[deal]), \

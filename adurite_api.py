@@ -150,10 +150,21 @@ def fetch_market(fetcher=None, headers=None, cookies=None, max_retries=10,
     return None
 
 
+def _price_cents(value):
+    """Reject fractional cents instead of advertising a different price."""
+    match = re.fullmatch(r"([0-9]{1,10})(?:\.([0-9]{1,2})0*)?", str(value).strip())
+    if not match:
+        return None
+    return int(match[1]) * 100 + int((match[2] or "").ljust(2, "0")) or None
+
+
+def _dollars(cents):
+    return cents // 100 if cents % 100 == 0 else cents / 100
+
+
 def listing_combo(listing):
     item_id = str(listing.get("limited_id") or "")
-    price = _as_number(listing.get("numeric_price"))
-    price = int(round(price)) if price is not None else 0
+    price = _dollars(_price_cents(listing.get("numeric_price")) or 0)
     return f"{listing.get('seller_name') or 'unknown'}:{item_id}:{price}"
 
 
@@ -178,16 +189,12 @@ def find_deals(listings, valued_items, max_rate, payment_toggles, log=None):
             if log:
                 log(f"skip untracked item_id={item_id or '?'}")
             continue
-        price = _as_number(listing.get("numeric_price"))
-        if price is None:
+        cents = _price_cents(listing.get("numeric_price"))
+        if not cents:
             if log:
-                log(f"skip {item_id}: no numeric price")
+                log(f"skip {item_id}: invalid or non-positive price")
             continue
-        price = int(round(price))
-        if price <= 0:
-            if log:
-                log(f"skip {item_id}: non-positive price {price}")
-            continue
+        price = _dollars(cents)
         labels = active_payment_labels(listing, payment_toggles)
         if not labels:
             if log:
@@ -218,7 +225,7 @@ def find_deals(listings, valued_items, max_rate, payment_toggles, log=None):
             if log:
                 log(f"skip {item_id} @${price}: invalid {basis_src} basis")
             continue
-        rate = (price / ref_value) * 1000
+        rate = cents * 10 / ref_value
         if rate > max_rate:
             if log:
                 log(f"skip {item_id} @${price}: rate ${rate:.2f}/1k > max ${max_rate}/1k")
@@ -237,7 +244,7 @@ def find_deals(listings, valued_items, max_rate, payment_toggles, log=None):
             "rate_basis": "Value" if item.get("value") else "RAP",
             "payment_labels": labels,
             "seller": listing.get("seller_name") or "unknown",
-            "combo_key": f"{listing.get('seller_name') or 'unknown'}:{item_id}:{price}",
+            "combo_key": listing_combo(listing),
             "sniped": bool(item.get("sniped", False)),
         }
         if item_id not in candidates or price < candidates[item_id]["price"]:
@@ -245,7 +252,31 @@ def find_deals(listings, valued_items, max_rate, payment_toggles, log=None):
     return list(candidates.values())
 
 
-def _cv2_deal(deal, exchange_rate=0.0, user_id=""):
+def adurite_link(deal, helper_links=False):
+    """Plain homepage by default. An opt-in fragment stays out of the HTTP request."""
+    home = "https://adurite.com/"
+    if helper_links is not True:
+        return home
+    item = str(deal.get("item_id") or "")
+    name = deal.get("name")
+    cents = _price_cents(deal.get("price"))
+    if (not cents or not re.fullmatch(r"[1-9][0-9]{0,19}", item)
+            or not isinstance(name, str) or not 1 <= len(name.strip()) <= 120
+            or not name.isprintable()):
+        return home
+    fields = {"limdex": 1, "id": item, "kind": "bundle" if deal.get("is_bundle") else "asset",
+              "cents": cents, "name": name.strip()}
+    listing = str(deal.get("listing_id") or "")
+    # The local item:price fallback is not a listing identifier.
+    if listing and listing != f"{item}:{deal['price']}":
+        if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", listing):
+            return home
+        fields["listing"] = listing
+    link = home + "#" + urllib.parse.urlencode(fields)
+    return link if len(link) <= 512 else home
+
+
+def _cv2_deal(deal, exchange_rate=0.0, user_id="", *, helper_links=False):
     """Adurite deal as a Components V2 container: item thumb section,
     stat lines, blacklist button. A missing item thumbnail is a build
     failure, not a degraded card."""
@@ -287,9 +318,7 @@ def _cv2_deal(deal, exchange_rate=0.0, user_id=""):
     inner[0] = {"type": 9,
                 "components": inner[0]["components"],
                 "accessory": {"type": 11, "media": {"url": url}}}
-    adurl = ("https://adurite.com/?autosearch=" +
-             urllib.parse.quote(deal["name"]) +
-             f"&autoclick={deal['item_id']}&autoprice={deal['price']}")
+    adurl = adurite_link(deal, helper_links)
     inner.append({"type": 1, "components": [
         {"type": 2, "style": 5, "label": "View on Adurite", "url": adurl},
         {"type": 2, "style": 5, "label": "Blacklist this item",

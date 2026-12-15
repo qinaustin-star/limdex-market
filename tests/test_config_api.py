@@ -235,6 +235,15 @@ class TestConfigMasking(unittest.TestCase):
         self._post({"trade_alerts": {"inventory_ids": []}})
         self.assertEqual(self._stored("trade_alerts", "inventory_ids"), [])
 
+    def test_helper_links_are_explicit_and_independent_of_sessions(self):
+        self.assertIs(self._get("/api/config")["adurite"]["helper_links"], False)
+        for value in ("true", 1, None, []):
+            self.assertEqual(self._post({"adurite": {"helper_links": value}}).status_code, 400)
+        for state in (True, False):
+            self.assertEqual(self._post({"adurite": {"helper_links": state}}).status_code, 200)
+            self.assertIs(self._get("/api/config")["adurite"]["helper_links"], state)
+            self.assertEqual(self._stored("adurite", "cookies"), {"session": "SECRET-SESSION"})
+
     def test_settings_save_shape_keeps_secrets(self):
         """The real settings payload: blank creds + changed toggles."""
         self._post({"poster": {"roli_verification": "", "player_id": 42,

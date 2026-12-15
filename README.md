@@ -31,13 +31,19 @@ Compare all 64 hexadecimal characters before extracting. Check that `commit` and
 
 ## Start on Windows
 
-Check **Settings → System → About → System type**. Choose **x64** on 64-bit Intel or AMD Windows. Choose **x86** for the 32-bit app. The x86 app has been tested on Windows 10 x64 through WOW64. Testing on a native 32-bit Windows installation is still pending.
+Check **Settings → System → About → System type**. Choose **x64** on 64-bit Intel or AMD Windows. Choose **x86** for the 32-bit app.
 
 The ZIP includes Python. Install [WebView2 Evergreen](https://developer.microsoft.com/en-us/microsoft-edge/webview2/) and the Microsoft Visual C++ v14 runtime that matches the **app**, [x64](https://aka.ms/vc14/vc_redist.x64.exe) or [x86](https://aka.ms/vc14/vc_redist.x86.exe).
 
 Use a fresh installation folder away from the source checkout and older settings. Extract the entire ZIP into `Rolimons Ecosystem\dist`. Keep `RolimonsApp.exe` beside `_internal`. Read `README.txt` and the Windows component terms in `THIRD_PARTY_NOTICES.txt` before use. Back up the old installation with the app closed before updating. Startup can contact providers. Leave account fields empty on first inspection.
 
-Open **Ad Poster** to inspect a draft. Check **Trade Alerts** or **Adurite Deals** before starting a service. If asked to resume, choose **Keep stopped** while reviewing. The optional [Catalog extension](https://github.com/qinaustin-star/limdex-catalog) stages IDs for **Adurite Deals → Extension**.
+Open **Ad Poster** to inspect a draft. Check **Trade Alerts** or **Adurite Deals** before starting a service. If asked to resume, choose **Keep stopped** while reviewing.
+
+## Optional Chrome extensions
+
+- [Catalog](https://github.com/qinaustin-star/limdex-catalog) stages IDs for **Adurite Deals → Extension**.
+- [Adurite Helper](adurite-extension/README.md) replaces the old Tampermonkey script. After installing it, enable **Settings → Adurite → Use Adurite Helper links** and save. New alerts carry the item and price for review. Leave this off for plain Adurite links.
+- [Credential Sync](https://github.com/qinaustin-star/limdex-trades/tree/main/extension) is the optional cookie importer for Trades and Market. Review its permissions and unencrypted local storage before opting in.
 
 ## Build and test from source
 

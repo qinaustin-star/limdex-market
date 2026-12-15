@@ -37,9 +37,12 @@ git clone https://github.com/qinaustin-star/limdex-trades.git "Trade Bot Ecosyst
 git clone https://github.com/qinaustin-star/limdex-catalog.git "Rolimons Extension"
 ```
 
-To install the catalog export host, follow the extension README. The Trade
-Bot's credential-sync extension is a separate optional extension in its
-`extension/` directory; use that directory's installer and your own extension ID.
+Catalog staging, [Credential Sync](https://github.com/qinaustin-star/limdex-trades/tree/main/extension)
+and [Adurite Helper](../adurite-extension/README.md) are independent options.
+Only use the installer for the host you chose. Adurite Helper needs no host.
+Disable the old Tampermonkey script before loading it. In **Settings → Adurite**,
+turn on **Use Adurite Helper links** and select **Save changes**. Turn it off
+to return to plain links in new alerts.
 
 ## Tests
 

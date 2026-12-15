@@ -218,6 +218,10 @@ def create_app(*, resume_services=()):
         body = request.get_json(silent=True) or {}
         if not isinstance(body, dict) or not body:
             return jsonify({"error": "body must be a JSON object"}), 400
+        adurite = body.get("adurite")
+        if (isinstance(adurite, dict) and "helper_links" in adurite
+                and not isinstance(adurite["helper_links"], bool)):
+            return jsonify({"error": "helper_links must be boolean"}), 400
         preferences = body.get("app")
         if isinstance(preferences, dict):
             if ("last_tab" in preferences and

@@ -498,7 +498,8 @@ class TestRateBasis(unittest.TestCase):
     def test_listing_rap_still_the_fallback(self):
         (deal,), _ = self._find({"value": None, "rap": None},
                                 self._listing(price=1.25, rap=250))
-        self.assertAlmostEqual(deal["rate"], 4.0)
+        self.assertEqual(deal["price"], 1.25)
+        self.assertAlmostEqual(deal["rate"], 5.0)
         self.assertEqual("RAP", deal["rate_basis"])
 
     def test_missing_basis_is_skipped(self):

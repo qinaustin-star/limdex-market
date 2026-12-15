@@ -50,7 +50,12 @@ class AduriteBundleIdsTest(unittest.TestCase):
         content = payload["components"][0]["components"][0]["components"][0]["content"]
         self.assertIn(f"https://www.roblox.com/bundles/{BUNDLE_ID}", content)
         self.assertEqual(calls, [([BUNDLE_ID], {BUNDLE_ID})])
-        self.assertIn(f"&autoclick={BUNDLE_ID}&", str(payload))
+        buttons = payload["components"][0]["components"][-1]["components"]
+        self.assertEqual(buttons[0]["url"], "https://adurite.com/")
+        with mock.patch("core.thumbs.fetch_thumbnails", side_effect=thumbnails):
+            helper = _cv2_deal(deal, helper_links=True)
+        url = helper["components"][0]["components"][-1]["components"][0]["url"]
+        self.assertIn(f"#limdex=1&id={BUNDLE_ID}&kind=bundle&cents=1000&", url)
 
 
 if __name__ == "__main__":

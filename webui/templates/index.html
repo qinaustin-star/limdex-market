@@ -1065,6 +1065,8 @@ try{
         <textarea id="s_blacklist_ids" spellcheck="false" placeholder="e.g. 1028606, 1031429"></textarea>
         <span class="hint" id="blackSaved"></span></div>
       <div class="field"><label for="s_adurite_channel_id">Bot Alert Channel ID</label><input type="text" id="s_adurite_channel_id" placeholder="right-click channel - Copy Channel ID"></div>
+      <div class="field"><label class="check"><input type="checkbox" id="s_adurite_helper_links"><span>Use Adurite Helper links</span></label></div>
+      <p class="hint">Optional Chrome extension. Leave off for plain Adurite links.</p>
     </details>
       </div>
     <div class="row settings-actions">
@@ -1699,6 +1701,7 @@ async function loadCfg(){
   pickerSearch();
   $("s_blacklist_ids").value = (A.blacklist_ids || []).join(", ");
   $("s_adurite_channel_id").value = A.channel_id || "";
+  $("s_adurite_helper_links").checked = A.helper_links === true;
   renderPayToggles(A.payment_toggles || {});
   // discord sender
   $("s_discord_token").value = D.token || "";
@@ -1873,6 +1876,7 @@ async function saveCfg(section){
            ping_generic: $("s_ping_generic").checked,
            debug: $("s_debug").checked, ui_mode: $("s_ui_mode").checked},
        adurite:{cookies,
+                helper_links: $("s_adurite_helper_links").checked,
                 blacklist_ids: $("s_blacklist_ids").value.split(",").map(s=>Number(s.trim())).filter(n=>Number.isFinite(n) && n > 0),
                channel_id: $("s_adurite_channel_id").value.trim()},
       discord_sender:{token: $("s_discord_token").value.trim()},
