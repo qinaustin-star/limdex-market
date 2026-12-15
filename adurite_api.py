@@ -7,6 +7,7 @@ import math
 import re
 import time
 import urllib.parse
+from collections import Counter
 
 import requests
 
@@ -110,6 +111,10 @@ def fetch_valued_items(fetcher=None, snipe_mode=True, snipe_ids=(),
     return valued
 
 
+class MarketAccessDenied(Exception):
+    """A refused request needs attention before another scan."""
+
+
 def fetch_market(fetcher=None, headers=None, cookies=None, max_retries=10,
                  rate_limit_wait=2, sleep=time.sleep):
     """Fetch Adurite listings with 429/HTTP retry behavior. Returns
@@ -123,6 +128,16 @@ def fetch_market(fetcher=None, headers=None, cookies=None, max_retries=10,
             resp = get(ADURITE_MARKET_URL, headers=headers or ADURITE_HEADERS,
                        cookies=cookies or {}, impersonate="chrome120",
                        timeout=15)
+            if resp.status_code in (401, 403):
+                # Never forward provider error bodies, cookies, or request IDs.
+                headers_in = getattr(resp, "headers", {})
+                if resp.status_code == 403 and (
+                        headers_in.get("cf-mitigated") == "challenge" or
+                        ("text/html" in headers_in.get("content-type", "").lower()
+                         and "cf-error-details" in getattr(resp, "text", "")[:65536]
+                         and "cloudflare" in headers_in.get("server", "").lower())):
+                    raise MarketAccessDenied("Cloudflare blocked Adurite access (403).")
+                raise MarketAccessDenied(f"Adurite denied access ({resp.status_code}).")
             if resp.status_code == 429:
                 attempt += 1
                 if sleep(rate_limit_wait * attempt):
@@ -140,9 +155,12 @@ def fetch_market(fetcher=None, headers=None, cookies=None, max_retries=10,
                 rate = 0.0
             block = data.get("items", {})
             inner = block.get("items", {}) if isinstance(block, dict) else {}
-            if isinstance(inner, dict):
-                return list(inner.values()), rate
+            if isinstance(inner, (dict, list)):
+                rows = inner.values() if isinstance(inner, dict) else inner
+                return [row for row in rows if isinstance(row, dict)], rate
             return [], rate
+        except MarketAccessDenied:
+            raise
         except Exception:
             attempt += 1
             if sleep(rate_limit_wait):
@@ -198,6 +216,32 @@ def public_uaid(listing):
 def history_url(uaid):
     digits = _uaid_digits(uaid)
     return f"https://www.rolimons.com/uaid/{digits}" if digits else None
+
+
+def uaid_field_summary(listings):
+    """Describe a successful scan without retaining IDs or listing contents."""
+    fields = {}
+    shared = 0
+    for row in listings:
+        shared += public_uaid(row) is not None
+        for key, value in row.items():
+            if not isinstance(key, str) or not re.fullmatch(r"[A-Za-z_]{1,36}", key):
+                continue
+            name = key.lower().replace("_", "")
+            if "uaid" not in name and "userassetid" not in name:
+                continue
+            if key not in fields and len(fields) >= 10:
+                continue
+            kind = "digits" if _uaid_digits(value) else type(value).__name__
+            if value is None:
+                kind = "null"
+            elif type(value) is bool:
+                kind = "true" if value else "false"
+            fields.setdefault(key, Counter())[kind] += 1
+    shapes = ", ".join(
+        f"{key}({', '.join(f'{kind}={n}' for kind, n in sorted(counts.items()))})"
+        for key, counts in sorted(fields.items()))
+    return f"UAID fields: {shapes or 'none'} | recognized public={shared}/{len(listings)}"
 
 
 def listing_combo(listing):

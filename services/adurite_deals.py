@@ -6,8 +6,9 @@ a listing remains on the market.
 """
 from core import extensions
 from services.base import BaseService
-from adurite_api import (current_combos, fetch_market,
-                         fetch_valued_items, find_deals, send_discord_alert, _cv2_deal)
+from adurite_api import (MarketAccessDenied, current_combos, fetch_market,
+                         fetch_valued_items, find_deals, send_discord_alert,
+                         uaid_field_summary, _cv2_deal)
 
 
 class DealsService(BaseService):
@@ -104,6 +105,8 @@ class DealsService(BaseService):
         return sent
 
     def run(self):
+        self._stats.pop("last_error", None)
+        reported_fields = False
         cfg = self._cfg()
         from core import config as core_config
         shared = core_config.ensure_ready()
@@ -167,6 +170,9 @@ class DealsService(BaseService):
                     self._stats["activity"] = "Market fetch failed — retrying…"
                 else:
                     listings, rate = result
+                    if listings and not reported_fields:
+                        self.log(uaid_field_summary(listings))
+                        reported_fields = True
                     new = self._handle_market(listings, rate, valued, ctx)
                     if new:
                         self.log(f"{len(new)} new deal(s) from {len(listings)} listing(s)")
@@ -175,6 +181,11 @@ class DealsService(BaseService):
                     self._stats["activity"] = (
                         f"Watching {len(valued)} item(s) — "
                         f"{self._stats['deals']} deal(s) found so far")
+            except MarketAccessDenied as exc:
+                self._stats["errors"] += 1
+                self._stats["last_error"] = str(exc)
+                self.log(str(exc))
+                return
             except Exception as e:
                 self._stats["errors"] += 1
                 self.log_exception(f"deals scan failed: {e}")

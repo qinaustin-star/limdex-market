@@ -41,6 +41,8 @@ Open **Ad Poster** to inspect a draft. Check **Trade Alerts** or **Adurite Deals
 
 In **Adurite Deals**, **Public UAID only** skips listings without a shared copy ID. When a seller shares it, the Discord alert includes **Item history** on Rolimon’s. No extension is required.
 
+If Adurite denies access, Deals stops. The first nonempty scan after starting Deals writes a single `UAID fields` line to `app.log` beside the executable. It records field names, types and counts. For troubleshooting, share just that line and keep the rest of the log private.
+
 ## Optional Chrome extensions
 
 Select the puzzle piece beside Settings or open **Settings → Extensions**. Each extension works independently. Keep Chrome open and allow about a minute for a connection. **Connected** confirms a recent local signal only. Check staging or sync setup separately.
