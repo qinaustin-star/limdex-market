@@ -2188,10 +2188,16 @@ function savePosterDelay(input, key){
 }
 
 function syncRateSlider(){
-  const slider = $("a_rate_slider"), rate = $("a_max_rate").valueAsNumber;
+  const slider = $("a_rate_slider"), field = $("a_max_rate"), rate = field.valueAsNumber;
   if(!Number.isFinite(rate) || rate <= 0) return;
   // The slider's initial scale is a convenience, never a cap on typed rates.
   slider.max = Math.ceil(rate / 10) * 10;
+  // Keep finer manually entered rates exact, including older saved settings.
+  const [amount, exponent] = String(rate).split("e");
+  const digits = (amount.split(".")[1] || "").length - Number(exponent || 0);
+  const step = "1e-" + Math.max(2, digits);
+  slider.min = field.min = step;
+  slider.step = field.step = step;
   slider.value = rate;
 }
 

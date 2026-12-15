@@ -97,3 +97,14 @@ class DealsLayoutTests(unittest.TestCase):
                 self.assertLess(abs(c["y"]-ref["y"]), 5, (width, theme))
                 if width > 850:
                     self.assertLessEqual(panel.bounding_box()["height"], 160)
+
+    def test_manual_precision_survives_reload_without_rounding_up(self):
+        for typed in ("3.255", "0.005", "3.25"):
+            self.rate.fill(typed)
+            self.rate.press("Tab")
+            self.settled()
+            self.assertEqual(self.writes[-1]["max_rate"], float(typed))
+            self.open_deals()
+            expect(self.rate).to_have_value(typed)
+            expect(self.slider).to_have_value(typed)
+            self.assertTrue(self.rate.evaluate("el=>el.validity.valid"))
