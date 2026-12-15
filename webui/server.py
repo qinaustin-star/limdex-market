@@ -258,9 +258,10 @@ def create_app(*, resume_services=()):
         if not isinstance(body, dict) or not body:
             return jsonify({"error": "body must be a JSON object"}), 400
         adurite = body.get("adurite")
-        if (isinstance(adurite, dict) and "helper_auto" in adurite
-                and not isinstance(adurite["helper_auto"], bool)):
-            return jsonify({"error": "helper_auto must be boolean"}), 400
+        if isinstance(adurite, dict):
+            for key in ("helper_auto", "public_uaid_only"):
+                if key in adurite and not isinstance(adurite[key], bool):
+                    return jsonify({"error": f"{key} must be boolean"}), 400
         preferences = body.get("app")
         if isinstance(preferences, dict):
             if ("last_tab" in preferences and

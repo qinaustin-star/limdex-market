@@ -22,6 +22,7 @@ const assert = require('node:assert/strict');
 let cfgLoaded=true, cfg={adurite:{cookies:{session:'saved'},blacklist_ids:[1]}};
 const fields={a_min_value:{value:'1'},a_max_value:{value:'2'},a_max_rate:{value:'3'},a_poll_interval:{value:'4'},s_blacklist_ids:{value:'999'}};
 const $=id=>fields[id];
+fields.a_public_uaid_only={checked:true};
 const snipeSel=new Set(), PAY_KEYS=[];
 const parseCookies=()=>({session:'UNSAVED-DRAFT'});
 const flashSaved=()=>{};
@@ -30,6 +31,7 @@ const fetch=async(url,opts)=>{sent=JSON.parse(opts.body);return {ok:false,status
 ''' + fn + '''
 saveCfg('adurite').then(()=>{
  assert.equal(sent.adurite.poll_interval,4);
+ assert.equal(sent.adurite.public_uaid_only,true);
  assert.equal('cookies' in sent.adurite,false);
  assert.equal('blacklist_ids' in sent.adurite,false);
 });

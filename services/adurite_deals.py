@@ -37,6 +37,7 @@ class DealsService(BaseService):
                 "toggles": cfg.get("payment_toggles", {}),
                 "snipe_mode": snipe_mode,
                 "helper_auto": cfg.get("helper_auto", True) is True,
+                "public_uaid_only": cfg.get("public_uaid_only") is True,
                 "snipe_ids": snipe_ids,
                 "blacklist": cfg.get("blacklist_ids", []),
                 "interval": float(cfg.get("poll_interval", 2) or 0)}
@@ -65,15 +66,16 @@ class DealsService(BaseService):
                   f"{len(valued or {})} tracked item(s), rate={exchange_rate}")
         self.active_alerts.intersection_update(current_combos(listings))
         deals = find_deals(listings, valued, ctx["max_rate"], ctx["toggles"],
-                           log=self.dlog)
+                           log=self.dlog, public_uaid_only=ctx.get("public_uaid_only", False))
         new = [d for d in deals if d["combo_key"] not in self.active_alerts]
         self.dlog(f"cycle: {len(deals)} qualifying deal(s), {len(new)} new "
                   f"({len(deals) - len(new)} dedup-suppressed)")
         sent = []
         for deal in new:
+            summary = (f"{deal['name']} ${deal['price']:.2f} "
+                       f"(${deal['rate']:.4f}/1k {deal['rate_basis']})")
             if not (ctx.get("bot_token") and ctx.get("bot_channel")):
-                self.log(f"no bot token/channel - {deal['name']} ${deal['price']:.2f} "
-                         f"(${deal['rate']:.4f}/1k {deal['rate_basis']})")
+                self.log(f"no bot token/channel - {summary}")
                 continue
             # Sniped targets ping via the wanted toggle, market deals via
             # the generic one - same buckets as the trade alerter.
@@ -96,8 +98,7 @@ class DealsService(BaseService):
                 continue
             self.active_alerts.add(deal["combo_key"])
             sent.append(deal)
-            self.log(f"alerted {deal['name']} ${deal['price']:.2f} "
-                     f"(${deal['rate']:.4f}/1k {deal['rate_basis']})")
+            self.log(f"alerted {summary}")
         self._stats["deals"] = self._stats.get("deals", 0) + len(new)
         self._stats["alerts"] = self._stats.get("alerts", 0) + len(sent)
         return sent

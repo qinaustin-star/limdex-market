@@ -72,6 +72,7 @@ _DEFAULTS = {
         "poll_interval": 2,
         "snipe_mode": True,
         "helper_auto": True,
+        "public_uaid_only": False,
         "snipe_item_ids": [],
         "ext_loaded_ids": [],
         "blacklist_ids": [],

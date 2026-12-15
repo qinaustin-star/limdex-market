@@ -162,12 +162,53 @@ def _dollars(cents):
     return cents // 100 if cents % 100 == 0 else cents / 100
 
 
+def _uaid_digits(value):
+    """Keep exact decimal IDs, even beyond the safe integer range in JS."""
+    if type(value) is int and 0 < value < 10**20:
+        return str(value)
+    if isinstance(value, str) and re.fullmatch(r"[1-9][0-9]{0,19}", value):
+        return value
+    return None
+
+
+def public_uaid(listing):
+    """An authenticated feed may include private IDs. Require explicit disclosure."""
+    if not isinstance(listing, dict):
+        return None
+    disclosed = "public_uaid" in listing
+    for field in ("show_uaid", "display_uaid", "uaid_public", "is_uaid_public", "uaid_visible"):
+        if field in listing:
+            value = listing[field]
+            if type(value) not in (bool, int, str) or value not in (True, "1", "true"):
+                return None
+            disclosed = True
+    if not disclosed:
+        return None
+    for field in ("hide_uaid", "uaid_hidden", "uaid_private", "is_uaid_private"):
+        if field in listing:
+            value = listing[field]
+            if type(value) not in (bool, int, str) or value not in (False, "0", "false"):
+                return None
+    uaid = _uaid_digits(listing.get("public_uaid", listing.get("uaid")))
+    if "uaid" in listing and _uaid_digits(listing["uaid"]) != uaid:
+        return None
+    return uaid
+
+
+def history_url(uaid):
+    digits = _uaid_digits(uaid)
+    return f"https://www.rolimons.com/uaid/{digits}" if digits else None
+
+
 def listing_combo(listing):
     item_id = str(listing.get("limited_id") or "")
     price = _dollars(_price_cents(listing.get("numeric_price")) or 0)
     key = f"{listing.get('seller_name') or 'unknown'}:{item_id}:{price}"
     listing_id = listing.get("listing_id") or listing.get("option_id")
-    return f"{key}:{listing_id}" if listing_id else key
+    if listing_id:
+        key = f"{key}:{listing_id}"
+    uaid = public_uaid(listing)
+    return f"{key}:uaid:{uaid}" if uaid else key
 
 
 def current_combos(listings):
@@ -179,7 +220,8 @@ def active_payment_labels(listing, toggles):
             if listing.get(field) and (toggles or {}).get(field, False)]
 
 
-def find_deals(listings, valued_items, max_rate, payment_toggles, log=None):
+def find_deals(listings, valued_items, max_rate, payment_toggles, log=None, *,
+               public_uaid_only=False):
     """Cheapest qualifying listing per item id: rate <= max_rate and at
     least one enabled payment method. Snipe targets may use RAP as the
     rate basis when Rolimons value is absent. log (optional callable)
@@ -232,10 +274,20 @@ def find_deals(listings, valued_items, max_rate, payment_toggles, log=None):
             if log:
                 log(f"skip {item_id} @${price}: rate ${rate:.2f}/1k > max ${max_rate}/1k")
             continue
-        deal = {
+        uaid = public_uaid(listing)
+        if public_uaid_only and not uaid:
+            if log:
+                log(f"skip {item_id} @${price}: no public UAID")
+            continue
+        previous = candidates.get(item_id)
+        # Prefer the checkable copy only when prices tie.
+        if previous and (previous["price"], not previous["uaid"]) <= (price, not uaid):
+            continue
+        candidates[item_id] = {
             "listing_id": (listing.get("listing_id") or listing.get("option_id")
                            or f"{item_id}:{price}"),
             "item_id": item_id,
+            "uaid": uaid,
             "is_bundle": is_bundle,
             "name": item.get("name"),
             "alias": listing.get("alias") or "",
@@ -249,8 +301,6 @@ def find_deals(listings, valued_items, max_rate, payment_toggles, log=None):
             "combo_key": listing_combo(listing),
             "sniped": bool(item.get("sniped", False)),
         }
-        if item_id not in candidates or price < candidates[item_id]["price"]:
-            candidates[item_id] = deal
     return list(candidates.values())
 
 
@@ -326,6 +376,11 @@ def _cv2_deal(deal, exchange_rate=0.0, user_id="", *, helper_links=False):
         {"type": 2, "style": 5, "label": "Blacklist this item",
          "url": ("http://127.0.0.1:5100/api/blacklist"
                  f"?item_id={deal['item_id']}&name={urllib.parse.quote(str(deal['name']))}")}]})
+    history = history_url(deal.get("uaid"))
+    if history:
+        inner[0]["components"][1]["content"] += f"\n-# UAID: {deal['uaid']}"
+        inner[-1]["components"].insert(1, {
+            "type": 2, "style": 5, "label": "Item history", "url": history})
     color = 0xFF6B00 if deal.get("sniped") else 0x57F287
     return {"flags": 32768,
             "allowed_mentions": {"parse": [],

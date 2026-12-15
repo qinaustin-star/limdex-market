@@ -927,6 +927,9 @@ try{
         <div class="field"><label for="a_poll_interval">Poll interval</label><span class="unit-field"><input type="number" id="a_poll_interval"><span>seconds</span></span></div>
       </div>
       <div class="field"><label>Payment methods</label><div class="row" id="a_payRow"></div></div>
+      <div class="row">
+        <label class="check"><input type="checkbox" id="a_public_uaid_only"><span>Public UAID only</span></label>
+      </div>
     </div>
     <div class="panel service-panel">
       <div class="service-head">
@@ -1772,6 +1775,7 @@ async function loadCfg(){
   $("a_max_value").value = A.max_value ?? "";
   $("a_max_rate").value = A.max_rate ?? "";
   $("a_poll_interval").value = A.poll_interval ?? 2;
+  $("a_public_uaid_only").checked = A.public_uaid_only === true;
   snipeSel = new Set((A.snipe_item_ids || []).map(String));
   extLoaded = new Set((A.ext_loaded_ids || []).map(String));
   stagedInfo = A.pending_app_export || { ids: [], saved_at: null };
@@ -1931,6 +1935,7 @@ async function saveCfg(section){
       max_value: Number($("a_max_value").value) || null,
       max_rate: Number($("a_max_rate").value) || 10,
       poll_interval: Number($("a_poll_interval").value) || 2,
+      public_uaid_only: $("a_public_uaid_only").checked,
       snipe_mode: snipeSel.size > 0,
       payment_toggles: Object.fromEntries(PAY_KEYS.map(([k])=>[k, $("pay_"+k).checked])),
     }};
@@ -2174,7 +2179,7 @@ function savePosterDelay(input, key){
 function wireAutosave(){
   $("p_delay_minutes").addEventListener("change", e=>savePosterDelay(e.target, "delay_minutes"));
   $("p_routility_delay_minutes").addEventListener("change", e=>savePosterDelay(e.target, "routility_delay_minutes"));
-  const immediate = [["adurite", ["a_min_value","a_max_value","a_max_rate","a_poll_interval"]]];
+  const immediate = [["adurite", ["a_min_value","a_max_value","a_max_rate","a_poll_interval","a_public_uaid_only"]]];
   for(const [section, ids] of immediate)
     for(const id of ids){
       const el = $(id);

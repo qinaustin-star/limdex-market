@@ -47,6 +47,17 @@ class TestConfigMasking(unittest.TestCase):
     def test_extra_limit_rejects_invalid_switch(self):
         self.assertEqual(self._post({'trade_alerts': {'max_side_ratio_enabled': 'false'}}).status_code, 400)
 
+    def test_public_uaid_filter_is_opt_in_and_persists_independently(self):
+        key = "public_uaid_only"
+        self.assertIs(self._get("/api/config")["adurite"][key], False)
+        self.assertEqual(self._post({"adurite": {key: True}}).status_code, 200)
+        for invalid in ("false", None, 0, 1, {}):
+            self.assertEqual(self._post({"adurite": {key: invalid}}).status_code, 400)
+        self.assertEqual(self._post({"adurite": {"helper_auto": False}}).status_code, 200)
+        self.assertIs(core_config.ensure_ready()["adurite"][key], True)
+        self.assertEqual(self._post({"adurite": {key: False}}).status_code, 200)
+        self.assertIs(self._get("/api/config")["adurite"][key], False)
+
     def test_poster_snapshot_endpoint_reuses_inventory(self):
         from services.ad_poster import AdPosterService
         service = AdPosterService()

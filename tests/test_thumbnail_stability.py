@@ -88,6 +88,33 @@ class ThumbnailStabilityTests(unittest.TestCase):
         self.page.evaluate('()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))')
         self.assertTrue(self.page.evaluate("s=>{const after=[...document.querySelectorAll(s)];return loads===0&&after.length===before.length&&after.every((img,n)=>img===before[n]&&img.isConnected&&img.complete&&img.naturalWidth>0&&getComputedStyle(img).display!=='none');}",selector))
 
+    def test_public_uaid_filter_saves_and_reloads_without_an_extension(self):
+        page = self.page
+        saved = deepcopy(_DEFAULTS)
+
+        def config(route):
+            if route.request.method == "POST":
+                patch = route.request.post_data_json.get("adurite", {})
+                self.assertFalse({"helper_auto", "cookies", "blacklist_ids"} & patch.keys())
+                saved["adurite"].update(patch)
+                return route.fulfill(json={"ok": True})
+            return route.fulfill(json=saved)
+
+        page.route("**/api/config*", config)
+        page.locator('[data-tab="deals"]').click()
+        toggle = page.get_by_role("checkbox", name="Public UAID only")
+        self.assertFalse(toggle.is_checked())
+        for enabled in (True, False):
+            with page.expect_response(lambda r: r.request.method == "POST" and
+                                      urlsplit(r.url).path == "/api/config" and
+                                      "adurite" in r.request.post_data_json):
+                toggle.press("Space")
+            self.assertIs(saved["adurite"]["public_uaid_only"], enabled)
+            page.reload()
+            page.wait_for_function("cfgLoaded")
+            page.locator('[data-tab="deals"]').click()
+            self.assertIs(toggle.is_checked(), enabled)
+
     def test_adurite_helper_opt_out_requires_an_explicit_save(self):
         page = self.page
         page.evaluate("openSettings()")
