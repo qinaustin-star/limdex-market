@@ -32,13 +32,16 @@ class AlertLinksTest(unittest.TestCase):
             with self.subTest(value=value):
                 self.assertEqual(find_deals([listing(value)], ITEMS, 1e15, PAY), [])
 
-    def test_default_and_opt_in_through_service(self):
-        self.assertIs(_DEFAULTS["adurite"]["helper_links"], False)
-        for opt_in in (None, False, "false", True):
+    @patch("core.extensions.connected")
+    def test_automatic_links_require_a_live_connection(self, connected):
+        self.assertIs(_DEFAULTS["adurite"]["helper_auto"], True)
+        for opt_in, live in ((None, False), (True, False), (None, True), (False, True),
+                             ("false", True), (True, True)):
+            connected.return_value = live
             svc = DealsService()
             cfg = {"payment_toggles": PAY, "channel_id": "test"}
             if opt_in is not None:
-                cfg["helper_links"] = opt_in
+                cfg["helper_auto"] = opt_in
             ctx = svc._build_ctx(cfg, {"app": {"bot_token": "test"}})
             rows = [listing("1.25", listing_id="exact_1")]
             with patch("core.thumbs.fetch_thumbnails", return_value={"101": "https://fixture.test/1"}), \
@@ -49,7 +52,7 @@ class AlertLinksTest(unittest.TestCase):
                 alert = send.call_args.kwargs["cv2"]["components"][0]["components"]
                 self.assertIn("$1.25", str(alert))
                 url = alert[-1]["components"][0]["url"]
-                if opt_in is not True:
+                if not live or (opt_in is not None and opt_in is not True):
                     self.assertEqual(url, HOME)
                     continue
                 link = urlsplit(url)
@@ -59,11 +62,12 @@ class AlertLinksTest(unittest.TestCase):
                     "kind": ["asset"], "cents": ["125"], "listing": ["exact_1"],
                 })
 
-    def test_replaced_listing_at_the_same_price_gets_a_fresh_link(self):
+    @patch("core.extensions.connected", return_value=True)
+    def test_replaced_listing_at_the_same_price_gets_a_fresh_link(self, connected):
         for key in ("listing_id", "option_id"):
             svc = DealsService()
             ctx = svc._build_ctx({"channel_id": "test", "payment_toggles": PAY,
-                                  "helper_links": True}, {"app": {"bot_token": "test"}})
+                                  "helper_auto": True}, {"app": {"bot_token": "test"}})
             with patch("core.thumbs.fetch_thumbnails", return_value={"101": "https://fixture.test/1"}), \
                     patch("services.adurite_deals.send_discord_alert", return_value=True) as send:
                 for identity in ("first", "first", "second", "second"):

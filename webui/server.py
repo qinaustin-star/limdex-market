@@ -17,7 +17,7 @@ from flask import Flask, g, jsonify, request, render_template, send_file, got_re
 
 from core import config as core_config
 from core import ad_valuation, imgcache, poster_loops, routility_ads
-from core import state
+from core import extensions, state
 
 
 MASK = "\u2022" * 8
@@ -147,7 +147,7 @@ def create_app(*, resume_services=()):
         from core.debug import dlog, event
         elapsed = (time.perf_counter() - getattr(g, "action_started", time.perf_counter())) * 1000
         message = f"{request.method} {request.path} -> {response.status_code} ({elapsed:.0f}ms)"
-        if request.path != "/api/ui/event":
+        if request.path != "/api/ui/event" and request.endpoint != "extension_presence":
             if request.method in ("POST", "PUT", "PATCH", "DELETE") or response.status_code >= 400:
                 event("api", message)
             else:
@@ -186,6 +186,10 @@ def create_app(*, resume_services=()):
         legitimate is affected; a visited web page can no longer drive the app."""
         if not _host_allowed(request.host):
             return jsonify({"error": "forbidden host"}), 403
+        # Only this one write-only hint accepts a Chrome extension origin.
+        # The handler validates the exact request before updating memory.
+        if request.endpoint == "extension_presence" and request.method == "POST":
+            return None
         if request.method in _MUTATING_METHODS:
             if (request.headers.get("Sec-Fetch-Site") or "").lower() == "cross-site":
                 return jsonify({"error": "cross-site request blocked"}), 403
@@ -197,6 +201,31 @@ def create_app(*, resume_services=()):
     @app.get("/")
     def index():
         return render_template("index.html", resume=resume)
+
+    @app.post("/api/extensions/presence/<name>")
+    def extension_presence(name):
+        origin = request.headers.get("Origin", "")
+        marker = b"limdex-presence-v1"
+        if (name not in extensions.NAMES or request.host != "127.0.0.1:5100"
+                or request.remote_addr != "127.0.0.1" or request.query_string
+                or not re.fullmatch(r"chrome-extension://[a-p]{32}", origin)
+                or request.headers.get("Sec-Fetch-Mode") != "cors"
+                or request.headers.get("Cookie") or request.headers.get("Authorization")
+                or request.mimetype != "text/plain" or request.content_length != len(marker)
+                or request.get_data(cache=False) != marker):
+            return "", 403
+        extensions.announce(name)
+        return "", 204, {"Access-Control-Allow-Origin": origin, "Cache-Control": "no-store",
+                         "Vary": "Origin"}
+
+    @app.get("/api/extensions")
+    def extension_status():
+        if request.headers.get("Sec-Fetch-Site", "same-origin") not in ("same-origin", "none"):
+            return "", 403
+        staged = core_config.ensure_ready().get("adurite", {}).get("pending_app_export")
+        status = {name: extensions.connected(name) for name in extensions.NAMES}
+        status["staged"] = isinstance(staged, dict) and bool(staged.get("ids") or staged.get("filters"))
+        return jsonify(status), 200, {"Cache-Control": "no-store"}
 
     # ---- config ----
     @app.get("/api/config")
@@ -219,9 +248,9 @@ def create_app(*, resume_services=()):
         if not isinstance(body, dict) or not body:
             return jsonify({"error": "body must be a JSON object"}), 400
         adurite = body.get("adurite")
-        if (isinstance(adurite, dict) and "helper_links" in adurite
-                and not isinstance(adurite["helper_links"], bool)):
-            return jsonify({"error": "helper_links must be boolean"}), 400
+        if (isinstance(adurite, dict) and "helper_auto" in adurite
+                and not isinstance(adurite["helper_auto"], bool)):
+            return jsonify({"error": "helper_auto must be boolean"}), 400
         preferences = body.get("app")
         if isinstance(preferences, dict):
             if ("last_tab" in preferences and

@@ -40,9 +40,22 @@ git clone https://github.com/qinaustin-star/limdex-catalog.git "Rolimons Extensi
 Catalog staging, [Credential Sync](https://github.com/qinaustin-star/limdex-trades/tree/main/extension)
 and [Adurite Helper](../adurite-extension/README.md) are independent options.
 Only use the installer for the host you chose. Adurite Helper needs no host.
-Disable the old Tampermonkey script before loading it. In **Settings → Adurite**,
-turn on **Use Adurite Helper links** and select **Save changes**. Turn it off
-to return to plain links in new alerts.
+Disable the old Tampermonkey script before loading Adurite Helper.
+
+Select the puzzle piece beside Settings to see each connection and its setup
+steps. Use Catalog 1.3, Adurite Helper 1.1 or Credential Sync 1.2 or newer.
+Reload upgraded extensions at `chrome://extensions` and accept Chrome’s alarms
+permission if prompted. Keep Chrome open and wait about a minute. A connection
+can linger for just over two minutes after Chrome closes. Market uses signals
+from any local profile, so open an alert in the profile with Adurite Helper.
+
+- **Adurite Deals → Catalog** appears when connected or when you have staged
+  IDs, saved filters or applied items. Choose **Load staged items** to apply a
+  new export. Catalog’s copy and download actions work independently.
+- **Use Adurite Helper when connected** is on by default. Clear it in
+  **Settings → Extensions** and save to keep new alert links plain.
+- **Connected** does not enable Credential Sync or verify a native host.
+  Review services and site permissions in Chrome before enabling any sync.
 
 ## Tests
 

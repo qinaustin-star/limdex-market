@@ -71,7 +71,7 @@ _DEFAULTS = {
         "max_rate": 10.0,
         "poll_interval": 2,
         "snipe_mode": True,
-        "helper_links": False,
+        "helper_auto": True,
         "snipe_item_ids": [],
         "ext_loaded_ids": [],
         "blacklist_ids": [],

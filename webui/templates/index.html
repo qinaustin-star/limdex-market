@@ -570,6 +570,12 @@
   .winbtn{width:42px;height:32px;display:inline-flex;align-items:center;justify-content:center;background:transparent;border:0;border-radius:6px;color:var(--dim);padding:0;font-family:"Segoe MDL2 Assets","Segoe Fluent Icons",var(--sans);font-size:13px;line-height:1;cursor:pointer}
   .winbtn:hover{background:var(--panel2);color:var(--text)}
   .winbtn.close:hover{background:var(--action-danger);color:#fff}
+  @media(max-width:620px){
+    header{flex-wrap:wrap;padding:12px 16px;gap:8px}
+    header h1{flex-basis:100%}
+    .winbtns{top:24px}
+    .winbtn{width:32px}
+  }
   /* modal overlay (settings) */
   .modal-back{display:none;position:fixed;inset:0;z-index:200;background:rgba(0,0,0,.55);align-items:flex-start;justify-content:center;padding:40px 16px;overflow-y:auto}
   [data-theme="light"] .modal-back{background:rgba(0,0,0,.3)}
@@ -608,6 +614,12 @@
   #snipePanel .subtabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:0;margin:0 -16px!important;gap:0;background:transparent;border:0;border-radius:9px;overflow:hidden}
   #snipePanel .subtabs button{position:relative;width:100%;min-width:0;height:44px;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;margin:0;padding:10px 40px;border:0;border-radius:0;background:transparent;color:var(--dim);font-weight:600;line-height:20px;white-space:nowrap}
   #snipePanel .subtabs button+button{border-left:1px solid var(--line-strong)}
+  #snipePanel .subtabs:has([data-subtab="extension"][hidden]){grid-template-columns:1fr}
+  #snipePanel .subtabs button:focus-visible{outline-offset:-4px}
+  @media(max-width:480px){
+    #snipePanel .subtabs button{padding-inline:8px}
+    #snipePanel input{min-width:0}
+  }
   #snipePanel .subtabs button:hover{background:var(--panel2);color:var(--text)}
   #snipePanel .subtabs button.on{background:var(--panel2);color:var(--text);box-shadow:inset 0 -2px var(--action-primary)}
   #snipePanel .subtab{padding:16px 0}
@@ -638,6 +650,25 @@
   #settingsOverlay summary{font-size:13px}
   #settingsOverlay input,#settingsOverlay select,#settingsOverlay textarea{background:var(--settings-field);border-color:var(--settings-line);font-size:13px}
   #settingsOverlay .settings-actions{margin-top:16px}
+  #extensionsGroup>p{margin:0 0 10px}
+  .extension-row{display:grid;grid-template-columns:minmax(0,1fr) 110px auto;column-gap:16px;align-items:center;border-top:1px solid var(--line);padding:12px 0}
+  .extension-row:last-child{padding-bottom:4px}
+  .extension-row p{margin:2px 0 0}
+  .extension-row strong{font-weight:600}
+  .extension-row .check{margin-top:9px}
+  .extension-status{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--dim)}
+  .extension-status::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+  .extension-status.connected{color:var(--ok)}
+  .extension-row .btn{padding:6px 12px;border-color:var(--control-line)}
+  .extension-row .btn:hover,.extension-row .btn[aria-expanded="true"]{border-color:var(--accent);color:var(--accent)}
+  .extension-setup{grid-column:1/-1;max-width:78ch;line-height:1.55;overflow-wrap:anywhere}
+  .extension-setup ol{margin:10px 0 6px;padding-left:20px}
+  .extension-setup a{color:var(--accent);text-underline-offset:3px}
+  @media(max-width:680px){
+    .extension-row{grid-template-columns:minmax(0,1fr) auto;row-gap:8px}
+    .extension-row>div:first-child{grid-column:1/-1}
+    #settingsOverlay .modal{padding:14px}
+  }
 
   #settingsOverlay h2,#settingsOverlay h3{font-size:16px;font-weight:600}
   #settingsOverlay input[type="checkbox"]{width:16px;height:16px;accent-color:var(--fill)}
@@ -705,6 +736,7 @@ try{
 <header>
   <h1><img src="/static/ecosystem.svg" alt="" width="24" height="24" style="vertical-align:-6px;margin-right:8px" draggable="false">Limdex Market</h1>
   <button class="btn btn-ghost" id="alertDisplayBasis" type="button" aria-label="Show values and demand from Rolimons" onclick="rotateAdBasis()" style="margin-left:auto"><img class="source-icon" src="/static/rolimons.svg" alt=""></button>
+  <button class="btn btn-ghost" id="extensionsBtn" type="button" onclick="openExtensions()" aria-label="Extensions" title="Optional Chrome extensions" aria-haspopup="dialog" aria-controls="settingsOverlay"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h5V4a2.5 2.5 0 0 1 5 0v2h4v5h1.5a2.5 2.5 0 0 1 0 5H18v5h-5v-1.5a2.5 2.5 0 0 0-5 0V21H3v-5h1.5a2.5 2.5 0 0 0 0-5H3V7a1 1 0 0 1 1-1Z"/></svg></button>
   <button class="btn btn-ghost" id="settingsBtn" onclick="openSettings()" aria-label="Settings"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
   <button class="btn btn-ghost" id="themeBtn" onclick="cycleTheme()" aria-label="Switch to light theme"><span id="themeLbl" aria-hidden="true"></span></button>
   <span class="winbtns">
@@ -853,12 +885,12 @@ try{
   <section class="tab" id="tab-deals">
     <!-- Snipe section: collapsible panes, closed by default. Every grid is
          capped at 21 cards/tiles so everything visible is loaded; search is
-         how you reach anything else. The Extension pane's Load button is the
+         how you reach anything else. The Catalog pane's Load button is the
          only thing that applies the staged set. -->
     <div class="panel" id="snipePanel">
       <div class="tabs subtabs" role="tablist" style="margin:0 0 10px">
         <button role="tab" data-subtab="selector" onclick="showSubTab('tab-deals','selector',this)">Item Selector</button>
-        <button role="tab" data-subtab="extension" onclick="showSubTab('tab-deals','extension',this)">Extension <span class="countbadge" id="stagedTabCount" hidden></span></button>
+        <button role="tab" data-subtab="extension" hidden onclick="showSubTab('tab-deals','extension',this)">Catalog <span class="countbadge" id="stagedTabCount" hidden></span></button>
         <span id="dealsMode" hidden></span>
       </div>
       <div class="subtab" data-subpane="selector">
@@ -1007,6 +1039,57 @@ try{
       <div class="modal-top"><h2 id="settingsTitle">Settings</h2>
 </div>
       <div id="tab-settings">
+    <details class="setgroup" id="extensionsGroup">
+      <summary>Extensions</summary>
+      <p class="hint">All three are optional. Keep Chrome open and allow about a minute for detection.</p>
+      <div class="extension-row">
+        <div><strong>Catalog</strong>
+          <p class="hint">Stage filtered items for Adurite Deals. Staging requires the Windows host.</p>
+        </div>
+        <span class="extension-status" data-extension="catalog" role="status" aria-label="Catalog connection">Checking…</span>
+        <button class="btn" type="button" aria-label="Set up Catalog" aria-expanded="false" aria-controls="catalogSetup" onclick="toggleExtensionSetup(this)">Set up</button>
+        <div class="extension-setup" id="catalogSetup" hidden>
+          <ol>
+            <li>Extract Catalog into <b>Rolimons Extension</b> beside <b>Rolimons Ecosystem</b>.</li>
+            <li>At <b>chrome://extensions</b>, enable Developer mode and choose <b>Load unpacked</b>. Select the extracted folder.</li>
+            <li>With Python 3.12 installed, run <b>install_host.bat</b> from that folder with the extension ID. Restart Chrome.</li>
+            <li>On the Rolimon’s catalog, choose <b>Stage</b> in the extension. In Adurite Deals, open <b>Catalog</b> and choose <b>Load staged items</b>.</li>
+          </ol>
+          <a href="https://github.com/qinaustin-star/limdex-catalog" target="_blank" rel="noopener noreferrer">Get Catalog on GitHub</a>
+        </div>
+      </div>
+      <div class="extension-row">
+        <div><strong>Adurite Helper</strong>
+          <p class="hint">Find the item and price from an alert. Without the helper, new alerts use plain Adurite links.</p>
+          <label class="check"><input type="checkbox" id="s_adurite_helper_auto" checked><span>Use Adurite Helper when connected</span></label>
+        </div>
+        <span class="extension-status" data-extension="adurite" role="status" aria-label="Adurite Helper connection">Checking…</span>
+        <button class="btn" type="button" aria-label="Set up Adurite Helper" aria-expanded="false" aria-controls="aduriteSetup" onclick="toggleExtensionSetup(this)">Set up</button>
+        <div class="extension-setup" id="aduriteSetup" hidden>
+          <ol>
+            <li>Disable the old Adurite userscript and extract the helper ZIP.</li>
+            <li>At <b>chrome://extensions</b>, enable Developer mode and choose <b>Load unpacked</b>. Select the folder containing <b>manifest.json</b>.</li>
+            <li>Once connected, open a new alert in that Chrome profile. Review the highlighted item and price yourself.</li>
+          </ol>
+          <a href="https://github.com/qinaustin-star/limdex-market/tree/main/adurite-extension" target="_blank" rel="noopener noreferrer">Get Adurite Helper on GitHub</a>
+        </div>
+      </div>
+      <div class="extension-row">
+        <div><strong>Credential Sync</strong>
+          <p class="hint">Share selected sessions with Market and Trades. Connecting alone never enables sync.</p>
+        </div>
+        <span class="extension-status" data-extension="credentials" role="status" aria-label="Credential Sync connection">Checking…</span>
+        <button class="btn" type="button" aria-label="Set up Credential Sync" aria-expanded="false" aria-controls="credentialsSetup" onclick="toggleExtensionSetup(this)">Set up</button>
+        <div class="extension-setup" id="credentialsSetup" hidden>
+          <ol>
+            <li>Review the permissions and unencrypted local storage before opting in. Use only your own account on a trusted PC.</li>
+            <li>Follow the setup guide for the extension in <b>Trade Bot Ecosystem</b> and its Windows host.</li>
+            <li>Choose services and manage permissions in the Chrome extension. Automatic sync starts off.</li>
+          </ol>
+          <a href="https://github.com/qinaustin-star/limdex-trades/tree/main/extension" target="_blank" rel="noopener noreferrer">Read the Credential Sync guide on GitHub</a>
+        </div>
+      </div>
+    </details>
     <details class="setgroup">
       <summary>General</summary>
       <div class="field"><label class="check"><input type="checkbox" id="s_debug"><span>Debug logging</span></label></div>
@@ -1065,8 +1148,6 @@ try{
         <textarea id="s_blacklist_ids" spellcheck="false" placeholder="e.g. 1028606, 1031429"></textarea>
         <span class="hint" id="blackSaved"></span></div>
       <div class="field"><label for="s_adurite_channel_id">Bot Alert Channel ID</label><input type="text" id="s_adurite_channel_id" placeholder="right-click channel - Copy Channel ID"></div>
-      <div class="field"><label class="check"><input type="checkbox" id="s_adurite_helper_links"><span>Use Adurite Helper links</span></label></div>
-      <p class="hint">Optional Chrome extension. Leave off for plain Adurite links.</p>
     </details>
       </div>
     <div class="row settings-actions">
@@ -1607,13 +1688,14 @@ document.querySelectorAll('[role="tablist"]').forEach(list=>{
     pane.setAttribute("aria-labelledby",tab.id);
   });
   list.addEventListener("keydown",event=>{
-    const index=tabs.indexOf(event.target);
-    const last=tabs.length-1;
-    const next={ArrowLeft:(index+last)%tabs.length,ArrowRight:(index+1)%tabs.length,Home:0,End:last}[event.key];
+    const visible=tabs.filter(tab=>!tab.hidden);
+    const index=visible.indexOf(event.target);
+    const last=visible.length-1;
+    const next={ArrowLeft:(index+last)%visible.length,ArrowRight:(index+1)%visible.length,Home:0,End:last}[event.key];
     if(index<0||next===undefined) return;
     event.preventDefault();
-    tabs[next].focus();
-    if(next!==index) tabs[next].click();
+    visible[next].focus();
+    if(next!==index) visible[next].click();
   });
 });
 
@@ -1701,7 +1783,7 @@ async function loadCfg(){
   pickerSearch();
   $("s_blacklist_ids").value = (A.blacklist_ids || []).join(", ");
   $("s_adurite_channel_id").value = A.channel_id || "";
-  $("s_adurite_helper_links").checked = A.helper_links === true;
+  $("s_adurite_helper_auto").checked = A.helper_auto !== false;
   renderPayToggles(A.payment_toggles || {});
   // discord sender
   $("s_discord_token").value = D.token || "";
@@ -1876,7 +1958,7 @@ async function saveCfg(section){
            ping_generic: $("s_ping_generic").checked,
            debug: $("s_debug").checked, ui_mode: $("s_ui_mode").checked},
        adurite:{cookies,
-                helper_links: $("s_adurite_helper_links").checked,
+                helper_auto: $("s_adurite_helper_auto").checked,
                 blacklist_ids: $("s_blacklist_ids").value.split(",").map(s=>Number(s.trim())).filter(n=>Number.isFinite(n) && n > 0),
                channel_id: $("s_adurite_channel_id").value.trim()},
       discord_sender:{token: $("s_discord_token").value.trim()},
@@ -2731,7 +2813,7 @@ function filterFromGrid(list, id, source = document.activeElement){
 }
 
 // ---- Deals-tab snipe section (Trade Alerts subtab pattern) ----
-// "Item Selector" and "Extension" are subtabs: one pane at a time. Every
+// "Item Selector" and "Catalog" are subtabs: one pane at a time. Every
 // grid is capped at 21 cards (the trade alerts wanted-search cap) so
 // everything visible is loaded; search is how you reach anything else.
 // Selection persists on every toggle so the Deals service picks changes up
@@ -2746,6 +2828,54 @@ let stagedInfo = { ids: [], saved_at: null };
 let stagedTimer = null;
 let _resolving = false;
 const SNIPE_CAP = 21;
+
+// The optional Chrome helpers report their presence to Market. Connection
+// does not imply that a Windows host is registered or that sync is enabled.
+let catalogConnected = false, catalogStaged = false, checkingExtensions = false;
+function syncCatalogTab(){
+  const tab = document.querySelector('[data-subtab="extension"]');
+  const saved = stagedInfo.ids?.length || Object.keys(stagedInfo.filters || {}).length;
+  const visible = !!(catalogConnected || catalogStaged || saved || extLoaded.size);
+  if(tab.hidden === !visible) return;
+  if(!visible){
+    const pane = document.querySelector('[data-subpane="extension"]');
+    const selector = document.querySelector('[data-subtab="selector"]');
+    const returnFocus = tab === document.activeElement || pane.contains(document.activeElement);
+    if(tab === settingsReturnFocus || pane.contains(settingsReturnFocus)) settingsReturnFocus = selector;
+    if(pane.classList.contains("on")) showSubTab("tab-deals", "selector", selector);
+    if(returnFocus) selector.focus();
+  }
+  tab.hidden = !visible;
+}
+
+async function pollExtensions(){
+  if(!cfgLoaded || checkingExtensions || document.hidden) return;
+  checkingExtensions = true;
+  const controller = new AbortController();
+  const timer = setTimeout(()=>controller.abort(), 4000);
+  let status;
+  try{
+    const response = await fetch("/api/extensions", {cache:"no-store", signal:controller.signal});
+    if(response.ok) status = await response.json();
+  }catch{
+    // Show an unavailable state, but keep saved work accessible.
+  }finally{
+    clearTimeout(timer);
+    checkingExtensions = false;
+  }
+  for(const el of document.querySelectorAll("[data-extension]")){
+    const connected = status?.[el.dataset.extension];
+    const label = connected === true ? "Connected" : connected === false ? "Not detected" : "Unavailable";
+    if(el.textContent !== label) el.textContent = label;
+    el.classList.toggle("connected", connected === true);
+  }
+  catalogConnected = status?.catalog === true;
+  if(typeof status?.staged === "boolean" && catalogStaged !== status.staged){
+    catalogStaged = status.staged;
+    renderStagedPane();
+  }
+  syncCatalogTab();
+}
 
 function stagedFilterClear(){
   const inp = $("stagedSearch");
@@ -2801,6 +2931,7 @@ function renderSnipeStats(){
 
 // A Clear that can't clear anything shouldn't look armed.
 function syncClearBtns(){
+  syncCatalogTab();
   const sc = $("snipeClearBtn"), ec = $("btn-clear-app-export");
   if(sc) sc.disabled = !(snipeSel.size || extLoaded.size);
   if(ec) ec.disabled = !((stagedInfo.ids||[]).length || extLoaded.size);
@@ -2940,7 +3071,7 @@ function renderStagedFilters(){
   if(text) el.textContent = "Filters: " + text;
 }
 
-// Extension pane: staged cards filtered by the pane's search box (name,
+// Catalog pane: staged cards filtered by the pane's search box (name,
 // acronym or ID — the filter only ever matches ids that are IN the staged
 // export), capped at SNIPE_CAP visible. The statline always shows the full
 // count so the cap is never misleading.
@@ -2965,7 +3096,9 @@ function renderStagedPane(){
       }).join("")
     : ((stagedInfo.ids || []).length
         ? emptyState("No Matches in the Staged Set", "", '<button class="btn" onclick="stagedFilterClear()">Clear Filter</button>')
-        : emptyState("Nothing staged", "")));
+        : catalogStaged || Object.keys(stagedInfo.filters || {}).length
+          ? emptyState("Saved Catalog export", "Load staged items or filters to apply your export.")
+          : emptyState("Nothing staged", "Choose Stage in Catalog, then load the items here.")));
   syncClearBtns();
 }
 
@@ -3055,8 +3188,12 @@ async function loadAppExport(){
   const blocked = extBlockHint();
   if(blocked){ hint.textContent = blocked; return; }
   try{
-    cfg = await (await fetch("/api/config?full=1")).json();
-    stagedInfo = (cfg.adurite || {}).pending_app_export || { ids: [], saved_at: null };
+    // Only read the pending export. A staging refresh must neither request
+    // plaintext credentials nor overwrite the workspace's current settings.
+    const response = await fetch("/api/config", {cache:"no-store"});
+    if(!response.ok) throw new Error("HTTP " + response.status);
+    const latest = await response.json();
+    stagedInfo = latest.adurite?.pending_app_export || { ids: [], saved_at: null };
   }catch(e){ hint.textContent = "Load failed: "+e; return; }
   const ids = (stagedInfo.ids || []).map(Number).filter(n=>Number.isFinite(n) && n > 0);
   $("appExportInfo").textContent = stagedStatText();
@@ -5338,13 +5475,27 @@ function cycleTheme(){
   applyTheme();
 }
 let settingsReturnFocus = null;
+function toggleExtensionSetup(button){
+  const panel = $(button.getAttribute("aria-controls"));
+  panel.hidden = !panel.hidden;
+  button.setAttribute("aria-expanded", String(!panel.hidden));
+  if(!panel.hidden) panel.scrollIntoView({block:"nearest"});
+}
+function openExtensions(){
+  openSettings();
+  $("extensionsGroup").open = true;
+  $("extensionsGroup").querySelector("summary").focus();
+}
 function openSettings(){
   settingsReturnFocus = document.activeElement;
   $("roliCreds").open = false;
   $("settingsOverlay").classList.add("open");
   document.querySelectorAll("#tab-settings .setgroup").forEach(group=>group.open=false);
+  document.querySelectorAll('#extensionsGroup [aria-expanded="true"]').forEach(toggleExtensionSetup);
+  $("tab-settings").scrollTop = 0;
   $("settingsTitle").setAttribute("tabindex","-1");
   $("settingsTitle").focus();
+  pollExtensions();
 }
 function closeSettings(){
   document.querySelectorAll('#tab-settings [data-secret-for][aria-pressed="true"]').forEach(button =>
@@ -5353,6 +5504,19 @@ function closeSettings(){
   if(settingsReturnFocus && settingsReturnFocus.focus) settingsReturnFocus.focus();
   settingsReturnFocus = null;
 }
+$("settingsOverlay").addEventListener("keydown", event=>{
+  if(event.key !== "Tab") return;
+  const controls = [...$("settingsOverlay").querySelectorAll("summary,button,input,textarea,select,a[href]")]
+    .filter(el=>!el.disabled && el.getClientRects().length);
+  const first = controls[0], last = controls.at(-1);
+  if(event.shiftKey && (event.target === first || event.target === $("settingsTitle"))){
+    event.preventDefault();
+    last.focus();
+  }else if(!event.shiftKey && event.target === last){
+    event.preventDefault();
+    first.focus();
+  }
+});
 // Click-outside and Escape close whichever overlay is on top, so a second
 // popup behaves like Settings instead of needing its own wiring.
 (function(){
@@ -5550,6 +5714,7 @@ async function offerResume(){
 async function bootWorkspace(){
   try{
     await loadCfg();
+    pollExtensions();
     if(cfgLoaded) await restoreWorkspace();
   }finally{
     delete document.documentElement.dataset.booting;
@@ -5567,6 +5732,9 @@ setInterval(async ()=>{
   connCheck(rs.every(r => r === false));
 }, 1500);
 setInterval(pollDiscordState, 3000);
+setInterval(pollExtensions, 5000);
+document.addEventListener("visibilitychange", pollExtensions);
+window.addEventListener("focus", pollExtensions);
 dcWire();
 dcShowStage("servers");
 wireAutosave();

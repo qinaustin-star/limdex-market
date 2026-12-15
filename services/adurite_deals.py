@@ -4,6 +4,7 @@ Port of Adurite Alerter/Alerter.py as a service thread. Rolimons values load
 once at startup; active seller, item, price and listing IDs suppress repeat alerts while
 a listing remains on the market.
 """
+from core import extensions
 from services.base import BaseService
 from adurite_api import (current_combos, fetch_market,
                          fetch_valued_items, find_deals, send_discord_alert, _cv2_deal)
@@ -35,7 +36,7 @@ class DealsService(BaseService):
                 "max_rate": float(cfg.get("max_rate", 10.0) or 0),
                 "toggles": cfg.get("payment_toggles", {}),
                 "snipe_mode": snipe_mode,
-                "helper_links": cfg.get("helper_links") is True,
+                "helper_auto": cfg.get("helper_auto", True) is True,
                 "snipe_ids": snipe_ids,
                 "blacklist": cfg.get("blacklist_ids", []),
                 "interval": float(cfg.get("poll_interval", 2) or 0)}
@@ -80,7 +81,7 @@ class DealsService(BaseService):
                 "ping_wanted" if deal.get("sniped") else "ping_generic"] else ""
             try:
                 cv2 = _cv2_deal(deal, exchange_rate, ping,
-                                helper_links=ctx.get("helper_links", False))
+                                helper_links=ctx.get("helper_auto", False) and extensions.connected("adurite"))
                 delivered = send_discord_alert("", None,
                                                bot_token=ctx.get("bot_token"),
                                                bot_channel=ctx.get("bot_channel"),

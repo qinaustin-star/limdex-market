@@ -73,10 +73,11 @@ def rolimons():
         p.evaluate("toggleInv('101',{});wantSel.add('202');wantCache['202']=customCards.find(c=>c.id==='202');renderPickCells()")
         save(p,'trade-alerts.png')
         p.locator('[data-tab="deals"]').click()
+        # Saved items keep the Catalog tab available even in this offline profile.
+        p.evaluate('''()=>{for(const c of customCards)snipeCache[c.id]=c;
+            stagedInfo.ids=customCards.map(c=>c.id);renderStagedFilters();renderStagedPane()}''')
         p.locator('[data-subtab="extension"]').click()
         p.wait_for_load_state("networkidle")
-        p.evaluate('''()=>{for(const c of customCards)snipeCache[c.id]=c;
-            stagedInfo.ids=customCards.map(c=>c.id);renderStagedPane()}''')
         p.locator('#stagedCell .invimg>img').first.wait_for()
         save(p,'deals.png')
     finally:

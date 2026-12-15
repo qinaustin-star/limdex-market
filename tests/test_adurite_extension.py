@@ -41,7 +41,9 @@ class ManifestTests(unittest.TestCase):
         manifest = json.loads((EXTENSION / "manifest.json").read_text("utf-8"))
         self.assertEqual(manifest["manifest_version"], 3)
         self.assertEqual(set(manifest), {"manifest_version", "name", "description",
-                                         "version", "content_scripts"})
+                                         "version", "content_scripts", "permissions", "background"})
+        self.assertEqual(manifest["permissions"], ["alarms"])
+        self.assertEqual(manifest["background"], {"service_worker": "presence.js"})
         self.assertEqual(manifest["content_scripts"], [
             {"matches": [HOME], "js": ["content.js"], "run_at": "document_start"}
         ])

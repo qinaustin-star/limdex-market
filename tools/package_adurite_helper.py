@@ -6,7 +6,7 @@ import subprocess
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 ROOT = Path(__file__).resolve().parents[1]
-FILES = ("manifest.json", "content.js", "README.md")
+FILES = ("manifest.json", "content.js", "presence.js", "README.md")
 
 
 def git(*args):
@@ -20,7 +20,10 @@ def package():
     contents = {name: git("show", f"{revision}:adurite-extension/{name}") for name in FILES}
     contents["LICENSE"] = git("show", revision + ":LICENSE")
     manifest = json.loads(contents["manifest.json"])
-    if (set(manifest) != {"manifest_version", "name", "description", "version", "content_scripts"}
+    if (set(manifest) != {"manifest_version", "name", "description", "version", "content_scripts",
+                             "permissions", "background"}
+            or manifest["permissions"] != ["alarms"]
+            or manifest["background"] != {"service_worker": "presence.js"}
             or manifest["manifest_version"] != 3 or manifest["content_scripts"] != [
                 {"matches": ["https://adurite.com/"], "js": ["content.js"], "run_at": "document_start"}
             ]):

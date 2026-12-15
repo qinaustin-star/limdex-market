@@ -20,6 +20,8 @@ def index():
 
 @app.route('/api/<path:path>',methods=['GET','POST','DELETE'])
 def api(path):
+    if path == 'extensions':
+        return jsonify(catalog=False, adurite=False, credentials=False, staged=False)
     if path=='config':
         config=deepcopy(_DEFAULTS)
         config['poster']['player_id']='77'
@@ -86,20 +88,21 @@ class ThumbnailStabilityTests(unittest.TestCase):
         self.page.evaluate('()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))')
         self.assertTrue(self.page.evaluate("s=>{const after=[...document.querySelectorAll(s)];return loads===0&&after.length===before.length&&after.every((img,n)=>img===before[n]&&img.isConnected&&img.complete&&img.naturalWidth>0&&getComputedStyle(img).display!=='none');}",selector))
 
-    def test_adurite_link_setting_requires_an_explicit_save(self):
+    def test_adurite_helper_opt_out_requires_an_explicit_save(self):
         page = self.page
         page.evaluate("openSettings()")
-        page.locator("#tab-settings summary").filter(has_text="Adurite").click()
-        setting = page.get_by_label("Use Adurite Helper links")
-        self.assertFalse(setting.is_checked())
+        page.locator("#tab-settings summary").filter(has_text="Extensions").click()
+        setting = page.get_by_label("Use Adurite Helper when connected")
+        self.assertTrue(setting.is_checked())
         save = page.locator("#settingsSave")
         self.assertTrue(save.is_disabled())
-        setting.check()
+        setting.uncheck()
         self.assertTrue(save.is_enabled())
         with page.expect_request(lambda req: req.method == "POST" and
                                  urlsplit(req.url).path == "/api/config") as request:
             save.click()
-        self.assertIs(request.value.post_data_json["adurite"]["helper_links"], True)
+        self.assertIs(request.value.post_data_json["adurite"]["helper_auto"], False)
+        self.assertNotIn("helper_links", request.value.post_data_json["adurite"])
 
     def test_poster_and_alert_slots_and_grids_do_not_reload(self):
         self.page.evaluate("posterFocus('offer')")

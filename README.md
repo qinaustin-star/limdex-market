@@ -41,8 +41,10 @@ Open **Ad Poster** to inspect a draft. Check **Trade Alerts** or **Adurite Deals
 
 ## Optional Chrome extensions
 
-- [Catalog](https://github.com/qinaustin-star/limdex-catalog) stages IDs for **Adurite Deals → Extension**.
-- [Adurite Helper](adurite-extension/README.md) replaces the old Tampermonkey script. After installing it, enable **Settings → Adurite → Use Adurite Helper links** and save. New alerts carry the item and price for review. Leave this off for plain Adurite links.
+Select the puzzle piece beside Settings or open **Settings → Extensions**. Each extension works independently. Keep Chrome open and allow about a minute for a connection. **Connected** confirms a recent local signal only. Check staging or sync setup separately.
+
+- [Catalog](https://github.com/qinaustin-star/limdex-catalog) stages IDs and filters through an optional Windows host. **Adurite Deals → Catalog** appears when connected and stays available for saved or applied items and saved filters.
+- [Adurite Helper](adurite-extension/README.md) replaces the old Tampermonkey script. New alerts carry the item and price while the helper is connected. Otherwise they open the usual homepage. Clear **Use Adurite Helper when connected** and save to always use plain links.
 - [Credential Sync](https://github.com/qinaustin-star/limdex-trades/tree/main/extension) is the optional cookie importer for Trades and Market. Review its permissions and unencrypted local storage before opting in.
 
 ## Build and test from source
