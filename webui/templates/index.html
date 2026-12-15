@@ -1917,7 +1917,7 @@ async function saveCfg(section){
   const savedDraft = settingsFields?.map(saveFieldValue);
   const sessionField = settingsFields ? $("s_routility_manual_session") : null;
   const sessionIndex = settingsFields?.indexOf(sessionField);
-  const baseline = JSON.parse(saveBaselines.settings || "[]");
+  const baseline = settingsFields ? JSON.parse(saveBaselines.settings || "[]") : [];
   const changed = settingsFields?.filter((el, i)=>savedDraft[i] !== baseline[i]);
   const helperOnly = changed?.length === 1 && changed[0] === $("s_adurite_helper_auto");
   let body;
