@@ -1,0 +1,35 @@
+{
+  "inputs": {
+    "ziglang": {
+      "url": "https://files.pythonhosted.org/packages/9d/53/b15661c6f4442c0e1ec1223c17f7a47e5cc108cb171bbdadbc675479582d/ziglang-0.14.1-py3-none-win_amd64.whl",
+      "sha256": "e4f7e089a44d5ce34181853a90cdb8456e63c6640f5d44b844a117055326c375",
+      "size": 83574233
+    },
+    "curl_cffi": {
+      "url": "https://files.pythonhosted.org/packages/f9/9f/6768cb0e1d4925ae3e6414d55bbe0292d8bdbf48168f49da79c8a0b36d83/curl_cffi-0.17.1.tar.gz",
+      "sha256": "ff04c638ce020e3b2925184f83aa7ef8039557b94c0e3dacf39cc6040a59f254",
+      "size": 286682
+    },
+    "cffi": {
+      "url": "https://files.pythonhosted.org/packages/80/fb/0bb75b7039588c074b37ae99f40d9bfddf990ecb2fbc346ebccd2e56b9be/cffi-2.1.1-cp312-cp312-win32.whl",
+      "sha256": "046bfc24911b37851ee1b51aab8bffe713d89c68c6a057b09484ce9fd5f69b4e",
+      "size": 175292
+    },
+    "pycparser": {
+      "url": "https://files.pythonhosted.org/packages/b6/ae/315bbeee126a769cbde43cf4908acb4b40408d8bf8bbf334dd7368d8dadf/pycparser-3.12-py3-none-any.whl",
+      "sha256": "a076f3f489b39b43ed13563a1dafe42447445bec2e294154ec5c57fcdda4c85e",
+      "size": 62600
+    },
+    "libcurl": {
+      "url": "https://github.com/lexiforest/curl-impersonate/releases/download/v2.4.2/libcurl-impersonate-v2.4.2.i686-win32.tar.gz",
+      "sha256": "041d2b0407dc8795eb0dbe830a2a45ea66260d2f1dc8b03d66c93057c4c5821f",
+      "size": 5909734
+    },
+    "certifi": {
+      "url": "https://files.pythonhosted.org/packages/6d/39/5eec3296860b94ac20bb8ed807725b88f6adfab3f343df592afd975f5f86/certifi-2026.11.20-py3-none-any.whl",
+      "sha256": "7422df25243767b9877031a2248cb14d09ddac9beee846f4cef3d5c9191d488f",
+      "size": 127913
+    }
+  },
+  "wheel_sha256": "0b9f464eb19d01022594eeec68305995877af61bec32cf378b9fe60e836f030b"
+}

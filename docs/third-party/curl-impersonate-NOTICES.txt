@@ -1,11 +1,15 @@
-Native components of curl_cffi 0.17.1 for Windows x64
+Native components of curl_cffi 0.17.1 for Windows x64 and x86
 
 The curl_cffi Python binding and its native dependencies have separate
 licenses. The curl_cffi binding's MIT notice is included with its package.
-This copy of curl-impersonate 2.4.2 is supplied by that wheel. Its build
-uses upstream patches to curl, BoringSSL, Brotli, nghttp3 and ngtcp2.
-Limdex redistributes the wheel's native files without further modification.
-This build uses WinIDN support supplied by Windows.
+The x64 build uses the upstream curl_cffi wheel. For x86, Limdex builds
+the binding from the upstream source with Zig and MinGW-w64 and links
+to the i686 Windows DLL from the curl-impersonate release.
+Both builds redistribute the unmodified curl-impersonate 2.4.2 library
+for their architecture. Upstream uses patches to curl, BoringSSL, Brotli,
+nghttp3 and ngtcp2. Windows supplies WinIDN support.
+
+https://github.com/lexiforest/curl-impersonate/releases/tag/v2.4.2
 
 Upstream build and license collection
 https://cdn.jsdelivr.net/gh/lexiforest/curl-impersonate@v2.4.2/CMakeLists.txt
