@@ -1,4 +1,5 @@
 """Tests for /api/config secret masking (no network, temp data dir)."""
+import json
 import shutil
 import tempfile
 import unittest
@@ -57,6 +58,47 @@ class TestConfigMasking(unittest.TestCase):
         self.assertIs(core_config.ensure_ready()["adurite"][key], True)
         self.assertEqual(self._post({"adurite": {key: False}}).status_code, 200)
         self.assertIs(self._get("/api/config")["adurite"][key], False)
+
+    def test_adurite_rate_cap_preserves_lower_rates_and_rejects_invalid_patches(self):
+        for rate in (10, 3.2567):
+            self.assertEqual(self._post({"adurite": {"max_rate": rate}}).status_code, 200)
+            self.assertEqual(self._get("/api/config")["adurite"]["max_rate"], rate)
+        for bad in (10.0001, 10**500, 0, -1, float("inf"), float("nan"), True, None, "5", [], {}):
+            with self.subTest(rate=bad):
+                response = self._post({"adurite": {"max_rate": bad, "public_uaid_only": True}})
+                self.assertEqual(response.status_code, 400)
+                saved = core_config.ensure_ready()["adurite"]
+                self.assertEqual(saved["max_rate"], 3.2567)
+                self.assertFalse(saved["public_uaid_only"])
+        for invalid in (None, [], "max_rate"):
+            self.assertEqual(self._post({"adurite": invalid}).status_code, 400)
+
+    def test_legacy_adurite_rates_are_bounded_without_rewriting_on_read(self):
+        from services.adurite_deals import DealsService
+
+        service = DealsService()
+        path = Path(core_config.config_path())
+        self.assertEqual(service._build_ctx({}, {})["max_rate"], 10)
+        for old, expected in (("13.75", 10), ("4.321", 4.321), ("bad", 0),
+                              (None, 0), (True, 0), (-1, 0), ("Infinity", 0)):
+            with self.subTest(rate=old):
+                cfg = {"adurite": {"max_rate": old}}
+                original = json.dumps(cfg)
+                path.write_text(original, encoding="utf-8")
+                self.assertEqual(self._get("/api/config")["adurite"]["max_rate"], expected)
+                self.assertEqual(path.read_text(encoding="utf-8"), original)
+                self.assertEqual(service._build_ctx(cfg["adurite"], {})["max_rate"], expected)
+                core_config.save_config(cfg)
+                self.assertEqual(json.loads(path.read_text(encoding="utf-8"))["adurite"]["max_rate"], expected)
+
+    def test_first_run_bounds_imported_adurite_rate(self):
+        with mock.patch.object(core_config, "seed_from_originals", return_value={"adurite": {"max_rate": 21}}):
+            self.assertEqual(core_config.ensure_ready(force=True)["adurite"]["max_rate"], 10)
+        path = Path(core_config.config_path())
+        self.assertEqual(json.loads(path.read_text(encoding="utf-8"))["adurite"]["max_rate"], 10)
+        cfg = core_config._upgrade_loaded({})
+        cfg["adurite"]["max_rate"] = 1
+        self.assertEqual(core_config._DEFAULTS["adurite"]["max_rate"], 10)
 
     def test_poster_snapshot_endpoint_reuses_inventory(self):
         from services.ad_poster import AdPosterService

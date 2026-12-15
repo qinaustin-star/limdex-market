@@ -58,45 +58,107 @@ class DealsLayoutTests(unittest.TestCase):
         expect(self.rate).to_have_value(value)
         expect(self.slider).to_have_value(value)
 
-    def test_typed_rates_can_exceed_scale_and_toggles_do_not_change_them(self):
+    def test_typed_rates_stop_at_ten_and_toggles_preserve_the_limit(self):
         self.rate.fill("13.75")
         self.rate.press("Tab")
         self.settled()
-        expect(self.slider).to_have_value("13.75")
+        expect(self.rate).to_have_value("10")
+        expect(self.slider).to_have_value("10")
+        self.assertEqual([entry["max_rate"] for entry in self.writes], [10])
         self.public.check()
         self.page.locator("#pay_card").uncheck()
         self.settled()
-        self.assertEqual(self.writes[-1]["max_rate"], 13.75)
+        self.assertEqual(self.writes[-1]["max_rate"], 10)
         self.assertTrue(self.writes[-1]["public_uaid_only"])
         self.assertFalse(self.writes[-1]["payment_toggles"]["card"])
         self.assertNotIn("cookies", self.writes[-1])
         self.open_deals()
-        expect(self.slider).to_have_value("13.75")
+        expect(self.slider).to_have_value("10")
         expect(self.public).to_be_checked()
         self.slider.press("ArrowLeft")
         self.settled()
-        self.assertEqual(self.writes[-1]["max_rate"], 13.74)
+        self.assertEqual(self.writes[-1]["max_rate"], 9.99)
         self.rate.fill("")
         self.rate.press("Tab")
         self.settled()
-        expect(self.rate).to_have_value("13.74")
-        self.assertEqual(self.saved["adurite"]["max_rate"], 13.74)
+        expect(self.rate).to_have_value("9.99")
+        self.assertEqual(self.saved["adurite"]["max_rate"], 9.99)
+        self.slider.press("End")
+        self.slider.press("ArrowRight")
+        self.settled()
+        expect(self.rate).to_have_value("10")
+        self.assertEqual(self.saved["adurite"]["max_rate"], 10)
+
+    def test_old_rate_above_ten_is_capped_even_after_an_invalid_edit(self):
+        self.saved["adurite"]["max_rate"] = 25
+        self.open_deals()
+        for control in (self.rate, self.slider):
+            expect(control).to_have_attribute("max", "10")
+            expect(control).to_have_value("10")
+        self.rate.fill("-1")
+        self.rate.press("Tab")
+        self.settled()
+        expect(self.rate).to_have_value("10")
+        self.assertFalse(self.writes)
+        self.public.check()
+        self.settled()
+        self.assertEqual(self.saved["adurite"]["max_rate"], 10)
 
     def test_controls_fit_without_a_separate_uaid_row(self):
         for theme in ("dark", "light"):
             self.page.evaluate("t=>document.documentElement.dataset.theme=t", theme)
-            for width in (320, 390, 492, 551, 720, 721, 850, 851, 960, 1120, 1440):
+            for width in (320, 390, 480, 481, 492, 551, 660, 661, 720, 721, 850, 851, 906, 960,
+                          1050, 1051, 1120, 1440):
                 self.page.set_viewport_size({"width": width, "height": 1000})
                 panel = self.page.locator(".deal-filters")
                 self.assertTrue(panel.evaluate("""el=>[el,...el.querySelectorAll('div, label, input')].every(
                     x=>x.scrollWidth<=x.clientWidth+1 && x.getBoundingClientRect().right<=innerWidth
                 )"""), (theme, width))
-                other = "#pay_card" if width > 720 else "#paymentsLabel"
+                other = "#pay_card" if width > 660 else "#a_poll_interval"
                 c = self.public.bounding_box()
                 ref = self.page.locator(other).bounding_box()
-                self.assertLess(abs(c["y"]-ref["y"]), 5, (width, theme))
+                self.assertAlmostEqual(c["y"] + c["height"]/2, ref["y"] + ref["height"]/2,
+                                       delta=2, msg=(width, theme))
+                self.assertLess(self.page.locator(".uaid-filter span").bounding_box()["height"], 24)
                 if width > 850:
                     self.assertLessEqual(panel.bounding_box()["height"], 160)
+                if 851 <= width <= 1050:
+                    interval = self.page.locator("#a_poll_interval").bounding_box()
+                    self.assertAlmostEqual(c["x"], interval["x"], delta=1, msg=(width, theme))
+
+    def test_catalog_and_selector_leave_the_same_space_for_filters(self):
+        page = self.page
+        catalog = page.locator('[data-subtab="extension"]')
+        selector = page.locator('[data-subtab="selector"]')
+        expect(catalog).to_be_hidden()
+        status = dict(catalog=True, credentials=False, adurite=False, staged=True,
+                      revision="first", preview={"ids": [101, 202]})
+        page.route("**/api/extensions", lambda route: route.fulfill(json=status))
+        page.wait_for_function("!checkingExtensions")
+        page.evaluate("pollExtensions()")
+        expect(catalog).to_be_visible()
+        panel = page.locator(".deal-filters")
+        for theme in ("dark", "light"):
+            page.evaluate("t=>document.documentElement.dataset.theme=t", theme)
+            for width in (320, 390, 492, 720, 851, 960, 1050, 1120):
+                page.set_viewport_size({"width": width, "height": 600 if width == 960 else 900})
+                catalog.click()
+                expect(page.locator("#stagedSearch")).to_be_visible()
+                expect(page.locator("#stagedCell .invcard")).to_have_count(2)
+                self.assertLess(page.locator("#stagedCell").bounding_box()["height"], 190)
+                self.assertTrue(page.locator("#snipePanel").evaluate("el=>el.scrollWidth<=el.clientWidth+1"))
+                self.assertAlmostEqual(catalog.bounding_box()["width"], selector.bounding_box()["width"], delta=1)
+                height = panel.bounding_box()["height"]
+                selector.click()
+                expect(page.locator("#snipeSearch")).to_be_visible()
+                self.assertEqual(panel.bounding_box()["height"], height)
+                self.assertTrue(self.public.is_visible())
+        page.set_viewport_size({"width": 390, "height": 900})
+        status.update(revision="second", preview={"ids": list(range(101, 122))})
+        page.wait_for_function("!checkingExtensions")
+        page.evaluate("pollExtensions()")
+        catalog.click()
+        self.assertTrue(page.locator("#stagedCell").evaluate("el=>el.scrollHeight>el.clientHeight"))
 
     def test_manual_precision_survives_reload_without_rounding_up(self):
         for typed in ("3.255", "0.005", "3.25"):

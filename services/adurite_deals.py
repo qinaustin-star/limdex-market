@@ -6,7 +6,8 @@ a listing remains on the market.
 """
 from core import extensions
 from services.base import BaseService
-from adurite_api import (MarketAccessDenied, current_combos, fetch_market,
+from adurite_api import (MAX_RATE, MarketAccessDenied, bounded_rate,
+                         current_combos, fetch_market,
                          fetch_valued_items, find_deals, send_discord_alert,
                          uaid_field_summary, _cv2_deal)
 
@@ -34,7 +35,7 @@ class DealsService(BaseService):
                 "user_id": core_config.shared_mention(shared, "adurite"),
                 "ping_wanted": bool(app.get("ping_wanted")),
                 "ping_generic": bool(app.get("ping_generic")),
-                "max_rate": float(cfg.get("max_rate", 10.0) or 0),
+                "max_rate": bounded_rate(cfg.get("max_rate", MAX_RATE)),
                 "toggles": cfg.get("payment_toggles", {}),
                 "snipe_mode": snipe_mode,
                 "helper_auto": cfg.get("helper_auto", True) is True,

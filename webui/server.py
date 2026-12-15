@@ -16,6 +16,7 @@ from uuid import uuid4
 
 from flask import Flask, g, jsonify, request, render_template, send_file, got_request_exception
 
+from adurite_api import MAX_RATE
 from core import config as core_config
 from core import ad_valuation, imgcache, poster_loops, routility_ads
 from core import extensions, state
@@ -258,7 +259,13 @@ def create_app(*, resume_services=()):
         if not isinstance(body, dict) or not body:
             return jsonify({"error": "body must be a JSON object"}), 400
         adurite = body.get("adurite")
+        if "adurite" in body and not isinstance(adurite, dict):
+            return jsonify({"error": "Adurite settings must be a JSON object"}), 400
         if isinstance(adurite, dict):
+            if "max_rate" in adurite:
+                rate = adurite["max_rate"]
+                if type(rate) not in (int, float) or not 0 < rate <= MAX_RATE:
+                    return jsonify({"error": f"Enter a rate above $0 and up to ${MAX_RATE:g} per 1,000 value."}), 400
             for key in ("helper_auto", "public_uaid_only"):
                 if key in adurite and not isinstance(adurite[key], bool):
                     return jsonify({"error": f"{key} must be boolean"}), 400

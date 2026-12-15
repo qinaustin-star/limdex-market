@@ -292,22 +292,36 @@
   .uistat{display:flex;flex-direction:column}
   .uistat b{font-size:18px}
   .uistat span{color:var(--dim);font-size:12px}
-  .grid2{display:grid;grid-template-columns:1fr 1fr 2fr 1fr;gap:14px}
+  .deal-filters{--deal-columns:1fr 1fr 2fr 1fr;--deal-gap:14px}
+  .grid2{display:grid;grid-template-columns:var(--deal-columns);gap:var(--deal-gap)}
   .deal-filters .field{min-width:0}
   .deal-rate{display:grid;grid-template-columns:minmax(0,1fr) 86px;align-items:center;gap:12px}
   #a_rate_slider{min-width:0;height:32px;margin:0;accent-color:var(--accent);color-scheme:dark;cursor:pointer}
   [data-theme="light"] #a_rate_slider{color-scheme:light;accent-color:var(--action-primary)}
   .deal-options{display:grid;grid-template-columns:1fr auto;gap:6px 16px;align-items:center;margin-top:4px}
   #a_payRow{gap:8px 16px;grid-column:1}
-  .deal-options .uaid-filter{padding-left:18px;border-left:1px solid var(--line-strong)}
-  @media(max-width:850px){.grid2{grid-template-columns:1fr 1fr;gap:4px 14px}}
-  @media(max-width:720px){
-    .deal-options .uaid-filter{grid-area:1/2;padding-left:0;border:0}
-    #a_payRow{grid-column:1/-1}
+  .deal-options .uaid-filter{padding-left:18px;border-left:1px solid var(--line-strong);white-space:nowrap}
+  @media(min-width:851px) and (max-width:1050px){
+    .deal-options{grid-template-columns:var(--deal-columns);column-gap:var(--deal-gap)}
+    #a_payRow{grid-column:1/4}
+    /* Keep the divider outside the last column so the checkbox lines up with Poll interval. */
+    .deal-options .uaid-filter{margin-left:-19px}
   }
-  @media(max-width:550px){
-    .grid2 .deal-rate-field,.grid2 .deal-interval{grid-column:1/-1}
-    .deal-options{gap:8px}
+  @media(max-width:850px){.grid2{grid-template-columns:1fr 1fr;gap:4px 14px}}
+  @media(max-width:660px){
+    .deal-filters{display:grid;grid-template-columns:1fr 1fr;gap:4px 14px}
+    .deal-filters .grid2,.deal-options{display:contents}
+    .deal-rate-field,#paymentsLabel,#a_payRow{grid-column:1/-1}
+    .deal-options .uaid-filter{grid-area:3/2;align-self:end;justify-self:start;min-height:34px;margin-bottom:10px;padding-left:0;border:0}
+    #a_payRow{margin-top:4px}
+  }
+  @media(max-width:480px){
+    #a_payRow{display:grid;grid-template-columns:repeat(3,max-content);column-gap:8px;justify-content:space-between}
+  }
+  @media(max-width:350px){
+    .deal-filters{column-gap:8px}
+    .deal-filters .unit-field input{padding-inline:8px 60px}
+    .deal-filters .unit-field>span{right:8px}
   }
   .field{display:flex;flex-direction:column;gap:4px;margin-bottom:10px}
   .field input,.field select{width:100%}
@@ -371,8 +385,13 @@
     color:var(--text);border:0;padding:3px;cursor:pointer;font:inherit}
   .ddsel-item .btn{padding:6px 12px;background:var(--panel2);border:1px solid var(--line-strong);border-radius:6px;min-height:30px}
   .dcrow:has(.has-alt) .panel{padding-block:8px}
-  .staged-actions{margin-block:8px}
-  #stagedCell{height:clamp(320px,43vh,440px);overflow:auto;align-content:start}
+  .staged-actions{margin-bottom:8px}
+  #appExportHint:empty{display:none}
+  @media(max-width:380px){
+    .staged-actions{display:grid;grid-template-columns:1fr auto}
+    #btn-load-app-export,#appExportHint{grid-column:1/-1}
+  }
+  #stagedCell{max-height:408px;overflow:auto;align-content:start}
   .ddsel-ico{flex:none;border:0;background:transparent;color:var(--dim);cursor:pointer;
     font:inherit;font-size:13px;line-height:1;padding:3px 5px;border-radius:3px}
   .ddsel-ico:hover{background:var(--line);color:var(--text)}
@@ -719,7 +738,6 @@
   .extra-enable:checked::after{border-color:#fff}
   .extra-enable{flex:none}
   .invgrid{grid-template-columns:repeat(7,minmax(0,1fr))}
-  #stagedCell{height:408px;max-height:none}
 @media(max-width:700px){.invgrid{grid-template-columns:repeat(auto-fill,minmax(110px,1fr))}}
 
 </style>
@@ -926,8 +944,8 @@ try{
         <span class="hint" id="exportSkipped" role="status" aria-live="polite"></span>
         <div class="row staged-actions">
           <button class="btn btn-primary" id="btn-load-app-export" onclick="loadAppExport()">Load staged items</button>
-          <button class="btn" id="btn-run-export-filters" onclick="runExportFilters()" style="margin-left:8px">Load filters</button>
-          <button class="btn btn-danger clear-targets" id="btn-clear-app-export" onclick="clearDealsExtension()" style="margin-left:8px" aria-label="Clear targets"><svg class="control-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+          <button class="btn" id="btn-run-export-filters" onclick="runExportFilters()">Load filters</button>
+          <button class="btn btn-danger clear-targets" id="btn-clear-app-export" onclick="clearDealsExtension()" aria-label="Clear targets"><svg class="control-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
           <span class="hint" id="appExportHint" role="status"></span></div>
         <div class="row"><input type="text" id="stagedSearch" placeholder="Filter staged items" autocomplete="off" aria-label="Filter staged items by name, Rolimons or Routility acronym, or ID" style="flex:1"><button class="btn" onclick="stagedFilterClear()">Clear search</button></div>
         <div class="invgrid" id="stagedCell" role="region" aria-label="Staged items" tabindex="0" style="margin-top:8px"><div class="state"><div class="state-title">Nothing staged</div></div></div>
@@ -941,7 +959,7 @@ try{
           <label for="a_max_rate" id="rateLabel">Max rate ($ per 1k value)</label>
           <div class="deal-rate">
             <input type="range" min="0.01" max="10" step="0.01" id="a_rate_slider" aria-labelledby="rateLabel">
-            <input type="number" min="0.01" step="0.01" id="a_max_rate">
+            <input type="number" min="0.01" max="10" step="0.01" id="a_max_rate">
           </div>
         </div>
         <div class="field deal-interval"><label for="a_poll_interval">Poll interval</label><span class="unit-field"><input type="number" id="a_poll_interval"><span>seconds</span></span></div>
@@ -1794,7 +1812,7 @@ async function loadCfg(){
   // adurite
   $("a_min_value").value = A.min_value ?? "";
   $("a_max_value").value = A.max_value ?? "";
-  $("a_max_rate").value = A.max_rate ?? "";
+  $("a_max_rate").value = A.max_rate ?? 10;
   syncRateSlider();
   $("a_poll_interval").value = A.poll_interval ?? 2;
   $("a_public_uaid_only").checked = A.public_uaid_only === true;
@@ -1955,7 +1973,7 @@ async function saveCfg(section){
     body = {adurite:{
       min_value: Number($("a_min_value").value) || 0,
       max_value: Number($("a_max_value").value) || null,
-      max_rate: Number($("a_max_rate").value) || 10,
+      max_rate: Math.min(10, Number($("a_max_rate").value) || 10),
       poll_interval: Number($("a_poll_interval").value) || 2,
       public_uaid_only: $("a_public_uaid_only").checked,
       snipe_mode: snipeSel.size > 0,
@@ -2188,10 +2206,10 @@ function savePosterDelay(input, key){
 }
 
 function syncRateSlider(){
-  const slider = $("a_rate_slider"), field = $("a_max_rate"), rate = field.valueAsNumber;
+  const slider = $("a_rate_slider"), field = $("a_max_rate");
+  const rate = Math.min(field.valueAsNumber, Number(slider.max));
   if(!Number.isFinite(rate) || rate <= 0) return;
-  // The slider's initial scale is a convenience, never a cap on typed rates.
-  slider.max = Math.ceil(rate / 10) * 10;
+  if(field.valueAsNumber !== rate) field.value = rate;
   // Keep finer manually entered rates exact, including older saved settings.
   const [amount, exponent] = String(rate).split("e");
   const digits = (amount.split(".")[1] || "").length - Number(exponent || 0);

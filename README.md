@@ -39,7 +39,7 @@ Use a fresh installation folder away from the source checkout and older settings
 
 Open **Ad Poster** to inspect a draft. Check **Trade Alerts** or **Adurite Deals** before starting a service. If asked to resume, choose **Keep stopped** while reviewing.
 
-In **Adurite Deals**, **Public UAID only** skips listings without a shared copy ID. When a seller shares it, the Discord alert includes **Item history** on Rolimon’s. No extension is required.
+**Adurite Deals** checks the total for each selected payment method, up to $10 per 1,000 value. **Public UAID only** skips copies without a public history link. **Item history** opens the seller’s shared copy on Rolimon’s using Adurite’s collectible instance ID (CIIID). No extension is required.
 
 If Adurite denies access, Deals stops. The first nonempty scan after starting Deals writes a single `UAID fields` line to `app.log` beside the executable. It records field names, types and counts. For troubleshooting, share just that line and keep the rest of the log private.
 

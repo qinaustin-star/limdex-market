@@ -16,6 +16,7 @@ import re
 import sys
 import threading
 
+from adurite_api import MAX_RATE, bounded_rate
 from core import state
 
 _SCHEMA_VERSION = 1
@@ -68,7 +69,7 @@ _DEFAULTS = {
         "discord_user_id": "",
         "min_value": 20000,
         "max_value": 100000,
-        "max_rate": 10.0,
+        "max_rate": MAX_RATE,
         "poll_interval": 2,
         "snipe_mode": True,
         "helper_auto": True,
@@ -330,6 +331,13 @@ def _read_json(path):
         return json.load(f)
 
 
+def _normalize_adurite_rate(cfg):
+    """Apply the ceiling to older settings and internal saves without rounding."""
+    adurite = cfg.get("adurite")
+    if isinstance(adurite, dict) and "max_rate" in adurite:
+        cfg["adurite"] = dict(adurite, max_rate=bounded_rate(adurite["max_rate"]))
+
+
 def _upgrade_loaded(cfg):
     if not isinstance(cfg, dict):
         cfg = {}
@@ -337,6 +345,7 @@ def _upgrade_loaded(cfg):
     # _deep_merge shallow-copies the outer dict: nested sections still alias
     # _DEFAULTS, so every section touched below is replaced with its own dict
     # BEFORE writing - the defaults must never take on a user's values.
+    _normalize_adurite_rate(out)
     poster = dict(out.get("poster") or {})
     poster.setdefault("routility_delay_minutes", poster.get("delay_minutes", 24))
     out["poster"] = poster
@@ -409,6 +418,7 @@ def save_config(cfg):
     """
     import time
     cfg["schema_version"] = _SCHEMA_VERSION
+    _normalize_adurite_rate(cfg)
     path = config_path()
     payload = json.dumps(cfg, indent=2)
     with _EDIT_LOCK:

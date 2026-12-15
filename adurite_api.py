@@ -12,7 +12,8 @@ from collections import Counter
 import requests
 
 # itemdetails now comes from core.catalog (single cached fetch for the app).
-ADURITE_MARKET_URL = "https://adurite.com/api/market/roblox"
+ADURITE_MARKET_URL = "https://adurite.com/api/market/limiteds"
+MAX_RATE = 10.0
 
 ADURITE_HEADERS = {
     "accept": "application/json, text/plain, */*",
@@ -46,6 +47,12 @@ def _as_number(value):
     except (TypeError, ValueError, OverflowError):
         return None
     return number if math.isfinite(number) else None
+
+
+def bounded_rate(value):
+    """Fail closed on invalid settings, including non-finite values."""
+    number = None if isinstance(value, bool) else _as_number(value)
+    return min(number, MAX_RATE) if number and number > 0 else 0.0
 
 
 _MD_SPECIALS = "\\`*_~|[]()>#<"
@@ -149,16 +156,21 @@ def fetch_market(fetcher=None, headers=None, cookies=None, max_retries=10,
                     return None
                 continue
             data = resp.json()
+            if not isinstance(data, dict) or data.get("success", True) is not True:
+                return None
+            block = data.get("items")
+            if isinstance(block, list):
+                # One row per copy. Keep each payment option's actual USD total.
+                return [row for raw in block if (row := _limited_listing(raw))], 0.0
             try:
                 rate = float(data["funds"]["rate"])
             except (KeyError, TypeError, ValueError):
                 rate = 0.0
-            block = data.get("items", {})
-            inner = block.get("items", {}) if isinstance(block, dict) else {}
+            inner = block.get("items") if isinstance(block, dict) else None
             if isinstance(inner, (dict, list)):
                 rows = inner.values() if isinstance(inner, dict) else inner
                 return [row for row in rows if isinstance(row, dict)], rate
-            return [], rate
+            return None
         except MarketAccessDenied:
             raise
         except Exception:
@@ -189,33 +201,113 @@ def _uaid_digits(value):
     return None
 
 
-def public_uaid(listing):
-    """An authenticated feed may include private IDs. Require explicit disclosure."""
-    if not isinstance(listing, dict):
-        return None
-    disclosed = "public_uaid" in listing
-    for field in ("show_uaid", "display_uaid", "uaid_public", "is_uaid_public", "uaid_visible"):
+_VISIBLE = ("show_uaid", "display_uaid", "uaid_public", "is_uaid_public", "uaid_visible")
+
+
+def _visibility_conflict(listing):
+    for field in _VISIBLE:
         if field in listing:
             value = listing[field]
             if type(value) not in (bool, int, str) or value not in (True, "1", "true"):
-                return None
-            disclosed = True
-    if not disclosed:
-        return None
+                return True
     for field in ("hide_uaid", "uaid_hidden", "uaid_private", "is_uaid_private"):
         if field in listing:
             value = listing[field]
             if type(value) not in (bool, int, str) or value not in (False, "0", "false"):
-                return None
+                return True
+    return False
+
+
+def public_uaid(listing):
+    """Only legacy rows explicitly disclosing a numeric UAID use /uaid/."""
+    if (not isinstance(listing, dict) or "ciiid_visible" in listing or "ciiid" in listing
+            or not ("public_uaid" in listing or any(k in listing for k in _VISIBLE))
+            or _visibility_conflict(listing)):
+        return None
     uaid = _uaid_digits(listing.get("public_uaid", listing.get("uaid")))
     if "uaid" in listing and _uaid_digits(listing["uaid"]) != uaid:
         return None
     return uaid
 
 
-def history_url(uaid):
+def _copy_uuid(value):
+    if (isinstance(value, str) and value != "00000000-0000-0000-0000-000000000000"
+            and re.fullmatch(r"[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}", value)):
+        return value.lower()
+    return None
+
+
+def public_ciiid(listing):
+    """Mirror the storefront's disclosure rule for collectible instances."""
+    if (isinstance(listing, dict) and listing.get("ciiid_visible") is True
+            and listing.get("delivery_mode") == "automated" and not _visibility_conflict(listing)):
+        return _copy_uuid(listing.get("ciiid"))
+    return None
+
+
+def history_url(uaid, *, ciiid=None):
+    if ciiid is not None:
+        copy = _copy_uuid(ciiid)
+        return f"https://rolimons.com/ciiid/{copy}" if copy else None
     digits = _uaid_digits(uaid)
     return f"https://www.rolimons.com/uaid/{digits}" if digits else None
+
+
+def _limited_listing(raw):
+    """Normalize the limiteds feed without retaining seller profiles or hidden IDs."""
+    if (not isinstance(raw, dict) or raw.get("type") != "limited"
+            or raw.get("trade_only") is not False or not _uaid_digits(raw.get("listing_id"))
+            or not isinstance(raw.get("purchase_options"), list)):
+        return None
+    item = raw.get("item")
+    if (not isinstance(item, dict) or item.get("type") not in ("Asset", "Bundle")
+            or not _uaid_digits(item.get("limited_id"))):
+        return None
+    offers = {}
+    for option in raw["purchase_options"]:
+        if (not isinstance(option, dict) or option.get("currency") != "USD"
+                or option.get("kind") not in ("direct", "proxy")
+                or not isinstance(option.get("providers"), list)):
+            continue
+        cents = _price_cents(option.get("total"))
+        if not cents:
+            continue
+        seller = option.get("seller")
+        if not seller and option["kind"] == "direct":
+            seller = raw.get("seller")
+        if (not isinstance(seller, dict) or not _uaid_digits(seller.get("id"))
+                or not isinstance(seller.get("name"), str) or not seller["name"].strip()):
+            continue
+        key = (cents, str(seller["id"]), seller["name"])
+        for provider in option["providers"]:
+            if not isinstance(provider, str):
+                continue
+            method = {"adurite_pay": "aduritepay", "apple_pay": "applepay"}.get(provider, provider)
+            if method in PAYMENT_LABELS:
+                offer = offers.setdefault(key, {"numeric_price": _dollars(cents),
+                                                "seller_name": seller["name"]})
+                offer[method] = True
+    copy = public_ciiid(raw)
+    return {"listing_id": raw["listing_id"], "limited_id": item["limited_id"],
+            "limited_type": item["type"], "alias": item.get("alias"), "rap": item.get("rap"),
+            "delivery_mode": raw.get("delivery_mode"), "ciiid_visible": raw.get("ciiid_visible") is True,
+            "ciiid": copy, "offers": list(offers.values())}
+
+
+def _priced_listings(listings):
+    for row in listings or ():
+        if "offers" not in row:
+            yield row
+            continue
+        if not isinstance(row["offers"], list):
+            continue
+        for offer in row["offers"]:
+            # Copy identity and disclosure always belong to the parent listing.
+            if not isinstance(offer, dict):
+                continue
+            methods = {k: offer.get(k) is True for k in PAYMENT_LABELS}
+            yield {**row, **methods, "numeric_price": offer.get("numeric_price"),
+                   "seller_name": offer.get("seller_name")}
 
 
 def uaid_field_summary(listings):
@@ -223,17 +315,19 @@ def uaid_field_summary(listings):
     fields = {}
     shared = 0
     for row in listings:
-        shared += public_uaid(row) is not None
+        shared += bool(public_ciiid(row) or public_uaid(row))
         for key, value in row.items():
             if not isinstance(key, str) or not re.fullmatch(r"[A-Za-z_]{1,36}", key):
                 continue
             name = key.lower().replace("_", "")
-            if "uaid" not in name and "userassetid" not in name:
+            if "uaid" not in name and "userassetid" not in name and "ciiid" not in name:
                 continue
             if key not in fields and len(fields) >= 10:
                 continue
             kind = "digits" if _uaid_digits(value) else type(value).__name__
-            if value is None:
+            if _copy_uuid(value):
+                kind = "uuid"
+            elif value is None:
                 kind = "null"
             elif type(value) is bool:
                 kind = "true" if value else "false"
@@ -251,17 +345,25 @@ def listing_combo(listing):
     listing_id = listing.get("listing_id") or listing.get("option_id")
     if listing_id:
         key = f"{key}:{listing_id}"
+    copy = public_ciiid(listing)
+    if copy:
+        return f"{key}:ciiid:{copy}"
     uaid = public_uaid(listing)
     return f"{key}:uaid:{uaid}" if uaid else key
 
 
 def current_combos(listings):
-    return {listing_combo(li) for li in listings or []}
+    return {listing_combo(li) for li in _priced_listings(listings)}
 
 
 def active_payment_labels(listing, toggles):
-    return [label for field, label in PAYMENT_LABELS.items()
-            if listing.get(field) and (toggles or {}).get(field, False)]
+    labels = [label for field, label in PAYMENT_LABELS.items()
+              if listing.get(field) and (toggles or {}).get(field, False)]
+    # Stripe processes card payments. Don't list the same option twice.
+    if ("offers" in listing and listing.get("stripe") and (toggles or {}).get("card")
+            and "Stripe" not in labels and "Card" not in labels):
+        labels.append("Card")
+    return labels
 
 
 def find_deals(listings, valued_items, max_rate, payment_toggles, log=None, *,
@@ -270,8 +372,9 @@ def find_deals(listings, valued_items, max_rate, payment_toggles, log=None, *,
     least one enabled payment method. Snipe targets may use RAP as the
     rate basis when Rolimons value is absent. log (optional callable)
     receives a line for every rejected listing (debug use)."""
+    max_rate = bounded_rate(max_rate)
     candidates = {}
-    for listing in listings or []:
+    for listing in _priced_listings(listings):
         item_id = str(listing.get("limited_id") or "")
         if not item_id or item_id not in (valued_items or {}):
             if log:
@@ -319,19 +422,22 @@ def find_deals(listings, valued_items, max_rate, payment_toggles, log=None, *,
                 log(f"skip {item_id} @${price}: rate ${rate:.2f}/1k > max ${max_rate}/1k")
             continue
         uaid = public_uaid(listing)
-        if public_uaid_only and not uaid:
+        ciiid = public_ciiid(listing)
+        if public_uaid_only and not (uaid or ciiid):
             if log:
                 log(f"skip {item_id} @${price}: no public UAID")
             continue
         previous = candidates.get(item_id)
         # Prefer the checkable copy only when prices tie.
-        if previous and (previous["price"], not previous["uaid"]) <= (price, not uaid):
+        if previous and (previous["price"], not (previous["uaid"] or previous["ciiid"])) <= (
+                price, not (uaid or ciiid)):
             continue
         candidates[item_id] = {
             "listing_id": (listing.get("listing_id") or listing.get("option_id")
                            or f"{item_id}:{price}"),
             "item_id": item_id,
             "uaid": uaid,
+            "ciiid": ciiid,
             "is_bundle": is_bundle,
             "name": item.get("name"),
             "alias": listing.get("alias") or "",
@@ -420,9 +526,10 @@ def _cv2_deal(deal, exchange_rate=0.0, user_id="", *, helper_links=False):
         {"type": 2, "style": 5, "label": "Blacklist this item",
          "url": ("http://127.0.0.1:5100/api/blacklist"
                  f"?item_id={deal['item_id']}&name={urllib.parse.quote(str(deal['name']))}")}]})
-    history = history_url(deal.get("uaid"))
+    history = history_url(deal.get("uaid"), ciiid=deal.get("ciiid"))
     if history:
-        inner[0]["components"][1]["content"] += f"\n-# UAID: {deal['uaid']}"
+        if not deal.get("ciiid"):
+            inner[0]["components"][1]["content"] += f"\n-# UAID: {deal['uaid']}"
         inner[-1]["components"].insert(1, {
             "type": 2, "style": 5, "label": "Item history", "url": history})
     color = 0xFF6B00 if deal.get("sniped") else 0x57F287
