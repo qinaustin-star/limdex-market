@@ -188,12 +188,29 @@ def _native_loop(window, hit):
     _gui_invoke(window, run)
 
 
+def _update_busy():
+    from services.registry import registry
+    return any(service.is_running() for service in tuple(registry.values()))
+
+
 class WindowApi:
     """Bridge for the custom title bar (the window is frameless)."""
 
     def __init__(self):
         self._window = None
         self._maximized = False
+
+    def get_update(self):
+        return self._updater.status()
+
+    def check_update(self):
+        return self._updater.check()
+
+    def start_update(self):
+        return self._updater.start()
+
+    def restart_update(self):
+        return self._updater.restart()
 
     def minimize(self):
         self._window.minimize()
@@ -642,6 +659,11 @@ def main():
                                        frameless=True, easy_drag=False, min_size=(960, 600),
                                        shadow=False, background_color="#1a1a1c", js_api=api)
         api._window = window
+        from core.updates import Updater
+        api._updater = Updater(_update_busy, window, port,
+                               enabled=bool(getattr(sys, "frozen", False)) and not _LOCAL_ONLY)
+        window.events.closed += api._updater.close
+        api._updater.open()
         if not _OFFLINE_CHECK:
             window.events.closing += _remember_running_services
         window.events.closed += _stop_tray

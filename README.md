@@ -43,6 +43,12 @@ Open **Ad Poster** to inspect a draft. Check **Trade Alerts** or **Adurite Deals
 
 If Adurite denies access, Deals stops. The first nonempty scan after starting Deals writes a single `UAID fields` line to `app.log` beside the executable. It records field names, types and counts. For troubleshooting, share just that line and keep the rest of the log private.
 
+## Windows updates
+
+When a newer signed release is available, select the download arrow to see [what changed](CHANGELOG.md). Choose **Build update**, then **Restart and update** when your work is saved and tasks are stopped. **Settings → Check for updates** checks manually.
+
+The app builds locally with Git and Python 3.12 on Windows x64. [Update requirements and recovery](docs/setup.md#windows-updates)
+
 ## Optional Chrome extensions
 
 Select the puzzle piece beside Settings or open **Settings → Extensions**. Each extension works independently. Keep Chrome open and allow about a minute for a connection. **Connected** confirms a recent local signal only. Check staging or sync setup separately.

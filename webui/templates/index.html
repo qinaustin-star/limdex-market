@@ -758,6 +758,8 @@ try{
 }catch{}
 </script>
   <link rel="stylesheet" href="{{ url_for('static', filename='discord-notifications.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='updates.css') }}">
+  <script defer src="{{ url_for('static', filename='updates.js') }}"></script>
 </head>
 <body>
 <div id="startupCover" role="status" aria-label="Loading">
@@ -772,13 +774,28 @@ try{
   <button class="btn btn-ghost" id="extensionsBtn" type="button" onclick="openExtensions()" aria-label="Extensions" aria-haspopup="dialog" aria-controls="settingsOverlay"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h5V4a2.5 2.5 0 0 1 5 0v2h4v5h1.5a2.5 2.5 0 0 1 0 5H18v5h-5v-1.5a2.5 2.5 0 0 0-5 0V21H3v-5h1.5a2.5 2.5 0 0 0 0-5H3V7a1 1 0 0 1 1-1Z"/></svg></button>
   <button class="btn btn-ghost" id="settingsBtn" onclick="openSettings()" aria-label="Settings"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
   <button class="btn btn-ghost" id="themeBtn" onclick="cycleTheme()" aria-label="Switch to light theme"><span id="themeLbl" aria-hidden="true"></span></button>
+  <button class="winbtn update-arrow" id="updateArrow" type="button" hidden aria-label="Update available"
+          aria-haspopup="dialog" aria-controls="updateDialog" title="Update available">&#xE896;</button>
   <span class="winbtns">
-    <button class="winbtn" onclick="winMin()" aria-label="Minimize">&#xE921;</button>
-    <button class="winbtn" onclick="winTray()" aria-label="Hide to tray">&#xE896;</button>
+    <button class="winbtn" onclick="winTray()" aria-label="Hide to tray" title="Hide to tray">
+      <svg class="control-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 15 7-7 7 7"/></svg>
+    </button>
+    <button class="winbtn" onclick="winMin()" aria-label="Minimize" title="Minimize">&#xE921;</button>
     <button class="winbtn" id="winMaxBtn" onclick="winMax()" aria-label="Maximize">&#xE922;</button>
     <button class="winbtn close" onclick="winClose()" aria-label="Close">&#xE8BB;</button>
   </span>
 </header>
+<dialog id="updateDialog" aria-labelledby="updateTitle">
+  <h2 id="updateTitle">Updates</h2>
+  <p id="updateVersion" hidden></p>
+  <div id="updateNotes" tabindex="0" role="region" aria-label="Release notes" hidden></div>
+  <p id="updateMessage" role="status"></p>
+  <div class="update-actions">
+    <button class="btn btn-ghost" id="updateDismiss" type="button" autofocus>Close</button>
+    <button class="btn btn-primary" id="updateAction" type="button" hidden></button>
+  </div>
+</dialog>
+
 <main>
   <div class="tabs" role="tablist">
     <button role="tab" aria-selected="true" data-tab="poster" class="on" onclick="showTab('poster',this)">Ad Poster</button>
@@ -1080,7 +1097,8 @@ try{
   <div class="modal-back" id="settingsOverlay">
     <div class="modal" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
       <div class="modal-top"><h2 id="settingsTitle">Settings</h2>
-</div>
+        <button id="updateCheck" type="button" hidden aria-haspopup="dialog" aria-controls="updateDialog">Check for updates</button>
+      </div>
       <div id="tab-settings">
     <details class="setgroup" id="extensionsGroup">
       <summary>Extensions</summary>
