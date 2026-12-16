@@ -39,6 +39,10 @@ window.DiscordNotifications = (() => {
       clearTimeout(timer);
       serial++;
       saving = false;
+      // Market reuses the panel. Never expose last session's controls while
+      // the next toggle event and the fresh status response are pending.
+      body.replaceChildren();
+      notice("");
     }
     function notice(text, error=false){
       status.textContent = text || "";
@@ -204,7 +208,6 @@ window.DiscordNotifications = (() => {
         return;
       }
       stopPolling = stop;
-      body.replaceChildren();
       notice("Checking Discord…");
       refresh();
     });

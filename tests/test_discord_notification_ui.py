@@ -188,6 +188,22 @@ class DiscordSettingsTests(unittest.TestCase):
         expect(selected).to_have_text(["★ #alerts · 101"] * 2 + ["Disconnected", "#alerts · 202"])
         self.assertTrue(self.group.evaluate("el=>el.scrollWidth<=el.clientWidth+1"))
 
+    def test_close_discards_controls_before_the_next_toggle_event(self):
+        self.connect()
+        self.state.update(routes={"adurite": ""})
+        self.reopen()
+        expect(self.panel.locator('select[data-feature="adurite"]')).to_have_value("off")
+        remaining = self.page.evaluate("""() => {
+            closeSettings();
+            return document.querySelectorAll(".discord-controls :is(button,select,input)").length;
+        }""")
+        self.assertEqual(remaining, 0)
+        self.state.update(routes={})
+        self.open()
+        expect(self.panel.locator(".discord-default")).to_have_text("Default")
+        expect(self.panel.locator("select")).to_have_count(0)
+        self.assertFalse(self.posts)
+
     def test_disconnected_route_is_not_labeled_as_default(self):
         self.connect()
         self.state["destinations"].append({"id": "202", "label": "Channel " + "8" * 20})
