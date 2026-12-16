@@ -19,6 +19,7 @@ parser.add_argument('--siblings',action='store_true',
                     help='Include renderer, icon and Catalog checks from named sibling folders')
 args=parser.parse_args()
 if args.worker:
+    os.environ["LIMDEX_DISCORD_OFFLINE"] = "1"
     sys.path.insert(0,str(ROOT))
     import unittest
     attempts=[]

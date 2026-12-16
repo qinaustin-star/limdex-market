@@ -757,6 +757,7 @@ try{
   if(localStorage.getItem("theme") === "light") document.documentElement.dataset.theme = "light";
 }catch{}
 </script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='discord-notifications.css') }}">
 </head>
 <body>
 <div id="startupCover" role="status" aria-label="Loading">
@@ -1141,10 +1142,16 @@ try{
       <div class="field"><label for="s_discord_user_id">Discord User ID</label><input type="text" id="s_discord_user_id"></div>
       <div class="field"><label for="s_player_id">Roblox Player ID</label><input type="number" id="s_player_id"></div>
     </details>
-    <details class="setgroup" id="roliCreds">
-      <summary>Credentials</summary>
+    <details class="setgroup" id="discordSettings">
+      <summary>Discord notifications</summary>
       <div class="field"><label for="s_bot_token">Discord Bot Token</label><input type="password" id="s_bot_token" placeholder="Discord bot token" spellcheck="false" autocomplete="off">
         <button type="button" class="btn secret-eye" data-secret-for="s_bot_token" onclick="toggleSecret('s_bot_token',this)" aria-label="Show Discord bot token" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
+      <div class="field"><label for="s_poster_channel_id">Ad Poster channel ID</label><input type="text" id="s_poster_channel_id" placeholder="right-click channel - Copy Channel ID"></div>
+      <div class="field"><label for="s_ta_channel_id">Trade Alerts channel ID</label><input type="text" id="s_ta_channel_id" placeholder="right-click channel - Copy Channel ID"></div>
+      <div class="field"><label for="s_adurite_channel_id">Adurite channel ID</label><input type="text" id="s_adurite_channel_id" placeholder="right-click channel - Copy Channel ID"></div>
+    </details>
+    <details class="setgroup" id="roliCreds">
+      <summary>Credentials</summary>
       <div class="field"><label for="s_discord_token">Discord User Token</label>
         <input type="password" id="s_discord_token" placeholder="paste your account token…" spellcheck="false" autocomplete="off">
         <button type="button" class="btn secret-eye" data-secret-for="s_discord_token" onclick="toggleSecret('s_discord_token',this)" aria-label="Show Discord user token" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
@@ -1163,7 +1170,6 @@ try{
       <div class="field"><label class="check"><input type="checkbox" id="s_poster_rolimons"><span>Post to Rolimons</span></label></div>
       <div class="field"><label class="check"><input type="checkbox" id="s_poster_routility"><span>Post to RoUtility when connected</span></label></div>
       <div class="field"><label class="check"><input type="checkbox" id="s_exclude_hold"><span>Exclude On-Hold Items From Presets + Random Slots</span></label></div>
-      <div class="field"><label for="s_poster_channel_id">Bot Alert Channel ID</label><input type="text" id="s_poster_channel_id" placeholder="right-click channel - Copy Channel ID"></div>
     </details>
     <details class="setgroup">
       <summary>Trade Alerts</summary>
@@ -1179,7 +1185,6 @@ try{
       </div>
       <span id="requestAlternativesReason" hidden></span>
       <div class="field"><label for="s_hold_scope">Wait for offered items off hold</label><select id="s_hold_scope"><option value="off">Off</option><option value="all">All offered items</option><option value="watched">Watched items only</option></select></div>
-      <div class="field"><label for="s_ta_channel_id">Bot Alert Channel ID</label><input type="text" id="s_ta_channel_id" placeholder="right-click channel - Copy Channel ID"></div>
       <div class="field"><label for="s_usd_per_1000_robux">USD per 1,000 Robux</label><input type="number" id="s_usd_per_1000_robux" min="0" step="any" placeholder="Optional"></div>
     </details>
     <details class="setgroup">
@@ -1189,7 +1194,6 @@ try{
       </div><div class="field"><label for="s_blacklist_ids">Blacklist</label>
         <textarea id="s_blacklist_ids" spellcheck="false" placeholder="e.g. 1028606, 1031429"></textarea>
         <span class="hint" id="blackSaved"></span></div>
-      <div class="field"><label for="s_adurite_channel_id">Bot Alert Channel ID</label><input type="text" id="s_adurite_channel_id" placeholder="right-click channel - Copy Channel ID"></div>
     </details>
       </div>
     <div class="row settings-actions">
@@ -1278,6 +1282,7 @@ try{
   <div class="connlost" id="connLost" style="display:none" role="alert">Connection lost — the app server stopped responding. Restart the app.</div>
 </main>
 
+<script src="{{ url_for('static', filename='discord-notifications.js') }}"></script>
 <script src="/static/stable-dom.js"></script>
 <script src="/static/trade-loop-drag.js"></script>
 <script src="/static/item-market.js"></script>
@@ -2099,7 +2104,7 @@ function extraLimitConfig(){
   return {max_side_ratio: extra + 100, max_side_ratio_enabled: $("t_extra_enabled").checked};
 }
 function saveFields(section){
-  return section === "settings" ? [...document.querySelectorAll('#tab-settings input,#tab-settings select,#tab-settings textarea')]
+  return section === "settings" ? [...document.querySelectorAll('#tab-settings :is(input,select,textarea):not(.discord-connect *)')]
     : [$("t_extra_value"), $("t_extra_enabled")];
 }
 function saveFieldValue(el){
@@ -5570,6 +5575,7 @@ function openExtensions(){
   $("extensionsGroup").querySelector("summary").focus();
 }
 function openSettings(){
+  window.DiscordNotifications?.mount($("discordSettings"));
   settingsReturnFocus = document.activeElement;
   $("roliCreds").open = false;
   $("settingsOverlay").classList.add("open");
@@ -5581,6 +5587,7 @@ function openSettings(){
   pollExtensions();
 }
 function closeSettings(){
+  window.DiscordNotifications?.close();
   document.querySelectorAll('#tab-settings [data-secret-for][aria-pressed="true"]').forEach(button =>
     toggleSecret(button.getAttribute("data-secret-for"), button));
   $("settingsOverlay").classList.remove("open");

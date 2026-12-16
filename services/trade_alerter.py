@@ -22,7 +22,7 @@ import requests
 import hashlib
 
 from services.base import BaseService
-from core import ad_valuation, rate_limits, routility_ads, state
+from core import ad_valuation, discord_connect, rate_limits, routility_ads, state
 
 TRADES_URL = "https://www.rolimons.com/trades"
 ALERT_INTERVAL = 30
@@ -764,11 +764,11 @@ def _cv2_trade(trade, analysis, inventory, wanted, min_profit, avoid_projected,
 def send_trade_alert(webhook_url, discord_user_id, trade, analysis, inventory, wanted,
                      require_all, min_profit_percent, avoid_projected,
                      bot_token="", bot_channel="", service=None, alternative_ids=None):
-    """Post the alert through the Discord bot (Components V2 + rendered card).
+    """Post the alert to the selected Discord channel (Components V2 + rendered card).
 
     webhook_url is kept for signature compatibility and never used. Render
     and post failures propagate so the caller logs them; returns False only
-    when bot credentials are missing, True on a delivered post."""
+    when the destination is missing, True on a delivered post."""
     if service is not None and service._stop_event.is_set():
         return False
     if not (bot_token and bot_channel):
@@ -1235,7 +1235,7 @@ class TradeAlertsService(BaseService):
                       f"{analysis['profit_percentage']:+.1f}%" if alternatives
                       else f"+{analysis['profit_percentage']:.1f}%")
         if not (ctx.get("bot_token") and ctx.get("bot_channel")):
-            self.log(f"no bot token/channel - match from {trade['player_name']} "
+            self.log(f"no Discord destination - match from {trade['player_name']} "
                      f"({value_note})")
             return _skip("no bot credentials")
         destination = (hashlib.sha256(str(ctx["bot_token"]).encode()).hexdigest(),
@@ -1293,7 +1293,7 @@ class TradeAlertsService(BaseService):
                 self.log(f"alert send stopped for {trade['player_name']}")
                 return _skip("stopped")
             self.log(f"alert send skipped for {trade['player_name']} "
-                     f"(missing bot credentials)")
+                     f"(missing Discord destination)")
             return _skip("send skipped")
         self.log(f"alerted {trade['player_name']} ({value_note})")
         self._remember(signature)
@@ -1329,6 +1329,8 @@ class TradeAlertsService(BaseService):
                 {str(item_id): bounds}).get(str(item_id), (None, None)))
                 for item_id, bounds in item_filters.items()
                 if isinstance(bounds, dict) and bounds.get("basis") in tuple(ad_valuation.BASIS_LABELS)}
+        token, channel = discord_connect.resolve(
+            "trade_alerts", app.get("bot_token") or "", cfg.get("channel_id") or "")
         return {"user_id": core_config.shared_mention(shared, "trade_alerts"),
                 "ping_wanted": bool(app.get("ping_wanted", True)),
                 "ping_generic": bool(app.get("ping_generic", True)),
@@ -1341,8 +1343,7 @@ class TradeAlertsService(BaseService):
                 "max_side_ratio": (float(cfg.get("max_side_ratio") or 0)
                                    if cfg.get("max_side_ratio_enabled", True) else 0),
                 "hold_scope": cfg.get("hold_scope", "off"),
-                "bot_token": shared.get("app", {}).get("bot_token") or "",
-                "bot_channel": cfg.get("channel_id") or "",
+                "bot_token": token, "bot_channel": channel,
                 "inventory": Counter(str(i) for i in cfg.get("inventory_ids", []) or []),
                 "wanted": {str(i) for i in cfg.get("wanted_ids", []) or []},
                 "alert_value_basis": basis,
@@ -1365,7 +1366,7 @@ class TradeAlertsService(BaseService):
                  + (f", range filters: {len(ctx['filters'])}"
                     if ctx["filters"] else ""))
         if not (ctx["bot_token"] and ctx["bot_channel"]):
-            self.log("no bot token/channel - matches will only be logged")
+            self.log("no Discord destination - matches will only be logged")
         self._stats.update({"scans": 0, "alerts": 0, "errors": 0,
                             "scrape_errors": 0})
         for k in ("scan_state", "last_http_status", "retry_after",

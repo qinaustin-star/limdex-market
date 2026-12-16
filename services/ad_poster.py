@@ -17,7 +17,7 @@ import requests
 
 import rolimons_api
 from core import ad_valuation, config as core_config
-from core import poster_loops, state
+from core import discord_connect, poster_loops, state
 from rolimons_api import (fetch_item_names, load_item_names_cache,
                           post_trade_ad, roli_verification_expiry)
 from services.base import BaseService
@@ -212,14 +212,14 @@ def loop_missing_ids(loop, inventory_ids):
 def send_to_discord(webhook_url, trade, success=True, player_id=None,
                     catalog=None, bot_token="", bot_channel="",
                     service=None):
-    """Post the ad-result card through the Discord bot. webhook_url is kept
+    """Post the ad-result card to the selected Discord channel. webhook_url is kept
     for signature compatibility and never used. Returns True on a delivered
     post; False (with a visible log line) on skip or failure."""
     if service is not None and service._stop_event.is_set():
         print("[poster] notification skipped - stopped")
         return False
     if not (bot_token and bot_channel):
-        print("[poster] notification skipped - no bot token/channel")
+        print("[poster] notification skipped - no Discord destination")
         return False
     try:
         import time as _t
@@ -527,10 +527,12 @@ class AdPosterService(BaseService):
         if (_full or {}).get("trade_alerts", {}).get("display_value_basis") == "routility_value":
             trade = dict(trade, display_value_basis="routility_value")
         try:
+            token, channel = discord_connect.resolve(
+                "poster", (_full or {}).get("app", {}).get("bot_token") or "",
+                cfg.get("channel_id") or "")
             notified = send_to_discord(
                 "", trade, success=ok, player_id=player_id,
-                bot_token=(_full or {}).get("app", {}).get("bot_token"),
-                bot_channel=cfg.get("channel_id") or "",
+                bot_token=token, bot_channel=channel,
                 catalog=catalog, service=self)
         except Exception as e:
             notified = False
@@ -584,16 +586,12 @@ class AdPosterService(BaseService):
         cfg = self._cfg()
         full = core_config.ensure_ready()
         self._debug_cfg = full
-        cfg = dict(cfg,
-               bot_token=full.get("app", {}).get("bot_token") or "",
-               bot_channel=cfg.get("channel_id") or "")
         player_id = cfg.get("player_id")
         roli = cfg.get("roli_verification") or ""
         cookie = cfg.get("roblox_cookie") or ""
         self.dlog(f"start: player_id={player_id} "
                   f"rolimons_delay={_safe_delay(cfg)} "
                   f"routility_delay={_safe_delay(cfg, 'routility')} "
-                  f"bot={'set' if cfg.get('bot_token') and cfg.get('bot_channel') else 'none'} "
                   f"roli={'set' if roli else 'MISSING'} "
                   f"exclude_hold={cfg.get('exclude_hold', True)}")
         loops = poster_loops.read(cfg)
@@ -721,9 +719,6 @@ class AdPosterService(BaseService):
                         cfg = self._cfg()
                         full = core_config.ensure_ready()
                         self._debug_cfg = full
-                        cfg = dict(cfg,
-                       bot_token=full.get("app", {}).get("bot_token") or "",
-                       bot_channel=cfg.get("channel_id") or "")
                     except Exception as e:
                         self.log(f"config re-read failed ({e}) - keeping last good values")
                     player_id = cfg.get("player_id")

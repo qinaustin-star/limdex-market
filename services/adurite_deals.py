@@ -4,7 +4,7 @@ Port of Adurite Alerter/Alerter.py as a service thread. Rolimons values load
 once at startup; active seller, item, price and listing IDs suppress repeat alerts while
 a listing remains on the market.
 """
-from core import extensions
+from core import discord_connect, extensions
 from services.base import BaseService
 from adurite_api import (MAX_RATE, MarketAccessDenied, bounded_rate,
                          current_combos, fetch_market,
@@ -30,8 +30,9 @@ class DealsService(BaseService):
         # every valued item rather than watching nothing.
         snipe_mode = bool(cfg.get("snipe_mode", True)) and bool(snipe_ids)
         app = shared.get("app", {}) if isinstance(shared, dict) else {}
-        return {"bot_token": shared.get("app", {}).get("bot_token") or "",
-            "bot_channel": cfg.get("channel_id") or "",
+        token, channel = discord_connect.resolve(
+            "adurite", app.get("bot_token") or "", cfg.get("channel_id") or "")
+        return {"bot_token": token, "bot_channel": channel,
                 "user_id": core_config.shared_mention(shared, "adurite"),
                 "ping_wanted": bool(app.get("ping_wanted")),
                 "ping_generic": bool(app.get("ping_generic")),
@@ -96,7 +97,7 @@ class DealsService(BaseService):
                 continue
             if not delivered:
                 self.log(f"deal send skipped for {deal['name']} "
-                         f"(missing bot credentials)")
+                         f"(missing Discord destination)")
                 continue
             self.active_alerts.add(deal["combo_key"])
             sent.append(deal)
@@ -126,7 +127,7 @@ class DealsService(BaseService):
                     f"Values: {min_value} to {max_value}")
         self.log(desc)
         if not (ctx.get("bot_token") and ctx.get("bot_channel")):
-            self.log("no bot token/channel - deals will only be logged")
+            self.log("no Discord destination - deals will only be logged")
         valued = self._load_valued(ctx, min_value, max_value)
         if valued is None:
             if not self._stop_event.is_set():

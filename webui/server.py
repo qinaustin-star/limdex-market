@@ -138,6 +138,8 @@ def _poster_loops_error(loops):
 
 def create_app(*, resume_services=()):
     app = Flask(__name__)
+    from webui import discord_connections
+    discord_connections.register(app)
     resume = {"services": list(resume_services), "id": uuid4().hex} if resume_services else None
 
     @app.before_request

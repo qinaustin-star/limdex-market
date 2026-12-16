@@ -1,11 +1,13 @@
-"""Discord bot REST posting: channel-id based, renders components + attachments."""
+"""Discord channel notifications via an authorized webhook or a legacy bot."""
 import json
 import hashlib
+import re
 import threading
 import weakref
 
 import requests
-from core import rate_limits as rate
+from core import discord_connect, rate_limits as rate
+from core.discord_vault import VaultError
 
 API = "https://discord.com/api/v10"
 _buckets = {}
@@ -26,14 +28,38 @@ class Rejected(requests.HTTPError):
 
 def _scopes(key, channel, method):
     bucket = _buckets.get((key, channel, method), ("route", method))
-    return [("discord_global", key), ("discord_resource", channel),
+    # Incoming webhooks have no Authorization header. Discord applies
+    # their global limit to the IP, across all webhook destinations.
+    identity = "incoming-webhooks" if key.startswith("hook:") else key
+    return [("discord_global", identity), ("discord_resource", channel),
             ("discord_bucket", key, channel, bucket)]
 
 
 def _request(token, channel, payload, files, timeout):
     """One POST at most. Defer known cooldowns without blocking primary sends."""
-    key = hashlib.sha256(str(token).encode()).hexdigest()
     channel = str(channel)
+    hook = str(token).startswith(discord_connect.PREFIX)
+    if hook:
+        # The service retains only a route reference. Recheck it at the
+        # send boundary, including after a cooldown or disconnection.
+        target = discord_connect.webhook_target(token, channel)
+        if not target:
+            return False, 403, None
+        hook_id, secret = target
+        if (not re.fullmatch(r"[1-9][0-9]{0,19}", str(hook_id))
+                or not isinstance(secret, str)
+                or not re.fullmatch(r"[A-Za-z0-9_.-]{3,256}", secret)):
+            return False, 403, None
+        key = f"hook:{hook_id}"
+    else:
+        # A bot notification may have been queued before the user switched
+        # to connected channels. Never post to that obsolete destination.
+        try:
+            if discord_connect.snapshot()["configured"]:
+                return False, 403, None
+        except (VaultError, OSError, ValueError):
+            return False, 403, None
+        key = hashlib.sha256(str(token).encode()).hexdigest()
     context = (key, channel)
     worker = threading.current_thread()
     with _lock:
@@ -43,7 +69,14 @@ def _request(token, channel, payload, files, timeout):
         left = max(rate.remaining(scope) for scope in _scopes(key, channel, "POST"))
     if left > 0:
         return False, 429, left
-    kwargs = {"headers": {"Authorization": f"Bot {token}"}, "timeout": timeout}
+    if hook:
+        url = f"{API}/webhooks/{hook_id}/{secret}"
+        params = {"with_components": "true", "wait": "true"}
+        kwargs = {"params": params, "timeout": timeout, "allow_redirects": False}
+        payload = {"allowed_mentions": {"parse": []}, **payload}
+    else:
+        url = f"{API}/channels/{channel}/messages"
+        kwargs = {"headers": {"Authorization": f"Bot {token}"}, "timeout": timeout}
     if files:
         for attachment in files.values():
             if len(attachment) > 1 and hasattr(attachment[1], "seek"):
@@ -52,8 +85,9 @@ def _request(token, channel, payload, files, timeout):
     else:
         kwargs["json"] = payload
     try:
-        r = requests.post(f"{API}/channels/{channel}/messages", **kwargs)
-    except requests.RequestException:
+        r = requests.post(url, **kwargs)
+    except (requests.RequestException, ValueError):
+        # Request exceptions can include a webhook URL with its secret.
         raise DeliveryUnknown("Discord notification delivery unknown; check the channel before retrying") from None
     h = rate.headers_of(getattr(r, "headers", {}))
     try:
@@ -75,7 +109,7 @@ def _request(token, channel, payload, files, timeout):
             else:
                 scope = scopes[2]
             rate.defer(scope, max(0.25, delay) if r.status_code == 429 else delay)
-        if r.status_code in (401, 403):
+        if r.status_code in (401, 403) or (hook and r.status_code == 404):
             _denied.setdefault(worker, {})[context] = r.status_code
     if h.get("cf-mitigated", "").lower() == "challenge":
         raise DeliveryUnknown("Discord request blocked by challenge; no automatic retry")

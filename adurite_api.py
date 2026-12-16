@@ -541,7 +541,7 @@ def _cv2_deal(deal, exchange_rate=0.0, user_id="", *, helper_links=False):
 
 def send_discord_alert(webhook_url, payload, post=None,
                        bot_token="", bot_channel="", files=None, cv2=None):
-    """Bot-channel delivery only; webhook_url/post/payload are kept for
+    """Use the chosen Discord route. webhook_url/post/payload are kept for
     signature compatibility and never used. cv2 is required - there is no
     legacy fallback. True on a delivered post, HTTPError when Discord
     rejects it, False when credentials or the CV2 payload are missing."""
