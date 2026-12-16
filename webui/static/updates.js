@@ -38,8 +38,12 @@
     version.hidden = !version.textContent;
     text(notes, pending ? result.notes || '' : '');
     notes.hidden = !notes.textContent;
-    text(message, error || (state === 'building' ? 'You can keep working.' :
-      ready ? 'Save your work before restarting.' : ''));
+    const hint = {
+      available: 'Requires Git and Python 3.12.',
+      building: 'You can keep working.',
+      ready: 'Save your work before restarting.'
+    }[state];
+    text(message, error || hint || '');
     message.classList.toggle('update-error', Boolean(error));
     const canBuild = pending && ['available', 'error'].includes(state);
     const canRetry = state === 'error' && !pending;
@@ -84,7 +88,6 @@
       method === 'start_update' ? 'building' : 'checking'});
     let result;
     try {
-      if (restart) await window.Workspace?.flush();
       result = await api()[method]();
     } catch {
       // Keep bridge exceptions, paths and tracebacks out of the UI.

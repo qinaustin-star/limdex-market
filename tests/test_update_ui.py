@@ -80,6 +80,7 @@ class UpdateUiTests(unittest.TestCase):
         self.bridge()
         self.arrow.click()
         expect(self.dialog).to_have_accessible_name("Update available")
+        expect(self.dialog).to_contain_text("Requires Git and Python 3.12.")
         expect(self.dialog).to_contain_text("0.2.0 → 0.2.1")
         expect(self.dialog).to_contain_text("<img src=x onerror=alert(1)>")
         expect(self.dialog.locator("img")).to_have_count(0)
@@ -146,6 +147,5 @@ class UpdateUiTests(unittest.TestCase):
         self.page.keyboard.press("Escape")
         self.page.get_by_role("button", name="Minimize", exact=True).click()
         self.assertEqual(self.page.evaluate("commands"), ["minimize"])
-
         self.page.get_by_role("button", name="Hide to tray", exact=True).click()
         self.assertEqual(self.page.evaluate("commands"), ["minimize", "tray"])
