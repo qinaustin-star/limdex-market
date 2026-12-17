@@ -625,7 +625,7 @@
   .modal-back.trade-edit-overlay{align-items:safe center;padding:24px 16px;overscroll-behavior:contain}
   .trade-edit-dialog{display:flex;flex-direction:column;width:min(1060px,100%);max-height:calc(100dvh - 48px);padding:20px}
   .trade-edit-dialog:focus{outline:none}
-  .trade-edit-heading{display:flex;align-items:center;gap:12px;min-width:0}
+  .trade-edit-heading{display:flex;align-items:center;gap:12px;min-width:0;order:-1}
   .trade-edit-provider{display:inline-flex;align-items:center;gap:6px;color:var(--dim);font-size:var(--fs-sm)}
   .trade-edit-provider img{width:14px;height:14px;object-fit:contain}
   .trade-edit-content{overflow-y:auto;min-height:0;padding:2px;overscroll-behavior:contain;scrollbar-gutter:stable}
@@ -775,7 +775,7 @@ try{
   </div>
 </div>
 {% macro data_credit(description) -%}
-<a class="data-credit" href="https://routility.io/" target="_blank" rel="noopener noreferrer" title="{{ description }}">Data from RoUtility</a>
+<a class="data-credit" href="https://routility.io/" target="_blank" rel="noopener noreferrer" aria-description="{{ description }}">Data from RoUtility</a>
 {%- endmacro %}
 <header>
   <div class="market-title">
@@ -1252,10 +1252,10 @@ try{
   <div class="modal-back trade-edit-overlay" id="tradeEditOverlay" data-provider="rolimons">
     <div class="modal trade-edit-dialog" role="dialog" aria-modal="true" aria-labelledby="tradeEditTitle" tabindex="-1">
       <div class="modal-top" id="tradeEditBar">
+        <button class="btn btn-ghost" type="button" onclick="cancelTradeEdit()" aria-label="Close trade editor"><svg class="control-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
         <div class="trade-edit-heading"><h2 id="tradeEditTitle">Edit trade</h2><span class="trade-edit-provider" id="tradeEditProvider"></span>
           {{ data_credit("Item aliases, badges and optional RoUtility prices and demand") }}
         </div>
-        <button class="btn btn-ghost" type="button" onclick="cancelTradeEdit()" aria-label="Close trade editor"><svg class="control-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
       </div>
       <div class="trade-edit-content" id="tradeEditContent"></div>
       <div class="trade-edit-footer"><button class="btn" type="button" onclick="cancelTradeEdit()">Cancel</button><span id="tradeEditSaveHost"></span></div>
