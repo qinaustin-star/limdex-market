@@ -78,5 +78,5 @@
   header { gap: 8px; padding-left: 16px; }
 }
 @media (max-width: 620px) {
-  header h1 { flex-basis: calc(100% - 140px); margin-right: 140px; }
+  header .market-title { flex-basis: calc(100% - 140px); margin-right: 140px; }
 }

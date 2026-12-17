@@ -104,10 +104,15 @@
       }
     });
     tooltip.addEventListener("keydown", event=>{
-      if(event.key !== "Tab" || event.target !== fields.sourceButton || !target) return;
+      if(event.key !== "Tab" || !target) return;
       const anchor = target;
-      if(event.shiftKey){ event.preventDefault(); anchor.focus({preventScroll:true}); }
-      else { anchor.focus({preventScroll:true}); hide(); }
+      if(event.shiftKey && event.target === fields.sourceButton){
+        event.preventDefault();
+        anchor.focus({preventScroll:true});
+      }else if(!event.shiftKey && event.target.matches("a[href]")){
+        anchor.focus({preventScroll:true});
+        hide();
+      }
     });
     tooltip.addEventListener("focusin", ()=>win.clearTimeout(hideTimer));
     tooltip.addEventListener("focusout", event=>{
