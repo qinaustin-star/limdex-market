@@ -196,6 +196,30 @@ class TestExportRunEndpoint(unittest.TestCase):
     def test_no_filters_staged(self):
         r = self.app.post("/api/export/run")
         self.assertEqual(r.status_code, 400)
+        self.assertIn("Choose Stage", r.get_json()["error"])
+
+    def test_stale_or_unsupported_filters_never_broaden_the_watchlist(self):
+        self._stage_filters()
+        with mock.patch.object(fx, "get_blob") as page:
+            stale = self.app.post("/api/export/run", json={"filters": {"rcf_premium_min": "9"}})
+            self.assertEqual(stale.status_code, 409)
+            self.assertIn("Catalog changed", stale.get_json()["error"])
+            filters = {"rcf_native_btn_filter-button-bundle-types-shoes": "true"}
+            self.app.post("/api/config", json={"adurite": {
+                "snipe_item_ids": [101], "pending_app_export": {"ids": [202], "filters": filters}}})
+            refused = self.app.post("/api/export/run", json={"filters": filters})
+            self.assertEqual(refused.status_code, 422)
+            self.assertIn("Load staged items", refused.get_json()["error"])
+            self.assertEqual(core_config.ensure_ready()["adurite"]["snipe_item_ids"], [101])
+            page.assert_not_called()
+
+    def test_provider_failure_keeps_diagnostics_private(self):
+        self._stage_filters()
+        with mock.patch.object(fx, "get_blob", side_effect=OSError("private details")):
+            response = self.app.post("/api/export/run")
+        self.assertEqual(response.status_code, 502)
+        self.assertNotIn("private details", response.get_json()["error"])
+        self.assertIn("Load staged items", response.get_json()["error"])
 
     def test_run_returns_ids(self):
         self._stage_filters()

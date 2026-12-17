@@ -554,11 +554,18 @@ def create_app(*, resume_services=()):
         filters = ((cfg.get("adurite", {}) or {})
                    .get("pending_app_export", {}) or {}).get("filters")
         if not isinstance(filters, dict) or not filters:
-            return jsonify({"error": "no filters staged — click App Export in the extension popup first"}), 400
+            return jsonify({"error": "Choose Stage in the GitHub Catalog companion first."}), 400
+        body = request.get_json(silent=True)
+        if isinstance(body, dict) and "filters" in body and body["filters"] != filters:
+            return jsonify({"error": "Catalog changed. Review the new export and retry."}), 409
+        # Applying only the supported subset could silently expand a watchlist.
+        _, skipped = _fx.build_filter(filters)
+        if skipped:
+            return jsonify({"error": "Some filters require Catalog. Choose Load staged items instead."}), 422
         try:
             blob = _fx.get_blob()
-        except Exception as e:
-            return jsonify({"error": f"catalog page fetch failed: {e}"}), 502
+        except Exception:
+            return jsonify({"error": "Catalog unavailable. Retry or choose Load staged items."}), 502
         ids, skipped = _fx.evaluate_filters(filters, blob)
         return jsonify({"ids": ids, "skipped": skipped})
 

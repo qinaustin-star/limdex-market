@@ -3379,12 +3379,18 @@ async function runExportFilters(){
   const blocked = extBlockHint();
   if(blocked){ hint.textContent = blocked; return; }
   hint.textContent = "Running filters…";
+  const preview = stagedInfo;
   let data;
   try{
-    const r = await fetch("/api/export/run",{method:"POST",headers:{"Content-Type":"application/json"}, body:"{}"});
+    const r = await fetch("/api/export/run",{method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({filters:preview.filters ?? null})});
     data = await r.json();
     if(!r.ok) throw new Error(data.error || ("HTTP "+r.status));
-  }catch(e){ hint.textContent = "Load filters failed: "+e; return; }
+  }catch(e){ hint.textContent = e.message || "Load filters failed. Try again."; return; }
+  if(stagedInfo !== preview || extBlockHint()){
+    hint.textContent = "Selection changed. Review the current items and retry.";
+    return;
+  }
   const ids = (data.ids || []).map(Number).filter(n=>Number.isFinite(n) && n > 0);
   const skipped = data.skipped || [];
   if(skEl) skEl.textContent = skipped.length

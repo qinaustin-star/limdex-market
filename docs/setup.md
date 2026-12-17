@@ -73,7 +73,7 @@ from any local profile, so open an alert in the profile with Adurite Helper.
 
 - **Adurite Deals → Catalog** appears when connected or when you have staged
   IDs, saved filters or applied items. Choose **Load staged items** to apply a
-  new export. Catalog’s copy and download actions work independently.
+  new export. **Load filters** runs supported criteria against the catalog. If a filter requires the browser, choose **Load staged items** to use the exact exported IDs. Catalog’s copy and download actions work independently.
 - **Use Adurite Helper when connected** is on by default. Clear it in
   **Settings → Extensions** and save to keep new alert links plain.
 - **Connected** does not enable Credential Sync or verify a native host.
