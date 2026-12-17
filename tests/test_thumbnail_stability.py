@@ -88,6 +88,26 @@ class ThumbnailStabilityTests(unittest.TestCase):
         self.page.evaluate('()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))')
         self.assertTrue(self.page.evaluate("s=>{const after=[...document.querySelectorAll(s)];return loads===0&&after.length===before.length&&after.every((img,n)=>img===before[n]&&img.isConnected&&img.complete&&img.naturalWidth>0&&getComputedStyle(img).display!=='none');}",selector))
 
+    def test_inventory_counts_stay_separate_in_narrow_windows(self):
+        page = self.page
+        page.locator('[data-tab="alerts"]').click()
+        page.evaluate("toggleInv('101',{});renderPickCells()")
+        page.locator('#aInvCell').click()
+        tile = page.locator('#ic_101')
+        tile.wait_for()
+        for count in (100, 1000, 10000):
+            page.evaluate("""x => {
+                Object.assign(invCards.find(c=>c.id==='101'),{held:x,copies:x});
+                renderInvGrid();
+            }""", count)
+            for width in (320, 700, 701, 740, 800, 850, 900, 901, 959, 960, 1140):
+                page.set_viewport_size({'width':width,'height':750})
+                self.assertTrue(tile.evaluate("""card => {
+                    const copies=card.querySelector('.invcopies').getBoundingClientRect();
+                    const held=card.querySelector('.cbadge').getBoundingClientRect();
+                    return copies.width>0 && held.width>0 && copies.right+2<=held.left;
+                }"""), (count, width))
+
     def test_held_offer_badges_clear_the_count_in_narrow_windows(self):
         self.page.evaluate("""() => {
             Object.assign(customCards.find(c=>c.id==='101'), {
