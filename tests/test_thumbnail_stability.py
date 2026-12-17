@@ -88,6 +88,25 @@ class ThumbnailStabilityTests(unittest.TestCase):
         self.page.evaluate('()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))')
         self.assertTrue(self.page.evaluate("s=>{const after=[...document.querySelectorAll(s)];return loads===0&&after.length===before.length&&after.every((img,n)=>img===before[n]&&img.isConnected&&img.complete&&img.naturalWidth>0&&getComputedStyle(img).display!=='none');}",selector))
 
+    def test_held_offer_badges_clear_the_count_in_narrow_windows(self):
+        self.page.evaluate("""() => {
+            Object.assign(customCards.find(c=>c.id==='101'), {
+              held:1, badges:['projected','hyped','hoarded','rare']
+            });
+            customSel=['101'];
+            renderBuilder();
+        }""")
+        tile = self.page.locator('#offSlots .slot').first
+        for width in (320, 367, 368, 375, 376, 960):
+            self.page.set_viewport_size({'width':width,'height':750})
+            self.assertTrue(tile.evaluate("""slot => {
+                const area=slot.getBoundingClientRect();
+                const count=slot.querySelector('.cbadge').getBoundingClientRect();
+                const icons=[...slot.querySelectorAll('.item-badge img')].map(e=>e.getBoundingClientRect());
+                return icons.length===4 && icons.every(b=>b.width>0 && b.left>=area.left &&
+                  b.right<=area.right && b.top>count.bottom && b.bottom<=area.bottom);
+            }"""), width)
+
     def test_public_uaid_filter_saves_and_reloads_without_an_extension(self):
         page = self.page
         saved = deepcopy(_DEFAULTS)
