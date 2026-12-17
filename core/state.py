@@ -37,76 +37,42 @@ def source_data_dir():
 
 
 def migrate_from_source():
-    """One-time: pull the source tree's data\\ into the exe's data dir.
-
-    Copies only files that are missing or older than the source's, so a file
-    the exe already has never gets clobbered. Runs once per data dir (marker).
-    """
-    src = source_data_dir()
-    if not src:
-        return
+    """Import only into a fresh dist installation, never over an existing profile."""
+    from pathlib import Path
     import shutil
-    dst = data_dir()
-    marker = os.path.join(dst, ".migrated-from-source-2")
-    if os.path.exists(marker):
+    import tempfile
+
+    dst = Path(root_dir()) / "data"
+    if os.path.lexists(dst):
         return
-    for root, _dirs, files in os.walk(src):
-        rel = os.path.relpath(root, src)
-        target = dst if rel == "." else os.path.join(dst, rel)
-        os.makedirs(target, exist_ok=True)
-        for fn in files:
-            if fn == ".migrated-from-source-2":
-                continue
-            s = os.path.join(root, fn)
-            d = os.path.join(target, fn)
-            try:
-                if os.path.exists(d) and os.path.getmtime(d) >= os.path.getmtime(s):
+    source = source_data_dir()
+    if not source:
+        return
+    src = Path(source)
+    if src.is_symlink() or src.is_junction():
+        raise OSError("Cannot import a linked data folder.")
+    # A locked file must leave both the source and the next launch recoverable.
+    # A sibling stage keeps the final rename on the same Windows volume.
+    with tempfile.TemporaryDirectory(dir=dst.parent, prefix=".limdex-import-") as temp:
+        staged = Path(temp) / "data"
+        staged.mkdir()
+
+        def copy_folder(folder, target):
+            # iterdir propagates permission failures instead of skipping files.
+            for item in folder.iterdir():
+                if item.is_symlink() or item.is_junction():
+                    raise OSError("Cannot import linked profile files.")
+                if item == src / ".migrated-from-source-2":
                     continue
-                shutil.copy2(s, d)
-            except OSError:
-                pass
-    _merge_config(src, dst)
-    try:
-        with open(marker, "w", encoding="utf-8") as f:
-            f.write("source data merged\n")
-    except OSError:
-        pass
+                child = target / item.name
+                if item.is_dir():
+                    child.mkdir()
+                    copy_folder(item, child)
+                elif item.is_file():
+                    shutil.copy2(item, child)
+                else:
+                    raise OSError("Cannot import an unsupported profile file.")
 
-
-def _is_blank(v):
-    return v is None or v == "" or v == []
-
-
-def _fill_blank(dst, src):
-    """Recursively fill blank parts of dst from src (non-blank values win)."""
-    if isinstance(dst, dict):
-        out = dict(dst)
-        if isinstance(src, dict):
-            for k, v in src.items():
-                out[k] = _fill_blank(out.get(k), v)
-        return out
-    if _is_blank(dst):
-        return src
-    return dst
-
-
-def _merge_config(src, dst):
-    """One-time: fill blank config values from the source config."""
-    import json
-    s_path = os.path.join(src, "config.json")
-    d_path = os.path.join(dst, "config.json")
-    if not (os.path.isfile(s_path) and os.path.isfile(d_path)):
-        return
-    try:
-        with open(s_path, encoding="utf-8") as f:
-            s_cfg = json.load(f)
-        with open(d_path, encoding="utf-8") as f:
-            d_cfg = json.load(f)
-        merged = _fill_blank(d_cfg, s_cfg)
-        if merged != d_cfg:
-            tmp = d_path + ".merge.tmp"
-            with open(tmp, "w", encoding="utf-8") as f:
-                json.dump(merged, f, indent=2)
-            os.replace(tmp, d_path)
-    except (OSError, ValueError):
-        pass
+        copy_folder(src, staged)
+        (staged / ".migrated-from-source-2").write_text("source data imported\n", encoding="utf-8")
+        staged.rename(dst)

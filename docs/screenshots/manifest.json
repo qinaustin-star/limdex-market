@@ -1,9 +1,9 @@
 {
-  "capture_date": "2026-12-15",
+  "capture_date": "2026-12-17",
   "mode": "offline synthetic data",
   "sha256": {
-    "ad-poster.png": "68a24423aff1f98670574a7ea0f09095966ec2a055ddcd410a66798efb184cc0",
-    "trade-alerts.png": "885e41da581d70db94bf9d219ded826556730877d5df42c8344360fce7c6cb81",
-    "deals.png": "fc1f032be7f4495c034625c85c88fe011e79b56ef6c1c95323d7aaaffc06fd06"
+    "ad-poster.png": "4b21b9d86df50ed3bb631b9359ed85811bf72ed7d0ce5b64e6f9692907319428",
+    "trade-alerts.png": "993cb762ea8b9b88559848e4fe8bf2a62cf9c09ecf2091ce798ec66e47f82ecd",
+    "deals.png": "99ce3ac7283d33afb4391d35e7dda2940feb7cf5cd487af8c73391b3698f22f0"
   }
 }

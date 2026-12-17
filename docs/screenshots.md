@@ -10,7 +10,9 @@ These captures use the current interface and fictional data. Browser requests go
 
 ![Set alert criteria](screenshots/trade-alerts.png)
 
-## Inspect staged IDs in Adurite Deals
+## Inspect staged IDs in Adurite Deals (18+)
+
+This example uses the GitHub Catalog companion and the optional Windows host.
 
 ![Inspect staged IDs in Adurite Deals](screenshots/deals.png)
 

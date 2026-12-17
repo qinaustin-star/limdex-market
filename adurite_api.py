@@ -513,7 +513,7 @@ def _cv2_deal(deal, exchange_rate=0.0, user_id="", *, helper_links=False):
     _vlab = "Value" if (deal.get("value") or -1) > 0 else "RAP"
     inner[0]["components"].append({"type": 10, "content":
         (f"**${deal['price']:.2f}** - {_val:,} {_vlab}\n"
-         f"-# ${deal['rate']:.4f}/1k {_vlab}\n"
+         f"-# ${deal['rate']:.4f}/1k {_vlab} · Adurite 18+\n"
          f"-# {'  '.join('`'+p+'`' for p in pays)}"
          + (f"\n-# Seller: {seller}" if len(pays) > 2
             else f" - Seller: {seller}"))})

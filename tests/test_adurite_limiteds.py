@@ -109,6 +109,7 @@ class LimitedsTests(unittest.TestCase):
             for helper in (True, False):
                 card = api._cv2_deal(deal, helper_links=helper)["components"][0]["components"]
                 urls = {b["label"]: b["url"] for b in card[-1]["components"]}
+                self.assertIn("Adurite 18+", card[0]["components"][1]["content"])
                 self.assertNotIn(COPY, str(card[0]))
                 self.assertNotIn(COPY, urls["View on Adurite"])
                 self.assertNotIn("/uaid/", str(card))

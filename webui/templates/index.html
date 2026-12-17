@@ -800,7 +800,7 @@ try{
   <div class="tabs" role="tablist">
     <button role="tab" aria-selected="true" data-tab="poster" class="on" onclick="showTab('poster',this)">Ad Poster</button>
     <button role="tab" data-tab="alerts" onclick="showTab('alerts',this)">Trade Alerts</button>
-    <button role="tab" data-tab="deals" onclick="showTab('deals',this)">Adurite Deals</button>
+    <button role="tab" data-tab="deals" onclick="showTab('deals',this)">Adurite Deals (18+)</button>
     <button role="tab" data-tab="dsender" onclick="showTab('dsender',this)">Discord Sender</button>
   </div>
 
@@ -1105,7 +1105,7 @@ try{
       <p class="hint">All three are optional. Keep Chrome open and allow about a minute for detection.</p>
       <div class="extension-row">
         <div><strong>Catalog</strong>
-          <p class="hint">Stage filtered items for Adurite Deals. Staging requires the Windows host.</p>
+          <p class="hint">Stage items for Adurite Deals (18+) with the GitHub companion and Windows host. Store editions cannot stage.</p>
         </div>
         <span class="extension-status" data-extension="catalog" role="status" aria-label="Catalog connection">Checking…</span>
         <button class="btn" type="button" aria-label="Set up Catalog" aria-expanded="false" aria-controls="catalogSetup" onclick="toggleExtensionSetup(this)">Set up</button>
@@ -1120,7 +1120,7 @@ try{
         </div>
       </div>
       <div class="extension-row">
-        <div><strong>Adurite Helper</strong>
+        <div><strong>Adurite Helper (18+)</strong>
           <p class="hint">Find the item and price from an alert. Without the helper, new alerts use plain Adurite links.</p>
           <label class="check"><input type="checkbox" id="s_adurite_helper_auto" checked><span>Use Adurite Helper when connected</span></label>
         </div>
@@ -1166,7 +1166,7 @@ try{
         <button type="button" class="btn secret-eye" data-secret-for="s_bot_token" onclick="toggleSecret('s_bot_token',this)" aria-label="Show Discord bot token" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
       <div class="field"><label for="s_poster_channel_id">Ad Poster channel ID</label><input type="text" id="s_poster_channel_id" placeholder="right-click channel - Copy Channel ID"></div>
       <div class="field"><label for="s_ta_channel_id">Trade Alerts channel ID</label><input type="text" id="s_ta_channel_id" placeholder="right-click channel - Copy Channel ID"></div>
-      <div class="field"><label for="s_adurite_channel_id">Adurite channel ID</label><input type="text" id="s_adurite_channel_id" placeholder="right-click channel - Copy Channel ID"></div>
+      <div class="field"><label for="s_adurite_channel_id">Adurite channel ID (18+)</label><input type="text" id="s_adurite_channel_id" placeholder="right-click channel - Copy Channel ID"></div>
     </details>
     <details class="setgroup" id="roliCreds">
       <summary>Credentials</summary>
@@ -1206,7 +1206,7 @@ try{
       <div class="field"><label for="s_usd_per_1000_robux">USD per 1,000 Robux</label><input type="number" id="s_usd_per_1000_robux" min="0" step="any" placeholder="Optional"></div>
     </details>
     <details class="setgroup">
-      <summary>Adurite</summary>
+      <summary>Adurite (18+)</summary>
       <div class="field"><label for="s_cookies">Cookies (JSON)</label><div class="secret-multiline"><textarea id="s_cookies" class="secret" spellcheck="false" autocomplete="off" style="min-height:110px"></textarea>
         <button type="button" class="btn secret-eye" data-secret-for="s_cookies" onclick="toggleSecret('s_cookies',this)" aria-label="Show cookies" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
       </div><div class="field"><label for="s_blacklist_ids">Blacklist</label>

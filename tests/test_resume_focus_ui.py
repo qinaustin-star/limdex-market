@@ -16,13 +16,14 @@ class ResumeFocusTests(unittest.TestCase):
     def setUp(self):
         def index():
             return render_template("index.html", resume={
-                "services": ["poster", "alerts"], "id": "focus-test",
+                "services": ["poster", "alerts", "deals"], "id": "focus-test",
             })
 
         with patch.dict(app.view_functions, index=index):
             ThumbnailStabilityTests.setUp(self)
         self.dialog = self.page.get_by_role("dialog", name="Resume services?")
         expect(self.dialog).to_be_focused()
+        expect(self.dialog).to_contain_text("Adurite Deals (18+)")
 
     def test_mouse_dismissal_keeps_buttons_and_main_tab_free_of_focus_outlines(self):
         expect(self.dialog).to_have_css("outline-style", "none")

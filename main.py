@@ -249,7 +249,7 @@ def _tray_image():
 
 
 _TRAY_SERVICES = [("poster", "Ad Poster"), ("alerts", "Trade Alerts"),
-                  ("deals", "Adurite Deals"), ("dsender", "Discord Sender")]
+                  ("deals", "Adurite Deals (18+)"), ("dsender", "Discord Sender")]
 # Services that can start from a named save: service -> (config section, key
 # recording which save last populated the section). Drives the submenu radios.
 _TRAY_SAVED = {"poster": ("poster", "active_save"),
@@ -604,9 +604,9 @@ def main():
         print(f"could not establish single-instance guard: {e}")
         return
     if _single_instance_handle is None:
-        message = "Rolimons is already running."
+        message = "Limdex Market is already running. Check the taskbar and notification area."
         try:
-            ctypes.windll.user32.MessageBoxW(0, message, "Rolimons", 0x40)
+            ctypes.windll.user32.MessageBoxW(0, message, "Limdex Market", 0x40)
         except Exception:
             print(message)
         return
@@ -615,8 +615,10 @@ def main():
     from core import config as core_config
     try:
         cfg = core_config.ensure_ready()
-    except Exception as e:
-        _fatal(f"config is unreadable: {e}")
+    except core_config.ConfigError as exc:
+        _fatal(str(exc))
+    except Exception:
+        _fatal("Cannot open local settings. Check folder permissions and close any files in use.")
     previous = cfg["app"].get("resume_services", [])
     resume_services = [name for name, _ in _TRAY_SERVICES if name in previous] if isinstance(previous, list) else []
     port = 5100
@@ -631,8 +633,8 @@ def main():
         # not as a silent traceback in a dead daemon thread
         from werkzeug.serving import make_server
         server = make_server("127.0.0.1", port, app, threaded=True)
-    except Exception as e:
-        _fatal(f"could not start the local server on port {port}: {e}")
+    except (Exception, SystemExit):
+        _fatal(f"Cannot open local port {port}. Check whether another app is using it and retry.")
     threading.Thread(target=server.serve_forever, daemon=True).start()
 
     # warm heavy lazy imports off the request path: discord.py-self alone is
@@ -749,11 +751,12 @@ def main():
         else:
             webview.start(_boot)
     except ImportError:
-        print(f"pywebview not available - server running at http://127.0.0.1:{port}")
-        while True:
-            time.sleep(3600)
-    except Exception as e:
-        _fatal(f"could not open the app window: {e}")
+        _fatal("Cannot load the desktop window. Check WebView2 and the Visual C++ runtime, then reinstall.")
+    except Exception:
+        _fatal("Cannot open the desktop window. Check WebView2 and the Visual C++ runtime.")
+    finally:
+        server.shutdown()
+        server.server_close()
 
 
 if __name__ == "__main__":

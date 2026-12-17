@@ -289,10 +289,8 @@ def ensure_ready(force=False):
     if os.path.isfile(path) and not force:
         try:
             loaded = _read_json(path)
-        except (json.JSONDecodeError, OSError) as e:
-            raise ConfigError(
-                f"Existing config at {path} is unreadable ({e}). "
-                f"Fix or delete it manually; nothing was overwritten.")
+        except (ValueError, OSError) as exc:
+            raise ConfigError("Cannot read data/config.json. Keep a copy and restore a valid backup.") from exc
         return _upgrade_loaded(loaded)
 
     cfg = json.loads(json.dumps(_DEFAULTS))
@@ -339,8 +337,9 @@ def _normalize_adurite_rate(cfg):
 
 
 def _upgrade_loaded(cfg):
-    if not isinstance(cfg, dict):
-        cfg = {}
+    if not isinstance(cfg, dict) or any(
+            key in cfg and not isinstance(cfg[key], dict) for key in _DEFAULTS):
+        raise ConfigError("Invalid settings in data/config.json. Keep a copy and restore a valid backup.")
     out = _deep_merge(_DEFAULTS, cfg)
     # _deep_merge shallow-copies the outer dict: nested sections still alias
     # _DEFAULTS, so every section touched below is replaced with its own dict

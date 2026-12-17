@@ -53,6 +53,20 @@ class TradeLoopInteractions(unittest.TestCase):
             self.page.keyboard.up('Control')
         expect(self.page.locator('.loop-drag-ghost')).to_have_count(0)
 
+    def test_enter_saves_loop_and_f2_opens_alert_item_filters(self):
+        field = self.page.get_by_label('Save name', exact=True)
+        field.fill('Fixture loop')
+        with self.page.expect_request(lambda r: '/api/loops' in r.url and r.method == 'POST') as save:
+            field.press('Enter')
+        self.assertEqual(save.value.post_data_json['name'], 'Fixture loop')
+        self.assertEqual(len(save.value.post_data_json['trades']), 3)
+        self.page.locator('[data-tab="alerts"]').click()
+        self.page.locator('#aInvCell').click()
+        self.page.locator('#ic_101').press('F2')
+        expect(self.page.locator('#filterModal')).to_be_visible()
+        self.page.keyboard.press('Escape')
+        expect(self.page.locator('#filterModal')).to_be_hidden()
+
     def test_small_drift_and_button_presses_do_not_drag_or_publish(self):
         row = self.page.locator('#loopList .loop-row').first
         box = row.locator('.loop-grip').bounding_box()

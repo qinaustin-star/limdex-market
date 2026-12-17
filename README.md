@@ -6,9 +6,11 @@ Plan trade ads, track wanted items and watch marketplace listings on Windows. Di
 
 [More offline examples](docs/screenshots.md) · [Architecture](docs/architecture.md) · [Limdex projects](https://github.com/qinaustin-star/limdex)
 
+Limdex is intended for ages 13+. Ages 13–17 should review setup and terms with a parent or guardian. **Adurite requires 18+**, including Deals, its alert links and the optional Adurite Helper. Follow each provider’s rules and use automation only with permission.
+
 ## Verify the source and ZIP
 
-Windows packages are built from source. No direct Windows binary download is offered. With repository access, check the owner and project against `qinaustin-star/limdex-market`. Start in an empty folder and save the commit ID.
+These instructions build a Windows ZIP from source. Limdex does not distribute Windows binaries on GitHub. Check the owner and project against `qinaustin-star/limdex-market`. Start in an empty folder and save the commit ID.
 
 ```powershell
 git clone https://github.com/qinaustin-star/limdex-market.git "Rolimons Ecosystem"
@@ -35,7 +37,7 @@ Check **Settings → System → About → System type**. Choose **x64** on 64-bi
 
 The ZIP includes Python. Install [WebView2 Evergreen](https://developer.microsoft.com/en-us/microsoft-edge/webview2/) and the Microsoft Visual C++ v14 runtime that matches the **app**, [x64](https://aka.ms/vc14/vc_redist.x64.exe) or [x86](https://aka.ms/vc14/vc_redist.x86.exe).
 
-Use a fresh installation folder away from the source checkout and older settings. Extract the entire ZIP into `Rolimons Ecosystem\dist`. Keep `RolimonsApp.exe` beside `_internal`. Read `README.txt` and the Windows component terms in `THIRD_PARTY_NOTICES.txt` before use. Back up the old installation with the app closed before updating. Startup can contact providers. Leave account fields empty on first inspection.
+Use a fresh installation folder away from the source checkout and older settings. Extract the entire ZIP into `Rolimons Ecosystem\dist`. Keep `RolimonsApp.exe` beside `_internal`. Read `README.txt` and agree to the Windows component conditions in `THIRD_PARTY_NOTICES.txt` before use. Distributors must obtain the required agreement for each build before delivery. Back up the old installation with the app closed before updating. Startup can contact providers. Leave account fields empty on first inspection.
 
 Open **Ad Poster** to inspect a draft. Check **Trade Alerts** or **Adurite Deals** before starting a service. If asked to resume, choose **Keep stopped** while reviewing.
 
@@ -43,9 +45,11 @@ Open **Ad Poster** to inspect a draft. Check **Trade Alerts** or **Adurite Deals
 
 If Adurite denies access, Deals stops. The first nonempty scan after starting Deals writes a single `UAID fields` line to `app.log` beside the executable. It records field names, types and counts. For troubleshooting, share just that line and keep the rest of the log private.
 
+[Troubleshoot startup, remove local data or reinstall](docs/setup.md#recovery-and-removal)
+
 ## Windows updates
 
-When a newer signed release is available, select the download arrow to see [what changed](CHANGELOG.md). Choose **Build update**, then **Restart and update** when your work is saved and tasks are stopped. **Settings → Check for updates** checks manually.
+When a newer release with signed update metadata is available, select the download arrow to see [what changed](CHANGELOG.md). Choose **Build update**, then **Restart and update** when your work is saved and tasks are stopped. **Settings → Check for updates** checks manually.
 
 The app builds locally with Git and Python 3.12 on Windows x64. [Update requirements and recovery](docs/setup.md#windows-updates)
 
@@ -53,7 +57,7 @@ The app builds locally with Git and Python 3.12 on Windows x64. [Update requirem
 
 Select the puzzle piece beside Settings or open **Settings → Extensions**. Each extension works independently. Keep Chrome open and allow about a minute for a connection. **Connected** confirms a recent local signal only. Check staging or sync setup separately.
 
-- [Catalog](https://github.com/qinaustin-star/limdex-catalog) stages IDs and filters through an optional Windows host. **Adurite Deals → Catalog** appears when connected and stays available for saved or applied items and saved filters.
+- [Catalog](https://github.com/qinaustin-star/limdex-catalog) uses the GitHub Chrome companion and optional Windows host to stage IDs and filters. The standalone Chrome and Firefox store editions cannot stage items or signal Market. **Adurite Deals → Catalog** appears when connected and stays available for saved or applied items and saved filters.
 - [Adurite Helper](adurite-extension/README.md) replaces the old Tampermonkey script. New alerts carry the item and price while the helper is connected. Otherwise they open the usual homepage. Clear **Use Adurite Helper when connected** and save to always use plain links.
 - [Credential Sync](https://github.com/qinaustin-star/limdex-trades/tree/main/extension) is the optional cookie importer for Trades and Market. Review its permissions and unencrypted local storage before opting in.
 

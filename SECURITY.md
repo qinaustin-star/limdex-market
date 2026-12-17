@@ -1,6 +1,6 @@
 # Report a security concern
 
-Use the repository’s **Security** tab and **Report a vulnerability** if available. Otherwise contact the maintainer through an established private channel. If neither is available, wait for a private channel. Do not put sensitive details in issues, discussions or pull requests.
+Use the repository’s **Security** tab and **Report a vulnerability** if available. If unavailable, ask [support@limdex.app](mailto:support@limdex.app) for a private reporting channel. Send only the product and version in that request. Wait for a verified private channel before sharing details. Do not put sensitive details in issues, discussions or pull requests.
 
 Include the affected version or commit, platform, observed impact and steps using synthetic data. Remove account names, file paths, tokens, private URLs and metadata from images. Never attach settings, session files, raw logs, real trades or recipient lists. If access may have leaked, stop affected services, revoke sessions and rotate the exposed secrets at their providers. Deleting a file leaves earlier copies intact.
 
@@ -23,6 +23,8 @@ Optional Catalog staging writes IDs and filter settings locally. The separate [C
 Chrome extensions use alarms to send a fixed message to Market on this PC at `127.0.0.1:5100` once a minute. A local process listening on that port could see the extension type and browser-supplied origin. Market keeps only a time per extension in memory for the current process. It does not scan profiles, store extension IDs or receive credentials from these signals.
 
 A signal is a hint for the UI and for adding public item details to new alert links. An unpacked extension ID varies by installation path, so another extension or local application could imitate it. It never grants access to a service or the app’s configuration. Disable automatic helper links if you share alerts across profiles and want plain links.
+
+[Remove local settings and revoke access](docs/setup.md#recovery-and-removal).
 
 ## Testing and releases
 

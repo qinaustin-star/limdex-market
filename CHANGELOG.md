@@ -1,5 +1,12 @@
 # Limdex Market releases
 
+## 0.2.1
+
+- Keep existing settings and cleared credentials intact when starting beside an older source installation.
+- Stop safely if settings are unreadable and explain how to recover when startup fails.
+- Restrict browser writes to the app’s own address and keep private views out of frames and caches.
+- Show the Adurite 18+ requirement in Deals, alerts and setup. Distinguish the Catalog companion from the store editions.
+
 ## 0.2.0
 
 - Review a new version from the download arrow. Build it while you work and choose when to restart.
