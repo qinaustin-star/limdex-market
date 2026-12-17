@@ -1,7 +1,7 @@
 import unittest
 from unittest.mock import patch
 
-from core import catalog, inventory, routility_aliases
+from core import catalog, inventory, rate_limits, routility_aliases, routility_public
 
 
 class Response:
@@ -31,6 +31,7 @@ class RoutilityAliasesTest(unittest.TestCase):
 
     def setUp(self):
         routility_aliases._reset_for_tests()
+        self.enterContext(patch.object(rate_limits, "_deadlines", {}))
 
     def test_fetches_only_valid_ids_and_acronyms_without_credentials(self):
         calls = []
@@ -42,13 +43,13 @@ class RoutilityAliasesTest(unittest.TestCase):
         result = routility_aliases.get_aliases(fetcher=get, now=100)
         self.assertEqual(result, {"101": ["xyz"], "202": ["xyz"]})
         self.assertEqual(calls[0][1]["allow_redirects"], False)
-        self.assertNotIn("headers", calls[0][1])
+        self.assertEqual(calls[0][1]["headers"], {"User-Agent": routility_public.USER_AGENT})
 
     def test_prices_identify_rap_fallback_without_changing_the_number(self):
         class PriceResponse(Response):
             text = '{"items":[{"id":"101","value":0,"rap":800},{"id":"202","value":1200,"rap":900}]}'
 
-        with patch.object(routility_aliases.requests, "get", return_value=PriceResponse()):
+        with patch("requests.Session.get", return_value=PriceResponse()):
             prices = routility_aliases.get_prices()
 
         self.assertEqual(prices["101"]["routility_value"], 800)

@@ -6,12 +6,12 @@ from uuid import uuid4
 
 import requests
 
-from core import ad_valuation, rate_limits, state
+from core import ad_valuation, rate_limits, routility_public, state
 from core.routility_aliases import trade_bundle_ids as bundle_item_ids
 
-ORIGIN = "https://routility.io"
-ADS = ORIGIN + "/api/ads/"
-FEED_SCOPE = ("routility_ads",)
+ORIGIN = routility_public.ORIGIN
+ADS = routility_public.ADS
+FEED_SCOPE = routility_public.SCOPE
 PAGE_SIZE = 24
 MAX_PAGES = 5
 MAX_ROBUX = 10**9
@@ -211,11 +211,7 @@ def fetch_ads(since, stopped):
     for page in range(MAX_PAGES):
         if stopped():
             break
-        response = requests.get(ADS, params={"page": page}, timeout=10, allow_redirects=False)
-        if response.status_code in (429, 503):
-            delay, _ = rate_limits.rate_delay(
-                "routility", response.status_code, response.headers, fallback_delay=60)
-            rate_limits.defer(FEED_SCOPE, max(1, delay or 60))
+        response = routility_public.get(page=page)
         response.raise_for_status()
         payload = response.json()
         rows = payload.get("ads") if isinstance(payload, dict) else None

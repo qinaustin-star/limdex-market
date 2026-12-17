@@ -43,6 +43,23 @@ def backoff(base, attempt):
     return random.uniform(ceiling / 2, ceiling)
 
 
+def _origin(h, now):
+    # Server Date avoids turning local clock drift into an early retry.
+    server = _date(h.get("date"))
+    return server + (number(h.get("age")) or 0) if server is not None else now
+
+
+def retry_after(headers, *, wall_now=None):
+    """Parse an HTTP Retry-After independently of provider and status."""
+    h = headers_of(headers)
+    raw = h.get("retry-after")
+    delay = number(raw)
+    if delay is None and (date := _date(raw)) is not None:
+        now = time.time() if wall_now is None else wall_now
+        delay = max(0, date - _origin(h, now))
+    return delay
+
+
 def rate_delay(profile, status, headers, body=None, *, wall_now=None, fallback_delay=2):
     h = headers_of(headers)
     if h.get("cf-mitigated", "").lower() == "challenge":
@@ -51,14 +68,8 @@ def rate_delay(profile, status, headers, body=None, *, wall_now=None, fallback_d
     if status not in (429, 503) and not (200 <= status < 300 and exhausted):
         return None, ""
     now = time.time() if wall_now is None else wall_now
-    # Server Date avoids turning local clock drift into an early retry.
-    server = _date(h.get("date"))
-    origin = server + (number(h.get("age")) or 0) if server is not None else now
     hints = []
-    raw = h.get("retry-after")
-    delay = number(raw)
-    if delay is None and (date := _date(raw)) is not None:
-        delay = max(0, date - origin)
+    delay = retry_after(h, wall_now=now)
     if delay is not None:
         hints.append(delay)
     if profile == "discord" and isinstance(body, dict):
@@ -66,6 +77,7 @@ def rate_delay(profile, status, headers, body=None, *, wall_now=None, fallback_d
             hints.append(delay)
     if hints:
         return max(hints), "retry_after"
+    origin = _origin(h, now)
     reset = _numbers(h.get("x-ratelimit-reset", ""))
     if profile == "discord":
         after = _numbers(h.get("x-ratelimit-reset-after", ""))

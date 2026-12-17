@@ -1,4 +1,4 @@
-"""Anonymous, bounded-cache Routility item metadata for canonical items.
+"""Anonymous, bounded-cache RoUtility item metadata for canonical items.
 
 Only validated public-feed fields are kept: acronym aliases, boolean item
 flags, and the explicit `bundleId` identity mapping. A row without a valid
@@ -11,11 +11,10 @@ import re
 import threading
 import time
 
-import requests
-
+from core import routility_public
 from core.ad_valuation import amount
 
-URL = "https://routility.io/api/public/items"
+URL = routility_public.ITEMS
 _ID = re.compile(r"[1-9][0-9]*\Z")
 _DEMAND_LEVELS = ("terrible", "very low", "low", "normal", "high", "very high", "amazing", "rare", "demand rare", "low demand rare")
 _lock = threading.Lock()
@@ -90,26 +89,28 @@ def _copy(items):
 
 def get_items(fetcher=None, now=None):
     """Canonical id -> {aliases, badges, bundle} from the anonymous feed."""
-    now = time.time() if now is None else now
+    clock = time.monotonic if now is None else lambda: now
     with _lock:
-        if _cache["loaded"] and now - _cache["at"] < 60:
-            return _copy(_cache["items"])
-        if now < _cache["retry_at"]:
-            return _copy(_cache["items"]) if now - _cache["at"] <= 300 else {}
+        start = clock()
+        if (_cache["loaded"] and start - _cache["at"] < 60) or start < _cache["retry_at"]:
+            return _copy(_cache["items"]) if start - _cache["at"] <= 300 else {}
         try:
-            response = (fetcher or requests.get)(URL, timeout=(2, 5), allow_redirects=False)
-            if response.status_code != 200 or response.url != URL:
+            response = routility_public.get(fetcher=fetcher)
+            if response.status_code != 200:
                 raise ValueError("unexpected Routility response")
             payload = json.loads(response.text)
             if not isinstance(payload, dict) or not isinstance(payload.get("items"), list):
                 raise ValueError("invalid Routility catalog")
             items = _parse(payload)
-            _cache.update(at=now, retry_at=0.0, items=items, loaded=True)
+            _cache.update(at=clock(), retry_at=0.0, items=items, loaded=True)
+        except routility_public.CoolingDown:
+            # Keep the shared deadline. A read just before it expires must
+            # not silently extend the cooldown.
+            pass
         except Exception:
-            _cache["retry_at"] = now + 30
-            if now - _cache["at"] > 300:
-                return {}
-        return _copy(_cache["items"])
+            _cache["retry_at"] = clock() + 30
+        # A slow failed request can cross the five-minute stale boundary.
+        return _copy(_cache["items"]) if clock() - _cache["at"] <= 300 else {}
 
 
 def get_aliases(fetcher=None, now=None):
