@@ -745,7 +745,11 @@
   .extra-enable:checked::after{border-color:#fff}
   .extra-enable{flex:none}
   .invgrid{grid-template-columns:repeat(7,minmax(0,1fr))}
-@media(max-width:959px){.invgrid{grid-template-columns:repeat(auto-fill,minmax(120px,1fr))}}
+@media(max-width:700px){.invgrid{grid-template-columns:repeat(auto-fill,minmax(110px,1fr))}}
+/* Only owned inventory tiles have both a copy count and a hold count. */
+@media(max-width:959px){
+  #invGrid,#customGrid{grid-template-columns:repeat(auto-fill,minmax(120px,1fr))}
+}
 @media(max-width:1024px){
   .invcard .invcopies{left:3px}
   .invcard:has(.invcopies) .cbadge{right:3px}
