@@ -2100,6 +2100,10 @@ async function saveCfg(section){
     if(savedDraft[sessionIndex] !== sessionBaseline)
       body.poster.routility_manual_session = savedDraft[sessionIndex].trim() || null;
   }
+  const blacklistIndex = body.adurite?.blacklist_ids ? settingsFields.indexOf($("s_blacklist_ids")) : -1;
+  if(blacklistIndex >= 0){
+    body.adurite.blacklist_previous = (baseline[blacklistIndex] || "").split(",").filter(Boolean).map(Number);
+  }
   let r;
   try{
     r = await fetch("/api/config",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
@@ -2108,6 +2112,22 @@ async function saveCfg(section){
     return;
   }
   if(r.ok){
+    if(blacklistIndex >= 0){
+      const saved = await r.json().catch(()=>null);
+      delete body.adurite.blacklist_previous;
+      if(Array.isArray(saved?.blacklist_ids)){
+        const merged = saved.blacklist_ids;
+        const field = settingsFields[blacklistIndex];
+        // Keep any edits made while the save was in flight.
+        const draft = new Set(body.adurite.blacklist_ids);
+        const current = new Set(blacklistPicker.ids());
+        const pending = merged.filter(id=>!draft.has(id) || current.has(id));
+        for(const id of current) if(!draft.has(id)) pending.push(id);
+        blacklistPicker.load(pending);
+        savedDraft[blacklistIndex] = merged.join(",");
+        body.adurite.blacklist_ids = merged;
+      }
+    }
     if(isolated){
       for(const [group,patch] of Object.entries(body)) Object.assign(cfg[group] ??= {}, patch);
       saveBaselines.settings = JSON.stringify(savedDraft);
@@ -3090,7 +3110,7 @@ const blacklistPicker = (()=>{
     if(catalog.has(query) && !selected.has(query)) ranks[0].push(query);
     for(const [id,row] of catalog){
       if(selected.has(id) || id===query) continue;
-      const rank = !query ? 3 : row.aliases.includes(query) ? 1 :
+      const rank = !query ? 3 : row.aliases.includes(query) || row.lower === query ? 1 :
         row.aliases.some(a=>a.startsWith(query)) ? 2 :
         row.lower.includes(query) || id.includes(query) ? 3 : -1;
       if(rank>=0 && ranks[rank].length<20) ranks[rank].push(id);
@@ -3143,8 +3163,9 @@ const blacklistPicker = (()=>{
     const text = e.clipboardData?.getData("text").trim();
     if(!text || !/^[\d,;\s]+$/.test(text)) return;
     const ids = text.split(/[,;\s]+/).filter(Boolean);
-    if(ids.length<2 || !ids.every(valid)) return;
+    if(ids.length<2) return;
     e.preventDefault();
+    if(!ids.every(valid)){ flashSaved("settings",false,"Invalid item ID."); return; }
     ids.forEach(id=>selected.add(id));
     commit();
   });

@@ -250,7 +250,13 @@ def create_app(*, resume_services=()):
         adurite = body.get("adurite")
         if "adurite" in body and not isinstance(adurite, dict):
             return jsonify({"error": "Adurite settings must be a JSON object"}), 400
+        previous_ids = None
         if isinstance(adurite, dict):
+            if "blacklist_previous" in adurite:
+                previous_ids = adurite.pop("blacklist_previous")
+                for ids in (previous_ids, adurite.get("blacklist_ids")):
+                    if not isinstance(ids, list) or any(type(i) is not int or not 0 < i < 2**53 for i in ids):
+                        return jsonify({"error": "Invalid blacklist item ID."}), 400
             if "max_rate" in adurite:
                 rate = adurite["max_rate"]
                 if type(rate) not in (int, float) or not 0 < rate <= MAX_RATE:
@@ -341,6 +347,18 @@ def create_app(*, resume_services=()):
         # something else writes another section would otherwise drop one of
         # them without any error. See core.config.config_edit.
         with core_config.config_edit() as cfg:
+            if previous_ids is not None:
+                # An alert link can add a blacklist entry while Settings is open.
+                # Apply only this editor's changes to the latest saved list.
+                before = set(previous_ids)
+                edited = adurite["blacklist_ids"]
+                removed = before.difference(edited)
+                current = cfg.get("adurite", {}).get("blacklist_ids") or []
+                merged = dict.fromkeys(int(i) for i in current
+                                       if str(i).isascii() and str(i).isdigit() and len(str(i)) <= 16
+                                       and 0 < int(i) < 2**53 and int(i) not in removed)
+                merged.update(dict.fromkeys(i for i in edited if i not in before))
+                adurite["blacklist_ids"] = list(merged)
             if isinstance(poster, dict) and isinstance(poster.get("trade_loop"), list) and "trade_loops" not in poster:
                 cfg["poster"].pop("trade_loops", None)
             for section, values in body.items():
@@ -357,6 +375,8 @@ def create_app(*, resume_services=()):
             core_config.save_config(cfg)
         from core import debug as _debug
         _debug.dlog("server", f"config saved: sections={sorted(body.keys())}")
+        if previous_ids is not None:
+            return jsonify(ok=True, blacklist_ids=adurite["blacklist_ids"])
         return jsonify({"ok": True})
 
     # ---- inventory + catalog (trade-alert list pickers) ----

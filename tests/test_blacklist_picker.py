@@ -37,7 +37,7 @@ class BlacklistPickerTests(unittest.TestCase):
         self.requests += 1
         rows = [{"id": str(n), "name": f"Crystal {n}", "acronym": "GEMSTONE"}
                 for n in range(1000, 3400)]
-        rows += [{"id": "303", "name": "Crown"}, {"id": "101", "name": "Green", "acronym": "GEM"},
+        rows += [{"id": "303", "name": "Crown"}, {"id": "999", "name": "Crystal"}, {"id": "101", "name": "Green", "acronym": "GEM"},
                  {"id": "202", "name": "Violet", "search_aliases": ["gem"]}]
         route.fulfill(json={"rows": rows})
 
@@ -51,6 +51,8 @@ class BlacklistPickerTests(unittest.TestCase):
     def test_saved_ids_keyboard_ranking_and_local_search(self):
         self.group.click()
         expect(self.page.locator("#blackSelected")).to_contain_text("Crown")
+        self.search.fill("Crystal")
+        expect(self.rows.first).to_have_text("Crystal")
         self.search.fill("Gem")
         expect(self.rows).to_have_count(20)
         expect(self.rows.first).to_have_text("Green")
@@ -64,7 +66,8 @@ class BlacklistPickerTests(unittest.TestCase):
         self.rows.first.click()
         self.save.click()
         expect(self.save).to_be_disabled()
-        self.assertEqual(self.posts[-1], {"adurite": {"blacklist_ids": [303, 404, 202, 101]}})
+        self.assertEqual(self.posts[-1], {"adurite": {"blacklist_ids": [303, 404, 202, 101],
+                                                     "blacklist_previous": [303, 404]}})
         self.page.evaluate("loadCfg()")
         self.page.evaluate("openSettings()")
         self.group.click()
@@ -74,6 +77,19 @@ class BlacklistPickerTests(unittest.TestCase):
         expect(self.save).to_be_disabled()
         self.assertEqual(self.posts[-1]["adurite"]["blacklist_ids"], [303, 202, 101])
         self.assertEqual(self.requests, 1)
+
+    def test_concurrent_alert_addition_appears_after_save_and_can_be_removed(self):
+        self.group.click()
+        self.paste("303 101")
+        self.page.route("**/api/config", lambda r: r.fulfill(json={
+            "ok": True, "blacklist_ids": [303, 404, 202, 101]}), times=1)
+        self.save.click()
+        expect(self.save).to_be_disabled()
+        self.page.get_by_role("button", name="+1 more").click()
+        self.page.get_by_role("button", name="Remove Violet").click()
+        self.save.click()
+        expect(self.save).to_be_disabled()
+        self.assertEqual(self.posts[-1]["adurite"]["blacklist_previous"], [303, 404, 202, 101])
 
     def test_offline_paste_deduplicates_without_loss_and_escape_keeps_settings(self):
         self.page.route("**/api/catalog/choices", lambda route: route.abort())
@@ -87,6 +103,7 @@ class BlacklistPickerTests(unittest.TestCase):
         expect(self.save).to_be_disabled()
         self.assertEqual(self.posts[-1]["adurite"]["blacklist_ids"], [303, 404, 123, 158380697314856])
         self.paste("101 99999999999999999999")
+        expect(self.page.locator("#settingsSaved")).to_contain_text("Invalid item ID")
         expect(self.save).to_be_disabled()
 
     def test_compact_dropdown_above_input_does_not_shift_settings(self):

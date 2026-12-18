@@ -42,6 +42,18 @@ class TestBlacklistEndpoint(unittest.TestCase):
         self.assertEqual(self._stored(), [42])
         self.assertIn("Already blacklisted", r.get_data(as_text=True))
 
+    def test_picker_edits_preserve_concurrent_alert_additions_and_removals(self):
+        self.app.post("/api/blacklist", data={"item_id": "42"})
+        self.app.post("/api/blacklist", data={"item_id": "99"})
+        patch = {"adurite": {"blacklist_previous": [42, 51], "blacklist_ids": [51, 63]}}
+        response = self.app.post("/api/config", json=patch)
+        self.assertEqual(response.get_json(), {"ok": True, "blacklist_ids": [99, 63]})
+        self.assertEqual(self._stored(), [99, 63])
+        self.assertNotIn("blacklist_previous", core_config.ensure_ready()["adurite"])
+        patch["adurite"]["blacklist_ids"] = [True]
+        self.assertEqual(self.app.post("/api/config", json=patch).status_code, 400)
+        self.assertEqual(self._stored(), [99, 63])
+
     def test_get_is_read_only(self):
         # Discord unfurls links in messages: a GET must never mutate.
         r = self.app.get("/api/blacklist?item_id=42&name=Dominus")
