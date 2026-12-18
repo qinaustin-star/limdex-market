@@ -140,7 +140,7 @@ class TestEvaluate(unittest.TestCase):
 
     def test_drop_hides_collapsed_item(self):
         html = ('<script>var item_details = {"1:888":["Collapsed","asset:8",0,1,2,'
-                '900,1,3,100,1,1,10,5,0,0,"CO",1303,0,0,null,null,null,1303,'
+                '900,1,3,100,1,1,10,5,0,0,"CO",3500,0,0,null,null,null,3500,'
                 '"thumb",1,888]};</script>')
         blob = fx.parse_item_details(html)
         ids, _ = fx.evaluate_filters(self._drop(), blob)
@@ -149,14 +149,22 @@ class TestEvaluate(unittest.TestCase):
             self._drop(whitelist=[888]), blob)
         self.assertEqual(ids, [888])
 
-    def test_drop_needs_tier_below_value(self):
-        ids, _ = fx.evaluate_filters(
-            self._drop(tiers=[20000, 5000]), BLOB)
-        self.assertEqual(len(ids), 4)
+    def test_fixed_tiers_ignore_staged_one_offs_and_keep_empty_steps(self):
+        self.assertEqual(len(fx.DEFAULT_VALUE_TIERS), 41)
+        item = list(BLOB["1:1028606"])
+        cfg = {"tiers": [1000, 25000, 38000], "price_ranges": [{"low": 0, "high": 100000, "tol": 200}]}
+        for value, price, dropped in ((3000, 1000, False), (26000, 24500, False),
+                                      (42000, 39000, True), (100000, 94000, True),
+                                      (100001, 100, False)):
+            with self.subTest(value=value):
+                item[fx.VALUE] = value
+                item[fx.RAP] = item[fx.BP] = price
+                self.assertEqual(fx._is_drop_candidate(item, cfg), dropped)
+                self.assertFalse(fx._is_drop_candidate(item, dict(cfg, whitelist=["1028606"])))
 
     def test_drop_projected_is_bp_only(self):
         html = ('<script>var item_details = {"1:777":["Proj","asset:8",0,1,2,'
-                '900,1,1,5000,1,1,10,5,0,0,"PI",1000,0,0,1,null,null,1000,'
+                '900,1,1,5000,1,1,10,5,0,0,"PI",3500,0,0,1,null,null,3500,'
                 '"thumb",1,777]};</script>')
         blob = fx.parse_item_details(html)
         ids, _ = fx.evaluate_filters(self._drop(tiers=[20000, 1200, 950],
@@ -166,7 +174,7 @@ class TestEvaluate(unittest.TestCase):
             self._drop(max_value_threshold=1000, tiers=[20000, 500]), blob)
         self.assertEqual(ids, [777])
 
-    def test_drop_without_tiers_hides_nothing(self):
+    def test_drop_without_price_ranges_hides_nothing(self):
         ids, _ = fx.evaluate_filters(
             {"rcf_drop_enabled": "true", "rcf_drop_cfg": json.dumps(
                 {"max_value_threshold": 100000, "price_ranges": [],

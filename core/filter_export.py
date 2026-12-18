@@ -300,16 +300,18 @@ def _custom_value(item, fid):
     return None
 
 
+# Match Catalog and Trades even when replaying an older staged filter.
+DEFAULT_VALUE_TIERS = (
+    3000, 3500, 4000, 4500, 5000, 6000, 7000, 8000, 9000, 10000,
+    11000, 12000, 13000, 14000, 15000, 16000, 18000, 20000, 22000, 24000,
+    26000, 28000, 30000, 32000, 35000, 38000, 40000, 42000, 45000, 48000,
+    50000, 55000, 60000, 65000, 70000, 75000, 80000, 85000, 90000, 95000,
+    100000,
+)
+
+
 def _is_drop_candidate(item, cfg):
     """Mirror of the extension's isDropCandidate (content.js)."""
-    try:
-        tiers = [float(t) for t in (cfg.get("tiers") or [])
-                 if isinstance(t, (int, float)) or str(t).strip()]
-        tiers = [t for t in tiers if t > 0]
-    except (TypeError, ValueError):
-        return False
-    if not tiers:
-        return False
     value = _numf(_get(item, VALUE))
     if value is None or value <= 0:
         value = _numf(_get(item, DEFAULT_VALUE))
@@ -324,7 +326,7 @@ def _is_drop_candidate(item, cfg):
     if str(_get(item, ITEM_ID)) in [str(w) for w in whitelist]:
         return False
     prev = None
-    for t in tiers:
+    for t in DEFAULT_VALUE_TIERS:
         if t < value:
             prev = t
     if prev is None:
