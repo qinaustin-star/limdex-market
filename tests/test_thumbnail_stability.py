@@ -108,22 +108,32 @@ class ThumbnailStabilityTests(unittest.TestCase):
                     return copies.width>0 && held.width>0 && copies.right+2<=held.left;
                 }"""), (count, width))
 
-    def test_held_offer_badges_clear_the_count_in_narrow_windows(self):
+    def test_both_trade_sides_and_held_offer_badges_fit_in_compact_windows(self):
         self.page.evaluate("""() => {
             Object.assign(customCards.find(c=>c.id==='101'), {
-              held:1, badges:['projected','hyped','hoarded','rare']
+              held:10000, badges:['projected','hyped','hoarded','rare']
             });
             customSel=['101'];
+            armedReq=0;
             renderBuilder();
         }""")
         tile = self.page.locator('#offSlots .slot').first
-        for width in (320, 367, 368, 375, 376, 960):
-            self.page.set_viewport_size({'width':width,'height':750})
+        for width in (320, 367, 368, 375, 376, 390, 480, 599, 600, 620, 621, 680, 768, 900, 901, 960):
+            self.page.set_viewport_size({'width':width,'height':600})
+            self.assertTrue(self.page.evaluate("""() => {
+                const offer=$('pOffCell').getBoundingClientRect();
+                const request=$('pReqCell').getBoundingClientRect();
+                const slot=$('reqSlots').firstElementChild;
+                return offer.top===request.top && offer.left>=0 && offer.right<request.left &&
+                  request.right<=innerWidth && Math.max(offer.bottom,request.bottom)<=innerHeight &&
+                  slot.textContent.trim()==='SELECT' && slot.scrollWidth<=slot.clientWidth;
+            }"""), width)
             self.assertTrue(tile.evaluate("""slot => {
                 const area=slot.getBoundingClientRect();
                 const count=slot.querySelector('.cbadge').getBoundingClientRect();
                 const icons=[...slot.querySelectorAll('.item-badge img')].map(e=>e.getBoundingClientRect());
-                return icons.length===4 && icons.every(b=>b.width>0 && b.left>=area.left &&
+                return count.left>=area.left && count.right<=area.right &&
+                  icons.length===4 && icons.every(b=>b.width>0 && b.left>=area.left &&
                   b.right<=area.right && b.top>count.bottom && b.bottom<=area.bottom);
             }"""), width)
 

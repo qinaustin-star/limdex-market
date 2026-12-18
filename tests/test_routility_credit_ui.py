@@ -15,12 +15,17 @@ class RoUtilityCreditTests(unittest.TestCase):
     def credit(self, scope):
         link = self.page.locator(scope).get_by_role("link", name="Data from RoUtility", exact=True)
         self.assertTrue(link.is_visible(), scope)
+        self.assertEqual(link.inner_text().strip(), "")
+        self.assertEqual(link.locator("img").get_attribute("src"), "/static/routility.png")
+        self.assertEqual(link.get_attribute("draggable"), "false")
+        expect(link.locator("svg")).to_be_visible()
         self.assertEqual(link.get_attribute("href"), "https://routility.io/")
         self.assertEqual(link.get_attribute("target"), "_blank")
         self.assertEqual(set(link.get_attribute("rel").split()), {"noopener", "noreferrer"})
         self.assertTrue(link.evaluate("""link => {
             const box = link.getBoundingClientRect();
-            return box.left >= 0 && box.right <= innerWidth && box.bottom <= innerHeight &&
+            return box.width >= 24 && box.height >= 24 && box.left >= 0 &&
+              box.right <= innerWidth && box.top >= 0 && box.bottom <= innerHeight &&
               document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2) === link;
         }"""))
         return link
@@ -47,13 +52,27 @@ class RoUtilityCreditTests(unittest.TestCase):
         page.locator('button[data-tab="dsender"]').click()
         expect(page.locator("header a.data-credit")).to_be_hidden()
 
+    def test_header_shows_the_source_logo_once_when_cycling_prices(self):
+        page = self.page
+        button = page.locator("#alertDisplayBasis")
+        original = button.bounding_box()
+        for step, basis in enumerate(("rolimons_value", "routility_value", "rolimons_value")):
+            if step:
+                button.click()
+            page.wait_for_function("b => displayValueBasis === b && !basisSaving", arg=basis)
+            self.credit("header")
+            self.assertEqual(button.bounding_box(), original)
+            expect(page.locator('header img[src="/static/routility.png"]:visible')).to_have_count(1)
+
     def test_value_dialog_credit_follows_basis_and_preserves_tab_order(self):
         page = self.page
         page.evaluate("openFilter('101')")
         button = page.locator("#alertFilterBasis")
-        for _ in range(2):
+        for name in ("RoUtility", "USD"):
             button.click()
             link = self.credit("#filterModal")
+            expect(button).to_have_text(name)
+            expect(page.locator('#filterModal img[src="/static/routility.png"]:visible')).to_have_count(1)
             button.press("Tab")
             expect(link).to_be_focused()
             link.press("Tab")
