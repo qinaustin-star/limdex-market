@@ -51,13 +51,14 @@ def _ctx(**kw):
 
 CATALOG = {"1": ["A", "", 1500, 2000], "2": ["B", "", 900, 1000],
            "101": ["C", "", 500, 1000], "102": ["D", "", 900, 1000]}
-GOOD_ADS = [[1, 0, 7, "P", {"items": [101]}, {"items": [102], "tags": []}]]
-GOOD_DETAILS = {"101": ["C", "", 500, 1000, None, None], "102": ["D", "", 900, 1000, None, None]}
+GOOD_ADS = [{"id": 1, "created_at": 1797544878, "player_id": 7, "player_name": "P",
+             "offer": {"items": [{"item_id": 101, "item_type": 1}]},
+             "request": {"items": [{"item_id": 102, "item_type": 1}], "tags": []}}]
+GOOD_DETAILS = {key: row + [None, 3, 1, 0] for key, row in CATALOG.items()}
 
 
-def _page(ads=GOOD_ADS, details=GOOD_DETAILS):
-    return ("<script>var trade_ads = %s; var item_details = %s;</script>"
-            % (json.dumps(ads), json.dumps(details)))
+def _page(ads=GOOD_ADS):
+    return json.dumps({"trade_ads": ads})
 
 
 class TestSendBoundary(unittest.TestCase):
@@ -146,8 +147,8 @@ class TestOfferRapFailClosed(unittest.TestCase):
     def _post_one(self, offering, robux, catalog):
         svc = ap.AdPosterService()
         entry = {"kind": "custom", "offering": offering,
-                 "offer_robux": robux, "asking_ids": [], "asking_tags": []}
-        copies = [{"asset_id": str(a), "name": "x", "is_on_hold": False}
+                 "offer_robux": robux, "asking_ids": [], "asking_tags": [0]}
+        copies = [{"asset_id": str(a), "name": "x", "is_on_hold": False, "is_bundle": False}
                   for a in offering]
         with mock.patch("core.inventory.fetch_collectibles",
                         return_value=copies), \
@@ -253,7 +254,7 @@ class TestPosterStopBoundary(unittest.TestCase):
         self.addCleanup(release.set)
         posted = []
 
-        def fake_post(trade, pid, roli):
+        def fake_post(trade, pid, roli, bundle_ids):
             entered.set()
             release.wait(10)
             posted.append(trade)
@@ -530,13 +531,14 @@ class TestScrapeHealth(unittest.TestCase):
         r.headers = headers or {}
         return r
 
-    def _scrape(self, text=None, status=200, exc=None, headers=None):
+    def _scrape(self, text=None, status=200, exc=None, headers=None, details=GOOD_DETAILS):
         sess = mock.Mock()
         if exc is not None:
             sess.get.side_effect = exc
         else:
             sess.get.return_value = self._resp(status, text or "", headers)
-        with mock.patch.object(self.svc, "_http", return_value=sess):
+        with (mock.patch.object(self.svc, "_http", return_value=sess),
+              mock.patch.object(self.svc, "_catalog", return_value=(details, set()))):
             return self.svc.scrape()
 
     def test_403_blocked(self):
@@ -565,31 +567,20 @@ class TestScrapeHealth(unittest.TestCase):
         self.assertEqual(cm.exception.stage, "fetch")
         self.assertNotIn("last_http_status", self.svc._stats)
 
-    def test_missing_variables_extraction(self):
-        with self.assertRaises(ta.ScrapeError) as cm:
-            self._scrape("<html>no variables here</html>")
-        self.assertEqual(cm.exception.stage, "extraction")
-
-    def test_bad_json_extraction(self):
-        with self.assertRaises(ta.ScrapeError) as cm:
-            self._scrape("<script>var trade_ads = [{oops];</script>")
-        self.assertEqual(cm.exception.stage, "extraction")
-
-    def test_missing_details_extraction(self):
-        with self.assertRaises(ta.ScrapeError) as cm:
-            self._scrape("<script>var trade_ads = [];</script>")
-        self.assertEqual(cm.exception.stage, "extraction")
+    def test_unreadable_or_unsuccessful_feed(self):
+        for body in ("<html>blocked</html>", "{oops", "{}", '{"success":false,"trade_ads":[]}'):
+            with self.subTest(body=body), self.assertRaises(ta.ScrapeError) as cm:
+                self._scrape(body)
+            self.assertEqual(cm.exception.stage, "extraction")
 
     def test_wrong_container_schema(self):
         with self.assertRaises(ta.ScrapeError) as cm:
-            self._scrape("<script>var trade_ads = {\"a\": 1}; "
-                         "var item_details = {};</script>")
+            self._scrape('{"trade_ads":{}}')
         self.assertEqual(cm.exception.stage, "schema")
 
     def test_details_wrong_container_schema(self):
         with self.assertRaises(ta.ScrapeError) as cm:
-            self._scrape("<script>var trade_ads = []; "
-                         "var item_details = [1];</script>")
+            self._scrape(_page(), details=[])
         self.assertEqual(cm.exception.stage, "schema")
 
     def test_all_malformed_schema_failure(self):
@@ -599,19 +590,17 @@ class TestScrapeHealth(unittest.TestCase):
 
     def test_nonempty_ads_empty_details_fails(self):
         with self.assertRaises(ta.ScrapeError) as cm:
-            self._scrape(_page(ads=GOOD_ADS, details={}))
+            self._scrape(_page(), details={})
         self.assertEqual(cm.exception.stage, "extraction")
 
     def test_empty_trade_ads_not_filled_by_fallback(self):
-        text = ("<script>var trade_ads = []; var trade_ads_full = %s; "
-                "var item_details = %s;</script>"
-                % (json.dumps(GOOD_ADS), json.dumps(GOOD_DETAILS)))
+        text = json.dumps({"trade_ads": [], "trade_ads_full": GOOD_ADS})
         self.assertEqual(self._scrape(text), [])
         self.assertEqual(self.svc._stats["scan_state"], "empty")
         self.assertIn("last_parse_at", self.svc._stats)
 
     def test_valid_empty_page(self):
-        self.assertEqual(self._scrape(_page(ads=[], details={})), [])
+        self.assertEqual(self._scrape(_page(ads=[])), [])
         self.assertEqual(self.svc._stats["scan_state"], "empty")
         self.assertIn("last_parse_at", self.svc._stats)
 
@@ -663,6 +652,7 @@ class TestScanSummaries(unittest.TestCase):
 
         sleep_patch = mock.patch.object(svc, "sleep", side_effect=stop_after_wait)
         patches = [mock.patch.object(svc, "_cfg", return_value={}),
+                   mock.patch.object(svc, "_catalog", return_value=(GOOD_DETAILS, set())),
                    mock.patch("core.config.ensure_ready",
                               return_value={"app": {}}),
                    sleep_patch]
@@ -681,7 +671,7 @@ class TestScanSummaries(unittest.TestCase):
         for p in patches:
             self.addCleanup(p.stop)
         svc.run()
-        return started[2]
+        return started[patches.index(sleep_patch)]
 
     def test_scrape_failure_counts_once_no_fake_summary(self):
         svc = ta.TradeAlertsService()
@@ -706,7 +696,7 @@ class TestScanSummaries(unittest.TestCase):
     def test_empty_scan_summary(self):
         svc = ta.TradeAlertsService()
         r = mock.Mock(status_code=200,
-                      text=_page(ads=[], details={}), headers={})
+                      text=_page(ads=[]), headers={})
         now = 1_700_000_000
         with mock.patch.object(ta.time, "time", return_value=now):
             self._run_once(

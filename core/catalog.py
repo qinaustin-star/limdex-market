@@ -16,6 +16,21 @@ CATALOG_TTL = 1800
 _CACHE = {"at": 0.0, "data": None, "bundles": None}
 
 
+class ItemCatalog(dict):
+    """Keep item types tied to the prices from the same API response."""
+    def __init__(self, assets, bundles):
+        super().__init__(assets)
+        self.collisions = frozenset(self.keys() & bundles.keys())
+        self.update(bundles)
+        self.bundles = frozenset(bundles)
+
+
+def catalog_bundles(details):
+    if isinstance(details, ItemCatalog):
+        return details.bundles
+    return _CACHE.get("bundles") or set()
+
+
 def fetch_itemdetails(fetcher=None):
     """Raw itemdetails v3 payload (assets + bundles merged into one dict)."""
     get = fetcher or requests.get
@@ -23,16 +38,19 @@ def fetch_itemdetails(fetcher=None):
     response.raise_for_status()
     data = response.json()
     bundles = data.get("bundles", {})
-    _CACHE["bundles"] = {str(k) for k in bundles} if isinstance(bundles, dict) else set()
-    return {**data.get("assets", {}), **bundles}
+    assets = data.get("assets", {})
+    if (data.get("success") is False or not isinstance(bundles, dict)
+            or not isinstance(assets, dict) or not (assets or bundles)):
+        raise ValueError("invalid item catalog")
+    return ItemCatalog(assets, bundles)
 
 
 def get_catalog(fetcher=None, now=None):
     """Catalog dict, refreshed at most every CATALOG_TTL seconds."""
     at = (now or time.time)()
     if _CACHE["data"] is None or at - _CACHE["at"] >= CATALOG_TTL:
-        _CACHE["data"] = fetch_itemdetails(fetcher)
-        _CACHE["at"] = at
+        details = fetch_itemdetails(fetcher)
+        _CACHE.update(data=details, bundles=details.bundles, at=at)
     return _CACHE["data"]
 
 
@@ -40,8 +58,7 @@ def bundle_ids(fetcher=None, now=None):
     """Set of bundle id strings from the catalog cache (refreshes with the
     same TTL as get_catalog). Roblox serves bundle icons from a different
     thumbnails endpoint, so callers need the split."""
-    get_catalog(fetcher, now)
-    return _CACHE["bundles"] or set()
+    return catalog_bundles(get_catalog(fetcher, now))
 
 
 def build_name_index(itemdetails):

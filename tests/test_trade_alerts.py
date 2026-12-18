@@ -28,13 +28,6 @@ class TestNames(unittest.TestCase):
                          {"cool hat"})
 
 
-class TestExtraction(unittest.TestCase):
-    def test_extract_js_variable_tolerates_trailing_comma(self):
-        html = "var trade_ads = [{\"id\": 1,},];"
-        self.assertEqual(ta.extract_js_variable(html, "trade_ads"),
-                         [{"id": 1}])
-
-
 class TestAds(unittest.TestCase):
     DETAILS = {"101": ["Dominus", "x", 1100, 1200, None, None, None, None, "", 1, 101],
                "102": ["Cool Hat", "x", 900, 1000, None, None, None, None, "", 1, 102]}

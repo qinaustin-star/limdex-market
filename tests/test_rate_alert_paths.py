@@ -27,12 +27,12 @@ class AlertRateTests(unittest.TestCase):
     def test_scrape_waits_advertised_delay_then_resumes_normally(self):
         responses = iter([
             SimpleNamespace(status_code=429, headers={"Retry-After": "120"}, text="limited"),
-            SimpleNamespace(status_code=200, headers={}, text=_page()),
+            SimpleNamespace(status_code=200, headers={}, text=_page([])),
         ])
         def get(*args, **kwargs):
             self.calls.append(self.now)
             return next(responses)
-        with mock.patch.object(self.svc, "_http", return_value=SimpleNamespace(get=get)):
+        with mock.patch.object(self.svc, "_http", return_value=SimpleNamespace(get=get, close=lambda: None)):
             with self.assertRaises(ta.ScrapeError):
                 self.svc.scrape()
             self.svc.scrape()
@@ -40,7 +40,7 @@ class AlertRateTests(unittest.TestCase):
 
     def test_challenge_http_200_is_not_parsed_as_valid_trade_data(self):
         response = SimpleNamespace(status_code=200, headers={"cf-mitigated": "challenge"}, text=_page())
-        with mock.patch.object(self.svc, "_http", return_value=SimpleNamespace(get=lambda *a, **k: response)):
+        with mock.patch.object(self.svc, "_http", return_value=SimpleNamespace(get=lambda *a, **k: response, close=lambda: None)):
             with self.assertRaisesRegex(ta.ScrapeError, "blocked"):
                 self.svc.scrape()
 
@@ -68,7 +68,7 @@ class AlertRateTests(unittest.TestCase):
     def test_unverified_rolimons_api_reset_is_not_a_relative_epoch_wait(self):
         response = SimpleNamespace(status_code=429, headers={
             "x-ratelimit-reset": "1800009999"})
-        with mock.patch.object(self.svc, "_http", return_value=SimpleNamespace(get=lambda *a, **k: response)):
+        with mock.patch.object(self.svc, "_http", return_value=SimpleNamespace(get=lambda *a, **k: response, close=lambda: None)):
             with self.assertRaises(Exception):
                 self.svc._hold_get("https://api.rolimons.com/players/v1/playerassets/7")
         self.assertEqual(self.svc._hold_rates["rolimons"]["until"], 160)

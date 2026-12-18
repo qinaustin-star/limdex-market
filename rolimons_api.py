@@ -181,9 +181,20 @@ def trade_ad_payload(trade, player_id, bundle_ids):
                         "tags": [TAG_NAMES[t] for t in tags]}}
 
 
+def trade_ad_session():
+    """Use a fresh session per request, without system credentials or proxy settings."""
+    from core import updates
+    session = requests.Session()
+    session.trust_env = False
+    session.headers.update({
+        "Accept": "application/json",
+        "User-Agent": f"Limdex-Market/{updates.VERSION} (+https://github.com/qinaustin-star/{updates.REPOSITORY})",
+    })
+    return session
+
+
 def post_trade_ad(trade, player_id, roli_verification, bundle_ids):
     """Send one v2 ad. Do not retry or forward the verification cookie."""
-    from curl_cffi import requests as cffi_requests
     try:
         payload = trade_ad_payload(trade, player_id, bundle_ids)
     except (KeyError, TypeError, ValueError):
@@ -192,9 +203,9 @@ def post_trade_ad(trade, player_id, roli_verification, bundle_ids):
         return False, "Invalid Rolimons verification cookie"
     headers = {"Cookie": f"_RoliVerification={roli_verification}"}
     try:
-        r = cffi_requests.post(
-            TRADE_AD_CREATE_URL, json=payload, headers=headers,
-            impersonate="chrome", timeout=15, allow_redirects=False)
+        with trade_ad_session() as session:
+            r = session.post(TRADE_AD_CREATE_URL, json=payload, headers=headers,
+                             timeout=15, allow_redirects=False)
         if r.status_code in (200, 201):
             result = r.json()
             if isinstance(result, dict) and result.get("success") is True:

@@ -25,7 +25,7 @@ class TradeAdBundleIdsTest(unittest.TestCase):
              mock.patch.object(service, "_cfg", return_value={"trade_loop": [entry]}), \
              mock.patch.dict(catalog._CACHE, {"bundles": {str(FACE)}}), \
              mock.patch("curl_cffi.requests.get", side_effect=AssertionError("unexpected fetch")), \
-             mock.patch("curl_cffi.requests.post") as post, \
+             mock.patch("requests.Session.post") as post, \
              mock.patch.object(service, "_notify_post") as notify, \
              mock.patch.object(ad_poster, "bump_daily_count", return_value=1) as count:
             post.return_value.status_code = 200
@@ -35,13 +35,14 @@ class TradeAdBundleIdsTest(unittest.TestCase):
         post.assert_called_once_with(
             "https://api.rolimons.com/tradeads/v2/createad",
             headers={"Cookie": "_RoliVerification=synthetic"}, timeout=15,
-            allow_redirects=False, impersonate="chrome", json={
+            allow_redirects=False, json={
                 "player_id": 262672,
                 "offer": {"items": [{"item_id": CROWN, "item_type": 1},
                                     {"item_id": CROWN, "item_type": 1}], "robux": 100},
                 "request": {"items": [{"item_id": FACE, "item_type": 2}], "tags": ["upgrade"]}})
         count.assert_called_once_with()
         self.assertEqual(notify.call_args.args[0]["asking_ids"], [FACE])
+        self.assertEqual(notify.call_args.kwargs["bundle_ids"], {str(FACE)})
         self.assertEqual(poster_loops.signature(saved), original)
 
     def test_mixed_items_and_string_tags_in_both_sides_preserve_order(self):
@@ -60,7 +61,7 @@ class TradeAdBundleIdsTest(unittest.TestCase):
         with mock.patch("core.inventory.fetch_collectibles", return_value=copies), \
              mock.patch.object(service, "_cfg", return_value={"trade_loop": [entry]}), \
              mock.patch.dict(catalog._CACHE, {"bundles": set(bundles)}), \
-             mock.patch("curl_cffi.requests.post") as post, \
+             mock.patch("requests.Session.post") as post, \
              mock.patch.object(service, "_notify_post"), \
              mock.patch.object(ad_poster, "bump_daily_count", return_value=1):
             post.return_value.status_code = 201
@@ -75,6 +76,11 @@ class TradeAdBundleIdsTest(unittest.TestCase):
         self.assertEqual(post.call_args.kwargs["json"]["offer"],
                          {"items": [{"item_id": FACE, "item_type": 2}]})
 
+    def test_public_inventory_does_not_guess_unlisted_asset_type(self):
+        result, post = self._post_face([{"asset_id": str(FACE), "is_on_hold": False}])
+        self.assertEqual(result, "skip")
+        post.assert_not_called()
+
     def test_ambiguous_or_unresolved_ids_never_post_as_assets(self):
         row = {"asset_id": str(FACE), "is_on_hold": False, "is_bundle": False}
         result, post = self._post_face([row], [str(FACE)])
@@ -86,7 +92,7 @@ class TradeAdBundleIdsTest(unittest.TestCase):
 
     def test_malformed_ids_tags_amounts_and_cookie_never_leave_the_process(self):
         trade = {"offering": [CROWN], "asking_ids": [], "asking_tags": [0]}
-        with mock.patch("curl_cffi.requests.post") as post:
+        with mock.patch("requests.Session.post") as post:
             for change in ({"offering": [False]}, {"offering": [0]}, {"asking_ids": [-1]},
                            {"offering": [CROWN] * 5}, {"offering": []}, {"asking_tags": []},
                            {"asking_tags": [True]}, {"asking_tags": [99]}, {"offer_robux": -5}):
@@ -100,7 +106,7 @@ class TradeAdBundleIdsTest(unittest.TestCase):
     def test_no_retry_or_secret_leak_on_unconfirmed_post(self):
         trade = {"offering": [CROWN], "asking_ids": [], "asking_tags": [0]}
         for status, result in ((200, {"success": "false"}), (200, []), (403, {}), (307, {}), (429, {})):
-            with self.subTest(status=status), mock.patch("curl_cffi.requests.post") as post:
+            with self.subTest(status=status), mock.patch("requests.Session.post") as post:
                 post.return_value.status_code = status
                 post.return_value.json.return_value = result
                 post.return_value.text = "synthetic-secret"
@@ -108,7 +114,7 @@ class TradeAdBundleIdsTest(unittest.TestCase):
                 self.assertFalse(ok)
                 self.assertNotIn("synthetic-secret", msg)
                 post.assert_called_once()
-        with mock.patch("curl_cffi.requests.post", side_effect=TimeoutError("synthetic-secret")) as post:
+        with mock.patch("requests.Session.post", side_effect=TimeoutError("synthetic-secret")) as post:
             ok, msg = rolimons_api.post_trade_ad(trade, 7, "synthetic-secret", set())
             self.assertFalse(ok)
             self.assertNotIn("synthetic-secret", msg)

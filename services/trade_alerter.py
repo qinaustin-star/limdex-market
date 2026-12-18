@@ -1,11 +1,4 @@
-r"""Trade Alerts service: Rolimons trade scrape -> filtered Discord alerts.
-
-Port of Rolimons Trade Alerter/rolimon_bot.py as a service thread. The only
-behavior change is list input: inventory/wanted come from config id lists
-(inventory_ids / wanted_ids, picked by clicking in the UI) instead of
-my_inventory.txt / wanted_items.txt. Name helpers stay for catalog search
-and the one-time txt -> id migration.
-"""
+"""Trade alerts from the Rolimon's v2 and RoUtility feeds."""
 import io
 import json
 import math
@@ -24,25 +17,8 @@ import hashlib
 from services.base import BaseService
 from core import ad_valuation, discord_connect, rate_limits, routility_ads, state
 
-TRADES_URL = "https://www.rolimons.com/trades"
+TRADES_URL = "https://api.rolimons.com/tradeads/v2/getrecentads"
 ALERT_INTERVAL = 30
-# Cloudflare 403s the bare two-header request this used to send. It gates the
-# HTML page (the JSON API is open), so the page fetch needs a real browser
-# fingerprint - curl_cffi impersonation, same as adurite_api.
-IMPERSONATE = "chrome120"
-HEADERS = {
-    "User-Agent": ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
-                   "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"),
-    "Accept": ("text/html,application/xhtml+xml,application/xml;q=0.9,"
-               "image/avif,image/webp,*/*;q=0.8"),
-    "Accept-Language": "en-US,en;q=0.9",
-    "Upgrade-Insecure-Requests": "1",
-    "Sec-Fetch-Dest": "document",
-    "Sec-Fetch-Mode": "navigate",
-    "Sec-Fetch-Site": "none",
-    "Sec-Fetch-User": "?1",
-    "Connection": "keep-alive",
-}
 _robux_icon = None
 def _robux_img():
     global _robux_icon
@@ -174,35 +150,65 @@ class ScrapeError(RuntimeError):
         self.stage = stage
 
 
-def extract_js_variable(html, variable_name):
-    """Extract a JS array/object variable; tolerates trailing commas."""
-    try:
-        pattern = rf"var {variable_name}\s*=\s*(\[.*?\]|\{{.*?\}});"
-        match = re.search(pattern, html, re.DOTALL)
-        if match:
-            cleaned = re.sub(r",\s*([}\]])", r"\1", match.group(1))
-            return json.loads(cleaned)
-    except Exception as e:
-        from core import debug as _debug
-        _debug.dlog("alerts", f"extract_js_variable({variable_name}) parse failed: {e}")
-        return None
-    return None
+_TAG_IDS = {name.lower(): key for key, name in SPECIAL_TAGS.items()}
 
 
-def _item_entry(item_id, item_details, problems=None):
+def _v2_row(ad):
+    """Validate the wire format before sharing valuation with the RoUtility feed."""
+    if not isinstance(ad, dict):
+        raise ValueError("expected a named trade ad")
+    for key in ("id", "player_id", "created_at"):
+        if type(ad.get(key)) is not int or ad[key] <= 0:
+            raise ValueError("invalid ad identifiers or time")
+    if ad["created_at"] > 253402300799:  # Unix seconds through year 9999
+        raise ValueError("invalid creation time")
+    if not isinstance(ad.get("player_name"), str) or not ad["player_name"].strip():
+        raise ValueError("missing player name")
+    offer, request = ad["offer"], ad["request"]
+    for side in (offer, request):
+        if not isinstance(side, dict) or not isinstance(side.get("items"), list):
+            raise ValueError("missing items")
+        for item in side["items"]:
+            if (not isinstance(item, dict) or type(item.get("item_id")) is not int
+                    or item["item_id"] <= 0 or type(item.get("item_type")) is not int
+                    or item["item_type"] not in (1, 2)):
+                raise ValueError("invalid typed item")
+    robux = offer.get("robux", 0)
+    if type(robux) is not int or not 0 <= robux <= 2**63 - 1 or request.get("robux"):
+        raise ValueError("invalid Robux amount")
+    tags = request.get("tags", [])
+    if not isinstance(tags, list) or not all(isinstance(tag, str) for tag in tags):
+        raise ValueError("invalid request tags")
+    if not 1 <= len(offer["items"]) <= 4 or not 1 <= len(request["items"]) + len(tags) <= 4:
+        raise ValueError("invalid number of trade slots")
+    return [ad["id"], ad["created_at"], ad["player_id"], ad["player_name"],
+            {"items": offer["items"], "robux": robux},
+            {"items": request["items"], "tags": [_TAG_IDS[tag.lower()] for tag in tags]}]
+
+
+def _item_entry(item_id, item_details, problems=None, *, v2_bundles=None):
     def reject(reason):
         if problems is not None:
             problems.append({'item_id': item_id, 'reason': reason})
         return None
 
-    if item_id in SPECIAL_TAGS:
-        name = SPECIAL_TAGS.get(item_id, f"Tag_{item_id}")
-        return {"name": name, "value": 0, "rap": 0, "id": item_id,
+    typed = v2_bundles is not None
+    if typed:
+        item_id, item_type = item_id["item_id"], item_id["item_type"]
+        if str(item_id) in getattr(item_details, "collisions", ()):
+            return reject("ambiguous asset and bundle ID")
+        if (str(item_id) in v2_bundles) != (item_type == 2):
+            return reject("item type disagrees with the catalog")
+    elif item_id in SPECIAL_TAGS:
+        return {"name": SPECIAL_TAGS[item_id], "value": 0, "rap": 0, "id": item_id,
                 "is_tag": True, "is_projected": False}
     info = item_details.get(str(item_id), [])
-    if not isinstance(info, list) or len(info) < 6:
+    projected_index = 7 if typed else 5
+    if not isinstance(info, list) or len(info) <= projected_index:
         return reject('missing required item fields, including projected classification')
-    flag = info[5]
+    if typed and (not isinstance(info[0], str) or not info[0].strip()):
+        return reject("invalid item name")
+    flag = info[projected_index]
     if flag is not None and (type(flag) not in (int, float) or flag not in (-1, 0, 1)):
         return reject('invalid projected classification')
     rap, value = (0 if info[2] is None else info[2]), (0 if info[3] is None else info[3])
@@ -211,9 +217,9 @@ def _item_entry(item_id, item_details, problems=None):
             return reject('invalid RAP/value metadata')
     except OverflowError:
         return reject('RAP/value exceeds supported numeric range')
-    is_bundle = len(info) > 9 and type(info[9]) is int and info[9] == 2
+    is_bundle = item_type == 2 if typed else (len(info) > 9 and type(info[9]) is int and info[9] == 2)
     canonical_id = item_id
-    if is_bundle:
+    if is_bundle and not typed:
         if len(info) <= 10:
             return reject("missing canonical bundle ID")
         canonical_id = info[10]
@@ -228,22 +234,22 @@ def _item_entry(item_id, item_details, problems=None):
             "is_bundle": is_bundle, "thumbnail_id": canonical_id}
 
 
-def process_trade_ads(trade_ads, item_details, stats=None, *, source=None):
-    """Raw Rolimons JS arrays -> trade dicts with real requested items only.
-
-    stats: optional dict receiving {"malformed": n} - the count of ads that
-    threw during parsing, so a Rolimons schema change is visible instead of
-    a silent empty list."""
+def process_trade_ads(trade_ads, item_details, stats=None, *, source=None, v2_bundles=None):
+    """Normalize typed v2 rows or internal feed rows. Never guess a missing item type."""
     processed = []
     malformed = 0
     def bad_ad(ad, reason):
         if stats is not None:
             ad_id = ad[0] if isinstance(ad, list) and ad else 'unknown'
+            if isinstance(ad, dict) and type(ad.get("id")) is int:
+                ad_id = ad["id"]
             stats.setdefault('item_problems', []).append(
                 {'ad_id': ad_id, 'side': 'ad', 'item_id': None, 'reason': reason})
 
     for ad_data in trade_ads or []:
         try:
+            if v2_bundles is not None:
+                ad_data = _v2_row(ad_data)
             if len(ad_data) < 6:
                 malformed += 1
                 bad_ad(ad_data, 'missing required ad fields')
@@ -253,7 +259,7 @@ def process_trade_ads(trade_ads, item_details, stats=None, *, source=None):
             offer_data, request_data = ad_data[4], ad_data[5]
             if offer_data and "items" in offer_data:
                 for item_id in offer_data["items"][:4]:
-                    entry = _item_entry(item_id, item_details or {}, offer_problems)
+                    entry = _item_entry(item_id, item_details or {}, offer_problems, v2_bundles=v2_bundles)
                     if entry:
                         offer_items.append(entry)
                         offer_value += entry["value"]
@@ -262,7 +268,7 @@ def process_trade_ads(trade_ads, item_details, stats=None, *, source=None):
             if request_data:
                 if "items" in request_data:
                     for item_id in request_data["items"][:4]:
-                        entry = _item_entry(item_id, item_details or {}, request_problems)
+                        entry = _item_entry(item_id, item_details or {}, request_problems, v2_bundles=v2_bundles)
                         if entry:
                             request_items.append(entry)
                             request_value += entry["value"]
@@ -288,6 +294,8 @@ def process_trade_ads(trade_ads, item_details, stats=None, *, source=None):
                 for side, problems, raw in (('offering', offer_problems, offer_data),
                                              ('requesting', request_problems, request_data)):
                     for item_id in (raw or {}).get('items', [])[4:]:
+                        if v2_bundles is not None:
+                            item_id = item_id["item_id"]
                         problems.append({'item_id': item_id, 'reason': 'more than four item slots'})
                     for problem in problems:
                         stats.setdefault('item_problems', []).append(dict(problem, ad_id=ad_data[0], side=side))
@@ -826,7 +834,6 @@ class TradeAlertsService(BaseService):
         self._uncertain_alerts = set()
         self._blocked_notifications = set()
         self.processed_ads = set()
-        self._session = None
         self._hold_cache = {}
         self._hold_known = {}
         self._hold_cache_source = {}
@@ -872,11 +879,11 @@ class TradeAlertsService(BaseService):
             ads = [parsed for row in rows if (parsed := routility_ads.normalize_ad(
                 row, tags, aliases, include_cash=True))]
             item_ids.update(aliases.get(item, item) for item in tuple(item_ids))
-        relevant_bundles = item_ids.intersection(bundle_ids())
-        if relevant_bundles:
-            details = {**details, **{
-                item: details[item][:9] + [2, item]
-                for item in relevant_bundles if len(details.get(item, [])) >= 9}}
+        # The v3 catalog stores demand at index 5 and projected at index 7.
+        # Adapt only referenced rows to the internal feed format.
+        bundles = bundle_ids()
+        details = {key: row[:5] + [row[7], None, None, None, 2 if key in bundles else 1, key]
+                   for key in item_ids if isinstance(row := details.get(key), list) and len(row) >= 8}
         trades = process_trade_ads(ads, details, source="routility")
         if ads:
             self._routility_since = max(self._routility_since, max(ad[1] for ad in ads) - 900)
@@ -1065,15 +1072,23 @@ class TradeAlertsService(BaseService):
         return core_config.ensure_ready().get("trade_alerts", {})
 
     def _http(self):
-        """curl_cffi session when available, plain requests as a fallback."""
-        if self._session is None:
-            try:
-                from curl_cffi import requests as cf
-                self._session = cf.Session(impersonate=IMPERSONATE)
-            except Exception:
-                self._session = requests.Session()
-            self._session.headers.update(HEADERS)
-        return self._session
+        from rolimons_api import trade_ad_session
+        return trade_ad_session()
+
+    def _public_get(self, url, *, timeout):
+        session = self._http()
+        try:
+            response = session.get(url, timeout=timeout, allow_redirects=False)
+            if url != TRADES_URL and response.status_code != 200:
+                raise requests.RequestException("catalog unavailable")
+            return response
+        finally:
+            session.close()
+
+    def _catalog(self):
+        from core import catalog
+        details = catalog.get_catalog(fetcher=self._public_get)
+        return details, catalog.catalog_bundles(details)
 
     def _report_data_warning(self, stats):
         count = stats.get('incomplete', 0) + stats.get('malformed', 0)
@@ -1100,9 +1115,9 @@ class TradeAlertsService(BaseService):
         for k in ("last_http_status", "retry_after", "malformed"):
             self._stats.pop(k, None)
         try:
-            response = self._http().get(TRADES_URL, timeout=15)
+            response = self._public_get(TRADES_URL, timeout=15)
         except Exception:
-            raise ScrapeError("fetch", "trade page fetch failed")
+            raise ScrapeError("fetch", "trade ads fetch failed")
         self._stats["last_http_status"] = response.status_code
         headers = rate_limits.headers_of(getattr(response, "headers", {}))
         if headers.get("cf-mitigated", "").lower() == "challenge":
@@ -1118,37 +1133,38 @@ class TradeAlertsService(BaseService):
             raise ScrapeError("blocked",
                               "Rolimons request forbidden (HTTP 403)")
         if response.status_code != 200:
-            raise ScrapeError("http", f"trade page HTTP {response.status_code}")
+            raise ScrapeError("http", f"trade ads HTTP {response.status_code}")
         self._stats["last_fetch_at"] = time.time()
-        html = response.text
-        ads = extract_js_variable(html, "trade_ads")
-        if ads is None:
-            ads = extract_js_variable(html, "trade_ads_full")
-        details = extract_js_variable(html, "item_details")
-        self.dlog(f"scrape extracted: "
-                  f"{len(ads) if isinstance(ads, list) else 0} ad(s), "
-                  f"{len(details) if isinstance(details, dict) else 0} "
-                  f"item detail(s)")
-        if not isinstance(ads, list) or not isinstance(details, dict):
-            self._report_data_warning({'source_error': True})
+        try:
+            payload = json.loads(response.text)
+        except (ValueError, RecursionError):
+            payload = None
+        if not isinstance(payload, dict) or payload.get("success") is False or "trade_ads" not in payload:
+            self._report_data_warning({"source_error": True})
+            raise ScrapeError("extraction", "trade ads missing from API response")
+        ads = payload["trade_ads"]
         if not isinstance(ads, list):
-            if ads is None:
-                raise ScrapeError("extraction", "trade ads missing from page")
+            self._report_data_warning({"source_error": True})
             raise ScrapeError("schema", "trade ads is not a list")
-        if not isinstance(details, dict):
-            if details is None:
-                raise ScrapeError("extraction",
-                                  "item details missing from page")
-            raise ScrapeError("schema", "item details is not an object")
-        stats = {}
-        trades = process_trade_ads(ads, details, stats)
-        self._report_data_warning(stats)
+        if self._stop_event.is_set():
+            raise ScrapeError("stopped", "scan stopped")
+        try:
+            details, bundles = self._catalog() if ads else ({}, set())
+        except Exception:
+            self._report_data_warning({"source_error": True})
+            raise ScrapeError("fetch", "item catalog unavailable") from None
+        if not isinstance(details, dict) or not isinstance(bundles, (set, frozenset)):
+            self._report_data_warning({"source_error": True})
+            raise ScrapeError("schema", "invalid item catalog")
         if ads and not details:
-            raise ScrapeError("extraction",
-                              "item details empty for non-empty ads")
+            self._report_data_warning({"source_error": True})
+            raise ScrapeError("extraction", "item catalog empty for non-empty ads")
+        stats = {}
+        trades = process_trade_ads(ads, details, stats, v2_bundles=bundles)
+        self._report_data_warning(stats)
         if stats.get("malformed"):
             self.log(f"warning: {stats['malformed']} ad(s) failed to parse "
-                     f"- Rolimons may have changed the page schema")
+                     f"- Rolimons may have changed the API schema")
             self._stats["malformed"] = stats["malformed"]
         else:
             self._stats.pop("malformed", None)

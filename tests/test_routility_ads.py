@@ -263,8 +263,8 @@ class RoUtilityAdsTest(unittest.TestCase):
             "offering": [{"asset_id": "162200666"}] * 2,
             "looking_for": [{"asset_id": "102"}],
         }
-        catalog = {"504989506044": ["Face", "", 100, -1, 100, -1, 0, 0, 0],
-                   "102": ["Hat", "", 110, -1, 110, -1]}
+        catalog = {"504989506044": ["Face", "", 100, -1, 100, 4, 0, 0, 0],
+                   "102": ["Hat", "", 110, -1, 110, -1, 0, 1, 0]}
         service = TradeAlertsService()
         with patch.object(routility_ads, "fetch_ads", return_value=[row]), patch.object(
             routility_ads, "bundle_item_ids", return_value={"504989506044": "162200666"}
@@ -274,6 +274,8 @@ class RoUtilityAdsTest(unittest.TestCase):
             trade, = service._scrape_routility()
         self.assertEqual([item["id"] for item in trade["offer_items"]], [504989506044] * 2)
         self.assertTrue(all(item["is_bundle"] for item in trade["offer_items"]))
+        self.assertFalse(any(item["is_projected"] for item in trade["offer_items"]))
+        self.assertTrue(trade["request_items"][0]["is_projected"])
 
     def test_poster_cooldown_does_not_delay_other_destination(self):
         service = AdPosterService()

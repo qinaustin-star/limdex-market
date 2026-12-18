@@ -64,27 +64,30 @@ console.log(JSON.stringify(rows.map(r=>[customNumericValue(r,'hoarded'),passesEx
 
 class DataWarningTest(unittest.TestCase):
     def scan(self, service, ads, details):
-        html = 'var trade_ads = ' + json.dumps(ads) + ';\nvar item_details = ' + json.dumps(details) + ';'
-        response = SimpleNamespace(text=html, status_code=200, headers={}, raise_for_status=lambda: None)
-        with patch.object(service, '_http', return_value=SimpleNamespace(get=lambda *a, **k: response)):
+        response = SimpleNamespace(text=json.dumps({"trade_ads": ads}), status_code=200, headers={})
+        with (patch.object(service, '_public_get', return_value=response),
+              patch.object(service, '_catalog', return_value=(details, set()))):
             return service.scrape()
 
     def test_warning_names_affected_ad_items_and_reasons_then_clears(self):
         service = ta.TradeAlertsService()
-        valid = ['Valid', None, 100, None, None, None]
-        bad_flag = ['Invalid', None, 100, None, None, 'unexpected']
-        self.scan(service, [['AD-TEST', 0, 123, 'user', {'items':[1001]}, {'items':[1002, 9999]}]],
+        valid = ['Valid', None, 100, None, None, 3, 1, None]
+        bad_flag = ['Invalid', None, 100, None, None, 3, 1, 'unexpected']
+        self.scan(service, [{"id": 87001, "created_at": 1797544878, "player_id": 123, "player_name": "user",
+                            "offer": {"items": [{"item_id": 1001, "item_type": 1}]},
+                            "request": {"items": [{"item_id": 1002, "item_type": 1},
+                                                  {"item_id": 9999, "item_type": 1}]}}],
                   {'1001':valid, '1002':bad_flag})
         warning = service.status().get('data_warning', '')
         self.assertIn('WARNING', warning)
         self.assertIn('1 trade ad', warning)
         self.assertIn('alerts may be missed', warning.lower())
         lines = '\n'.join(service.log_tail())
-        for token in ('AD-TEST', '1002', '9999', 'projected', 'missing'):
+        for token in ('87001', '1002', '9999', 'projected', 'missing'):
             self.assertIn(token, lines)
         self.scan(service, [], {})
         self.assertFalse(service.status().get('data_warning'))
-        self.assertIn('AD-TEST', '\n'.join(service.log_tail()))
+        self.assertIn('87001', '\n'.join(service.log_tail()))
 
     def test_short_item_row_explains_missing_classification(self):
         stats = {}
@@ -95,9 +98,9 @@ class DataWarningTest(unittest.TestCase):
     def test_unreadable_source_data_also_warns_instead_of_looking_healthy(self):
         service = ta.TradeAlertsService()
         try:
-            self.scan(service, [], None)
+            self.scan(service, [None], {})
         except RuntimeError as error:
-            self.assertEqual(error.stage, 'extraction')  # Unified retains its stricter scan failure.
+            self.assertEqual(error.stage, 'extraction')
         self.assertIn('WARNING', service.status().get('data_warning', ''))
         self.scan(service, [], {})
         self.assertFalse(service.status().get('data_warning'))

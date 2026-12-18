@@ -211,7 +211,7 @@ def loop_missing_ids(loop, inventory_ids):
 
 def send_to_discord(webhook_url, trade, success=True, player_id=None,
                     catalog=None, bot_token="", bot_channel="",
-                    service=None):
+                    service=None, bundle_ids=()):
     """Post the ad-result card to the selected Discord channel. webhook_url is kept
     for signature compatibility and never used. Returns True on a delivered
     post; False (with a visible log line) on skip or failure."""
@@ -238,6 +238,7 @@ def send_to_discord(webhook_url, trade, success=True, player_id=None,
                     raise RuntimeError(f"catalog has no entry for item {i}")
                 val = e["value"] if e["value"] > 0 else e["rap"]
                 out.append({"id": i, "name": e["name"], "value": val,
+                            "is_bundle": str(i) in bundle_ids,
                             "rap": e["rap"], "is_tag": False,
                             "is_projected": bool(e.get("projected"))})
             return out
@@ -427,10 +428,17 @@ class AdPosterService(BaseService):
         # Live edits publish mid-cycle: don't fire an ad the user just removed
         # from the loop while this cycle was resolving.
         try:
-            current = poster_loops.read(self._cfg())[cfg.get("_provider", "rolimons")]
+            latest = self._cfg()
+            provider = cfg.get("_provider", "rolimons")
+            if (latest.get(provider + "_enabled", True) is not True or
+                    str(latest.get("player_id", player_id)) != str(player_id)):
+                self._log_once(f"changed:{name}", f"skip '{name}' - provider or account changed")
+                return "skip"
+            current = poster_loops.read(latest)[provider]
         except Exception:
-            current = None
-        if current is not None and entry not in current:
+            self._log_once(f"settings:{name}", f"skip '{name}' - cannot verify current settings")
+            return "skip"
+        if entry not in current:
             self._log_once(f"removed:{name}",
                            f"skip '{name}' - trade was removed from the loop")
             return "skip"
@@ -443,8 +451,8 @@ class AdPosterService(BaseService):
         if request_robux:
             trade["request_robux"] = request_robux
         if cfg.get("_provider") == "routility":
-            from core.catalog import _CACHE
-            bundle_ids = _CACHE.get("bundles") or set()
+            from core.catalog import catalog_bundles
+            bundle_ids = catalog_bundles(catalog)
             trade_payload = trade
             if any(str(item) in bundle_ids for key in ("offering", "asking_ids") for item in trade[key]):
                 try:
@@ -464,7 +472,7 @@ class AdPosterService(BaseService):
                 with self._lock:
                     self._stats["posted"] = self._stats.get("posted", 0) + 1
                 self.log(f"posted '{name}' to RoUtility")
-                self._notify_post(dict(trade, source="routility"), cfg, player_id, catalog, True)
+                self._notify_post(dict(trade, source="routility"), cfg, player_id, catalog, True, bundle_ids=bundle_ids)
             elif result == "failed":
                 with self._lock:
                     self._stats["errors"] = self._stats.get("errors", 0) + 1
@@ -472,17 +480,18 @@ class AdPosterService(BaseService):
         # v2 takes canonical bundle IDs directly. A newly migrated bundle
         # can appear in authenticated inventory before the catalog refreshes.
         from core import catalog as _catalog
-        bundle_ids = set(_catalog._CACHE.get("bundles") or ())
-        bundle_ids.update(str(c["asset_id"]) for c in copies if c.get("is_bundle"))
-        requested = {str(i) for i in trade["asking_ids"]}
-        if any(i not in catalog and i not in bundle_ids for i in requested):
-            # An old asset ID for a migrated face is not a v2 bundle ID.
-            self._log_once(f"item-type:{name}", f"skip '{name}' - requested item missing from catalog")
-            return "skip"
-        selected_bundles = (requested | {str(i) for i in trade["offering"]}) & bundle_ids
-        if any(c.get("is_bundle") is False and str(c["asset_id"]) in selected_bundles
-               for c in copies):
+        bundle_ids = set(_catalog.catalog_bundles(catalog))
+        selected = {str(i) for i in trade["offering"] + trade["asking_ids"]}
+        known_assets = {str(c["asset_id"]) for c in copies if c.get("is_bundle") is False}
+        known_bundles = {str(c["asset_id"]) for c in copies if c.get("is_bundle") is True}
+        if any(i in getattr(catalog, "collisions", ()) or
+               (i in known_assets and (i in bundle_ids or i in known_bundles)) or
+               (i in known_bundles and i in catalog and i not in bundle_ids) for i in selected):
             self._log_once(f"item-type:{name}", f"skip '{name}' - ambiguous asset and bundle ID")
+            return "skip"
+        bundle_ids.update(known_bundles)
+        if any(i not in catalog and i not in bundle_ids and i not in known_assets for i in selected):
+            self._log_once(f"item-type:{name}", f"skip '{name}' - unknown item type")
             return "skip"
         with self._send_boundary() as admitted:
             if not admitted:
@@ -499,10 +508,10 @@ class AdPosterService(BaseService):
                 self._stats.get("posted" if ok else "errors", 0) + 1
         if ok:
             self._stats["daily_posted"] = bump_daily_count()
-        self._notify_post(trade, cfg, player_id, catalog, ok)
+        self._notify_post(trade, cfg, player_id, catalog, ok, bundle_ids=bundle_ids)
         return "posted" if ok else "failed"
 
-    def _notify_post(self, trade, cfg, player_id, catalog, ok):
+    def _notify_post(self, trade, cfg, player_id, catalog, ok, *, bundle_ids=()):
         name = trade["name"]
         # notification config: fresh read through the config helper - the file
         # may have been edited since this cycle resolved, and a bare open()
@@ -522,7 +531,7 @@ class AdPosterService(BaseService):
             notified = send_to_discord(
                 "", trade, success=ok, player_id=player_id,
                 bot_token=token, bot_channel=channel,
-                catalog=catalog, service=self)
+                catalog=catalog, service=self, bundle_ids=bundle_ids)
         except Exception as e:
             notified = False
             self.log(f"notification for '{name}' raised: {e}")

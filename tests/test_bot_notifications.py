@@ -251,8 +251,11 @@ class TestPosterNotify(unittest.TestCase):
              mock.patch("core.discord_bot.post",
                         return_value=(True, 200, 0)):
             self.assertTrue(ap.send_to_discord("", trade, catalog=CATALOG,
-                                               bot_token="t", bot_channel="c"))
+                                               bot_token="t", bot_channel="c", bundle_ids={"2", "5"}))
+        self.assertTrue(pseudo["request_items"][0]["is_bundle"])
+        self.assertFalse(pseudo["offer_items"][0]["is_bundle"])
         a = pseudo["offer_items"][1]
+        self.assertTrue(a["is_bundle"])
         self.assertEqual((a["value"], a["rap"]), (18000, 12000))
         tags = [i["name"] for i in pseudo["request_items"] if i["is_tag"]]
         self.assertEqual(tags, ["Upgrade", "Downgrade", "Demand"])
