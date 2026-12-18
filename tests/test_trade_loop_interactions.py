@@ -247,6 +247,9 @@ class TradeLoopInteractions(unittest.TestCase):
 
     def test_one_column_reorders_and_dense_previews_fit_both_themes(self):
         self.page.set_viewport_size({'width':700,'height':900})
+        # Resizing turns two columns into one. The original scroll position
+        # can leave the last drop target below the viewport.
+        self.page.locator('#loopList').scroll_into_view_if_needed()
         self.drag_after(0, 2)
         self.assertEqual(self.order(), [20, 30, 10])
         self.page.evaluate("""() => {
