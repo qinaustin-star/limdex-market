@@ -249,7 +249,7 @@ def _tray_image():
 
 
 _TRAY_SERVICES = [("poster", "Ad Poster"), ("alerts", "Trade Alerts"),
-                  ("deals", "Adurite Deals (18+)"), ("dsender", "Discord Sender")]
+                  ("deals", "Adurite Deals"), ("dsender", "Discord Sender")]
 # Services that can start from a named save: service -> (config section, key
 # recording which save last populated the section). Drives the submenu radios.
 _TRAY_SAVED = {"poster": ("poster", "active_save"),

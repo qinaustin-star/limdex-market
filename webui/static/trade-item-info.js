@@ -104,15 +104,11 @@
       }
     });
     tooltip.addEventListener("keydown", event=>{
-      if(event.key !== "Tab" || !target) return;
-      const anchor = target;
-      if(event.shiftKey && event.target === fields.sourceButton){
-        event.preventDefault();
-        anchor.focus({preventScroll:true});
-      }else if(!event.shiftKey && event.target.matches("a[href]")){
-        anchor.focus({preventScroll:true});
-        hide();
-      }
+      if(event.key !== "Tab" || !target || event.target !== fields.sourceButton) return;
+      // Resume normal forward navigation from the item that opened the tooltip.
+      if(event.shiftKey) event.preventDefault();
+      target.focus({preventScroll:true});
+      if(!event.shiftKey) hide();
     });
     tooltip.addEventListener("focusin", ()=>win.clearTimeout(hideTimer));
     tooltip.addEventListener("focusout", event=>{

@@ -2,7 +2,7 @@
 window.DiscordNotifications = (() => {
   "use strict";
   const features = {poster:"Ad Poster", trade_alerts:"Trade Alerts",
-                    adurite:"Adurite Deals (18+)", trades:"Limdex Trades"};
+                    adurite:"Adurite Deals", trades:"Limdex Trades"};
 
   function element(tag, className, text){
     const node = document.createElement(tag);

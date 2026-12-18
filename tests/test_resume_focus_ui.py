@@ -23,7 +23,8 @@ class ResumeFocusTests(unittest.TestCase):
             ThumbnailStabilityTests.setUp(self)
         self.dialog = self.page.get_by_role("dialog", name="Resume services?")
         expect(self.dialog).to_be_focused()
-        expect(self.dialog).to_contain_text("Adurite Deals (18+)")
+        expect(self.dialog).to_contain_text("Adurite Deals")
+        expect(self.dialog).not_to_contain_text("18+")
 
     def test_mouse_dismissal_keeps_buttons_and_main_tab_free_of_focus_outlines(self):
         expect(self.dialog).to_have_css("outline-style", "none")
