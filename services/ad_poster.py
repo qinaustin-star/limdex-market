@@ -469,37 +469,26 @@ class AdPosterService(BaseService):
                 with self._lock:
                     self._stats["errors"] = self._stats.get("errors", 0) + 1
             return result
-        trade_payload = trade
+        # v2 takes canonical bundle IDs directly. A newly migrated bundle
+        # can appear in authenticated inventory before the catalog refreshes.
         from core import catalog as _catalog
-        # run() has already loaded the full catalog; do not start another
-        # network fetch from this posting boundary or perturb asset-only ads.
-        bundle_ids = {str(item_id)
-                      for item_id in (_catalog._CACHE.get("bundles") or set())}
-        has_bundle = any(str(item_id) in bundle_ids
-                         for key in ("offering", "asking_ids")
-                         for item_id in trade.get(key, []))
-        if has_bundle:
-            try:
-                item_map = rolimons_api.trade_ad_item_map()
-            except rolimons_api.TradeAdMapError as exc:
-                self._log_once(
-                    f"bundle-map:{name}",
-                    f"skip '{name}' - bundle ID map unavailable: {exc}")
-                return "skip"
-            try:
-                trade_payload = rolimons_api.trade_ad_payload_ids(
-                    trade, bundle_ids, item_map)
-            except rolimons_api.UnmappedTradeAdBundle as exc:
-                self._log_once(
-                    f"bundle-map:{name}",
-                    f"skip '{name}' - bundle {exc.bundle_id} is not listed "
-                    "in the Rolimons trade-ad map")
-                return "skip"
+        bundle_ids = set(_catalog._CACHE.get("bundles") or ())
+        bundle_ids.update(str(c["asset_id"]) for c in copies if c.get("is_bundle"))
+        requested = {str(i) for i in trade["asking_ids"]}
+        if any(i not in catalog and i not in bundle_ids for i in requested):
+            # An old asset ID for a migrated face is not a v2 bundle ID.
+            self._log_once(f"item-type:{name}", f"skip '{name}' - requested item missing from catalog")
+            return "skip"
+        selected_bundles = (requested | {str(i) for i in trade["offering"]}) & bundle_ids
+        if any(c.get("is_bundle") is False and str(c["asset_id"]) in selected_bundles
+               for c in copies):
+            self._log_once(f"item-type:{name}", f"skip '{name}' - ambiguous asset and bundle ID")
+            return "skip"
         with self._send_boundary() as admitted:
             if not admitted:
                 self.log(f"skip '{name}' - stopped")
                 return "skip"
-            ok, msg = post_trade_ad(trade_payload, player_id, roli)
+            ok, msg = post_trade_ad(trade, player_id, roli, bundle_ids)
         self.dlog(f"post_one '{name}': createad ok={ok} msg={msg}")
         if ok:
             self.log(f"posted '{name}'")

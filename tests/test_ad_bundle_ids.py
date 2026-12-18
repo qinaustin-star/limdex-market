@@ -6,48 +6,115 @@ import rolimons_api
 from services import ad_poster
 
 
-class Response:
-    status_code = 200
-    url = "https://www.rolimons.com/tradeadcreate"
-
-    def __init__(self, text):
-        self.text = text
+CROWN = 10159600649
+FACE = 158380697314856
+OLD_FACE = 494291269
 
 
 class TradeAdBundleIdsTest(unittest.TestCase):
-    def setUp(self):
-        rolimons_api._reset_trade_ad_item_map()
+    def test_saved_ad_posts_exact_v2_example_without_changing_the_loop(self):
+        from core import poster_loops
+        saved = {"trades": [{"kind": "custom", "offering": [CROWN, CROWN],
+                             "offer_robux": 100, "asking_ids": [FACE], "asking_tags": [0]}]}
+        original = poster_loops.signature(saved)
+        entry = poster_loops.read_saved_loops(saved)["rolimons"][0]
+        service = ad_poster.AdPosterService()
+        catalog_data = {str(CROWN): ["Crown", "", 1000, 0], str(FACE): ["Face", "", 7000, 0]}
+        copies = [{"asset_id": str(CROWN), "is_on_hold": False, "is_bundle": False}] * 2
+        with mock.patch("core.inventory.fetch_collectibles", return_value=copies), \
+             mock.patch.object(service, "_cfg", return_value={"trade_loop": [entry]}), \
+             mock.patch.dict(catalog._CACHE, {"bundles": {str(FACE)}}), \
+             mock.patch("curl_cffi.requests.get", side_effect=AssertionError("unexpected fetch")), \
+             mock.patch("curl_cffi.requests.post") as post, \
+             mock.patch.object(service, "_notify_post") as notify, \
+             mock.patch.object(ad_poster, "bump_daily_count", return_value=1) as count:
+            post.return_value.status_code = 200
+            post.return_value.json.return_value = {"success": True}
+            result = service._post_one(entry, {}, 262672, "synthetic", "cookie", catalog_data)
+        self.assertEqual(result, "posted")
+        post.assert_called_once_with(
+            "https://api.rolimons.com/tradeads/v2/createad",
+            headers={"Cookie": "_RoliVerification=synthetic"}, timeout=15,
+            allow_redirects=False, impersonate="chrome", json={
+                "player_id": 262672,
+                "offer": {"items": [{"item_id": CROWN, "item_type": 1},
+                                    {"item_id": CROWN, "item_type": 1}], "robux": 100},
+                "request": {"items": [{"item_id": FACE, "item_type": 2}], "tags": ["upgrade"]}})
+        count.assert_called_once_with()
+        self.assertEqual(notify.call_args.args[0]["asking_ids"], [FACE])
+        self.assertEqual(poster_loops.signature(saved), original)
 
-    def test_maps_only_consistent_bundle_rows_and_caches_success(self):
-        calls = []
-        html = """<script>var item_details = {
-          "1:123": ["Hat", "", 1, 1, 0, 1, 0, 0, 0, 1, 123, 123],
-          "2:504989506044": ["Face", "", 1, 1, 0, 1, 0, 0, 0, 2, 504989506044, 162200666],
-          "2:9": ["Wrong", "", 1, 1, 0, 1, 0, 0, 0, 1, 9, 88],
-          "2:10": ["Mismatch", "", 1, 1, 0, 1, 0, 0, 0, 2, 11, 99],
-          "2:12": ["Bad", "", 1, 1, 0, 1, 0, 0, 0, 2, 12, true]
-        };</script>"""
+    def test_mixed_items_and_string_tags_in_both_sides_preserve_order(self):
+        trade = {"offering": [FACE, CROWN, FACE], "asking_ids": [CROWN, FACE],
+                 "asking_tags": rolimons_api.parse_tags("Rare Items, PROJECTED")}
+        payload = rolimons_api.trade_ad_payload(trade, "7", {str(FACE)})
+        face, crown = {"item_id": FACE, "item_type": 2}, {"item_id": CROWN, "item_type": 1}
+        self.assertEqual(payload, {
+            "player_id": 7, "offer": {"items": [face, crown, face]},
+            "request": {"items": [crown, face], "tags": ["rares", "projecteds"]}})
 
-        def fetch(url, **kwargs):
-            calls.append((url, kwargs))
-            return Response(html)
+    def _post_face(self, copies, bundles=(), requested=()):
+        service = ad_poster.AdPosterService()
+        entry = {"kind": "custom", "offering": [FACE], "asking_ids": list(requested),
+                 "asking_tags": [0]}
+        with mock.patch("core.inventory.fetch_collectibles", return_value=copies), \
+             mock.patch.object(service, "_cfg", return_value={"trade_loop": [entry]}), \
+             mock.patch.dict(catalog._CACHE, {"bundles": set(bundles)}), \
+             mock.patch("curl_cffi.requests.post") as post, \
+             mock.patch.object(service, "_notify_post"), \
+             mock.patch.object(ad_poster, "bump_daily_count", return_value=1):
+            post.return_value.status_code = 201
+            post.return_value.json.return_value = {"success": True}
+            result = service._post_one(entry, {}, 7, "synthetic", "cookie", {})
+        return result, post
 
-        expected = {"504989506044": "162200666"}
-        self.assertEqual(rolimons_api.trade_ad_item_map(fetcher=fetch, now=100), expected)
-        self.assertEqual(rolimons_api.trade_ad_item_map(fetcher=fetch, now=200), expected)
-        self.assertEqual(len(calls), 1)
-        self.assertEqual(calls[0][0], rolimons_api.TRADE_AD_CREATE_URL)
-        self.assertFalse(calls[0][1]["allow_redirects"])
+    def test_inventory_bundle_type_works_before_catalog_refresh(self):
+        row = {"asset_id": str(FACE), "is_on_hold": False, "is_bundle": True}
+        result, post = self._post_face([row])
+        self.assertEqual(result, "posted")
+        self.assertEqual(post.call_args.kwargs["json"]["offer"],
+                         {"items": [{"item_id": FACE, "item_type": 2}]})
 
-    def test_conflicting_bundle_rows_reject_the_feed(self):
-        html = """<script>var item_details = {
-          "2:10": ["A", "", 1, 1, 0, 1, 0, 0, 0, 2, 10, 20],
-          "2:10": ["B", "", 1, 1, 0, 1, 0, 0, 0, 2, 10, 21]
-        };</script>"""
-        with self.assertRaises(rolimons_api.TradeAdMapError):
-            rolimons_api.parse_trade_ad_item_map(html)
+    def test_ambiguous_or_unresolved_ids_never_post_as_assets(self):
+        row = {"asset_id": str(FACE), "is_on_hold": False, "is_bundle": False}
+        result, post = self._post_face([row], [str(FACE)])
+        self.assertEqual(result, "skip")
+        post.assert_not_called()
+        result, post = self._post_face([dict(row, is_bundle=True)], [str(FACE)], [OLD_FACE])
+        self.assertEqual(result, "skip")
+        post.assert_not_called()
 
-    def test_post_boundary_changes_bundle_ids_only(self):
+    def test_malformed_ids_tags_amounts_and_cookie_never_leave_the_process(self):
+        trade = {"offering": [CROWN], "asking_ids": [], "asking_tags": [0]}
+        with mock.patch("curl_cffi.requests.post") as post:
+            for change in ({"offering": [False]}, {"offering": [0]}, {"asking_ids": [-1]},
+                           {"offering": [CROWN] * 5}, {"offering": []}, {"asking_tags": []},
+                           {"asking_tags": [True]}, {"asking_tags": [99]}, {"offer_robux": -5}):
+                with self.subTest(change=change):
+                    self.assertFalse(rolimons_api.post_trade_ad(
+                        dict(trade, **change), 7, "synthetic", set())[0])
+            for token in ("", "a; other=1", "a\r\nOther: injected"):
+                self.assertFalse(rolimons_api.post_trade_ad(trade, 7, token, set())[0])
+            post.assert_not_called()
+
+    def test_no_retry_or_secret_leak_on_unconfirmed_post(self):
+        trade = {"offering": [CROWN], "asking_ids": [], "asking_tags": [0]}
+        for status, result in ((200, {"success": "false"}), (200, []), (403, {}), (307, {}), (429, {})):
+            with self.subTest(status=status), mock.patch("curl_cffi.requests.post") as post:
+                post.return_value.status_code = status
+                post.return_value.json.return_value = result
+                post.return_value.text = "synthetic-secret"
+                ok, msg = rolimons_api.post_trade_ad(trade, 7, "synthetic-secret", set())
+                self.assertFalse(ok)
+                self.assertNotIn("synthetic-secret", msg)
+                post.assert_called_once()
+        with mock.patch("curl_cffi.requests.post", side_effect=TimeoutError("synthetic-secret")) as post:
+            ok, msg = rolimons_api.post_trade_ad(trade, 7, "synthetic-secret", set())
+            self.assertFalse(ok)
+            self.assertNotIn("synthetic-secret", msg)
+            post.assert_called_once()
+
+    def test_routility_post_boundary_changes_bundle_ids_only(self):
         trade = {
             "offering": [504989506044, 1028606],
             "asking_ids": [226843609127037, 123],
@@ -68,53 +135,6 @@ class TradeAdBundleIdsTest(unittest.TestCase):
             rolimons_api.trade_ad_payload_ids(trade, {"504989506044"}, {})
         self.assertEqual(caught.exception.bundle_id, "504989506044")
         self.assertEqual(trade["offering"], [504989506044])
-
-    def test_poster_posts_legacy_ids_but_notifies_with_canonical_ids(self):
-        bundle_id, legacy_id = 504989506044, 162200666
-        entry = {"kind": "custom", "offering": [bundle_id], "offer_robux": 0,
-                 "asking_ids": [bundle_id], "asking_tags": []}
-        service = ad_poster.AdPosterService()
-        posted, notified = [], []
-        catalog_data = {str(bundle_id): ["Orange Starface", "OSF", 2848, 0]}
-        with mock.patch("core.inventory.fetch_collectibles", return_value=[
-                {"asset_id": str(bundle_id), "is_on_hold": False}]), \
-             mock.patch.object(service, "_cfg", return_value={"trade_loop": [entry]}), \
-             mock.patch.dict(catalog._CACHE, {"bundles": {str(bundle_id)}}), \
-             mock.patch.object(rolimons_api, "trade_ad_item_map",
-                               return_value={str(bundle_id): str(legacy_id)}), \
-             mock.patch.object(ad_poster, "post_trade_ad",
-                               side_effect=lambda trade, *_: posted.append(trade) or (True, "ok")), \
-             mock.patch.object(ad_poster, "send_to_discord",
-                               side_effect=lambda *args, **kwargs:
-                               notified.append(args[1]) or True), \
-             mock.patch("core.config.ensure_ready", return_value={"app": {}}):
-            result = service._post_one(entry, {"exclude_hold": True}, 7,
-                                       "roli", "cookie", catalog_data)
-        self.assertEqual(result, "posted")
-        self.assertEqual(posted[0]["offering"], [legacy_id])
-        self.assertEqual(posted[0]["asking_ids"], [legacy_id])
-        self.assertEqual(notified[0]["offering"], [bundle_id])
-        self.assertEqual(notified[0]["asking_ids"], [bundle_id])
-
-    def test_poster_skips_unmapped_bundle_without_posting(self):
-        bundle_id = 504989506044
-        entry = {"kind": "custom", "offering": [bundle_id], "offer_robux": 0,
-                 "asking_ids": [], "asking_tags": []}
-        service = ad_poster.AdPosterService()
-        logs = []
-        service.log = logs.append
-        with mock.patch("core.inventory.fetch_collectibles", return_value=[
-                {"asset_id": str(bundle_id), "is_on_hold": False}]), \
-             mock.patch.object(service, "_cfg", return_value={"trade_loop": [entry]}), \
-             mock.patch.dict(catalog._CACHE, {"bundles": {str(bundle_id)}}), \
-             mock.patch.object(rolimons_api, "trade_ad_item_map", return_value={}), \
-             mock.patch.object(ad_poster, "post_trade_ad") as post:
-            result = service._post_one(entry, {"exclude_hold": True}, 7,
-                                       "roli", "cookie",
-                                       {str(bundle_id): ["Orange Starface", "", 2848, 0]})
-        self.assertEqual(result, "skip")
-        post.assert_not_called()
-        self.assertIn("not listed", " ".join(logs).lower())
 
     def test_explicit_bundle_ids_do_not_alias_unmapped_bundle_names(self):
         itemdetails = {

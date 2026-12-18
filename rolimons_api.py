@@ -2,7 +2,6 @@
 import base64
 import json
 import re
-import threading
 import time
 
 import requests
@@ -10,8 +9,8 @@ import requests
 from core import state
 
 # numeric ids are internal identity keys only; the createad API takes
-# request_tags as STRINGS (ground truth: tradeadcatalog4.js) with exactly
-# these names: any, demand, rares, robux, upgrade, downgrade, rap,
+# request.tags as strings with these names:
+# any, demand, rares, robux, upgrade, downgrade, rap,
 # wishlist, projecteds, adds
 TAG_MAP = {
     "upgrade": 0, "downgrade": 1, "any": 2, "demand": 3, "rap": 4,
@@ -27,97 +26,17 @@ _NAMES_CACHE_PATH = ("item caches", "item_names_cache.json")
 _NAMES_CACHE = {}
 _UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
        "(KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36")
-TRADE_AD_CREATE_URL = "https://www.rolimons.com/tradeadcreate"
-_TRADE_AD_MAP_LOCK = threading.Lock()
-_TRADE_AD_MAP_CACHE = {"at": 0.0, "data": None, "error": None}
+TRADE_AD_CREATE_URL = "https://api.rolimons.com/tradeads/v2/createad"
 
 
-class TradeAdMapError(RuntimeError):
-    pass
-
-
-class UnmappedTradeAdBundle(TradeAdMapError):
+class UnmappedTradeAdBundle(RuntimeError):
     def __init__(self, bundle_id):
         self.bundle_id = str(bundle_id)
         super().__init__(self.bundle_id)
 
 
-def _reset_trade_ad_item_map():
-    with _TRADE_AD_MAP_LOCK:
-        _TRADE_AD_MAP_CACHE.update(at=0.0, data=None, error=None)
-
-
-def parse_trade_ad_item_map(html):
-    """Parse Rolimons' own bundle-ID -> legacy asset-ID trade-ad mapping."""
-    match = re.search(r"\bvar\s+item_details\s*=\s*", html or "")
-    if not match:
-        raise TradeAdMapError("trade-ad item map missing")
-    def unique_object(pairs):
-        result = {}
-        for key, value in pairs:
-            if key in result:
-                raise TradeAdMapError("duplicate trade-ad item key")
-            result[key] = value
-        return result
-    try:
-        rows, _ = json.JSONDecoder(object_pairs_hook=unique_object).raw_decode(
-            html, match.end())
-    except (TypeError, ValueError) as exc:
-        raise TradeAdMapError("trade-ad item map malformed") from exc
-    if not isinstance(rows, dict):
-        raise TradeAdMapError("trade-ad item map malformed")
-
-    result = {}
-    for key, row in rows.items():
-        if not isinstance(key, str) or not key.startswith("2:"):
-            continue
-        bundle_id = key[2:]
-        if not re.fullmatch(r"[1-9][0-9]*", bundle_id):
-            continue
-        if (not isinstance(row, list) or len(row) < 12 or type(row[9]) is not int
-                or row[9] != 2 or str(row[10]) != bundle_id
-                or isinstance(row[10], bool) or type(row[11]) is not int
-                or row[11] <= 0):
-            continue
-        legacy_id = str(row[11])
-        previous = result.get(bundle_id)
-        if previous is not None and previous != legacy_id:
-            raise TradeAdMapError("conflicting bundle mapping")
-        result[bundle_id] = legacy_id
-    return result
-
-
-def trade_ad_item_map(fetcher=None, now=None):
-    """Cached public mapping; a failed fetch raises and is retried after 30s."""
-    now = time.time() if now is None else now
-    with _TRADE_AD_MAP_LOCK:
-        cache = _TRADE_AD_MAP_CACHE
-        ttl = 30 if cache["error"] else 1800
-        if cache["at"] and now - cache["at"] < ttl:
-            if cache["error"]:
-                raise TradeAdMapError(cache["error"])
-            return dict(cache["data"] or {})
-        try:
-            if fetcher is None:
-                from curl_cffi import requests as cffi_requests
-                fetcher = cffi_requests.get
-            response = fetcher(TRADE_AD_CREATE_URL, timeout=20,
-                               allow_redirects=False, impersonate="chrome")
-            if (response.status_code != 200 or
-                    response.url != TRADE_AD_CREATE_URL):
-                raise TradeAdMapError(
-                    f"trade-ad item map HTTP {response.status_code}")
-            data = parse_trade_ad_item_map(response.text)
-        except Exception as exc:
-            message = str(exc) or type(exc).__name__
-            cache.update(at=now, data=None, error=message)
-            raise TradeAdMapError(message) from exc
-        cache.update(at=now, data=data, error=None)
-        return dict(data)
-
-
 def trade_ad_payload_ids(trade, bundle_ids, item_map):
-    """Return a posting-only copy with canonical bundle IDs translated."""
+    """Translate canonical bundle IDs for RoUtility only, preserving saved ads."""
     bundles = {str(item_id) for item_id in bundle_ids}
     result = dict(trade)
     for key in ("offering", "asking_ids"):
@@ -229,36 +148,63 @@ def roli_verification_expiry(token):
         return None
 
 
-def post_trade_ad(trade, player_id, roli_verification):
-    """POST a trade ad via curl_cffi (Chrome TLS). Returns (ok:bool, msg:str).
+def _trade_id(value):
+    if not re.fullmatch(r"[1-9][0-9]{0,18}", str(value)) or int(value) > 2**63 - 1:
+        raise ValueError("invalid trade ID")
+    return int(value)
 
-    trade: {name, offering[int ids], offer_robux, asking_ids, asking_tags}
-    """
+
+def trade_ad_payload(trade, player_id, bundle_ids):
+    """Serialize one resolved loop entry without changing its order or copies."""
+    bundles = set(map(str, bundle_ids))
+
+    def items(ids):
+        if not isinstance(ids, list):
+            raise ValueError("invalid item list")
+        return [{"item_id": _trade_id(i), "item_type": 2 if str(i) in bundles else 1}
+                for i in ids]
+
+    robux = trade.get("offer_robux", 0)
+    tags = trade["asking_tags"]
+    if type(robux) is not int or robux < 0:
+        raise ValueError("invalid Robux amount")
+    if not isinstance(tags, list) or any(type(t) is not int or t not in TAG_NAMES for t in tags):
+        raise ValueError("invalid request tags")
+    offer = {"items": items(trade["offering"])}
+    requested = items(trade["asking_ids"])
+    if not 1 <= len(offer["items"]) <= 4 or not 1 <= len(requested) + len(tags) <= 4:
+        raise ValueError("invalid number of trade slots")
+    if robux:
+        offer["robux"] = robux
+    return {"player_id": _trade_id(player_id), "offer": offer,
+            "request": {"items": requested,
+                        "tags": [TAG_NAMES[t] for t in tags]}}
+
+
+def post_trade_ad(trade, player_id, roli_verification, bundle_ids):
+    """Send one v2 ad. Do not retry or forward the verification cookie."""
     from curl_cffi import requests as cffi_requests
-    payload = {
-        "player_id": player_id,
-        "offer_item_ids": trade["offering"],
-        "request_item_ids": trade["asking_ids"],
-        "request_tags": [TAG_NAMES.get(t) for t in trade["asking_tags"]
-                         if t in TAG_NAMES],
-    }
-    if trade.get("offer_robux", 0) > 0:
-        payload["offer_robux"] = trade["offer_robux"]
+    try:
+        payload = trade_ad_payload(trade, player_id, bundle_ids)
+    except (KeyError, TypeError, ValueError):
+        return False, "Invalid trade ad"
+    if not isinstance(roli_verification, str) or not re.fullmatch(r"[!-:<-~]+", roli_verification):
+        return False, "Invalid Rolimons verification cookie"
     headers = {"Cookie": f"_RoliVerification={roli_verification}"}
     try:
         r = cffi_requests.post(
-            "https://api.rolimons.com/tradeads/v1/createad", json=payload,
-            headers=headers, impersonate="chrome", timeout=15)
-        try:
-            rj = r.json()
-        except ValueError:
-            rj = {}
-        if r.status_code in (200, 201) and rj.get("success", False):
-            return True, "posted"
-        body_head = r.text[:4000].lower()
-        if r.status_code == 403 and ("cloudflare" in body_head or "<html" in body_head):
-            return False, ("Cloudflare blocked the POST (fingerprint/IP level, "
-                           f"ray: {r.headers.get('cf-ray', 'n/a')})")
-        return False, f"HTTP {r.status_code}: {r.text[:200]}"
-    except Exception as e:
-        return False, f"error: {e}"
+            TRADE_AD_CREATE_URL, json=payload, headers=headers,
+            impersonate="chrome", timeout=15, allow_redirects=False)
+        if r.status_code in (200, 201):
+            result = r.json()
+            if isinstance(result, dict) and result.get("success") is True:
+                return True, "posted"
+            return False, "Rolimons did not confirm the ad"
+        if r.status_code == 403:
+            body_head = r.text[:4000].lower()
+            if "cloudflare" in body_head or "<html" in body_head:
+                return False, "Cloudflare blocked the POST (HTTP 403)"
+        return False, f"HTTP {r.status_code}"
+    except Exception as exc:
+        # Response bodies and exception messages can include request secrets.
+        return False, f"Rolimons POST failed ({type(exc).__name__})"

@@ -6,7 +6,7 @@ from webui.server import create_app
 
 
 class TestTagNames(unittest.TestCase):
-    """createad takes request_tags as strings; site vocabulary (tradeadcatalog4.js):
+    """createad takes request.tags as strings; site vocabulary (tradeadcatalog4.js):
     any, demand, rares, robux, upgrade, downgrade, rap, wishlist, projecteds, adds."""
 
     def test_sent_names_use_site_vocabulary(self):
