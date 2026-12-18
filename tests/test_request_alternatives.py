@@ -132,6 +132,7 @@ class AlternativesServiceTest(unittest.TestCase):
              patch.object(ta, 'send_trade_alert', return_value=True) as send:
             self.assertTrue(service._handle_trade(ad, ctx))
             self.assertFalse(send.call_args.kwargs.get('alternative_ids'))
+            self.assertIn('alerted user (-52.4%)', '\n'.join(service.log_tail()))
         service, ctx = self.context()
         with patch.object(service, '_hold_blocked', return_value=True), \
              patch.object(ta, 'send_trade_alert') as send:

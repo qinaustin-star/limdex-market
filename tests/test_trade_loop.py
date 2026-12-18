@@ -202,8 +202,8 @@ class TestRobuxRule(unittest.TestCase):
         # rule is skipped (mirrors the UI) and the trade still posts
         svc = ap.AdPosterService()
         entry = {"kind": "custom", "offering": [999],
-                 "offer_robux": 0, "asking_ids": [], "asking_tags": []}
-        copies = [{"asset_id": "999", "name": "Mystery", "is_on_hold": False}]
+                 "offer_robux": 0, "asking_ids": [], "asking_tags": [0]}
+        copies = [{"asset_id": "999", "name": "Mystery", "is_on_hold": False, "is_bundle": False}]
         self.assertEqual(ap._offer_rap([999], CATALOG), None)
         with mock.patch("core.inventory.fetch_collectibles",
                          return_value=copies), \

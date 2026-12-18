@@ -1249,7 +1249,7 @@ class TradeAlertsService(BaseService):
             return _skip("analysis error")
         value_note = (f"{len(alternatives)} qualified alternative(s); original full-ad value change "
                       f"{analysis['profit_percentage']:+.1f}%" if alternatives
-                      else f"+{analysis['profit_percentage']:.1f}%")
+                      else f"{analysis['profit_percentage']:+.1f}%")
         if not (ctx.get("bot_token") and ctx.get("bot_channel")):
             self.log(f"no Discord destination - match from {trade['player_name']} "
                      f"({value_note})")
