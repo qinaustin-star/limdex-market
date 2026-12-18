@@ -15,7 +15,6 @@ from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 
 import requests
 
-import rolimons_api
 from core import ad_valuation, config as core_config
 from core import discord_connect, poster_loops, state
 from rolimons_api import (fetch_item_names, load_item_names_cache,
@@ -450,15 +449,29 @@ class AdPosterService(BaseService):
             trade.update({key: entry.get(key, 0) for key in ad_valuation.CASH_FIELDS})
         if request_robux:
             trade["request_robux"] = request_robux
-        if cfg.get("_provider") == "routility":
-            from core.catalog import catalog_bundles
-            bundle_ids = catalog_bundles(catalog)
+        # Inventory can identify a new bundle before the catalog refreshes.
+        # Both providers must agree on its type before encoding the ad.
+        from core import catalog as _catalog
+        bundle_ids = set(_catalog.catalog_bundles(catalog))
+        selected = {str(i) for i in trade["offering"] + trade["asking_ids"]}
+        known_assets = {str(c["asset_id"]) for c in copies if c.get("is_bundle") is False}
+        known_bundles = {str(c["asset_id"]) for c in copies if c.get("is_bundle") is True}
+        if any(i in getattr(catalog, "collisions", ()) or
+               (i in known_assets and (i in bundle_ids or i in known_bundles)) or
+               (i in known_bundles and i in catalog and i not in bundle_ids) for i in selected):
+            self._log_once(f"item-type:{name}", f"skip '{name}' - ambiguous asset and bundle ID")
+            return "skip"
+        bundle_ids.update(known_bundles)
+        if any(i not in catalog and i not in bundle_ids and i not in known_assets for i in selected):
+            self._log_once(f"item-type:{name}", f"skip '{name}' - unknown item type")
+            return "skip"
+        if provider == "routility":
             trade_payload = trade
-            if any(str(item) in bundle_ids for key in ("offering", "asking_ids") for item in trade[key]):
+            if selected & bundle_ids:
                 try:
-                    trade_payload = rolimons_api.trade_ad_payload_ids(
+                    trade_payload = routility_ads.trade_ad_payload_ids(
                         trade, bundle_ids, routility_ads.bundle_item_ids())
-                except rolimons_api.UnmappedTradeAdBundle:
+                except routility_ads.UnmappedTradeAdBundle:
                     self._log_once(f"routility:{name}", "RoUtility bundle mapping unavailable")
                     return "skip"
             result, message, deadline = routility_ads.post_ad(
@@ -477,22 +490,6 @@ class AdPosterService(BaseService):
                 with self._lock:
                     self._stats["errors"] = self._stats.get("errors", 0) + 1
             return result
-        # v2 takes canonical bundle IDs directly. A newly migrated bundle
-        # can appear in authenticated inventory before the catalog refreshes.
-        from core import catalog as _catalog
-        bundle_ids = set(_catalog.catalog_bundles(catalog))
-        selected = {str(i) for i in trade["offering"] + trade["asking_ids"]}
-        known_assets = {str(c["asset_id"]) for c in copies if c.get("is_bundle") is False}
-        known_bundles = {str(c["asset_id"]) for c in copies if c.get("is_bundle") is True}
-        if any(i in getattr(catalog, "collisions", ()) or
-               (i in known_assets and (i in bundle_ids or i in known_bundles)) or
-               (i in known_bundles and i in catalog and i not in bundle_ids) for i in selected):
-            self._log_once(f"item-type:{name}", f"skip '{name}' - ambiguous asset and bundle ID")
-            return "skip"
-        bundle_ids.update(known_bundles)
-        if any(i not in catalog and i not in bundle_ids and i not in known_assets for i in selected):
-            self._log_once(f"item-type:{name}", f"skip '{name}' - unknown item type")
-            return "skip"
         with self._send_boundary() as admitted:
             if not admitted:
                 self.log(f"skip '{name}' - stopped")

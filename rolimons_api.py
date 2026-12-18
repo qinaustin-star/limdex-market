@@ -29,31 +29,6 @@ _UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
 TRADE_AD_CREATE_URL = "https://api.rolimons.com/tradeads/v2/createad"
 
 
-class UnmappedTradeAdBundle(RuntimeError):
-    def __init__(self, bundle_id):
-        self.bundle_id = str(bundle_id)
-        super().__init__(self.bundle_id)
-
-
-def trade_ad_payload_ids(trade, bundle_ids, item_map):
-    """Translate canonical bundle IDs for RoUtility only, preserving saved ads."""
-    bundles = {str(item_id) for item_id in bundle_ids}
-    result = dict(trade)
-    for key in ("offering", "asking_ids"):
-        converted = []
-        for item_id in trade.get(key, []):
-            text = str(item_id)
-            if text not in bundles:
-                converted.append(item_id)
-                continue
-            legacy = item_map.get(text)
-            if not legacy:
-                raise UnmappedTradeAdBundle(text)
-            converted.append(int(legacy))
-        result[key] = converted
-    return result
-
-
 def _cache_path():
     return state.store_path(*_NAMES_CACHE_PATH)
 

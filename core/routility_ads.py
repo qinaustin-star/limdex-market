@@ -19,6 +19,31 @@ _COOKIE_NAME = re.compile(r"[A-Za-z0-9_.-]{1,80}")
 _COOKIE_VALUE = re.compile(r"[!-:<-~]{1,4096}")
 
 
+class UnmappedTradeAdBundle(RuntimeError):
+    def __init__(self, bundle_id):
+        self.bundle_id = str(bundle_id)
+        super().__init__(self.bundle_id)
+
+
+def trade_ad_payload_ids(trade, bundle_ids, item_map):
+    """Translate canonical bundle IDs for RoUtility only, preserving saved ads."""
+    bundles = {str(item_id) for item_id in bundle_ids}
+    result = dict(trade)
+    for key in ("offering", "asking_ids"):
+        converted = []
+        for item_id in trade.get(key, []):
+            text = str(item_id)
+            if text not in bundles:
+                converted.append(item_id)
+                continue
+            legacy = item_map.get(text)
+            if not legacy:
+                raise UnmappedTradeAdBundle(text)
+            converted.append(int(legacy))
+        result[key] = converted
+    return result
+
+
 def valid_robux_amount(value):
     return type(value) is int and 0 <= value <= MAX_ROBUX
 

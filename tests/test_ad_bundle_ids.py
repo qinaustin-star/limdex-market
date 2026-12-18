@@ -1,7 +1,7 @@
 import unittest
 from unittest import mock
 
-from core import catalog
+from core import catalog, routility_ads
 import rolimons_api
 from services import ad_poster
 
@@ -120,13 +120,39 @@ class TradeAdBundleIdsTest(unittest.TestCase):
             self.assertNotIn("synthetic-secret", msg)
             post.assert_called_once()
 
+    def test_routility_resolves_inventory_bundle_before_catalog_refresh(self):
+        service = ad_poster.AdPosterService()
+        entry = {"kind": "custom", "offering": [FACE], "asking_tags": [0]}
+        cfg = {"_provider": "routility", "_session": {}}
+        copies = [{"asset_id": str(FACE), "is_on_hold": False, "is_bundle": True}]
+        with mock.patch("core.inventory.fetch_collectibles", return_value=copies), \
+             mock.patch.object(service, "_cfg", return_value={"trade_loop": [entry]}), \
+             mock.patch.object(service, "_notify_post") as notify, \
+             mock.patch.object(ad_poster, "bump_daily_count"), \
+             mock.patch.object(ad_poster, "post_trade_ad") as rolimons, \
+             mock.patch.object(routility_ads, "bundle_item_ids", return_value={}) as mapping, \
+             mock.patch.object(routility_ads, "post_ad", return_value=("posted", "", 0)) as post:
+            def attempt(details):
+                return service._post_one(entry, cfg, 7, "", "synthetic", details)
+
+            self.assertEqual(attempt(catalog.ItemCatalog({}, {})), "skip")
+            mapping.return_value = {str(FACE): str(OLD_FACE)}
+            self.assertEqual(attempt(catalog.ItemCatalog({str(FACE): ["Asset"]}, {})), "skip")
+            post.assert_not_called()
+            self.assertEqual(attempt(catalog.ItemCatalog({}, {})), "posted")
+            post.assert_called_once()
+            self.assertEqual(post.call_args.args[0]["offering"], [OLD_FACE])
+            self.assertEqual(notify.call_args.args[0]["offering"], [FACE])
+            self.assertEqual(entry["offering"], [FACE])
+            rolimons.assert_not_called()
+
     def test_routility_post_boundary_changes_bundle_ids_only(self):
         trade = {
             "offering": [504989506044, 1028606],
             "asking_ids": [226843609127037, 123],
             "asking_tags": [3], "offer_robux": 0,
         }
-        payload_trade = rolimons_api.trade_ad_payload_ids(
+        payload_trade = routility_ads.trade_ad_payload_ids(
             trade, {"504989506044", "226843609127037"},
             {"504989506044": "162200666", "226843609127037": "16413496"})
         self.assertEqual(payload_trade["offering"], [162200666, 1028606])
@@ -137,8 +163,8 @@ class TradeAdBundleIdsTest(unittest.TestCase):
 
     def test_unmapped_bundle_raises_without_mutating_trade(self):
         trade = {"offering": [504989506044], "asking_ids": [1]}
-        with self.assertRaises(rolimons_api.UnmappedTradeAdBundle) as caught:
-            rolimons_api.trade_ad_payload_ids(trade, {"504989506044"}, {})
+        with self.assertRaises(routility_ads.UnmappedTradeAdBundle) as caught:
+            routility_ads.trade_ad_payload_ids(trade, {"504989506044"}, {})
         self.assertEqual(caught.exception.bundle_id, "504989506044")
         self.assertEqual(trade["offering"], [504989506044])
 
