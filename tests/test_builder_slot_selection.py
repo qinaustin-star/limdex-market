@@ -7,6 +7,7 @@ import os
 import shutil
 import subprocess
 import tempfile
+import re
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -81,7 +82,7 @@ class BuilderSlotTest(unittest.TestCase):
     def test_cancelling_select_does_not_activate_its_parent(self):
         from playwright.sync_api import sync_playwright
         html = _template()
-        css = html.split("<style>", 1)[1].split("</style>", 1)[0]
+        css = "\n".join(re.findall(r"<style\b[^>]*>(.*?)</style>", html, re.S))
         script = "const $=id=>document.getElementById(id);const IC={plus:'+'};let armedOff=-1,armedReq=-1;\n"
         script += "\n".join(_extract(n) for n in ("armSlot", "emptySlotHTML", "_cellFocus", "posterFocus"))
         script += """

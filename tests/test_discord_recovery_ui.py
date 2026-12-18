@@ -18,6 +18,8 @@ class DiscordRecoveryUiTest(unittest.TestCase):
                 page = browser.new_page()
                 page.route("**/*", lambda route: route.abort())
                 page.set_content(re.sub(r"<script\b[^>]*>.*?</script>", "", source, flags=re.S))
+                # This fixture omits the startup script that normally reveals main.
+                page.evaluate("delete document.documentElement.dataset.booting")
                 page.add_style_tag(content="#tab-dsender{display:block!important}")
                 button = page.locator("#dcReconnect")
                 self.assertEqual(button.count(), 1, "recovery needs a visible manual action")

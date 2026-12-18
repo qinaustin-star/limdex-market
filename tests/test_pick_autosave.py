@@ -50,7 +50,7 @@ class PickAutoSaveSourceTest(unittest.TestCase):
 
     def test_empty_plus_hidden_until_hover_or_focus(self):
         html = HTML.read_text(encoding='utf-8')
-        css = html[html.index('<style>') + len('<style>'):html.index('</style>')]
+        css = "\n".join(re.findall(r"<style\b[^>]*>(.*?)</style>", html, re.S))
         self.assertIn('.slot.empty .pp', css)
         self.assertIn('.slot.empty:hover .pp', css)
         self.assertIn('.slot.empty:focus-visible .pp', css)

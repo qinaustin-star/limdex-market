@@ -164,7 +164,7 @@ class BadgeRendererTest(unittest.TestCase):
             self.skipTest("Playwright not installed")
         source, cards = rendered_cards()
         offer, request = rendered_builder()["manual"]
-        css = source.split("<style>", 1)[1].split("</style>", 1)[0]
+        css = "\n".join(re.findall(r"<style\b[^>]*>(.*?)</style>", source, re.S))
         with sync_playwright() as playwright:
             if not Path(playwright.chromium.executable_path).exists():
                 self.skipTest("Chromium not installed")
