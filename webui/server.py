@@ -474,6 +474,26 @@ def create_app(*, resume_services=()):
         from core.routility_aliases import get_prices
         return jsonify({"prices": get_prices()})
 
+    @app.get("/api/catalog/choices")
+    def catalog_choices():
+        """Only the searchable fields. Resolve art separately for visible rows."""
+        from core import catalog as _catalog
+        from core import routility_aliases
+        try:
+            catalog = _catalog.get_catalog()
+        except Exception:
+            return jsonify({"error": "Catalog unavailable"}), 502
+        meta = routility_aliases.get_items()
+        lookup = _catalog.CatalogLookup(
+            catalog, bundle_ids=_catalog.catalog_bundles(catalog),
+            routility_aliases={key: value["aliases"] for key, value in meta.items()},
+            explicit_bundle_ids={key for key, value in meta.items() if value["bundle"]})
+        rows = [{"id": key, "name": entry[0], "acronym": entry[1] or "",
+                 "search_aliases": lookup.aliases(key)}
+                for key, entry in catalog.items()
+                if isinstance(entry, list) and len(entry) >= 4 and isinstance(entry[0], str)]
+        return jsonify({"rows": rows})
+
     @app.get("/api/catalog/search")
     def catalog_search():
         from core import catalog as _catalog

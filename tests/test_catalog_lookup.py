@@ -44,6 +44,19 @@ class TestLookupAndOffset(unittest.TestCase):
         core_config.ensure_ready(force=True)
         self.app = srv.create_app().test_client()
 
+    def test_choice_index_is_compact_bundle_aware_and_has_no_thumbnail_dependency(self):
+        meta = {"101": {"aliases": ["asset"], "bundle": False},
+                "102": {"aliases": ["bundle"], "bundle": True}}
+        catalog = core_catalog.ItemCatalog({}, CAT)
+        with mock.patch("core.catalog.get_catalog", return_value=catalog), \
+                mock.patch("core.routility_aliases.get_items", return_value=meta), \
+                mock.patch("core.thumbs.fetch_thumbnails") as thumbs:
+            rows = self.app.get("/api/catalog/choices").get_json()["rows"]
+        self.assertEqual(list(CAT), [r["id"] for r in rows])
+        self.assertEqual(rows[0], {"id": "101", "name": "A", "acronym": "", "search_aliases": []})
+        self.assertEqual(rows[1]["search_aliases"], ["bundle"])
+        thumbs.assert_not_called()
+
     def test_bulk_lookup_returns_rows(self):
         r = self.app.post("/api/catalog/lookup", json={"ids": [101, "103"]})
         self.assertEqual(r.status_code, 200)
