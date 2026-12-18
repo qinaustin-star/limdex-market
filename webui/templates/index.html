@@ -2354,7 +2354,9 @@ async function rotateAdBasis(){
   if(!cfgLoaded || basisSaving) return;
   const next = displayValueBasis === AD_BASES[0] ? AD_BASES[1] : AD_BASES[0];
   const button = $("alertDisplayBasis");
-  basisSaving = button.disabled = true;
+  basisSaving = true;
+  button.setAttribute("aria-disabled", "true");
+  button.setAttribute("aria-busy", "true");
   try{
     const response = await fetch("/api/config",{method:"POST",headers:{"Content-Type":"application/json"},
       body:JSON.stringify({trade_alerts:{display_value_basis:next}})});
@@ -2367,7 +2369,9 @@ async function rotateAdBasis(){
   }catch{
     flashSaved("trade_alerts", false, "Could not save valuation source.");
   }finally{
-    basisSaving = button.disabled = false;
+    basisSaving = false;
+    button.removeAttribute("aria-disabled");
+    button.removeAttribute("aria-busy");
   }
 }
 function filterRangeText(f){

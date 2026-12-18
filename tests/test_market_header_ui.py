@@ -52,6 +52,37 @@ class MarketHeaderTests(unittest.TestCase):
                 int(basis == "routility_value"))
             self.assertEqual(page.evaluate("window.drags"), 0)
 
+    def test_keyboard_switch_preserves_focus_and_ignores_overlapping_saves(self):
+        page = self.page
+        button = page.locator("#alertDisplayBasis")
+        page.evaluate("""() => {
+            const fetch = window.fetch.bind(window);
+            window.writes = 0;
+            window.fetch = async (url, init) => {
+                if (url === "/api/config" && init?.method === "POST") {
+                    if (++window.writes === 1) await new Promise(resolve => window.finishSave = resolve);
+                }
+                return fetch(url, init);
+            };
+        }""")
+        button.focus()
+        page.keyboard.press("Enter")
+        expect(button).to_have_attribute("aria-busy", "true")
+        expect(button).to_be_disabled()
+        expect(button).to_be_focused()
+        page.keyboard.press("Enter")
+        self.assertEqual(page.evaluate("window.writes"), 1)
+        page.evaluate("window.finishSave()")
+        page.wait_for_function("displayValueBasis === 'routility_value' && !basisSaving")
+        expect(button).to_be_enabled()
+        expect(button).to_be_focused()
+        page.keyboard.press("Enter")
+        page.wait_for_function("displayValueBasis === 'rolimons_value' && !basisSaving")
+        self.assertEqual(page.evaluate("window.writes"), 2)
+        expect(button).to_be_focused()
+        page.keyboard.press("Tab")
+        expect(page.locator("#extensionsBtn")).to_be_focused()
+
     def test_value_dialog_tab_order(self):
         page = self.page
         page.evaluate("openFilter('101')")
