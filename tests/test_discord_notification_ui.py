@@ -125,6 +125,29 @@ class DiscordSettingsTests(unittest.TestCase):
         expect(self.panel).to_contain_text("Connect Discord")
         self.assertEqual(self.posts[-1], ("POST", "disconnect", {"id": "101"}))
 
+    def test_mentions_are_optional_and_preserve_the_id(self):
+        self.group.locator(".discord-mentions summary").click()
+        wanted = self.group.locator("#s_ping_wanted")
+        other = self.group.locator("#s_ping_generic")
+        user = self.group.locator("#s_discord_user_id")
+        wanted.uncheck()
+        other.uncheck()
+        expect(user).to_be_hidden()
+        wanted.check()
+        user.fill("987654321012345678")
+        wanted.uncheck()
+        expect(user).to_be_hidden()
+        other.check()
+        expect(user).to_have_value("987654321012345678")
+        expect(self.page.locator("#settingsSave")).to_be_enabled()
+        patches = []
+        self.page.route("**/api/config", lambda route: (
+            patches.append(route.request.post_data_json), route.fulfill(json={"ok": True})))
+        self.page.locator("#settingsSave").click()
+        expect(self.page.locator("#settingsSave")).to_be_disabled()
+        self.assertEqual(patches, [{"app": {"ping_generic": True, "discord_user_id": "987654321012345678"}}])
+        self.assertFalse(self.posts)
+
     def test_default_star_moves_inherited_alerts_and_preserves_fixed_channels(self):
         self.connect()
         self.state["destinations"].append({"id": "202", "label": "#deals"})
@@ -135,6 +158,8 @@ class DiscordSettingsTests(unittest.TestCase):
         expect(stars).to_have_text(["★", "☆"])
         expect(stars.first).to_be_disabled()
         expect(stars.last).to_have_accessible_name("Make #deals the default for Market and Trades")
+        expect(deals).to_be_hidden()
+        self.panel.locator(".discord-routes summary").click()
         expect(deals).to_be_visible()
         expect(selected).to_have_text(["★ #alerts"] * 4)
         self.assertFalse(self.posts)
@@ -218,6 +243,19 @@ class DiscordSettingsTests(unittest.TestCase):
         self.assertEqual(self.posts, [("POST", "route", {"feature": "adurite", "id": "202"})])
         self.assertTrue(self.group.evaluate("el=>el.scrollWidth<=el.clientWidth+1"))
         expect(self.page.locator("#settingsSave")).to_be_disabled()
+
+    def test_shared_channels_hide_unused_legacy_setup_and_preserve_saved_fields(self):
+        self.connect()
+        self.reopen()
+        expect(self.panel).to_contain_text("#alerts")
+        legacy = self.group.locator(".discord-legacy")
+        expect(legacy).to_be_hidden()
+        legacy.locator("input[type=password]").evaluate("el=>el.value='fixture'")
+        self.group.locator("summary").first.click()
+        self.group.locator("summary").first.click()
+        expect(legacy.locator("summary")).to_have_text("Saved bot settings (inactive)")
+        expect(legacy.locator("input[type=password]")).to_have_value("fixture")
+        self.assertFalse(self.posts)
 
     def test_build_without_oauth_retains_advanced_settings_and_retries(self):
         self.offline = True

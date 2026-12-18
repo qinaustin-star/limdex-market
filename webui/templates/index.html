@@ -1180,7 +1180,7 @@ try{
         <span class="extension-status" data-extension="credentials" role="status" aria-label="Credential Sync connection">Checking…</span>
         <button class="btn" type="button" aria-label="Set up Credential Sync" aria-expanded="false" aria-controls="credentialsSetup" onclick="toggleExtensionSetup(this)">Set up</button>
         <div class="extension-setup" id="credentialsSetup" hidden>
-          <p class="hint">Share selected sessions with Market and Trades. Connecting alone never enables sync.</p>
+          <p class="hint">Open Credential Sync 1.2.1 or later in Chrome to check now. Reload the extension after updating. Detection alone never enables sync.</p>
           <ol>
             <li>Review the permissions and unencrypted local storage before opting in. Use only your own account on a trusted PC.</li>
             <li>Follow the setup guide for the extension in <b>Trade Bot Ecosystem</b> and its Windows host.</li>
@@ -1194,18 +1194,21 @@ try{
       <summary>General</summary>
       <div class="field"><label class="check"><input type="checkbox" id="s_debug"><span>Debug logging</span></label></div>
 <input type="checkbox" id="s_ui_mode" hidden>
-      <div class="field"><label class="check"><input type="checkbox" id="s_ping_wanted"><span>Ping on wanted matches</span></label></div>
-      <div class="field"><label class="check"><input type="checkbox" id="s_ping_generic"><span>Ping on other matches</span></label></div>
-      <div class="field"><label for="s_discord_user_id">Discord User ID</label><input type="text" id="s_discord_user_id"></div>
       <div class="field"><label for="s_player_id">Roblox Player ID</label><input type="number" id="s_player_id"></div>
     </details>
     <details class="setgroup" id="discordSettings">
       <summary>Discord notifications</summary>
-      <div class="field"><label for="s_bot_token">Discord Bot Token</label><input type="password" id="s_bot_token" placeholder="Discord bot token" spellcheck="false" autocomplete="off">
+      <details class="discord-mentions">
+        <summary>Mentions</summary>
+        <div class="field"><label class="check"><input type="checkbox" id="s_ping_wanted"><span>Wanted matches</span></label></div>
+        <div class="field"><label class="check"><input type="checkbox" id="s_ping_generic"><span>Other matches</span></label></div>
+        <div class="field"><label for="s_discord_user_id">Discord user ID</label><input type="text" id="s_discord_user_id" inputmode="numeric"></div>
+      </details>
+      <div class="field"><label for="s_bot_token">Bot token</label><input type="password" id="s_bot_token" placeholder="Discord bot token" spellcheck="false" autocomplete="off">
         <button type="button" class="btn secret-eye" data-secret-for="s_bot_token" onclick="toggleSecret('s_bot_token',this)" aria-label="Show Discord bot token" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
-      <div class="field"><label for="s_poster_channel_id">Ad Poster channel ID</label><input type="text" id="s_poster_channel_id" placeholder="right-click channel - Copy Channel ID"></div>
-      <div class="field"><label for="s_ta_channel_id">Trade Alerts channel ID</label><input type="text" id="s_ta_channel_id" placeholder="right-click channel - Copy Channel ID"></div>
-      <div class="field"><label for="s_adurite_channel_id">Adurite channel ID (18+)</label><input type="text" id="s_adurite_channel_id" placeholder="right-click channel - Copy Channel ID"></div>
+      <div class="field"><label for="s_poster_channel_id">Ad Poster channel ID</label><input type="text" id="s_poster_channel_id" inputmode="numeric"></div>
+      <div class="field"><label for="s_ta_channel_id">Trade Alerts channel ID</label><input type="text" id="s_ta_channel_id" inputmode="numeric"></div>
+      <div class="field"><label for="s_adurite_channel_id">Adurite channel ID</label><input type="text" id="s_adurite_channel_id" inputmode="numeric"></div>
     </details>
     <details class="setgroup" id="roliCreds">
       <summary>Credentials</summary>
@@ -1903,6 +1906,7 @@ async function loadCfg(){
   $("s_bot_token").value = S.bot_token || "";
   $("s_ping_wanted").checked = !!S.ping_wanted;
   $("s_ping_generic").checked = !!S.ping_generic;
+  updateMentionField();
   $("s_exclude_hold").checked = P.exclude_hold !== false;
   $("s_poster_rolimons").checked = P.rolimons_enabled !== false;
   $("s_poster_routility").checked = P.routility_enabled !== false;
@@ -2029,8 +2033,15 @@ async function saveCfg(section){
   const sessionIndex = settingsFields?.indexOf(sessionField);
   const baseline = settingsFields ? JSON.parse(saveBaselines.settings || "[]") : [];
   const changed = settingsFields?.filter((el, i)=>savedDraft[i] !== baseline[i]);
-  const helperOnly = changed?.length === 1 && changed[0] === $("s_adurite_helper_auto");
-  const blacklistOnly = changed?.length === 1 && changed[0] === $("s_blacklist_ids");
+  // Save these settings without resubmitting unrelated sessions or bot tokens.
+  const isolatedFields = {
+    s_adurite_helper_auto:["adurite","helper_auto"], s_blacklist_ids:["adurite","blacklist_ids"],
+    s_ping_wanted:["app","ping_wanted"], s_ping_generic:["app","ping_generic"],
+    s_discord_user_id:["app","discord_user_id"], s_bot_token:["app","bot_token"],
+    s_poster_channel_id:["poster","channel_id"], s_ta_channel_id:["trade_alerts","channel_id"],
+    s_adurite_channel_id:["adurite","channel_id"]
+  };
+  const isolated = changed?.length && changed.every(el=>Object.hasOwn(isolatedFields,el.id));
   let body;
   if(section === "trade_alerts"){
     const cap = extraLimitConfig();
@@ -2046,11 +2057,13 @@ async function saveCfg(section){
       snipe_mode: snipeSel.size > 0,
       payment_toggles: Object.fromEntries(PAY_KEYS.map(([k])=>[k, $("pay_"+k).checked])),
     }};
-  } else if(blacklistOnly){
-    body = {adurite:{blacklist_ids:blacklistPicker.ids()}};
-  } else if(helperOnly){
-    // Sync may have refreshed account settings since this form opened.
-    body = {adurite:{helper_auto:changed[0].checked}};
+  } else if(isolated){
+    body = {};
+    for(const el of changed){
+      const [group,key] = isolatedFields[el.id];
+      (body[group] ??= {})[key] = el.id === "s_blacklist_ids" ? blacklistPicker.ids() :
+        el.type === "checkbox" ? el.checked : el.value.trim();
+    }
   } else {
     const alternatives = requestAlternativesConfig();
     if(!alternatives) return;
@@ -2095,8 +2108,8 @@ async function saveCfg(section){
     return;
   }
   if(r.ok){
-    if(helperOnly || blacklistOnly){
-      Object.assign(cfg.adurite,body.adurite);
+    if(isolated){
+      for(const [group,patch] of Object.entries(body)) Object.assign(cfg[group] ??= {}, patch);
       saveBaselines.settings = JSON.stringify(savedDraft);
       updateSaveButton(section);
       flashSaved(section, true);
@@ -3190,6 +3203,8 @@ const SNIPE_CAP = 21;
 // The optional Chrome helpers report their presence to Market. Connection
 // does not imply that a Windows host is registered or that sync is enabled.
 let catalogConnected = false, catalogStaged = false, checkingExtensions = false;
+const extensionStartup = performance.now();
+const seenExtensions = new Set();
 function syncCatalogTab(){
   const tab = document.querySelector('[data-subtab="extension"]');
   const saved = stagedInfo.ids?.length || Object.keys(stagedInfo.filters || {}).length;
@@ -3232,7 +3247,12 @@ async function pollExtensions(){
   }
   for(const el of document.querySelectorAll("[data-extension]")){
     const connected = status?.[el.dataset.extension];
-    const label = connected === true ? "Connected" : connected === false ? "Not detected" : "Unavailable";
+    const name = el.dataset.extension;
+    if(connected === true) seenExtensions.add(name);
+    // Allow the first one-minute extension alarm to arrive after Market starts.
+    const label = connected === true ? "Connected" : connected !== false ? "Unavailable" :
+      seenExtensions.has(name) ? "Signal lost" :
+      performance.now() - extensionStartup < 65000 ? "Waiting…" : "Not detected";
     if(el.textContent !== label) el.textContent = label;
     el.classList.toggle("connected", connected === true);
   }
@@ -5866,6 +5886,10 @@ function toggleExtensionSetup(button){
   button.setAttribute("aria-expanded", String(!panel.hidden));
   if(!panel.hidden) panel.scrollIntoView({block:"nearest"});
 }
+function updateMentionField(){
+  $("s_discord_user_id").closest(".field").hidden = !$("s_ping_wanted").checked && !$("s_ping_generic").checked;
+}
+for(const id of ["s_ping_wanted","s_ping_generic"]) $(id).addEventListener("change",updateMentionField);
 function openExtensions(){
   openSettings();
   $("extensionsGroup").open = true;

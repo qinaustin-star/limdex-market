@@ -23,19 +23,20 @@ window.DiscordNotifications = (() => {
     if(!group || group.querySelector(".discord-connect")) return;
     group.classList.add("discord-settings");
     const legacy = element("details", "discord-legacy");
-    legacy.append(element("summary", "", "Advanced bot settings"), ...Array.from(group.children).slice(1));
-    const legacyHint = element("p", "discord-notice", "These fields are inactive after switching to shared channels.");
-    legacyHint.hidden = true;
-    legacy.querySelector("summary").after(legacyHint);
+    legacy.append(element("summary", "", "Advanced bot settings"), ...group.querySelectorAll(":scope > .field"));
+    legacy.hidden = true;
     const panel = element("div", "discord-connect");
     const body = element("div", "discord-controls");
     const status = element("div", "discord-notice");
     status.setAttribute("role", "status");
     panel.append(body, status);
-    group.append(panel, legacy);
+    const mentions = group.querySelector(".discord-mentions");
+    group.insertBefore(panel, mentions);
+    group.append(legacy);
 
     let timer, serial = 0, saving = false;
     function stop(){
+      legacy.hidden = true;
       clearTimeout(timer);
       serial++;
       saving = false;
@@ -92,6 +93,7 @@ window.DiscordNotifications = (() => {
         return true;
       }catch{
         if(request!==serial) return;
+        legacy.hidden = false;
         body.replaceChildren(button("Retry", ()=>refresh()));
         notice(message || "Could not check Discord settings.", true);
       }
@@ -143,7 +145,7 @@ window.DiscordNotifications = (() => {
       const details = element("details", "discord-routes");
       const routes = state.routes || {};
       const shared = names.get(state.default);
-      details.open = expanded || !shared || Object.values(routes).includes("");
+      details.open = expanded || !shared || Object.values(routes).some(id=>!names.has(id));
       details.append(element("summary", "", "Channel assignments"));
       for(const [feature, title] of Object.entries(features)){
         const label = element("label", "discord-route", title);
@@ -173,10 +175,14 @@ window.DiscordNotifications = (() => {
     }
 
     function render(state){
-      const expanded = body.querySelector(".discord-routes")?.open ?? true;
+      const expanded = body.querySelector(".discord-routes")?.open ?? false;
       body.replaceChildren();
       const connected = state.destinations.length>0;
-      legacyHint.hidden = !(state.configured || connected);
+      // Shared channels permanently supersede the bot, even after disconnect.
+      // Keep saved values available to clear without inviting new setup.
+      const migrated = state.configured || connected;
+      legacy.hidden = migrated && !Array.from(legacy.querySelectorAll("input")).some(el=>el.value);
+      legacy.querySelector("summary").textContent = migrated ? "Saved bot settings (inactive)" : "Advanced bot settings";
       const names = new Map();
       for(const channel of state.destinations){
         const duplicate = state.destinations.some(other=>other.id!==channel.id && other.label===channel.label);
@@ -189,7 +195,6 @@ window.DiscordNotifications = (() => {
         bar.append(element("span", "discord-meta", state.message || "Finish connecting in your browser."),
                    button("Cancel", ()=>save("cancel"), "discord-pending"));
       }else if(state.available){
-        if(!connected) bar.append(element("span", "discord-meta", "Use one alert channel for Market and Trades."));
         bar.append(button(connected ? "Add channel" : "Connect Discord", ()=>save("start"), connected ? "" : "btn-primary"));
       }else{
         bar.append(element("span", "discord-meta", "Discord setup is unavailable in this build."));
@@ -204,6 +209,7 @@ window.DiscordNotifications = (() => {
     group.addEventListener("toggle", ()=>{
       stop();
       if(!group.isConnected || !group.open){
+        mentions.open = false;
         legacy.open = false;
         return;
       }

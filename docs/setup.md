@@ -67,7 +67,8 @@ Disable the old Tampermonkey script before loading Adurite Helper.
 Select the puzzle piece beside Settings to see each connection and its setup
 steps. Use the GitHub Catalog companion 1.3, Adurite Helper 1.1 or Credential Sync 1.2 or newer. Standalone Catalog store editions cannot stage items or signal Market.
 Reload upgraded extensions at `chrome://extensions` and accept Chrome’s alarms
-permission if prompted. Keep Chrome open and wait about a minute. A connection
+permission if prompted. Keep Chrome open and wait about a minute. Open the
+Credential Sync popup (1.2.1 or later) for an immediate signal. A connection
 can linger for just over two minutes after Chrome closes. Market uses signals
 from any local profile, so open an alert in the profile with Adurite Helper.
 
