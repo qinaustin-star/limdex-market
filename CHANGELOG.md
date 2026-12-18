@@ -2,6 +2,7 @@
 
 ## 0.2.1
 
+- Keep the loading and resume backgrounds consistent.
 - Use Rolimon’s v2 trade ads for posting and alerts. Preserve repeat copies, Robux, request tags and migrated face bundle IDs.
 - Skip ambiguous item types and use the catalog’s projected flag when filtering RoUtility ads.
 - Keep Offer and Request visible together in compact windows.

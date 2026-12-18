@@ -1,6 +1,9 @@
 """Resume focus follows mouse or keyboard navigation at startup."""
 import unittest
 from unittest.mock import patch
+from io import BytesIO
+
+from PIL import Image
 
 from flask import render_template
 from playwright.sync_api import expect
@@ -74,6 +77,22 @@ class ResumeFocusTests(unittest.TestCase):
         settings.focus()
         settings.press("ArrowRight")
         expect(settings).to_be_focused()
+
+    def test_resume_background_matches_loading_in_both_themes(self):
+        for theme in ("dark", "light"):
+            with self.subTest(theme=theme):
+                self.page.evaluate("""theme=>{
+                  document.documentElement.dataset.theme=theme;
+                  document.documentElement.dataset.booting="";
+                }""", theme)
+                cover = self.page.locator("#startupCover")
+                expect(cover).to_be_visible()
+                loading = Image.open(BytesIO(self.page.screenshot())).convert("RGB").getpixel((10, 300))
+                self.page.evaluate("delete document.documentElement.dataset.booting")
+                expect(self.dialog).to_be_visible()
+                for _ in range(3):
+                    prompt = Image.open(BytesIO(self.page.screenshot())).convert("RGB").getpixel((10, 300))
+                    self.assertEqual(prompt, loading)
 
 
 if __name__ == "__main__":

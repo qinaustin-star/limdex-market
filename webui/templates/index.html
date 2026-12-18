@@ -1,9 +1,10 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-booting>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Limdex Market</title>
+<style>html{background:var(--bg,#1a1a1c)}</style>
   <link rel="icon" href="/static/ecosystem.svg">
   <link rel="stylesheet" href="{{ url_for('static', filename='palette.css') }}">
 <style>
@@ -648,7 +649,7 @@
   .confirm-dialog{width:auto;max-width:420px}
   .confirm-dialog>p{white-space:pre-line;margin:0}
   .confirm-actions{justify-content:flex-end;margin-top:14px}
-  .modal-back.resume-back{align-items:safe center;overscroll-behavior:contain}
+  .modal-back.resume-back{align-items:safe center;overscroll-behavior:contain;background:var(--bg)}
   .resume-back .confirm-dialog{width:min(360px,100%);padding:var(--space-6)}
   .resume-back .confirm-dialog:focus{outline:none}
   .resume-back h2{font-size:var(--fs-lg);margin:0 0 var(--space-4)}
@@ -770,7 +771,6 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='buttons.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='scrollbars.css') }}">
 <script>
-document.documentElement.dataset.booting = "";
 document.documentElement.dataset.focusInput = "pointer";
 document.addEventListener("pointerdown", ()=>{
   document.documentElement.dataset.focusInput = "pointer";
