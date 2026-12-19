@@ -131,8 +131,10 @@ def send_message(channel, hook_id, content, files):
     """Send through the selected connection and require Discord's message ID."""
     receipt = {}
     handle = discord_connect.PREFIX + "sender:" + hook_id
-    ok, status, _ = _request(handle, channel, {"content": content}, files, 30,
-                             receipt=receipt)
+    ok, status, delay = _request(handle, channel, {"content": content}, files, 30,
+                                 receipt=receipt)
+    if (status == 429 and delay is None) or status == 408 or 300 <= status < 400:
+        raise DeliveryUnknown("Discord did not confirm delivery")
     if not ok:
         raise Rejected(status)
     return receipt

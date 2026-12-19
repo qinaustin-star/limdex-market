@@ -464,6 +464,23 @@ class ConnectedChannelTests(_CfgFixture):
         self.svc.run(expected_channel="webhook:101")
         self.post.assert_not_called()
 
+    def test_unconfirmed_rate_limit_is_not_a_rejection(self):
+        from core import rate_limits
+        with mock.patch.dict(rate_limits._deadlines, {}, clear=True):
+            self.response.status_code = 429
+            self.response.json.return_value = {}
+            self.assertEqual(self.once()["outcome"], "unknown")
+            self.post.assert_called_once()
+
+    def test_discord_rate_limit_rejects_and_defers_the_next_request(self):
+        from core import rate_limits
+        with mock.patch.dict(rate_limits._deadlines, {}, clear=True):
+            self.response.status_code = 429
+            self.response.json.return_value = {"retry_after": 60}
+            self.assertEqual(self.once()["outcome"], "rejected")
+            self.assertEqual(self.once()["outcome"], "rejected")
+            self.post.assert_called_once()
+
     def test_running_schedule_never_changes_destination(self):
         def change_channel(*args):
             self._set(channel_id="webhook:999", message="other", min_interval=1)
