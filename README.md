@@ -49,7 +49,7 @@ If Adurite denies access, Deals stops. The first nonempty scan after starting De
 
 ## Windows updates
 
-When a newer release with signed update metadata is available, select the download arrow to see [what changed](CHANGELOG.md). Choose **Build update**, then **Restart and update** when your work is saved and tasks are stopped. **Settings → Check for updates** checks manually.
+When a newer release with signed update metadata is available, select the download arrow to see [what changed](CHANGELOG.md). If prompted for a signed package, follow the [Windows update instructions](docs/setup.md#windows-updates). For a local build, choose **Build update**, then **Restart and update** when your work is saved and tasks are stopped. **Settings → Check for updates** checks manually.
 
 The app builds locally with Git and Python 3.12 on Windows x64. [Update requirements and recovery](docs/setup.md#windows-updates)
 
