@@ -91,6 +91,36 @@ class BlacklistPickerTests(unittest.TestCase):
         expect(self.save).to_be_disabled()
         self.assertEqual(self.posts[-1]["adurite"]["blacklist_previous"], [303, 404, 202, 101])
 
+    def test_numeric_enter_is_exact_unless_a_result_is_chosen(self):
+        self.group.click()
+        expect(self.page.locator("#blackSelected")).to_contain_text("Crown")
+        for query in ("303", "13", "13"):
+            self.search.fill(query)
+            expect(self.rows.first).to_have_text("Crystal 1303" if query == "303" else "Crystal 1013")
+            self.search.press("Enter")
+            expect(self.search).to_have_value("")
+        self.search.fill("303")
+        self.search.press("ArrowDown")
+        self.search.press("Enter")
+        self.search.fill("13")
+        self.rows.first.click()
+        self.save.click()
+        expect(self.save).to_be_disabled()
+        self.assertEqual(self.posts[-1]["adurite"]["blacklist_ids"], [303, 404, 13, 1303, 1013])
+
+    def test_offline_numeric_enter_rejects_unsafe_ids_and_ignores_duplicates(self):
+        self.page.route("**/api/catalog/choices", lambda route: route.abort())
+        self.group.click()
+        self.search.fill("9007199254740993")
+        self.search.press("Enter")
+        expect(self.page.locator("#settingsSaved")).to_contain_text("Invalid item ID")
+        for query in ("303", "158380697314856", "158380697314856"):
+            self.search.fill(query)
+            self.search.press("Enter")
+        self.save.click()
+        expect(self.save).to_be_disabled()
+        self.assertEqual(self.posts[-1]["adurite"]["blacklist_ids"], [303, 404, 158380697314856])
+
     def test_offline_paste_deduplicates_without_loss_and_escape_keeps_settings(self):
         self.page.route("**/api/catalog/choices", lambda route: route.abort())
         self.group.click()

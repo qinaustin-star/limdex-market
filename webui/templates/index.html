@@ -3175,8 +3175,16 @@ const blacklistPicker = (()=>{
       e.preventDefault(); e.stopPropagation(); dismiss(); input.value = "";
     }else if(e.key==="Enter"){
       e.preventDefault();
-      if(menu.hidden) search();
-      else (menu.querySelector('[aria-selected=true]') || menu.querySelector("button"))?.click();
+      const choice = menu.querySelector('[aria-selected=true]'), query = input.value.trim();
+      // A typed ID is exact, even if only a partial match is visible.
+      if(choice) choice.click();
+      else if(/^\d+$/.test(query)){
+        if(!valid(query)){ flashSaved("settings",false,"Invalid item ID."); return; }
+        if(selected.has(query)){ dismiss(); input.value = ""; return; }
+        selected.add(query);
+        commit();
+      }else if(menu.hidden) search();
+      else if(query) menu.querySelector("button")?.click();
     }else if(e.key==="ArrowDown" || e.key==="ArrowUp"){
       e.preventDefault();
       if(menu.hidden) search();
