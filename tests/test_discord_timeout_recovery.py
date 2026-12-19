@@ -186,9 +186,9 @@ class DiscordTimeoutRecoveryTests(unittest.TestCase):
         service = DiscordSenderService()
         service._debug_cfg = {}
         configs = [
-            {"token": "fixture", "channel_id": "A", "message": "old",
+            {"token": "fixture", "channel_id": "101", "message": "old",
              "min_interval": 1, "max_interval": 1, "attachments": []},
-            {"token": "fixture", "channel_id": "B", "message": "new",
+            {"token": "fixture", "channel_id": "102", "message": "new",
              "min_interval": 1, "max_interval": 1, "attachments": []},
         ]
         service._cfg = mock.Mock(side_effect=configs)
@@ -199,7 +199,7 @@ class DiscordTimeoutRecoveryTests(unittest.TestCase):
              mock.patch("core.discord_client.manager", manager), \
              mock.patch.object(service, "_files", return_value=[]):
             service.run()
-        manager.send.assert_called_once_with("B", "new", [])
+        manager.send.assert_called_once_with("102", "new", [])
 
 
 if __name__ == "__main__":

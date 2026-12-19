@@ -396,10 +396,6 @@ class TestDiscordRoutes(_CfgFixture):
         self.assertEqual(r.status_code, 400)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class ConnectedChannelTests(_CfgFixture):
     def setUp(self):
         super().setUp()
@@ -424,7 +420,7 @@ class ConnectedChannelTests(_CfgFixture):
     def test_once_with_files_uses_explicit_channel_and_verified_receipt(self):
         import json
         name = dc.store_attachment("note.txt", io.BytesIO(b"example"))
-        self._set(attachments=[name])
+        self._set(channel_id="webhook:101", message="hello", attachments=[name])
         self.assertEqual(self.once(), {"ok": True, "id": "303", "outcome": "acknowledged"})
         self.post.assert_called_once()
         args = self.post.call_args
@@ -452,7 +448,7 @@ class ConnectedChannelTests(_CfgFixture):
         self.assertEqual(self.once()["outcome"], "unknown")
 
     def test_removed_or_reauthorized_channel_stops_without_fallback(self):
-        self._set(token="old")
+        self._set(channel_id="webhook:101", token="old", message="hello", min_interval=1, auto_stop=2)
         self.lookup.side_effect = [("202", "fixture"), ("202", "fixture"),
                                    ("404", "replacement"), None]
         self.svc.run()
@@ -461,15 +457,27 @@ class ConnectedChannelTests(_CfgFixture):
         self.post.assert_called_once()
 
     def test_stale_channel_or_missing_file_does_not_send(self):
-        self._set(attachments=["missing.txt"])
+        self._set(channel_id="webhook:101", message="hello", attachments=["missing.txt"])
         self.assertEqual(self.once()["outcome"], "rejected")
         self._set(channel_id="9", attachments=[])
         self.assertEqual(self.once()["outcome"], "rejected")
         self.svc.run(expected_channel="webhook:101")
         self.post.assert_not_called()
 
+    def test_running_schedule_never_changes_destination(self):
+        def change_channel(*args):
+            self._set(channel_id="webhook:999", message="other", min_interval=1)
+        self.svc._wait.side_effect = change_channel
+        self.svc.run()
+        self.post.assert_called_once()
+        self.assertIn("changed", self.svc.status()["last_error"])
+
     def test_offline_never_uses_vault(self):
         with mock.patch("core.discord_connect.offline", return_value=True):
             self.assertEqual(self.once()["outcome"], "rejected")
         self.lookup.assert_not_called()
         self.post.assert_not_called()
+
+
+if __name__ == "__main__":
+    unittest.main()

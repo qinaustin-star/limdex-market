@@ -359,7 +359,7 @@
   .dcprof-info{min-width:0}
   .dcprof-name{display:flex;align-items:center;gap:8px;font-weight:600;font-size:15px}
   .dcprof-badge{font-size:10px;font-weight:700;letter-spacing:.04em;padding:1px 8px;border-radius:var(--radius-full);background:var(--action-primary);color:#fff}
-  .dc-workspace:not(:has(#dcCrumb:not([hidden]),#dcMsg:not(:empty),#dcServers:not(:empty))){display:none}
+  .dc-workspace:not(.composing):not(:has(#dcCrumb:not([hidden]),#dcMsg:not(:empty),#dcServers:not(:empty))){display:none}
   .dcrow{display:flex;gap:var(--space-3);flex-wrap:wrap}
   .dcprof-cell{flex:1 1 320px}
   .dcsaves-cell{flex:0 1 auto;display:flex;flex-direction:column;justify-content:center}
@@ -1072,7 +1072,7 @@ try{
     </div>
     <div class="panel dcsaves-cell">
       <div class="row">
-        <select id="dcSetupSel" aria-label="Saved setups" style="min-width:140px"><option value="">Load</option></select><button class="btn" onclick="dcLoadSetup($('dcSetupSel').value)">Load</button><div class="ddsel combo" id="dcSaveDD">
+        <select id="dcSetupSel" aria-label="Saved setups" style="min-width:140px"><option value="">Load</option></select><button class="btn" id="dcLoadSetupBtn" onclick="dcLoadSetup($('dcSetupSel').value)">Load</button><div class="ddsel combo" id="dcSaveDD">
           <input type="text" id="dcSaveName" placeholder="Setup name" autocomplete="off" style="width:150px" onkeydown="if(event.key==='Enter')dcSaveSetup()">
           <button type="button" class="ddsel-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="Saved setups"></button>
           <div class="ddsel-pop" role="listbox" aria-label="Saved setups"></div>
@@ -4997,7 +4997,9 @@ async function svc(name, action, resume = false){
     }
     cfg = await (await fetch("/api/config?full=1")).json();
   }
+  let senderChannel;
   if(name === "dsender" && action === "start"){
+    senderChannel = dcChannel?.id;
     // The service reads the composer from config, but the fields are
     // session-only - snapshot what is on screen or Start would send whatever
     // stale channel/message happens to be stored.
@@ -5005,7 +5007,7 @@ async function svc(name, action, resume = false){
       flashSaved("dsender", false, "Could not save the setup");
       return;
     }
-    if(!dcChannel || !dcChannel.id){
+    if(!senderChannel || senderChannel !== dcChannel?.id){
       flashSaved("dsender", false, "Pick a channel first");
       return;
     }
@@ -5015,7 +5017,7 @@ async function svc(name, action, resume = false){
     const options = {method:"POST"};
     if(name === "dsender" && action === "start"){
       options.headers = {"Content-Type":"application/json"};
-      options.body = JSON.stringify({resume:!!resume, channel_id:cfg.discord_sender.channel_id});
+      options.body = JSON.stringify({resume:!!resume, channel_id:senderChannel});
     }
     r = await fetch(`/api/${name}/${action}`,options);
   }catch{
@@ -5182,7 +5184,7 @@ function dcRenderDestinations(){
   }
   picker.replaceChildren(...choices);
   picker.value = selected;
-  picker.disabled = !dcDestinations.length;
+  picker.disabled = !dcDestinations.length || !$("dsenderStop").disabled;
   $("dcManage").textContent = dcDestinations.length ? "Manage" : "Connect Discord";
 }
 async function dcRefreshDestinations(){
@@ -5334,6 +5336,11 @@ async function dcSaveToken(){
 
 function syncDiscordActions(){
   const sending = dcStage === "composer";
+  const running = !$("dsenderStop").disabled;
+  $("dcDestination").disabled = running || !dcDestinations.length;
+  $("dcSetupSel").disabled = running;
+  $("dcLoadSetupBtn").disabled = running;
+  $("dcBack").disabled = running;
   $("dsenderStart").hidden = !sending;
   $("dcSendOnce").hidden = !sending;
   $("dsenderStop").hidden = !sending && $("dsenderStop").disabled;
@@ -5341,6 +5348,7 @@ function syncDiscordActions(){
 
 function dcShowStage(stage){
   dcStage = stage;
+  $("dcComposer").closest(".dc-workspace").classList.toggle("composing", stage === "composer");
   dcRenderDestinations();
   syncDiscordActions();
   if(dcSelectedHook()){
@@ -5801,6 +5809,7 @@ function dcWarn(html){
 function dcKeepLoaded(){ dcWarn(""); }
 
 async function dcLoadSetup(name){
+  if(!$("dsenderStop").disabled){ dcSetMsg("Stop sending before changing setups.", false); return; }
   if(!name){ dcProfileMsg("pick a setup first", false); return; }
   let p;
   try{
@@ -5828,7 +5837,7 @@ async function dcApplySetup(p){
   dcWarn("");
   dcGuild = p.guild_id ? {id: String(p.guild_id), name: p.guild_name || ""} : null;
   dcChannel = p.channel_id ? {id: String(p.channel_id), name: p.channel_name || ""} : null;
-  if(!dcGuild){ dcFillComposer(p); dcShowStage("composer"); return; }
+  if(!dcGuild || dcSelectedHook()){ dcFillComposer(p); dcShowStage("composer"); return; }
   // the grid + channel map have to exist before we can select anything in them
   if(!dcGuilds.length) await dcLoadGuilds(true);
   if(!dcGuilds.some(g => g.id === dcGuild.id)){

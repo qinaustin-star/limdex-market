@@ -179,7 +179,12 @@ class DiscordSenderService(BaseService):
             message = cfg.get("message") or ""
             files = cfg.get("attachments") if target else self._files(cfg)
             lo, hi = self._interval(cfg)
-            if cfg.get("channel_id") != channel_id or hi <= 0:
+            # Legacy account setups allow live channel changes. Never cross
+            # transports or redirect a scheduled webhook to a different channel.
+            next_channel = cfg.get("channel_id")
+            if not target and str(next_channel).isascii() and str(next_channel).isdigit():
+                channel_id = next_channel
+            if next_channel != channel_id or hi <= 0:
                 self._stats["last_error"] = "Channel or interval changed. Start sending again."
                 self.log(self._stats["last_error"])
                 return
