@@ -35,7 +35,7 @@ def _scopes(key, channel, method):
             ("discord_bucket", key, channel, bucket)]
 
 
-def _request(token, channel, payload, files, timeout):
+def _request(token, channel, payload, files, timeout, *, receipt=None):
     """One POST at most. Defer known cooldowns without blocking primary sends."""
     channel = str(channel)
     hook = str(token).startswith(discord_connect.PREFIX)
@@ -119,7 +119,23 @@ def _request(token, channel, payload, files, timeout):
         return False, 429, delay if safe and basis != "backoff" else None
     if r.status_code >= 500:
         raise DeliveryUnknown("Discord notification delivery unknown; no automatic retry")
+    if receipt is not None and 200 <= r.status_code < 300:
+        if (not isinstance(body, dict) or body.get("channel_id") != channel
+                or not re.fullmatch(r"[1-9][0-9]{0,19}", str(body.get("id", "")))):
+            raise DeliveryUnknown("Missing Discord message receipt")
+        receipt["id"] = str(body["id"])
     return 200 <= r.status_code < 300, r.status_code, 0.0
+
+
+def send_message(channel, hook_id, content, files):
+    """Send through the selected connection and require Discord's message ID."""
+    receipt = {}
+    handle = discord_connect.PREFIX + "sender:" + hook_id
+    ok, status, _ = _request(handle, channel, {"content": content}, files, 30,
+                             receipt=receipt)
+    if not ok:
+        raise Rejected(status)
+    return receipt
 
 
 def post(token, channel_id, payload, files=None, timeout=15):

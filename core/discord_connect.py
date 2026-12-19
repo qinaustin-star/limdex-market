@@ -46,6 +46,9 @@ def webhook_target(handle, channel):
     try:
         if feature == "test":
             return vault.lookup(channel) if target == channel else None
+        if feature == "sender":
+            hook = vault.lookup(channel)
+            return hook if hook and hook[0] == target else None
         if feature not in FEATURES:
             return None
         hook = vault.lookup(channel, feature)

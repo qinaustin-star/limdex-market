@@ -1,5 +1,5 @@
 """Discord Sender service: post one message (optionally with attachments) to a
-single channel on a repeating interval, while connected as the user account.
+single connected channel on a repeating interval.
 
 Settings live-apply: the message, attachments and interval are re-read every
 cycle, so edits take effect without a restart. The account connection is shared
@@ -116,7 +116,8 @@ class DiscordSenderService(BaseService):
             self._stats["activity"] = f"Next send in {mm}:{ss:02d}"
             self.sleep(min(1.0, remaining))
 
-    def run(self, *, resume=False):
+    def run(self, *, resume=False, expected_channel=None):
+        from core import sender_channel
         from core import config as core_config
         from core import discord_client
 
@@ -124,10 +125,6 @@ class DiscordSenderService(BaseService):
         self._debug_cfg = core_config.ensure_ready()
         token = (cfg.get("token") or "").strip()
         channel_id = cfg.get("channel_id")
-        if not token:
-            self.log("no Discord token configured - stopping")
-            self._stats["last_error"] = "no Discord token configured"
-            return
         if not channel_id:
             self.log("no channel selected - stopping")
             self._stats["last_error"] = "no channel selected"
@@ -139,14 +136,20 @@ class DiscordSenderService(BaseService):
             return
 
         try:
-            status = discord_client.manager.status()
-            if status.get("recovery_required"):
-                raise discord_client.DiscordError(
-                    "previous send timed out with unknown delivery; "
-                    "explicitly disconnect before reconnecting")
-            if not status.get("connected"):
-                discord_client.manager.connect(token)
-            self.log(f"connected as {discord_client.manager.status().get('user')}")
+            if expected_channel is not None and expected_channel != channel_id:
+                raise discord_client.DiscordError("Channel changed. Start sending again.")
+            target = sender_channel.resolve(channel_id)
+            if not target:
+                if not token:
+                    raise discord_client.DiscordError("no Discord token configured")
+                status = discord_client.manager.status()
+                if status.get("recovery_required"):
+                    raise discord_client.DiscordError(
+                        "previous send timed out with unknown delivery; "
+                        "explicitly disconnect before reconnecting")
+                if not status.get("connected"):
+                    discord_client.manager.connect(token)
+                self.log(f"connected as {discord_client.manager.status().get('user')}")
         except discord_client.DiscordError as e:
             self.log(f"Discord login failed: {e}")
             self._stats["last_error"] = str(e)
@@ -174,12 +177,11 @@ class DiscordSenderService(BaseService):
             self._debug_cfg = shared
             cfg = self._cfg()
             message = cfg.get("message") or ""
-            files = self._files(cfg)
+            files = cfg.get("attachments") if target else self._files(cfg)
             lo, hi = self._interval(cfg)
-            channel_id = cfg.get("channel_id")
-            if not channel_id:
-                self.log("no channel selected - stopping")
-                self._stats["last_error"] = "no channel selected"
+            if cfg.get("channel_id") != channel_id or hi <= 0:
+                self._stats["last_error"] = "Channel or interval changed. Start sending again."
+                self.log(self._stats["last_error"])
                 return
 
             self._stats["activity"] = "Sending message…"
@@ -190,7 +192,10 @@ class DiscordSenderService(BaseService):
                     # If the app exits during an in-flight send, allow a full
                     # interval before another attempt on resume.
                     self._save_schedule(channel_id, time.time() + hi * 60, self._stats["sent"])
-                    discord_client.manager.send(channel_id, message, files)
+                    if target:
+                        sender_channel.send(target, cfg)
+                    else:
+                        discord_client.manager.send(channel_id, message, files)
                     self._stats["sent"] += 1
                     deadline = time.time() + random.uniform(lo, hi) * 60
                     self._save_schedule(channel_id, deadline, self._stats["sent"])
@@ -219,10 +224,6 @@ class DiscordSenderService(BaseService):
 
             if auto_stop and self._stats["sent"] >= auto_stop:
                 self.log(f"reached auto-stop limit ({auto_stop}) - stopping")
-                return
-            if hi <= 0:
-                self.log("interval cleared - stopping")
-                self._stats["last_error"] = "no send interval set"
                 return
 
             self._wait(deadline)

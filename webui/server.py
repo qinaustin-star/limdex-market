@@ -1080,11 +1080,21 @@ def create_app(*, resume_services=()):
                             "outcome": "rejected"}), 400
         dispatched = False
         try:
-            dc2, cfg = _discord_ready()
-            files = [dc2.attachment_path(n) for n in (cfg.get("attachments") or [])]
-            files = [p for p in files if os.path.exists(p)]
-            dispatched = True
-            out = dc2.manager.send(cfg.get("channel_id"), cfg.get("message") or "", files)
+            from core import sender_channel
+            body = request.get_json(silent=True) or {}
+            channel = cfg["channel_id"]
+            if not isinstance(body, dict) or body.get("channel_id", channel) != channel:
+                raise dc.DiscordError("Channel changed. Check the selection.")
+            target = sender_channel.resolve(channel)
+            if target:
+                dispatched = True
+                out = sender_channel.send(target, cfg)
+            else:
+                _discord_ready()
+                files = [dc.attachment_path(n) for n in (cfg.get("attachments") or [])]
+                files = [p for p in files if os.path.exists(p)]
+                dispatched = True
+                out = dc.manager.send(channel, cfg.get("message") or "", files)
         except dc.DiscordError as e:
             return jsonify({"error": str(e),
                             "outcome": e.outcome if dispatched else "rejected"}), 502
@@ -1103,7 +1113,12 @@ def create_app(*, resume_services=()):
             return jsonify({"error": f"unknown service '{name}'"}), 404
         options = request.get_json(silent=True) if name == "dsender" else None
         try:
-            if isinstance(options, dict) and options.get("resume") is True:
+            if isinstance(options, dict) and "channel_id" in options:
+                channel = options["channel_id"]
+                if not channel or channel != core_config.ensure_ready()["discord_sender"]["channel_id"]:
+                    return jsonify({"error": "Channel changed. Check the selection."}), 409
+                started = svc.start(expected_channel=channel, resume=options.get("resume") is True)
+            elif isinstance(options, dict) and options.get("resume") is True:
                 started = svc.start(resume=True)
             else:
                 started = svc.start()

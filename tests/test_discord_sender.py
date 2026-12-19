@@ -398,3 +398,78 @@ class TestDiscordRoutes(_CfgFixture):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ConnectedChannelTests(_CfgFixture):
+    def setUp(self):
+        super().setUp()
+        self._set(channel_id="webhook:101", message="hello", min_interval=1, auto_stop=2)
+        self.app = srv.create_app().test_client()
+        self.svc = DiscordSenderService()
+        self.enterContext(mock.patch("core.discord_connect.offline", return_value=False))
+        self.lookup = self.enterContext(mock.patch("core.discord_vault.lookup",
+                                                   return_value=("202", "fixture")))
+        self.post = self.enterContext(mock.patch("core.discord_bot.requests.post"))
+        self.response = self.post.return_value
+        self.response.headers = {}
+        self.response.status_code = 200
+        self.response.json.return_value = {"id": "303", "channel_id": "101"}
+        self.enterContext(mock.patch.object(dc.manager, "connect", side_effect=AssertionError))
+        self.enterContext(mock.patch.object(dc.manager, "send", side_effect=AssertionError))
+        self.enterContext(mock.patch.object(self.svc, "_wait"))
+
+    def once(self):
+        return self.app.post("/api/discord/send-test", json={"channel_id": "webhook:101"}).get_json()
+
+    def test_once_with_files_uses_explicit_channel_and_verified_receipt(self):
+        import json
+        name = dc.store_attachment("note.txt", io.BytesIO(b"example"))
+        self._set(attachments=[name])
+        self.assertEqual(self.once(), {"ok": True, "id": "303", "outcome": "acknowledged"})
+        self.post.assert_called_once()
+        args = self.post.call_args
+        self.assertTrue(args.args[0].endswith("/webhooks/202/fixture"))
+        self.assertEqual(args.kwargs["params"]["wait"], "true")
+        self.assertFalse(args.kwargs["allow_redirects"])
+        self.assertEqual(json.loads(args.kwargs["data"]["payload_json"]),
+                         {"content": "hello", "allowed_mentions": {"parse": []}})
+        self.assertTrue(args.kwargs["files"]["files[0]"][1].closed)
+        self.lookup.assert_called_with("101")
+
+    def test_repeats_until_auto_stop_and_preserves_resume_count(self):
+        self.svc.run()
+        self.svc.run(resume=True)
+        self.assertEqual(self.post.call_count, 2)
+        self.assertEqual(self.svc.status()["sent"], 2)
+
+    def test_lost_acknowledgement_stops_without_retry(self):
+        self.response.json.return_value = {"id": "303", "channel_id": "999"}
+        self.svc.run()
+        self.post.assert_called_once()
+        self.assertEqual(self.svc.status()["sent"], 0)
+        self.assertIn("unknown", self.svc.status()["last_error"])
+        self.response.json.return_value = {}
+        self.assertEqual(self.once()["outcome"], "unknown")
+
+    def test_removed_or_reauthorized_channel_stops_without_fallback(self):
+        self._set(token="old")
+        self.lookup.side_effect = [("202", "fixture"), ("202", "fixture"),
+                                   ("404", "replacement"), None]
+        self.svc.run()
+        self.post.assert_called_once()
+        self.assertEqual(self.once()["outcome"], "rejected")
+        self.post.assert_called_once()
+
+    def test_stale_channel_or_missing_file_does_not_send(self):
+        self._set(attachments=["missing.txt"])
+        self.assertEqual(self.once()["outcome"], "rejected")
+        self._set(channel_id="9", attachments=[])
+        self.assertEqual(self.once()["outcome"], "rejected")
+        self.svc.run(expected_channel="webhook:101")
+        self.post.assert_not_called()
+
+    def test_offline_never_uses_vault(self):
+        with mock.patch("core.discord_connect.offline", return_value=True):
+            self.assertEqual(self.once()["outcome"], "rejected")
+        self.lookup.assert_not_called()
+        self.post.assert_not_called()

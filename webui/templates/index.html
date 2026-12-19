@@ -1048,6 +1048,13 @@ try{
   <section class="tab" id="tab-dsender">
     <div class="dcrow">
     <div class="panel dcprof-cell" id="dcProfileCard">
+      <div class="row">
+        <select id="dcDestination" aria-label="Connected Discord channel" style="min-width:0;flex:1" onchange="dcSelectDestination(this.value)">
+          <option value="">Choose a channel</option>
+        </select>
+        <button type="button" class="btn" id="dcManage" onclick="dcManageChannels()">Connect Discord</button>
+      </div>
+      <div id="dcAccount" hidden>
       <div class="dcprof">
         <span class="dcprof-av"><img id="dcWhoAvatar" alt="" style="display:none"><span class="dcid-dot" id="dcWhoDot"></span></span>
         <div class="dcprof-info">
@@ -1060,6 +1067,7 @@ try{
         <input type="password" id="dcToken" placeholder="Discord token" spellcheck="false" autocomplete="off" aria-label="Discord token" style="flex:1" onkeydown="if(event.key==='Enter')dcSaveToken()">
         <button type="button" class="btn secret-eye" data-secret-for="dcToken" onclick="toggleSecret('dcToken',this)" aria-label="Show Discord token" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button>
         <button class="btn btn-primary" onclick="dcSaveToken()">Save & connect</button>
+      </div>
       </div>
     </div>
     <div class="panel dcsaves-cell">
@@ -1161,7 +1169,7 @@ try{
         </div>
       </div>
       <div class="extension-row">
-        <div><strong>Adurite Helper (18+)</strong>
+        <div><strong>Adurite Helper</strong>
           <label class="check"><input type="checkbox" id="s_adurite_helper_auto" checked><span>Use Adurite Helper when connected</span></label>
         </div>
         <span class="extension-status" data-extension="adurite" role="status" aria-label="Adurite Helper connection">Checking…</span>
@@ -1248,7 +1256,7 @@ try{
       <div class="field"><label for="s_usd_per_1000_robux">USD per 1,000 Robux</label><input type="number" id="s_usd_per_1000_robux" min="0" step="any" placeholder="Optional"></div>
     </details>
     <details class="setgroup">
-      <summary>Adurite (18+)</summary>
+      <summary>Adurite</summary>
       <div class="field"><label for="s_cookies">Cookies (JSON)</label><div class="secret-multiline"><textarea id="s_cookies" class="secret" spellcheck="false" autocomplete="off" style="min-height:110px"></textarea>
         <button type="button" class="btn secret-eye" data-secret-for="s_cookies" onclick="toggleSecret('s_cookies',this)" aria-label="Show cookies" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
       </div><div class="field black-field"><label for="blackSearch">Blacklist</label>
@@ -1680,6 +1688,7 @@ function showTab(name, btn, remember = true){
   document.querySelectorAll(".tabs:not(.subtabs) button").forEach(b=>{b.classList.remove("on");b.setAttribute("aria-selected","false");});
   btn.classList.add("on");
   btn.setAttribute("aria-selected","true");
+  if(name === "dsender") dcRefreshDestinations();
   if(remember && cfgLoaded) saveWorkspace({last_tab: name});
 }
 function readPosterLoops(data, legacyKey = "trade_loop"){
@@ -5004,9 +5013,9 @@ async function svc(name, action, resume = false){
   let r;
   try{
     const options = {method:"POST"};
-    if(resume && name === "dsender" && action === "start"){
+    if(name === "dsender" && action === "start"){
       options.headers = {"Content-Type":"application/json"};
-      options.body = JSON.stringify({resume:true});
+      options.body = JSON.stringify({resume:!!resume, channel_id:cfg.discord_sender.channel_id});
     }
     r = await fetch(`/api/${name}/${action}`,options);
   }catch{
@@ -5152,12 +5161,61 @@ function dcSetMsg(text, ok){
   el.style.color = ok === false ? "var(--err)" : "var(--dim)";
 }
 
+let dcDestinations = [], dcRefreshId = 0;
+function dcManageChannels(){
+  openSettings();
+  $("discordSettings").open = true;
+  $("discordSettings").querySelector("summary").focus();
+}
+function dcSelectedHook(){
+  return String(dcChannel?.id || "").startsWith("webhook:") ? dcChannel.id : "";
+}
+function dcRenderDestinations(){
+  const picker = $("dcDestination"), selected = dcSelectedHook();
+  const choices = [new Option("Choose a channel", "")];
+  for(const dest of dcDestinations){
+    const duplicate = dcDestinations.some(d => d.id !== dest.id && d.label === dest.label);
+    choices.push(new Option(duplicate ? dest.label + " · " + dest.id : dest.label, "webhook:" + dest.id));
+  }
+  if(selected && !choices.some(opt => opt.value === selected)){
+    choices.push(new Option("Unavailable · " + (dcChannel.name || selected), selected));
+  }
+  picker.replaceChildren(...choices);
+  picker.value = selected;
+  picker.disabled = !dcDestinations.length;
+  $("dcManage").textContent = dcDestinations.length ? "Manage" : "Connect Discord";
+}
+async function dcRefreshDestinations(){
+  const id = ++dcRefreshId;
+  let items = [];
+  try{
+    const r = await fetch("/api/discord/connect/status", {cache:"no-store",signal:AbortSignal.timeout(5000)});
+    if(r.ok) items = (await r.json()).destinations || [];
+  }catch{}
+  if(id !== dcRefreshId) return;
+  dcDestinations = items;
+  dcRenderDestinations();
+}
+function dcSelectDestination(value){
+  const dest = dcDestinations.find(d => "webhook:" + d.id === value);
+  dcGuild = null;
+  dcChanMap = {};
+  dcChannel = dest ? {id:value, name:dest.label} : null;
+  dcSetMsg("");
+  dcWarn("");
+  dcShowStage(dest ? "composer" : "servers");
+}
+
 async function pollDiscordState(){
   if(!$("dcWhoName")) return;
   try{
     const st = await (await fetch("/api/discord/state")).json();
     const el = $("dcWhoName"), dot = $("dcWhoDot"), av = $("dcWhoAvatar");
     const recovery = $("dcReconnect");
+    const usingHook = $("dcDestination").value.startsWith("webhook:");
+    $("dcAccount").hidden = usingHook || !(st.connected || st.connecting || st.error ||
+      st.recovery_required || (dcSection().token || "").trim());
+    if(usingHook) return;
     if(recovery){
       const wait = Math.max(0, Math.ceil(Number(st.retry_after) || 0));
       recovery.style.display = st.recovery_required ||
@@ -5283,7 +5341,12 @@ function syncDiscordActions(){
 
 function dcShowStage(stage){
   dcStage = stage;
+  dcRenderDestinations();
   syncDiscordActions();
+  if(dcSelectedHook()){
+    $("dcAccount").hidden = true;
+    $("dcCrumb").hidden = true;
+  }
   $("dcBack").style.display = stage === "servers" ? "none" : "";
   $("dcServers").style.display = stage === "servers" ? "" : "none";
   $("dcChannels").style.display = stage === "channels" ? "" : "none";
@@ -5295,6 +5358,7 @@ function dcShowStage(stage){
 }
 
 function dcBack(){
+  if(dcSelectedHook()){ dcSelectDestination(""); return; }
   if(dcStage === "composer" && dcGuild && !Object.keys(dcChanMap).length) dcPickGuild(dcGuild.id);
   else if(dcStage === "composer" && dcGuild) dcShowStage("channels");
   else dcShowStage("servers");
@@ -5835,6 +5899,7 @@ makeSavePicker("dcSaveDD", {
 
 let dcSendBusy = false;
 async function dcSendTestRun(signal, state){
+  const channel = dcCurrentSetupData().channel_id;
   if(!await dcPersistComposer(signal))
     return {ok:false, text:"could not save the setup — no send was requested"};
   if(signal.aborted)
@@ -5843,7 +5908,7 @@ async function dcSendTestRun(signal, state){
   let r, d = null;
   try{
     r = await fetch("/api/discord/send-test",{method:"POST",
-      headers:{"Content-Type":"application/json"}, body:"{}", signal});
+      headers:{"Content-Type":"application/json"}, body:JSON.stringify({channel_id:channel}), signal});
   }catch(e){
     return {ok:false, text:"delivery unknown — check the channel before trying again"};
   }
@@ -5938,6 +6003,7 @@ function openSettings(){
 }
 function closeSettings(){
   window.DiscordNotifications?.close();
+  if($("tab-dsender").classList.contains("on")) dcRefreshDestinations();
   document.querySelectorAll('#tab-settings [data-secret-for][aria-pressed="true"]').forEach(button =>
     toggleSecret(button.getAttribute("data-secret-for"), button));
   $("settingsOverlay").classList.remove("open");

@@ -90,6 +90,8 @@ In **Settings**, open Discord and select **Connect Discord**. Pick a channel whe
 
 One channel can receive Ad Poster, Trade Alerts, Adurite Deals and Trades updates. Both apps use the same connection under your Windows account. For a separate destination, choose **Add channel**, approve it in Discord and change **Channel assignments**. Use **Manage** to give the channel a local name. Assignments take effect immediately. The scheduled Sender is separate.
 
+In **Discord Sender**, choose a connected channel, write a message and optionally attach files. **Send once** posts immediately as the channel webhook. For repeated messages, set the interval and optional auto-stop count, then choose **Start sending**. **Stop** ends the schedule. Saved setups remember their own channel, independently of the default for alerts.
+
 The first connection takes over from the advanced bot settings. **Disconnect** forgets that channel on this PC in both apps. Its assigned alerts stop until reassigned. Disconnecting does not reactivate the old bot. To revoke a webhook, remove it in the Discord server’s integration settings. Discord issues a new webhook on every authorization, even if you choose the same channel again.
 
 ### For maintainers
