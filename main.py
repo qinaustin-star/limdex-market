@@ -278,11 +278,7 @@ def _svc_needs_setup(name):
         from core import config as core_config
         cfg = core_config.ensure_ready()
         if name == "dsender":
-            sender = cfg.get("discord_sender", {})
-            if (sender.get("token") or "").strip():
-                return False
-            from core import discord_connect
-            return not discord_connect.snapshot()["destinations"]
+            return not (cfg.get("discord_sender", {}).get("token") or "").strip()
         if name == "poster":
             from core import poster_loops
             p = cfg.get("poster", {})

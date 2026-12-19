@@ -268,37 +268,3 @@ class DiscordSettingsTests(unittest.TestCase):
         self.group.locator(".discord-legacy summary").click()
         expect(self.group.locator(".discord-legacy input[type=password]")).to_be_visible()
         self.assertFalse(self.posts)
-
-    def test_connected_sender_uses_composer_for_once_and_schedule(self):
-        self.connect()
-        self.state["destinations"].append({"id": "202", "label": "#announcements"})
-        self.page.evaluate("closeSettings()")
-        self.page.get_by_role("tab", name="Discord Sender").click()
-        picker = self.page.locator("#dcDestination")
-        expect(picker).to_have_value("")
-        expect(self.page.locator("#dcSendOnce")).to_be_hidden()
-        picker.select_option("webhook:202")
-        expect(self.page.locator("#dcToken")).to_be_hidden()
-        self.page.locator("#dcMessage").fill("Hello")
-        self.page.locator("#dcMinInterval").fill("5")
-        setup = self.page.evaluate("dcCurrentSetupData()")
-        self.assertEqual(setup["channel_id"], "webhook:202")
-        self.assertIsNone(setup["guild_id"])
-        self.page.locator("#dcBack").click()
-        self.page.evaluate("data => dcApplySetup(data)", setup)
-        expect(picker).to_have_value("webhook:202")
-        calls = []
-
-        def record(route):
-            calls.append(route.request.post_data_json)
-            route.fulfill(json={"ok": True, "id": "303"})
-
-        self.page.route("**/api/discord/send-test", record)
-        self.page.route("**/api/dsender/start", record)
-        self.page.locator("#dcSendOnce").click()
-        expect(self.page.locator("#dcMsg")).to_have_text("sent once")
-        self.page.locator("#dsenderStart").click()
-        expect(self.page.locator("#dcMsg")).to_have_text("")
-        self.assertEqual(calls, [{"channel_id": "webhook:202"},
-                                 {"channel_id": "webhook:202", "resume": False}])
-        self.assertFalse(self.posts)
